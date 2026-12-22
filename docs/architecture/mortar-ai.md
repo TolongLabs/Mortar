@@ -111,7 +111,7 @@ The optional `page` field gives the model the current Mortar page so it can reso
 
 ## Ask Mortar AI
 
-Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` and `POST /api/assistant/stream` (SSE events `tool_call`, `tool_result`, `answer`, `follow_ups` and `error`). It calls the configured chat model through `callModel` (`server/src/assistant/model.ts`).
+Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` and `POST /api/assistant/stream` (SSE events `tool_call`, `tool_result`, `action`, `delta`, `reset`, `answer`, `follow_ups` and `error`, see [Streaming](#streaming)). It calls the configured chat model through `callModel` (`server/src/assistant/model.ts`).
 
 ### Provider
 
@@ -127,6 +127,16 @@ Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` an
 - **Anthropic:** a model turn's calls become `tool_use` blocks and each result a `tool_result` paired by order. An image travels as a base64 block. Thinking is off and no `temperature` is sent, because the model refuses one. Each JSON caller passes its answer's JSON Schema, sent as `output_config.format`. A `refusal` stop is treated as a blocked prompt, and a tool call cut off by the token cap never runs.
 - **Boot checks:** an unknown `AI_PROVIDER`, or an `AI_BASE_URL` that is not https (http only on `localhost`, `127.0.0.1` or `[::1]`) or carries a user name or password, stops the server with a message that never repeats the address.
 - **Health:** `GET /api/health` reports `assistant` (whether a provider is configured) and `aiProvider` (`{ name, model }` or `null`). Settings System Status shows them on the Ask Mortar AI row. The key and the address are never reported.
+
+### Streaming
+
+`POST /api/assistant/stream` sends the answer as it is written. The `delta` events since the last `reset` join to exactly the `answer` in the final event, the cut-short line included, so a client may also ignore both and read `answer` alone. Every piece passes the answer gate (`createAnswerGate`, `server/src/assistant/answer-stream.ts`), with fresh gate state in each round.
+
+- **Release:** text is held until a tool has returned in the question. From then on it is sent as it arrives. A round before any tool result, such as a question back to the person, is checked and sent when it ends.
+- **Reset:** a tool call, a refusal, a model error or the deadline after some text sends `reset`. A tool call then continues, a refusal sends the usual no-answer text, and a failure sends `error`.
+- **Providers:** only Anthropic streams. `callAnthropic` reads the Messages API's server-sent events when the caller passes `onText`. Gemini and the OpenAI-compatible client make one blocking call, and their text passes the gate as one piece. `POST /api/assistant`, Slack and the JSON callers never ask for a stream.
+- **Stop:** when the client disconnects, the server aborts the model request, sends nothing more and cancels the question's pending proposals.
+- **Proxies:** the response carries `cache-control: no-cache, no-transform` and `x-accel-buffering: no`, and each event is written on its own.
 
 ### Read-only tools
 
