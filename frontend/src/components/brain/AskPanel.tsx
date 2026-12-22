@@ -22,6 +22,7 @@ import { ChatThread } from './ChatThread'
 import { Composer } from './Composer'
 import { MascotTile } from './Mascot'
 import { SuggestionChips } from './SuggestionChips'
+import { ThreadScroller } from './ThreadScroller'
 import { useChatSessions } from './chatSessions'
 import { useAsk } from './useAsk'
 
@@ -44,7 +45,7 @@ export function AskPanel({
   const page = useMemo(() => assistantPage(pathname), [pathname])
   const pageLabel = page?.name === 'Case' && page.bookingId ? `Case ${page.bookingId}` : page?.name
   const composer = useAsk(sessions, chat, { bookingId, page })
-  const { context, chips, ask } = composer
+  const { context, chips, ask, retry } = composer
   const { turns } = chat
   const thinking = chat.pending !== null
 
@@ -121,15 +122,15 @@ export function AskPanel({
           </div>
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto px-6">
+        <ThreadScroller chat={chat} className="px-6">
           <div className="mx-auto flex w-full max-w-[640px] flex-col gap-4 pb-4 pt-6">
             <ChatThread
-              // A new chat starts with its checks folded.
+              // Nothing said about one chat carries into the next.
               key={chat.id}
               chat={chat}
               sessions={sessions}
               context={context}
-              onAsk={(q) => void ask(q)}
+              onRetry={retry}
               onNavigate={onNavigate}
             />
 
@@ -148,12 +149,13 @@ export function AskPanel({
 
             {lastMissed && !thinking && <SuggestionChips questions={chips} onAsk={(q) => void ask(q)} />}
           </div>
-        </div>
+        </ThreadScroller>
       )}
 
       <Composer
         composer={composer}
         busy={thinking}
+        onStop={() => sessions.stop(chat.id)}
         pageLabel={pageLabel}
         hint="Enter to send · Shift+Enter for a new line · Esc to close"
       />

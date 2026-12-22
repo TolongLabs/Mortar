@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Snapshot, Task } from '@mortar/core'
@@ -10,6 +10,9 @@ import { AskPanel } from '@/components/brain/AskPanel'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider, usePersona } from '@/lib/persona'
+
+// The announcement for screen readers repeats the answer; these queries are about what is on screen.
+configure({ defaultIgnore: 'script, style, [data-announcer]' })
 
 const mocks = vi.hoisted(() => ({
   ask: vi.fn(),
@@ -75,6 +78,7 @@ const action = (id: string, expiresIn = 600_000) => ({
   id,
   bookingId: 'BK-9001',
   summary: `Call ${id}`,
+  title: `Call ${id}`,
   expiresAt: new Date(Date.now() + expiresIn).toISOString()
 })
 
@@ -121,6 +125,12 @@ function send(question: string) {
 }
 const thread = () => screen.getByRole('log', { name: 'Chat with Mortar AI' })
 
+/** Waits for an answer's words, and for its turn to end: the words show just before it, the cards and Send with it. */
+async function answered(text: string) {
+  await screen.findByText(text)
+  await waitFor(() => expect(screen.getByRole('log').getAttribute('aria-busy')).toBe('false'))
+}
+
 beforeEach(() => {
   localStorage.clear()
   window.matchMedia = vi.fn().mockReturnValue({
@@ -152,13 +162,26 @@ describe('Mortar AI route', () => {
   it('switches to the dashboard and back to the same chat and dashboard page', async () => {
     open()
     send('What is stuck?')
-    expect(await screen.findByText('Here it is.')).toBeTruthy()
+    await answered('Here it is.')
+    expect(screen.getByText('Here it is.')).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
     expect(at()).toBe('/chase')
     fireEvent.click(screen.getByRole('link', { name: 'Mortar AI' }))
     expect(at()).toBe('/ai')
     expect(within(thread()).getByText('What is stuck?')).toBeTruthy()
     expect(within(thread()).getByText('Here it is.')).toBeTruthy()
+  })
+})
+
+describe('Mortar AI announcements', () => {
+  it('announces a new answer, and does not read it out again on coming back', async () => {
+    open()
+    const said = () => thread().querySelector('[data-announcer]')!.textContent
+    send('What is stuck?')
+    await waitFor(() => expect(said()).toBe('Here it is.'))
+    fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Mortar AI' }))
+    expect(said()).toBe('')
   })
 })
 
@@ -230,7 +253,8 @@ describe('Mortar AI composer and thread', () => {
     fireEvent.keyDown(field(), { key: 'Enter', shiftKey: true })
     expect(mocks.ask).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
-    expect(await screen.findByText('Here it is.')).toBeTruthy()
+    await answered('Here it is.')
+    expect(screen.getByText('Here it is.')).toBeTruthy()
     expect(document.activeElement).toBe(field())
   })
 
@@ -258,7 +282,7 @@ describe('Mortar AI composer and thread', () => {
     mocks.ask.mockImplementation(answers('One booking.', [], ['BK-9001']))
     open()
     send('Which?')
-    await screen.findByText('One booking.')
+    await answered('One booking.')
     const card = within(thread()).getByRole('link', { name: /BK-9001/ })
     expect(card.getAttribute('href')).toBe('/bookings/BK-9001')
     expect(card.textContent).toContain(base.bookings.find((b) => b.id === 'BK-9001')!.buyer.name)
@@ -267,7 +291,7 @@ describe('Mortar AI composer and thread', () => {
   it('keeps a draft and its photo out of the next chat', async () => {
     open()
     send('First chat')
-    await screen.findByText('Here it is.')
+    await answered('Here it is.')
     fireEvent.change(document.querySelector('input[type="file"]')!, {
       target: { files: [new File([new Uint8Array([0xff, 0xd8])], 'letter.jpg', { type: 'image/jpeg' })] }
     })
@@ -293,7 +317,7 @@ describe('Mortar AI composer and thread', () => {
     send('First chat')
     fireEvent.click(screen.getByRole('button', { name: 'New Chat' }))
     send('Second chat')
-    await screen.findByText('Here it is.')
+    await answered('Here it is.')
     fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
     await act(async () => finish())
     fireEvent.click(screen.getByRole('link', { name: 'Mortar AI' }))
@@ -317,7 +341,7 @@ describe('Mortar AI composer and thread', () => {
     )
     open()
     send('Private question')
-    await screen.findByText('Private answer.')
+    await answered('Private answer.')
     send('Still running')
     const signal = mocks.ask.mock.calls[1]![2] as AbortSignal
     if (how === 'sign-out') {
@@ -341,7 +365,7 @@ describe('Mortar AI proposals', () => {
     mocks.ask.mockImplementation(answers('Please review.', actions))
     open()
     send('Add a task')
-    await screen.findByText('Please review.')
+    await answered('Please review.')
   }
 
   it('approves once for a double click, then shows Approved and reads again', async () => {
@@ -395,7 +419,7 @@ describe('Mortar AI proposals', () => {
 
   it('draws the same card on the page and in the modal', async () => {
     await propose(action('a'))
-    const card = () => screen.getByText('Mortar AI wants to: Call a').parentElement!.outerHTML
+    const card = () => screen.getByText('Call a').closest('[data-proposal]')!.outerHTML
     const onPage = card()
     document.body.innerHTML = ''
     render(
@@ -409,7 +433,7 @@ describe('Mortar AI proposals', () => {
         </PersonaProvider>
       </MemoryRouter>
     )
-    await screen.findByText('Please review.')
+    await answered('Please review.')
     expect(card()).toBe(onPage)
   })
 })

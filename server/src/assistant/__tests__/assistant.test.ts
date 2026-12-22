@@ -23,13 +23,14 @@ import type {
   Task,
   ForecastModel
 } from '@mortar/core'
-import { ASK_QUESTIONS, PLAYBOOKS, QUEUE_QUESTION, STORIES } from '@mortar/core'
+import { ASK_QUESTIONS, ownerName, PLAYBOOKS, QUEUE_QUESTION, STORIES } from '@mortar/core'
 import { createApp, type App } from '../../app'
+import { createActions } from '../actions'
 import { createAssistant, MAX_TOOL_ROUNDS } from '../index'
+import { PLAIN_SHAPE, RICH_SHAPE, systemPrompt } from '../prompt'
 import { runTool, TOOL_DECLARATIONS } from '../tools'
 import { clientIp, readAssistantRequest, RateLimiter, type AssistantRequest } from '../guardrails'
 import type { JevAnswerRow, StoredMeta } from '../../../db/mappers'
-import { createActions } from '../actions'
 import { createTurnMask } from '../mask-turn'
 
 const TODAY = '2026-09-18'
@@ -912,6 +913,106 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       const done = await turn.propose('propose_complete_task', mask.restoreProposal({ taskId: seen })!)
       expect(done, id).toMatchObject({ bookingId: BOOKING.id })
     }
+  })
+
+  test('only the web stream may answer with lists and tables; Slack and the plain route are unchanged', async () => {
+    const manager = { id: 'manager', name: 'Robert Khoo', persona: 'manager' as const }
+    const model = scriptedFetch([{ text: 'One.' }, { text: 'Two.' }, { text: 'Three.' }])
+    const assistant = createAssistant({
+      db: new FakeDb() as unknown as Parameters<typeof createAssistant>[0]['db'],
+      ...provider.settings(KEY),
+      fetchImpl: model.impl,
+      now: () => new Date(`${TODAY}T04:00:00Z`)
+    })
+    const request = () => ({ req: ask({ question: 'Who?' }), profile: manager })
+    await assistant.answerAs(manager, 'Who?', 'slack:T1')
+    await assistant(request())
+    await (await assistant.stream!(request())).text()
+    const [slack, plain, web] = model.seen.map((call) => provider.system(call.body))
+    const before = systemPrompt('manager', null, false, TODAY)
+    expect(slack).toBe(before)
+    expect(plain).toBe(before)
+    // The line every other caller had before lists and tables were allowed, byte for byte.
+    expect(before).toContain(
+      '\n- Answer in about 150 words at most, as one short paragraph of plain sentences. Your answer is shown as plain text in a small panel, so never use bullet points, numbered lists, headings, bold, asterisks, tables or links. A booking id in the sentence becomes a link on its own.\n'
+    )
+    expect(web).toBe(before.replace(PLAIN_SHAPE, RICH_SHAPE))
+    expect(web).not.toContain('never use bullet points')
+    expect(web).toContain('a short list')
+  })
+
+  test('a proposal carries its card from the stored, scoped record', async () => {
+    const db = new FakeDb()
+    db.tasks = [
+      {
+        id: 'T-1',
+        bookingId: BOOKING.id,
+        action: 'call_buyer',
+        title: 'Call about the payslip',
+        ownerRole: 'sales-admin',
+        ownerName: 'Nurul Aina',
+        dueOn: '2026-09-20',
+        status: 'open',
+        origin: 'staff'
+      }
+    ] as never
+    const store = { expire: async () => {}, insert: async () => {} }
+    const actions = createActions(
+      Object.assign(db, { actions: store }) as never,
+      () => new Date(`${TODAY}T04:00:00Z`),
+      async () => new Response()
+    )
+    const manager = { id: 'manager', name: 'Robert Khoo', persona: 'manager' as const }
+    const turn = await actions.begin({ actor: manager, channel: 'web', conversation: 'c1' })
+    const add = await turn.propose('propose_add_task', {
+      bookingId: BOOKING.id,
+      title: 'Call buyer',
+      action: 'call_buyer',
+      ownerRole: 'sales_admin',
+      dueOn: '2026-09-19'
+    })
+    expect(add).toBeObject()
+    expect(add).toMatchObject({ title: 'Call buyer', owner: ownerName('sales_admin', BOOKING), dueOn: '2026-09-19' })
+    // A new task named like a completion would draw the same card as completing one.
+    const lookalike = { bookingId: BOOKING.id, action: 'call_buyer', ownerRole: 'sales_admin', dueOn: '2026-09-20' }
+    for (const title of [' complete : Call buyer', '\u200bComplete: Call buyer', 'Complete\uff1a Call buyer'])
+      expect(await turn.propose('propose_add_task', { ...lookalike, title }), title).toBeString()
+    expect(await turn.propose('propose_add_task', { ...lookalike, title: 'Complete the tax form' })).toBeObject()
+    expect(await turn.propose('propose_complete_task', { taskId: 'T-1' })).toMatchObject({
+      title: 'Complete: Call about the payslip',
+      owner: 'Nurul Aina',
+      dueOn: '2026-09-20'
+    })
+  })
+
+  test('two banks with the same update waiting get cards a person can tell apart', async () => {
+    const db = new FakeDb()
+    db.applications = [
+      { id: 'APP-1', bookingId: BOOKING.id, bank: 'Apex Bank', banker: 'Kelvin Teo' },
+      { id: 'APP-2', bookingId: BOOKING.id, bank: 'Crestline Bank', banker: 'Aida Rahman' }
+    ]
+    db.events = ['APP-1', 'APP-2'].map((applicationId) =>
+      event(BOOKING.id, 'loan_approved', `${TODAY}T09:00:00+08:00`, {
+        id: `EV-${applicationId}`,
+        applicationId,
+        source: 'jev',
+        status: 'provisional'
+      })
+    )
+    const actions = createActions(
+      Object.assign(db, { actions: { expire: async () => {}, insert: async () => {} } }) as never,
+      () => new Date(`${TODAY}T04:00:00Z`),
+      async () => new Response()
+    )
+    const manager = { id: 'manager', name: 'Robert Khoo', persona: 'manager' as const }
+    const turn = await actions.begin({ actor: manager, channel: 'web', conversation: 'c1' })
+    const cards = []
+    for (const eventId of ['EV-APP-1', 'EV-APP-2'])
+      cards.push(await turn.propose('propose_review_update', { eventId, decision: 'confirm' }))
+    expect(cards).toMatchObject([
+      { title: 'Confirm Loan Approved, Apex Bank' },
+      { title: 'Confirm Loan Approved, Crestline Bank' }
+    ])
   })
 
   test('gives up on the whole request at one deadline, not four', async () => {
