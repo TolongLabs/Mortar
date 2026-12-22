@@ -13,7 +13,6 @@ function View({ name, className, children }: { name: string; className?: string;
   return (
     <figure className="pv" data-view={name}>
       <div className={cn('pv-in', className)}>{children}</div>
-      <figcaption className="sr-only">Sample data from a demo project.</figcaption>
     </figure>
   )
 }

@@ -9,7 +9,7 @@ const FAQS: { question: string; answer: string[] }[] = [
   {
     question: 'Who Uses Mortar, And Where Does Each Role Start?',
     answer: [
-      'Four staff roles, chosen as named demo profiles on the sign-in page or switched in the header. Every persona starts on Mortar AI and sees only its own dashboard pages. Sales Admin: Today, Sales Chart, Bookings, Add Bookings, Forecast, Settings. Loan Admin: Bookings, Today, Sales Chart, Forecast, Settings. Legal Admin: Legal, Today, Sales Chart, Bookings, Forecast, Settings. Manager: Today, Team, Sales Chart, Bookings, Legal, Add Bookings, Forecast, Settings. Switching persona in the top bar opens Mortar AI for that persona.',
+      'Four staff roles, chosen as named profiles on the sign-in page or switched in the header. Every persona starts on Mortar AI and sees only its own dashboard pages. Sales Admin: Today, Sales Chart, Bookings, Add Bookings, Forecast, Settings. Loan Admin: Bookings, Today, Sales Chart, Forecast, Settings. Legal Admin: Legal, Today, Sales Chart, Bookings, Forecast, Settings. Manager: Today, Team, Sales Chart, Bookings, Legal, Add Bookings, Forecast, Settings. Switching persona in the top bar opens Mortar AI for that persona.',
       'Today lists stalled bookings, with the ones awaiting a person’s review first; each card names the blocker, the one next step and who owns it. A sales admin sees only the bookings they took; loan and legal admins see only cases currently assigned to them or with an open task assigned to them; and the Manager sees everything.',
       'The Bookings page’s strip, Who Holds Each Booking, filters the table by Buyer, Bank, Solicitor, Signed or Us. Clicking any booking opens a case panel where you can record what happened.'
     ]
@@ -47,7 +47,7 @@ const FAQS: { question: string; answer: string[] }[] = [
     question: 'Where Does The Data Come From, And How Is It Refreshed?',
     answer: [
       'In this prototype, no files are loaded. Add Bookings is the placeholder for the real intake: the bookings spreadsheet the team already exports, refreshed whenever a new export lands. Today is a daily tool, so a daily refresh is the working assumption.',
-      'For the demo, Settings can add the example dataset to an empty account or remove it again. Removing it wipes every example booking and everything on it; the bookings you created yourself stay.'
+      'In Settings, a manager can press Add Demo Data to add a full set of bookings, and Delete Demo Data to remove them with everything on them. It also deletes every saved Mortar AI thread. The bookings you created yourself stay.'
     ]
   },
   {
@@ -60,7 +60,7 @@ const FAQS: { question: string; answer: string[] }[] = [
   {
     question: 'Why Is There No Real Sign-In?',
     answer: [
-      'Because this is a prototype. The sign-in page lists named demo profiles with sample data: choose a desk and Mortar opens Mortar AI for that role with a signed server session. Real accounts and single sign-on are on the production roadmap.'
+      'Because this is a prototype. The sign-in page lists named profiles: choose a desk and Mortar opens Mortar AI for that role with a signed server session. Real accounts and single sign-on are on the production roadmap.'
     ]
   }
 ]

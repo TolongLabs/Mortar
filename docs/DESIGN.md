@@ -604,8 +604,8 @@ Five stages from booking to signed SPA. Each stage needs its own confirmed evide
 
 Mortar AI (`/ai`) is every role's home, in its own shell with no Hero Card.
 
-- **Layout:** the [Sidebar](#sidebar)'s shell and brand row, then the switch, `Today` with a calendar icon and its booking threads, the profile trigger and the theme toggle, beside a centred 720 px column. Below `lg` the rail opens from the menu button in the top bar, and the switch sits in that bar.
-- **Switch:** under the brand row in the rail and the sidebar, and in the top bar below `lg`. Open, it is the words `Mortar AI` and `Dashboard` with no icons. In a collapsed rail it is one 36 px icon button that shows where a click goes: a four-panel grid on Mortar AI, the mascot's face on the dashboard. Its tooltip and accessible name are `Go To Dashboard` or `Go To Mortar AI`. Dashboard returns to the page the person left.
+- **Layout:** the [Sidebar](#sidebar)'s shell and brand row, then the switch, Search, `Today` with a calendar icon and its booking threads, the profile trigger and the theme toggle, beside a centred 720 px column. Below `lg` the rail opens from the menu button in the top bar, and the switch sits in that bar.
+- **Switch:** under the brand row in the rail and the sidebar, and in the top bar below `lg`. Open, it is the words `Mortar AI` and `Dashboard` with no icons, and its white pill slides to the view just opened. It does not slide on a direct visit or with reduced motion. In a collapsed rail it is one 36 px icon button that shows where a click goes: a four-panel grid on Mortar AI, the mascot's face on the dashboard. Its tooltip and accessible name are `Go To Dashboard` or `Go To Mortar AI`. Dashboard returns to the page the person left.
 - **Today:** the person's one thread for the Malaysian day. There is no New Chat and no titles. It and the booking threads are saved by the server, so they stay after a refresh or a new sign-in. The page is cleared on sign-out, on a profile switch and by Delete Demo Data. At midnight an open page starts a new Today at its next question.
 - **Restoring:** the page shows at once and fills in, with no spinner over the question box. A thread's turns are read when it is opened, under a quiet `Loading Thread` line. A failure shows `Could not load this thread.` with an outline `Try Again`, which stays while it loads; focus then moves to the newest turn. A restored answer is not announced. A withheld turn is one line, `This answer names a booking you can no longer open.` A stopped or failed turn is marked `Stopped` or `Failed`.
 - **New thread:** the + at the right of the Today tab opens a picker, 264 px wide, under the tab: `Find a booking`, then under `Needs You Today` the bookings from Today's own selectors, eight at most. Typing searches every booking the person may open, those first. With nothing due, it lists bookings with no heading. The picker is no taller than the room under the tab, and its list scrolls under the search field. After a pick from `lg` up, focus moves to the composer. A booking has one thread, so picking it again opens it.
@@ -810,11 +810,11 @@ A Compact hero with the buyer's name, then the next-step card beside the assigne
 
 ### What Works
 
-- **Order:** the Hero Card, two choice cards, one result card, then How Mortar Learned This, a row that opens a dialog. The whole result fits 1280 x 720 without scrolling, and so does the dialog.
-- **Choice cards:** Sample 1 and Sample 2, each with "3,000 simulated bookings". A click runs the sample; the chosen card takes the lavender selection tint. They are the page's main action, so nothing on the page is coral. Neither card hints at what is hidden in it.
-- **Before and during a run:** one line, then three steps that tick off in about 3 seconds. With reduced motion the result shows at once.
-- **Result:** a Status Pill, Kept (`positive`) or Dropped (`neutral`), the step's name, two bars with counts and shares, and one sentence. Run Again is always there; Undo only after Kept, with the bookings the step now leads, newest concern first, three named and the rest one click away, then “Demo only. Undo reverses it.” Nothing Stood Out takes no pill and no bars.
-- **How Mortar Learned This:** What Changed, Why, How It Was Checked, Also Tried and About This Sample. Every figure comes from the run. What was hidden in the sample shows here only, and the part ends "Simulated. Not a result from real buyers."
+- **Order:** the Hero Card, the scenario buttons, then one row of four cards in the order the reasoning goes. The whole page fits 1280 x 720 without scrolling. The cards go two by two, then one by one, as the page narrows.
+- **Scenario buttons:** Run Scenario A and Run Scenario B. Coral marks the one to run next and the lavender selection tint the one on the cards. Neither hints at its result. Run Again appears after the first run.
+- **The four cards:** The Hunch, what looked best in past bookings. The Fair Test, two groups split by chance and how many signed in each. The Verdict, a Status Pill, Kept (`positive`) or Dropped or Nothing Kept (`neutral`), what changes and on how many open bookings, with a link to All Actions and Undo after Kept. What Was Hidden, what was built into the scenario, and a pill, Mortar Was Right (`positive`) or Mortar Was Wrong (`warning`).
+- **Before and during a run:** each card says in one sentence what it will hold, over blank bars or a closed panel. A run fills the cards left to right in about 3 seconds, What Was Hidden last. With reduced motion they fill at once.
+- **Figures:** every one comes from the run. One phrase in each sentence is weight 500.
 - **Words:** a method term never shows. Say "a fair test", "two groups by chance" and "no clear difference". The screen never says AI did it.
 
 ### Other Pages
@@ -845,9 +845,9 @@ The landing follows one example booking, unit `A-09-06`, from booked to signed. 
 - **Bar:** a floating pill with the Mortar mark and, from 900 px, the links How It Works, Mortar AI, The Team and FAQ. A coral Sign In stands apart on the right. The pill is white over the hero and turns to glass over 500 px of scroll as the first page slides over it. Sign In turns white over the coral team block. Below 900 px the bar holds the pill and Sign In only.
 - **Focus:** every control has one ring, a white band inside an ink line, so it shows on photos, paper and coral. It does not follow the theme stored for the app. On the four steps from 900 px the ring sits inside the step.
 - **One Sign In at a time:** the bar leaves as the closing section brings its own Sign In, and the closing one waits until the bar has gone.
-- **Hero:** “Booked Is Not Sold. Signed Is.” over the building at dusk, the lead line, and a booking card that names the unit, the buyer, the wait and the papers missing. A “Sample data” note sits at the bottom left.
+- **Hero:** “Booked Is Not Sold. Signed Is.” over the building at dusk, the lead line, and a booking card that names the unit, the buyer, the wait and the papers missing.
 - **What Changes:** the same work Before and With Mortar, four lines each, on a shell card and a coral card.
-- **From Booked To Signed:** five numbered cards, Papers, Bank, Approval, Signing and Forecast. Each pairs a short text with a product view over a photo. The views are drawings with a written caption for screen readers; nothing in them can be clicked.
+- **From Booked To Signed:** five numbered cards, Papers, Bank, Approval, Signing and Forecast. Each pairs a short text with a product view over a photo. The views are drawings; nothing in them can be clicked.
 - **Mortar AI:** It Reads, It Suggests, You Approve, It Records, as four steps where one is open.
 - **The team:** a coral block with Nurul Aina, Tan Mei Ling, Arvind Raj and Robert Khoo, each with an avatar, name, role and one sentence about the job.
 - **FAQ:** four questions in one card, the first one open.
@@ -870,7 +870,7 @@ The landing follows one example booking, unit `A-09-06`, from booked to signed. 
 
 `/sign-in` opens directly on Choose A Desk. From 900 px, a two-pane canvas places the chooser in a column up to 440 px wide beside an inset `bg/shell` pane with `radius/xl` and `v2/Shadow/Shell`. Below 900 px the chooser is a single column up to 520 px wide, and the tower pane is hidden. At heights of 720 px or less, profile rows compact from 72 to 56 px. The page never scrolls: when the window is still too small, the chooser and the tower pane scale down to fit (`useFitToBox`).
 
-- **Header:** a 20 px Mortar mark and home link sit above Choose A Desk and “Demo profiles with sample data. No password needed.”
+- **Header:** a 20 px Mortar mark and home link sit above Choose A Desk and “No password needed.”
 - **Profiles:** a labelled Radix radio group lists Nurul Aina, Farah Izzati, Tan Mei Ling, Arvind Raj and Robert Khoo. Each surface card holds an avatar, name, role and a desk description. The stored profile is preselected. The selected card has `v2/Shadow/Raised` and an ink check. The scope line reads “Access to your assigned cases only.” or “Access to all cases.” for the Manager.
 - **Keyboard:** Tab reaches the home link, the radio group and Continue in order. Arrow keys move and select within the group. Enter submits. Each radio is named by its profile and role and described by its desk line.
 - **Continue:** the full-width Primary button reads Continue As {Name}. It saves the selected profile and opens Mortar AI (`/ai`) for every role, where workspace requests use the signed demo session. The profile persists under `mortar.profile`, with the persona under `mortar.persona`.
@@ -913,7 +913,7 @@ A screen or component ships when these criteria hold across both light and dark 
 - **Do** verify contrast against the 4.5:1 WCAG AA floor in both light and dark modes before committing.
 - **Do** route all user confirmation flows through restyled Dialog components.
 - **Do** put every Mortar AI suggestion in a Suggestion Card, and leave the change to a person.
-- **Do** keep the landing's one example booking (`A-09-06`) the same from the hero to the last card, and its “Sample data” label in view on the hero.
+- **Do** keep the landing's one example booking (`A-09-06`) the same from the hero to the last card.
 
 ### Do Not
 
