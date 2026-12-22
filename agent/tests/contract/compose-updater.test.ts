@@ -793,6 +793,23 @@ it('removes the trial that a killed run left, even under HOLD', async () => {
   expect(live()).toEqual(allAt(first))
 })
 
+it('never removes a project that has the name of the trial', async () => {
+  commit({ 'agent/prompts/mortar.md': 'Be warm.' })
+  writeFileSync(join(fake, 'trial-volume'), '')
+  await update()
+  expect(existsSync(join(fake, 'trial-volume'))).toBe(true)
+  expect(calls()).not.toMatch(/docker (container|volume|network) rm/)
+  expect(calls()).not.toContain('LIVE UP')
+})
+
+it('never overwrites a state file that it cannot read', async () => {
+  commit({ 'agent/prompts/mortar.md': 'Be warm.' })
+  const file = join(home, 'updater/state.json')
+  writeFileSync(file, '{"switching":')
+  expect(await update()).toBe(1)
+  expect(read(file)).toBe('{"switching":')
+})
+
 it('never switches while a trial cannot be removed', async () => {
   commit({ 'agent/prompts/mortar.md': 'Be warm.' })
   writeFileSync(join(fake, 'trial-stuck'), '')

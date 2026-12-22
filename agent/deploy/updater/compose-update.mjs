@@ -364,19 +364,19 @@ volumes:
 `
 }
 
-/** Found by label, so what a killed run left behind goes too. */
+function trialParts(kind) {
+  const all = kind === 'container' ? ['--all'] : []
+  const label = `label=com.docker.compose.project=${settings.trial}`
+  const ids = sh('docker', [kind, 'ls', '--quiet', ...all, '--filter', label])
+  return ids.split(/\s+/).filter(Boolean)
+}
+
+/** Found by label, so what a killed run left behind goes too. Only for a trial that state.trial says is ours. */
 function removeTrial() {
-  const left = (kind) => {
-    const all = kind === 'container' ? ['--all'] : []
-    const label = `label=com.docker.compose.project=${settings.trial}`
-    return sh('docker', [kind, 'ls', '--quiet', ...all, '--filter', label])
-      .split(/\s+/)
-      .filter(Boolean)
-  }
   for (const kind of ['container', 'network', 'volume']) {
-    const ids = left(kind)
-    if (ids.length > 0) sh('docker', [kind, 'rm', ...(kind === 'container' ? ['--force'] : []), ...ids])
-    if (left(kind).length > 0) throw new Error(`the trial left a ${kind} behind`)
+    const ids = trialParts(kind)
+    if (ids.length > 0) sh('docker', [kind, 'rm', ...(kind === 'container' ? ['--force', '--volumes'] : []), ...ids])
+    if (trialParts(kind).length > 0) throw new Error(`the trial left a ${kind} behind`)
   }
   delete state.trial
   save()
@@ -386,8 +386,7 @@ function removeTrial() {
 function readsStored(commit) {
   const code = `const { loadGroupConfig } = await import('/app/dist/src/group/config.js')
     const { createGroupState } = await import('/app/dist/src/group/state.js')
-    loadGroupConfig('/config/group.yml')
-    createGroupState('/config/state.json')`
+    createGroupState(loadGroupConfig('/config/group.yml').stateFile)`
   const volume = `${settings.project}_gateway-data:/config:ro`
   const locked = ['--rm', '--network', 'none', '--read-only', '--volume', volume, '--entrypoint', 'node']
   try {
@@ -430,7 +429,9 @@ async function trial(commit) {
   )
   fs.writeFileSync(trialFile, trialComposeText(imageOf(commit), configMount), { mode: 0o600 })
 
-  removeTrial()
+  if (['container', 'network', 'volume'].some((kind) => trialParts(kind).length > 0)) {
+    throw new Error('another project has the name of the trial')
+  }
   state.trial = true
   save()
   const trialOpts = { project: settings.trial, file: trialFile, envFile: '', overrides: [], cwd: trialDir }
@@ -733,8 +734,9 @@ async function main() {
 }
 
 if (lock()) {
+  // Outside the try: its catch writes the state, and an unreadable one may hold the way back.
+  Object.assign(state, readJson(STATE, {}))
   try {
-    Object.assign(state, readJson(STATE, {}))
     await main()
   } catch (error) {
     note(`stopped: ${error.message}`)
