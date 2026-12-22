@@ -1,7 +1,8 @@
 import { mkdirSync } from 'node:fs'
+import { AxeBuilder } from '@axe-core/playwright'
 import { chromium, expect, type Page } from 'playwright/test'
 import { it } from 'vitest'
-import { OWNER_TOKEN, startAgentDashboard } from '../support/agent-dashboard.js'
+import { OWNER_TOKEN, startAgentBookingsStub, startAgentDashboard } from '../support/agent-dashboard.js'
 
 // The dashboard of the two Mortar children, through the gateway's own server and the built site.
 
@@ -10,7 +11,13 @@ async function shot(page: Page, name: string) {
   if (!shots) return
   mkdirSync(shots, { recursive: true })
   await page.waitForTimeout(500)
-  await page.screenshot({ path: `${shots}/${name}.png` })
+  await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true })
+}
+
+async function signIn(page: Page, origin: string, path = '/chats') {
+  await page.goto(origin + path)
+  await page.getByLabel('Owner token').fill(OWNER_TOKEN)
+  await page.getByRole('button', { name: 'Sign in' }).click()
 }
 
 it('walks the agent dashboard, switches scope and forgets a chat', async () => {
@@ -67,6 +74,224 @@ it('walks the agent dashboard, switches scope and forgets a chat', async () => {
     await page.reload()
     await expect(page.getByRole('region', { name: 'Internal group' })).toBeVisible()
     await shot(page, 'phone-dark')
+    expect(errors).toEqual([])
+  } finally {
+    await browser.close()
+  }
+})
+
+it('persists changed settings to the child, handles stale revisions and queues quick changes', async () => {
+  const stub = await startAgentBookingsStub()
+  const { origin } = await startAgentDashboard({ mortarUrl: stub.url })
+  const auth = { 'x-tolongai-token': OWNER_TOKEN }
+  const browser = await chromium.launch()
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage()
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+
+    await signIn(page, origin, '/chats')
+    const replies = page.getByRole('region', { name: 'Replies' })
+    const replyLength = replies.getByRole('group', { name: 'Reply Length' }).first()
+    const effort = replies.getByRole('group', { name: 'Effort' }).first()
+    await expect(replyLength.getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true')
+
+    // A changed setting persists after reload and reached the child.
+    await replyLength.getByRole('button', { name: 'Short' }).focus()
+    await replyLength.getByRole('button', { name: 'Short' }).press('Enter')
+    await expect(page.getByText('Saved Reply Length.')).toBeVisible()
+    await expect(replyLength.getByRole('button', { name: 'Short' })).toBeFocused()
+
+    const childChats = (await (await fetch(`${origin}/api/external/chats`, { headers: auth })).json()) as {
+      chats: { waId: string; settings: Record<string, { value: unknown }> }[]
+    }
+    expect(childChats.chats.find((chat) => chat.waId === 'external')?.settings['replyLength']?.value).toBe('short')
+
+    await page.reload()
+    await expect(
+      page
+        .getByRole('region', { name: 'Replies' })
+        .getByRole('group', { name: 'Reply Length' })
+        .first()
+        .getByRole('button', { name: 'Short' })
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    // Two quick changes both land without reusing the same revision.
+    const sentRevisions: string[] = []
+    let releaseFirst!: () => void
+    const firstHeld = new Promise<void>((resolve) => {
+      releaseFirst = resolve
+    })
+    let putCount = 0
+    await page.route('**/api/external/options', async (route) => {
+      if (route.request().method() !== 'PUT') return route.continue()
+      putCount += 1
+      const body = route.request().postDataJSON() as { expectedRevision: string }
+      sentRevisions.push(body.expectedRevision)
+      if (putCount === 1) await firstHeld
+      return route.continue()
+    })
+
+    const lengthLong = replies.getByRole('button', { name: 'Long' })
+    const effortDeep = effort.getByRole('button', { name: 'Deep' })
+    await lengthLong.click()
+    await expect(lengthLong).toBeDisabled()
+    await effortDeep.click()
+    await expect(effortDeep).toBeDisabled()
+    releaseFirst()
+    await expect(lengthLong).toBeEnabled()
+    await expect(effortDeep).toBeEnabled()
+    expect(sentRevisions).toHaveLength(2)
+    expect(sentRevisions[0]).not.toBe(sentRevisions[1])
+    await page.unroute('**/api/external/options')
+
+    await page.reload()
+    await expect(replies.getByRole('button', { name: 'Long' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(replies.getByRole('button', { name: 'Deep' })).toHaveAttribute('aria-pressed', 'true')
+
+    // A stale revision shows the conflict message and refreshes the current value.
+    const current = (await (await fetch(`${origin}/api/external/options`, { headers: auth })).json()) as {
+      revision: string
+    }
+    const outOfBand = await fetch(`${origin}/api/external/options`, {
+      method: 'PUT',
+      headers: { ...auth, 'content-type': 'application/json' },
+      body: JSON.stringify({ key: 'replyLength', value: 'default', expectedRevision: current.revision })
+    })
+    expect(outOfBand.status).toBe(200)
+
+    await replies.getByRole('button', { name: 'Short' }).click()
+    await expect(replies.getByRole('alert')).toContainText('Changed elsewhere. Check the value and try again.')
+    await expect(replies.getByRole('button', { name: 'Default' })).toHaveAttribute('aria-pressed', 'true')
+
+    // Recent Chat hides Recent Messages when switched off.
+    await expect(replies.getByRole('spinbutton', { name: 'Recent Messages' })).toBeVisible()
+    await replies.getByRole('switch', { name: 'Recent Chat' }).click()
+    await expect(replies.getByRole('spinbutton', { name: 'Recent Messages' })).toBeHidden()
+    await expect(page.getByText('Saved Recent Chat.')).toBeVisible()
+
+    // Mute switch persists across reload.
+    const extGroup = page.getByRole('region', { name: 'External group' })
+    const groupMute = extGroup.getByRole('switch', { name: 'Mute', exact: true })
+    await expect(groupMute).toHaveAttribute('aria-checked', 'false')
+    await groupMute.click()
+    await expect(groupMute).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByText('Group muted.')).toBeVisible()
+    await page.reload()
+    await expect(
+      page.getByRole('region', { name: 'External group' }).getByRole('switch', { name: 'Mute', exact: true })
+    ).toHaveAttribute('aria-checked', 'true')
+
+    // Locked disclosure is closed by default and has no controls inside its list.
+    const lockedSection = page.getByRole('region', { name: 'Locked settings' })
+    const details = lockedSection.locator('details')
+    await expect(details).not.toHaveAttribute('open')
+    await lockedSection.locator('summary').click()
+    await expect(lockedSection).toContainText('Fixed in code. No one can change these here.')
+    await expect(lockedSection).toContainText('expressions')
+    expect(
+      await lockedSection
+        .locator(
+          'dl button, dl input, dl select, dl textarea, dl [role="switch"], dl [role="combobox"], dl [role="listbox"]'
+        )
+        .count()
+    ).toBe(0)
+
+    expect(errors).toEqual([])
+  } finally {
+    await browser.close()
+  }
+})
+
+it('shows bookings, fetches papers once on open and passes axe at desktop and 390 px', async () => {
+  const stub = await startAgentBookingsStub()
+  const { origin } = await startAgentDashboard({ mortarUrl: stub.url })
+  const browser = await chromium.launch()
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage()
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+
+    const paperRequests: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('/bookings?id=')) paperRequests.push(request.url())
+    })
+
+    // External scope at 1440 and 390 px.
+    await signIn(page, origin, '/chats')
+    const externalBookings = page.getByRole('region', { name: 'Bookings This Group Can See' })
+    await expect(externalBookings).toContainText('BK-9009')
+    await expect(externalBookings).toContainText('Payslip')
+    await shot(page, 'chats-external-1440')
+
+    const desktopExtAudit = await new AxeBuilder({ page })
+      .include('.agent-chats-page')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze()
+    expect(
+      desktopExtAudit.violations.map((row) => `${row.id}: ${row.nodes.map((n) => n.target.join(' ')).join(', ')}`)
+    ).toEqual([])
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(externalBookings).toContainText('BK-9009')
+    expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390)
+    await shot(page, 'chats-external-390')
+    const phoneExtAudit = await new AxeBuilder({ page })
+      .include('.agent-chats-page')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze()
+    expect(
+      phoneExtAudit.violations.map((row) => `${row.id}: ${row.nodes.map((n) => n.target.join(' ')).join(', ')}`)
+    ).toEqual([])
+
+    // Internal scope at 1440 and 390 px.
+    await page.setViewportSize({ width: 1440, height: 810 })
+    await page.evaluate("localStorage.setItem('mortar-agent-scope', 'internal')")
+    await page.reload()
+
+    const internalBookings = page.getByRole('region', { name: 'Bookings This Group Can See' })
+    await expect(internalBookings).toContainText('2 of 78')
+    await expect(internalBookings).toContainText('BK-9009')
+    await expect(internalBookings).toContainText('Loan Applied')
+    expect(paperRequests).toHaveLength(0)
+    expect(stub.calls.filter((entry) => entry.startsWith('get_case:'))).toHaveLength(0)
+
+    // Opening a booking requests its missing papers only once.
+    const rowToggle = internalBookings.getByRole('button', { name: /Show missing papers for BK-9009/ })
+    await rowToggle.click()
+    await expect(internalBookings).toContainText('Payslip')
+    await expect(internalBookings).toContainText('EPF Statement')
+    expect(paperRequests).toHaveLength(1)
+    expect(stub.calls.filter((entry) => entry === 'get_case:BK-9009')).toHaveLength(1)
+
+    await internalBookings.getByRole('button', { name: /Hide missing papers for BK-9009/ }).click()
+    await internalBookings.getByRole('button', { name: /Show missing papers for BK-9009/ }).click()
+    await expect(internalBookings).toContainText('Payslip')
+    expect(paperRequests).toHaveLength(1)
+    expect(stub.calls.filter((entry) => entry === 'get_case:BK-9009')).toHaveLength(1)
+
+    await shot(page, 'chats-internal-1440')
+
+    const desktopIntAudit = await new AxeBuilder({ page })
+      .include('.agent-chats-page')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze()
+    expect(
+      desktopIntAudit.violations.map((row) => `${row.id}: ${row.nodes.map((n) => n.target.join(' ')).join(', ')}`)
+    ).toEqual([])
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(internalBookings).toContainText('2 of 78')
+    expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390)
+    await shot(page, 'chats-internal-390')
+    const phoneIntAudit = await new AxeBuilder({ page })
+      .include('.agent-chats-page')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze()
+    expect(
+      phoneIntAudit.violations.map((row) => `${row.id}: ${row.nodes.map((n) => n.target.join(' ')).join(', ')}`)
+    ).toEqual([])
+
     expect(errors).toEqual([])
   } finally {
     await browser.close()
