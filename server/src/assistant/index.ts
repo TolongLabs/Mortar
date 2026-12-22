@@ -214,7 +214,8 @@ export function createAssistant(options: AssistantOptions) {
           release(gate.push(piece))
         }
         const response = await callModel(model, {
-          systemInstruction: systemPrompt(input.persona, page, Boolean(turn), todayInMalaysia(now())),
+          // Only the stream route has a reader that draws lists and tables: the web page and modal.
+          systemInstruction: systemPrompt(input.persona, page, Boolean(turn), todayInMalaysia(now()), Boolean(emit)),
           contents,
           tools: turn ? [...TOOL_DECLARATIONS, ...WRITE_DECLARATIONS] : [...TOOL_DECLARATIONS],
           signal: controller.signal,

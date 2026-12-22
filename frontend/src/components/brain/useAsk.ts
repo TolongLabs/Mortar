@@ -4,7 +4,7 @@ import { buildAskContext, suggestedQuestions } from '@mortar/core'
 import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import type { AssistantImage, AssistantPage } from '@/lib/api'
-import type { Chat, ChatSessions } from './chatSessions'
+import type { Chat, ChatSessions, Turn } from './chatSessions'
 
 /** Questions offered before anything is typed, and again after one misses. */
 export const CHIP_LIMIT = 4
@@ -70,27 +70,30 @@ export function useAsk(
   }, [])
 
   const { send } = sessions
+  const submit = useCallback(
+    async (question: string, photo?: AssistantImage) => {
+      if (!question.trim() || !context || chat.pending) return false
+      // The next question is typed where this one was.
+      fieldRef.current?.focus()
+      return send(chat, { question, context, persona, bookingId, page, image: photo })
+    },
+    [send, chat, context, persona, bookingId, page]
+  )
+
   const ask = useCallback(
     async (question: string) => {
       if (!question.trim() || !context || chat.pending) return
       setDraft('')
-      // The next question is typed where this one was.
-      fieldRef.current?.focus()
-      const sent = await send(chat, {
-        question,
-        context,
-        persona,
-        bookingId,
-        page,
-        image: image?.data,
-        fallbackFollowUps: chips.map((chip) => chip.question)
-      })
+      const sent = await submit(question, image?.data)
       if (sent && image) dropImage()
     },
-    [send, chat, context, persona, bookingId, page, image, dropImage, chips]
+    [submit, context, chat.pending, image, dropImage]
   )
 
-  return { draft, setDraft, image, imageError, attach, dropImage, fileRef, fieldRef, context, chips, ask }
+  /** The same question and photo as a new turn, leaving what is typed or attached since alone. */
+  const retry = useCallback((turn: Turn) => void submit(turn.question, turn.image), [submit])
+
+  return { draft, setDraft, image, imageError, attach, dropImage, fileRef, fieldRef, context, chips, ask, retry }
 }
 
 export type Ask = ReturnType<typeof useAsk>

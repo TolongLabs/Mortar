@@ -180,13 +180,14 @@ Who can open it: every signed-in persona.
 
 Mortar AI has two places: the **Mortar AI** page, where you land after sign-in, and the `Ask Mortar AI` panel on every dashboard page. The switch `Mortar AI` / `Dashboard` moves between the two views and keeps your open chat.
 
-On the page, your queue for today shows first, with suggested questions under it in an empty chat. `New Chat` starts another, and the left rail lists past chats, marking one where a change still waits for you. Each booking an answer names is a card that opens the case. Chats are cleared when you sign out or switch profile.
+On the page, your queue for today shows first, with suggested questions under it in an empty chat. `New Chat` starts another, and the left rail lists past chats, marking one where a change still waits for you. The bookings an answer names are listed under it, each opening its case. Chats are cleared when you sign out or switch profile.
 
 1. On a dashboard page, select `Ask Mortar AI` in the top bar (or press its shortcut). The panel opens with the current case as context when opened from a case page.
 2. Type into `Ask about your bookings` and send. Suggested questions offer starting points; the conversation is grounded in the signed-in profile's scoped snapshot, so it answers only from bookings that profile can open.
 3. The answer appears as it is written. `Stop` takes the place of the send button until it ends, and keeps the words already shown, marked `Stopped`. Scroll up to read while it writes, then select `Jump To Latest` to follow again.
+   Under a finished or stopped answer, the copy icon takes its words and, on the last answer, the arrows icon asks the same question again.
 4. Ask to add or complete a task, or to confirm or dismiss a pending update. Review up to three cards per question. Select `Approve` on each change you want or `Dismiss` to discard it.
-5. Only you can approve your cards. They expire after 10 minutes or when you ask another question in the same chat. The card then reads `Approved`, `Dismissed`, `Expired` or `Failed`, and names its booking. On `Failed`, read the reason and check the booking before asking again.
+5. Only you can approve your cards. They expire after 10 minutes or when you ask another question in the same chat. A card shows what the change is, who it is for, the booking with its unit and the due date. It then reads `Approved`, `Dismissed`, `Expired` or `Failed`. On `Failed`, read the reason and check the booking before asking again.
 6. When no chat model is configured, the endpoint answers `503` `{ fallback: true }`; when the engine fails, `POST /api/assistant` returns `503` `{ error }` and `POST /api/assistant/stream` emits an SSE `error` event. In all of those cases, the panel falls back to scripted `askBrain` answers over the same snapshot (`frontend/src/components/brain/AskPanel.tsx`).
 
 **Notes:** On Gemini's free tier, use it with simulated demo data only; real buyer data needs a paid tier or Vertex AI under a data processing agreement (`.env.example`).

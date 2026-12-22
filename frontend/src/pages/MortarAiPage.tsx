@@ -61,7 +61,7 @@ function ChatLink({ chat, active, onOpen }: { chat: Chat; active: boolean; onOpe
 /** One chat: its thread, and the composer holding its own draft and photo. */
 function ChatPane({ chat, sessions }: { chat: Chat; sessions: ChatSessions }) {
   const composer = useAsk(sessions, chat)
-  const { context, chips, ask } = composer
+  const { context, chips, ask, retry } = composer
 
   const thinking = chat.pending !== null
   const empty = chat.turns.length === 0 && !thinking
@@ -74,7 +74,7 @@ function ChatPane({ chat, sessions }: { chat: Chat; sessions: ChatSessions }) {
       <ThreadScroller chat={chat} className="px-4 sm:px-6">
         <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 py-6">
           <QueueCards />
-          <ChatThread chat={chat} sessions={sessions} context={context} onAsk={(q) => void ask(q)} bookingCards />
+          <ChatThread chat={chat} sessions={sessions} context={context} onRetry={retry} />
           {(empty || missed) && <SuggestionChips questions={suggestions} onAsk={(q) => void ask(q)} icons={false} />}
         </div>
       </ThreadScroller>

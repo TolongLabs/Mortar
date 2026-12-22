@@ -78,6 +78,7 @@ const action = (id: string, expiresIn = 600_000) => ({
   id,
   bookingId: 'BK-9001',
   summary: `Call ${id}`,
+  title: `Call ${id}`,
   expiresAt: new Date(Date.now() + expiresIn).toISOString()
 })
 
@@ -418,7 +419,7 @@ describe('Mortar AI proposals', () => {
 
   it('draws the same card on the page and in the modal', async () => {
     await propose(action('a'))
-    const card = () => screen.getByText('Mortar AI wants to: Call a').parentElement!.outerHTML
+    const card = () => screen.getByText('Call a').closest('[data-proposal]')!.outerHTML
     const onPage = card()
     document.body.innerHTML = ''
     render(

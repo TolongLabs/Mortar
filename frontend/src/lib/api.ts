@@ -394,6 +394,11 @@ export interface AssistantAction {
   bookingId: string
   summary: string
   expiresAt: string
+  /** What the card is headed, from the stored proposal. */
+  title: string
+  /** Whose task it is, and the day it is due. An update to review has neither. */
+  owner?: string
+  dueOn?: string
 }
 
 export const decideAssistantAction = (id: string, decision: 'approve' | 'cancel') =>
