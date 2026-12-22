@@ -36,11 +36,12 @@ const WHY: Record<string, string> = {
   'stopped:stop_file_unreadable': 'The saved state could not be read, so the bot stays offline.'
 }
 const UNLINKED = 'This phone is no longer linked. Trying again shows a new code.'
+const UNUSED = 'The saved link could not be used. Trying again uses it once more, or shows a new code.'
 const CAUTION = 'Do not try again and again: WhatsApp can restrict the number.'
 const UNSAVED = 'The stop could not be saved. After a restart the bot may connect again.'
 
 const refusal = (reason: string | undefined) =>
-  reason === 'logged_out' || reason === 'session_not_paired' ? UNLINKED : CAUTION
+  reason === 'logged_out' ? UNLINKED : reason === 'session_not_paired' ? UNUSED : CAUTION
 
 function sentences({ state, reason }: Exclude<Status, { state: 'unsupported' }>): string[] {
   const why = state === 'refused' ? refusal(reason) : WHY[`${state}:${reason}`]

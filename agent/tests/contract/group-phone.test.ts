@@ -165,10 +165,10 @@ describe('the gateway and the new bridge', () => {
       senderId: `123456789${n}@s.whatsapp.net`,
       senderName: `Person ${n}`
     })
-    g.queue.push(...[1, 2, 3, 4, 5, 6, 2].map((n) => unknown(n)), unknown(9, '999999999999@g.us'))
+    g.queue.push(...[1, 2, 3, 4, 5, 6, 2].map((n) => unknown(n)), unknown(9, '123456789012@g.us'))
     await vi.waitFor(() => expect(g.gateway.strangers(GROUP)).toHaveLength(5))
     expect(g.gateway.strangers(GROUP).map((s) => s.name)).toEqual([3, 4, 5, 6, 2].map((n) => `Person ${n}`))
-    expect(g.gateway.strangers('999999999999@g.us')).toEqual([])
+    expect(g.gateway.strangers('123456789012@g.us')).toEqual([])
     expect(g.logs.join('\n')).not.toMatch(/unread|receive_failed|Person|\d{9}/)
   })
 })

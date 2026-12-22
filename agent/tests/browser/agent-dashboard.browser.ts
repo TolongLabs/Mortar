@@ -1373,6 +1373,7 @@ it('phone: says each state and reason, offers one action, and never presses by i
   try {
     const caution = 'Do not try again and again: WhatsApp can restrict the number.'
     const unlinked = 'This phone is no longer linked. Trying again shows a new code.'
+    const unused = 'The saved link could not be used. Trying again uses it once more, or shows a new code.'
     const unsaved = 'The stop could not be saved. After a restart the bot may connect again.'
     const states: [string, string | undefined, string, string, string[]][] = [
       ['not_linked', undefined, 'Not Linked', 'Link', []],
@@ -1391,7 +1392,7 @@ it('phone: says each state and reason, offers one action, and never presses by i
       ['disconnected', 'new_raw_reason', 'Disconnected', 'Try Again', []],
       ['disconnected', 'stop_not_saved', 'Disconnected', 'Try Again', [unsaved]],
       ['refused', 'logged_out', 'Refused By WhatsApp', 'Try Again', [unlinked]],
-      ['refused', 'session_not_paired', 'Refused By WhatsApp', 'Try Again', [unlinked]],
+      ['refused', 'session_not_paired', 'Refused By WhatsApp', 'Try Again', [unused]],
       ['refused', 'refused_403', 'Refused By WhatsApp', 'Try Again', [caution]],
       ['refused', 'stop_not_saved', 'Refused By WhatsApp', 'Try Again', [unsaved, caution]],
       ['stopped', 'stopped_by_owner', 'Stopped', 'Try Again', []],

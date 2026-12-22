@@ -89,8 +89,8 @@ describe('the allowed senders file', () => {
   it('knows a member by the other id that the session maps', async () => {
     const b = setup()
     writeAllowed(b.file, groups([MEMBER]))
-    writeFileSync(join(b.dir, 'lid-mapping-99999999999999_reverse.json'), JSON.stringify('1234567890'))
-    await b.say('99999999999999@lid', { conversation: 'hello' })
+    writeFileSync(join(b.dir, 'lid-mapping-00000000000000_reverse.json'), JSON.stringify('1234567890'))
+    await b.say('00000000000000@lid', { conversation: 'hello' })
     expect(b.inbox.drain()).toHaveLength(1)
   })
 })
@@ -101,7 +101,7 @@ describe('what comes in', () => {
     writeAllowed(b.file, groups([MEMBER]))
     await b.say(STRANGER, document)
     await b.say(STRANGER, { conversation: 'more secret words' }, 'ID2')
-    await b.say(STRANGER, { conversation: 'other group' }, 'ID3', { remoteJid: '999999999999@g.us' })
+    await b.say(STRANGER, { conversation: 'other group' }, 'ID3', { remoteJid: '123456789012@g.us' })
     await b.say(STRANGER, { conversation: 'direct' }, 'ID4', { remoteJid: STRANGER, participant: undefined })
     expect(b.inbox.drain()).toEqual([{ unknown: true, chatId: GROUP, senderId: STRANGER, senderName: 'Display Name' }])
     expect(b.downloads).toEqual([])
@@ -109,7 +109,7 @@ describe('what comes in', () => {
 
   it('treats a member of one group as unknown in another, and reads nothing sent directly', async () => {
     const b = setup()
-    const OTHER = '9999999999999999@g.us'
+    const OTHER = '12345678901234567@g.us'
     writeAllowed(b.file, [...groups([MEMBER]), { id: OTHER, members: [] } as unknown as Group])
     await b.say(MEMBER, document, 'ID1', { remoteJid: OTHER })
     await b.say(MEMBER, document, 'ID2', { remoteJid: MEMBER, participant: undefined })
