@@ -66,6 +66,8 @@ function proposal(
       !booking ||
       !isString(title) ||
       title.length > 300 ||
+      // Its card would read as completing a task that is already there.
+      /^\s*complete\s*:/i.test(title) ||
       !isIsoDate(dueOn) ||
       !isOneOf(action, NEXT_ACTIONS) ||
       !isOneOf(ownerRole, OWNER_ROLES) ||
@@ -104,13 +106,15 @@ function proposal(
       if (!booking || !isIsoDate(appointmentOn) || appointmentOn < booking.bookingDate) return null
       args.appointmentOn = appointmentOn
     } else if (appointmentOn !== undefined) return null
+    // Two banks can each have the same update waiting on one booking.
+    const bank = snapshot.applications.find((a) => a.id === event.applicationId)?.bank
     return {
       kind: name,
       bookingId: event.bookingId,
       args,
       summary: `${decision === 'confirm' ? 'Confirm' : 'Dismiss'} ${event.kind.replace(/_/g, ' ')} (${event.id}) on ${event.bookingId}${args.appointmentOn ? ' for ' + args.appointmentOn : ''}`,
       card: {
-        title: `${decision === 'confirm' ? 'Confirm' : 'Dismiss'} ${titled(event.kind)}${args.appointmentOn ? ' For ' + shortDate(args.appointmentOn) : ''}`
+        title: `${decision === 'confirm' ? 'Confirm' : 'Dismiss'} ${titled(event.kind)}${bank ? ', ' + bank : ''}${args.appointmentOn ? ' For ' + shortDate(args.appointmentOn) : ''}`
       }
     }
   }

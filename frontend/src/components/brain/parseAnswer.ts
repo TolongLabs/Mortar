@@ -10,13 +10,16 @@ export type Block =
   | { kind: 'ul' | 'ol'; at: number; start: number; items: Span[][] }
   | { kind: 'table'; at: number; head: Span[]; rows: { at: number; end: number; cells: Span[] }[] }
 
-type Line = { at: number; text: string; done: boolean }
+type Line = Span
 
 const BULLET = /^(\s*[-*•][ \t]+)(.*)$/
 const NUMBER = /^(\s*(\d{1,3})[.)][ \t]+)(.*)$/
 const PIPE = /^\s*\|/
 /** A line that so far holds only the start of a marker. */
 const HALF_MARKER = /^\s*(?:[-*•#]{1,6}|\d{1,3}[.)]?)\s*$/
+
+/** A row of more pipes than this is not a table a person can read, and stays text. */
+const MAX_COLUMNS = 12
 
 const isSeparator = (text: string) => /^[\s|:-]+$/.test(text) && text.includes('-') && text.includes('|')
 
@@ -52,7 +55,7 @@ export function parseAnswer(source: string, partial = false): Block[] {
   const lines: Line[] = []
   let at = 0
   for (const text of source.split('\n')) {
-    lines.push({ at, text: text.replace(/\r$/, ''), done: at + text.length < source.length })
+    lines.push({ at, text: text.replace(/\r$/, '') })
     at += text.length + 1
   }
   const tail = lines[lines.length - 1]!
@@ -71,8 +74,8 @@ export function parseAnswer(source: string, partial = false): Block[] {
     if (PIPE.test(line.text)) {
       let end = i + 1
       while (end < lines.length && PIPE.test(lines[end]!.text)) end += 1
-      if (end > i + 1 && isSeparator(lines[i + 1]!.text)) {
-        const head = cells(line)
+      const head = cells(line)
+      if (end > i + 1 && isSeparator(lines[i + 1]!.text) && head.length <= MAX_COLUMNS) {
         blocks.push({
           kind: 'table',
           at: line.at,
@@ -111,7 +114,10 @@ export function parseAnswer(source: string, partial = false): Block[] {
 
 export type Run = Span & { bold: boolean }
 
-/** Splits a span at its `**` pairs. `open` is the end of an answer still arriving, where half a marker never shows. */
+/**
+ * Splits a span at its `**` pairs. A pair inside a word stays as typed: dropping it could join a booking id the server
+ * refused to name. `open` is the end of an answer still arriving, where half a marker never shows.
+ */
 export function boldRuns({ at, text }: Span, open = false): Run[] {
   const shown = open ? text.replace(/(?<!\*)\*$/, '') : text
   const runs: Run[] = []
@@ -119,12 +125,12 @@ export function boldRuns({ at, text }: Span, open = false): Run[] {
     if (to > from) runs.push({ at: at + from, text: shown.slice(from, to), bold })
   }
   let done = 0
-  for (const match of shown.matchAll(/\*\*(?=\S)(.*?[^\s*])\*\*/g)) {
+  for (const match of shown.matchAll(/(?<![\p{L}\p{N}\p{Pd}])\*\*(?=\S)(.*?[^\s*])\*\*(?![\p{L}\p{N}\p{Pd}])/gu)) {
     add(done, match.index, false)
     add(match.index + 2, match.index + 2 + match[1]!.length, true)
     done = match.index + match[0].length
   }
-  const rest = open ? /\*\*(?=[^\s*]|$)/.exec(shown.slice(done)) : null
+  const rest = open ? /(?<![\p{L}\p{N}\p{Pd}])\*\*(?=[^\s*]|$)/u.exec(shown.slice(done)) : null
   if (!rest) add(done, shown.length, false)
   else {
     add(done, done + rest.index, false)

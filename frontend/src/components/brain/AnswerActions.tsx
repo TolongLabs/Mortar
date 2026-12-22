@@ -36,7 +36,8 @@ export function AnswerActions({
 }: {
   /** What Copy takes; empty leaves no Copy button. */
   text: string
-  onCopied: () => void
+  /** True when the words are taken, false once the tick has gone. */
+  onCopied: (copied: boolean) => void
   /** Given for the last answer only. */
   onRetry?: () => void
   notes: string[]
@@ -44,15 +45,18 @@ export function AnswerActions({
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     if (!copied) return
-    const timer = setTimeout(() => setCopied(false), COPIED_MS)
+    const timer = setTimeout(() => {
+      setCopied(false)
+      onCopied(false)
+    }, COPIED_MS)
     return () => clearTimeout(timer)
-  }, [copied])
+  }, [copied, onCopied])
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text)
       setCopied(true)
-      onCopied()
+      onCopied(true)
     } catch {
       // Refused, or a browser with no clipboard to write to.
       notify.error('Could Not Copy. Select The Text Instead.')

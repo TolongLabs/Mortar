@@ -103,6 +103,32 @@ describe('Copy', () => {
     expect(mocks.error).not.toHaveBeenCalled()
   })
 
+  it('says a second copy too, and does not read the answer again between them', async () => {
+    panel()
+    await finished('What is left?', 'Two left.')
+    vi.useFakeTimers()
+    try {
+      await click(named('Copy')[0]!)
+      act(() => void vi.advanceTimersByTime(2000))
+      expect(announcer().textContent).toBe('')
+      await click(named('Copy')[0]!)
+      expect(announcer().textContent).toBe('Copied')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('says a copy made while another answer arrives, then reads that answer', async () => {
+    panel()
+    await finished('What is left?', 'Two left.')
+    const next = await send('And then?')
+    await click(named('Copy')[0]!)
+    expect(announcer().textContent).toBe('Copied')
+    await next.emit(answer('Call Gin.'))
+    await next.end()
+    expect(announcer().textContent).toBe('Call Gin.')
+  })
+
   it.each([
     ['refuses', { writeText: () => Promise.reject(new DOMException('no', 'NotAllowedError')) }],
     ['is missing', undefined]
