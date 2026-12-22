@@ -67,7 +67,7 @@ function proposal(
       !isString(title) ||
       title.length > 300 ||
       // Its card would read as completing a task that is already there.
-      /^\s*complete\s*:/i.test(title) ||
+      /^[^\p{L}\p{N}]*complete[^\p{L}\p{N}]*:/iu.test(title.normalize('NFKC')) ||
       !isIsoDate(dueOn) ||
       !isOneOf(action, NEXT_ACTIONS) ||
       !isOneOf(ownerRole, OWNER_ROLES) ||
