@@ -13,6 +13,20 @@ import { createGroupState } from '../../src/group/state.js'
 import { createLogger } from '../../src/records/logger.js'
 import { tmpDir } from '../support/tmp.js'
 
+/** Holds the gateway's look at a file's size, so that a change can come in between. */
+const sizes = vi.hoisted(() => ({ held: undefined as Promise<void> | undefined, asked: 0 }))
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof import('node:fs/promises')>()
+  return {
+    ...real,
+    stat: async (path: string) => {
+      sizes.asked++
+      await sizes.held
+      return real.stat(path)
+    }
+  }
+})
+
 const TOKEN = 'a'.repeat(64)
 const BOT = '123456789'
 const BOT_ID = `${BOT}@s.whatsapp.net`
@@ -139,11 +153,13 @@ async function setup(options: { oldBridge?: boolean; rawYaml?: boolean; startGat
       forgetStatus: 200,
       forgets: 0,
       delay: 0,
-      onTurn: undefined as (() => void) | undefined
+      onTurn: undefined as (() => void) | undefined,
+      onForget: undefined as (() => void) | undefined
     }
     const url = await serve(async (req, body) => {
       if (req.url === '/v1/agent/forget') {
         state.forgets++
+        state.onForget?.()
         return { status: state.forgetStatus, body: {} }
       }
       const turn = JSON.parse(body.toString()) as { messages: { content: string }[] }
@@ -1031,7 +1047,163 @@ describe('PUT /api/gateway/group', () => {
     const failed = await put('group', { group }, [row])
     expect([failed.status, failed.json]).toEqual([502, { error: 'not_saved' }])
     expect(g.config.groups[0]?.id).toBe(EXT)
+    // Nothing was cleared, so the bot answers on.
+    expect(g.external.state.forgets).toBe(0)
+    expect(g.state.muted(EXT)).toBe(false)
     const kept = [{ key: 'buyer-1', role: 'buyer', names: ['Gin Tan Jia Yi'] }]
     expect((await put('members', {}, kept)).status).toBe(200)
   })
+})
+
+describe('a change while something else happens', () => {
+  type Row = Record<string, unknown>
+  const put = (g: Awaited<ReturnType<typeof setup>>, path: string, members: Row[], extra: Row = {}) =>
+    g.api(`gateway/${path}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        chat: 'external',
+        expectedRevision: groupRevision(g.config.groups[0]!),
+        ...extra,
+        members
+      })
+    })
+  const agentOnly = [{ key: 'agent-2', role: 'agent', names: ['Nurul Aina'], address: 'Aina' }]
+  const next = async (g: Awaited<ReturnType<typeof setup>>) => {
+    const found = (await g.api('gateway/found')).json['groups'] as { handle: string; name: string }[]
+    const group = found.find((item) => item.name === 'Next Group')!.handle
+    const people = (await g.api(`gateway/roster?chat=external&group=${group}`)).json['people'] as Row[]
+    return {
+      group,
+      row: { handle: people.find((person) => !person['bot'])!['handle'], role: 'buyer', names: ['New Buyer'] }
+    }
+  }
+  /** A turn that runs until the returned function is called. */
+  const busy = async (g: Awaited<ReturnType<typeof setup>>) => {
+    g.external.state.delay = 400
+    const turns = g.external.turns.length
+    g.say(EXT, AGENT, 'what is still needed')
+    await vi.waitFor(() => expect(g.external.turns.length).toBeGreaterThan(turns))
+  }
+
+  it('drops a file whose sender or group went while its size was read', async () => {
+    // The buyer goes along to the new group, but the file was sent in the old one.
+    const sameBuyer = { key: 'buyer-1', role: 'buyer', names: ['Gin Tan Jia Yi'] }
+    for (const change of ['members', 'group'] as const) {
+      const g = await setup()
+      const target = await next(g)
+      let release!: () => void
+      sizes.held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      const asked = sizes.asked
+      const path = g.file(EXT, BUYER, 'payslip.pdf')
+      await vi.waitFor(() => expect(sizes.asked).toBeGreaterThan(asked))
+      const saved =
+        change === 'members'
+          ? await put(g, 'members', agentOnly)
+          : await put(g, 'group', [target.row, sameBuyer], { group: target.group })
+      expect(saved.status).toBe(200)
+      release()
+      sizes.held = undefined
+      await vi.waitFor(() => expect(existsSync(path)).toBe(false))
+      await g.settle(300)
+      expect(g.intake).toEqual([])
+    }
+  })
+
+  it('does not hear a removed member whose message waited behind the save', async () => {
+    const g = await setup()
+    await busy(g)
+    const before = g.intake.length
+    const saving = put(g, 'members', agentOnly)
+    await g.settle(60)
+    g.say(EXT, BUYER, 'my salary changed')
+    const path = g.file(EXT, BUYER, 'payslip.pdf')
+    expect((await saving).status).toBe(200)
+    await vi.waitFor(() => expect(existsSync(path)).toBe(false))
+    await g.settle(200)
+    expect(g.intake).toHaveLength(before)
+  })
+
+  it('does not bring back names that a chat cleared while the save waited', async () => {
+    const g = await setup()
+    expect(
+      (await put(g, 'members', [{ key: 'buyer-1', role: 'buyer', names: ['Zenvra Qorix'] }, ...agentOnly])).status
+    ).toBe(200)
+    expect(loadGroupConfig(g.configFile).groups[0]?.former).toContain('Gin Tan Jia Yi')
+    g.say(EXT, AGENT, '/forget')
+    await vi.waitFor(() => expect(g.sent.length).toBeGreaterThan(0))
+    await busy(g)
+    g.say(EXT, AGENT, '/forget confirm')
+    await g.settle(40)
+    expect(
+      (await put(g, 'members', [{ key: 'buyer-1', role: 'buyer', names: ['Kexlor Vanti'] }, ...agentOnly])).status
+    ).toBe(200)
+    expect(g.external.state.forgets).toBe(1)
+    expect(loadGroupConfig(g.configFile).groups[0]?.former).toEqual(['Zenvra Qorix'])
+    expect(g.config.groups[0]?.former).toEqual(['Zenvra Qorix'])
+  })
+
+  it('has the new group muted on disk before the config names it', async () => {
+    const g = await setup()
+    const { group, row } = await next(g)
+    g.state.setEnabled(EXT, 'help', false)
+    const before = readFileSync(g.configFile, 'utf8')
+    const open = g.state.openMuted
+    let checked = false
+    g.state.openMuted = (from, to) => {
+      open(from, to)
+      expect(readFileSync(g.configFile, 'utf8')).toBe(before)
+      const restarted = createGroupState(g.stateFile)
+      expect([restarted.muted(OTHER), restarted.enabled(OTHER, 'help')]).toEqual([true, false])
+      checked = true
+    }
+    expect((await put(g, 'group', [row], { group })).status).toBe(200)
+    expect(checked).toBe(true)
+    expect(loadGroupConfig(g.configFile).groups[0]?.id).toBe(OTHER)
+  })
+
+  it('keeps the old group, muted, when the state fails after the child forgot', async () => {
+    const g = await setup()
+    const { group, row } = await next(g)
+    g.external.state.onForget = () => mkdirSync(`${g.stateFile}.next`)
+    const failed = await put(g, 'group', [row], { group })
+    expect([failed.status, failed.json]).toEqual([502, { error: 'not_saved' }])
+    expect(loadGroupConfig(g.configFile).groups[0]?.id).toBe(EXT)
+    expect([g.config.groups[0]?.id, g.state.muted(EXT)]).toEqual([EXT, true])
+  })
+
+  it('gives a member no id of someone whose hidden id has the same digits', async () => {
+    const g = await setup()
+    const same = `${BUYER.split('@')[0]}@lid`
+    g.bridgeGroups[0]!.people = [
+      { ids: [same, EXTRA], bot: false },
+      { ids: [AGENT], bot: false },
+      { ids: [BOT_ID], bot: true }
+    ]
+    const roster = (await g.api('gateway/roster?chat=external')).json
+    expect((roster['members'] as Row[])[0]).toMatchObject({ key: 'buyer-1', present: false })
+    expect((roster['people'] as Row[])[0]).toMatchObject({ memberKey: null })
+    expect(
+      (await put(g, 'members', [{ key: 'buyer-1', role: 'buyer', names: ['Gin Tan Jia Yi'] }, ...agentOnly])).status
+    ).toBe(200)
+    expect(g.config.groups[0]?.members[0]?.ids).toEqual([BUYER, BUYER_LID])
+  })
+
+  it('hides a name that is also a word, where it is written as a name', async () => {
+    const g = await setup()
+    expect((await put(g, 'members', [{ key: 'buyer-1', role: 'buyer', names: ['Mei'] }, ...agentOnly])).status).toBe(
+      200
+    )
+    g.say(EXT, AGENT, 'did Mei send the slip for bulan mei')
+    await vi.waitFor(() => expect(g.external.turns).toHaveLength(1))
+    expect(g.external.turns[0]).toMatch(/did \[NAME_\d+\] send the slip for bulan mei/)
+  })
+})
+
+it('names no line of a config file that is not valid YAML', () => {
+  const file = join(tmpDir(), 'group.yml')
+  writeFileSync(file, `groups:\n  - names: ['Gin Tan Jia Yi'\n   bad: ${BUYER}\n`)
+  expect(() => loadGroupConfig(file)).toThrow('not valid YAML')
+  expect(() => loadGroupConfig(file)).not.toThrow(/Gin|\d{5}/)
 })

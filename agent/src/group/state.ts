@@ -40,6 +40,17 @@ export function createGroupState(file: string) {
     chmodSync(next, 0o600)
     renameSync(next, file)
   }
+  /** A change that cannot be saved does not count. */
+  const change = (work: () => void) => {
+    const before = structuredClone(data.chats)
+    work()
+    try {
+      save()
+    } catch (error) {
+      data.chats = before
+      throw error
+    }
+  }
   const chat = (id: string): ChatState => (data.chats[id] ??= { tokens: {}, muted: false, off: [] })
 
   const key = (value: string) =>
@@ -95,27 +106,22 @@ export function createGroupState(file: string) {
       chat(id).tokens = {}
       save()
     },
-    /** Moves command switches to a new group id with empty tokens, rolling back memory if saving fails. */
-    moveChat(fromId: string, toId: string, muted: boolean): void {
-      const prev = chat(fromId)
-      const prevFrom = data.chats[fromId]
-      const prevTo = data.chats[toId]
-      data.chats[toId] = { tokens: {}, muted, off: [...prev.off] }
-      if (fromId !== toId) delete data.chats[fromId]
-      try {
-        save()
-      } catch (error) {
-        if (prevFrom === undefined) delete data.chats[fromId]
-        else data.chats[fromId] = prevFrom
-        if (prevTo === undefined) delete data.chats[toId]
-        else data.chats[toId] = prevTo
-        throw error
-      }
+    /** A muted start for a new group, with the command switches of the one before it. */
+    openMuted(fromId: string, toId: string): void {
+      change(() => {
+        data.chats[toId] = { tokens: {}, muted: true, off: [...chat(fromId).off] }
+      })
+    },
+    drop(id: string): void {
+      change(() => {
+        delete data.chats[id]
+      })
     },
     muted: (id: string) => chat(id).muted,
     setMuted(id: string, muted: boolean): void {
-      chat(id).muted = muted
-      save()
+      change(() => {
+        chat(id).muted = muted
+      })
     },
     enabled: (id: string, command: CommandName) => !chat(id).off.includes(command),
     setEnabled(id: string, command: CommandName, on: boolean): void {

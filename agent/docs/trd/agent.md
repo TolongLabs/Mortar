@@ -196,9 +196,10 @@ The dashboard may change each command switch, mute, the owner settings below, th
   (atomically, `0600`), then memory inside the group's queue after flushing waiting batches. A failed step rolls back
   earlier ones and answers `502 not_saved`.
 - Changing a scope's group refuses a group already used by another scope (`409 group_in_use`) and disallowed roles, mutes
-  the scope, clears the child, then the old group's tokens and `former`, drops waiting old-group messages after removing
-  their files, and saves the new id and members muted with the old command switches. If clearing fails, only the mute
-  is restored.
+  the scope, clears the child, then the old group's tokens, and drops its waiting messages after removing their files.
+  The new group is muted in the state file, with the same command switches, before the config names it, so a crash in
+  between cannot start it unmuted. When the clearing fails nothing changes. When a later step fails the old group stays,
+  muted, with its memory cleared.
 - Every write, and Phone start and stop, logs one line with what happened, `chat` when applicable, and counts (`added`,
   `removed`, `changed`), never a name, id or handle.
 - `POST /api/gateway/mute` takes `{ chat, on }` and updates the group's own muted flag, as `/mute` does.

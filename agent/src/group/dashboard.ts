@@ -18,8 +18,7 @@ import {
   memberKey,
   memberKeySchema,
   nextMemberCounter,
-  validateGroupConfig,
-  withoutFormer
+  validateGroupConfig
 } from './config.js'
 import type { GroupState } from './state.js'
 
@@ -89,11 +88,10 @@ export interface DashboardOptions {
   siteDir: string
   logger?: Logger
   strangers?: (groupId: string) => { id: string; ids: string[]; name: string }[]
-  applyMembers?: (group: Group, nextConfig: GroupGatewayConfig, nextGroup: Group) => Promise<void>
+  applyMembers?: (group: Group, next: Pick<Group, 'members' | 'nextMember'>) => Promise<void>
   switchGroup?: (
     group: Group,
-    nextConfig: GroupGatewayConfig,
-    nextGroup: Group
+    next: Pick<Group, 'id' | 'members' | 'nextMember'>
   ) => Promise<{ error: 'not_cleared' | 'not_saved' } | undefined>
 }
 
@@ -126,10 +124,6 @@ const canonicalPersonId = (ids: readonly string[]) =>
     const bPhone = b.endsWith('@s.whatsapp.net') ? 0 : 1
     return aPhone - bPhone || a.localeCompare(b)
   })[0] ?? ''
-
-const normName = (name: string) => name.trim().toLowerCase()
-const memberNames = (members: readonly Member[]) =>
-  members.flatMap((m) => [...m.names, ...(m.address ? [m.address] : [])])
 
 export function createDashboard(options: DashboardOptions): Server {
   const { config, state } = options
@@ -178,8 +172,9 @@ export function createDashboard(options: DashboardOptions): Server {
         if (index === -1) return { status: 400, error: 'unknown_member' }
         existing = currentGroup.members[index]!
         key = row.key
-        const existingKeys = new Set(existing.ids.map(idKey))
-        const match = targetPeople.find((p) => !p.bot && p.ids.some((id) => existingKeys.has(idKey(id))))
+        // Whole ids: a phone number and a hidden id can share their digits and be two people.
+        const own = new Set(existing.ids)
+        const match = targetPeople.find((p) => !p.bot && p.ids.some((id) => own.has(id)))
         ids = [...existing.ids]
         if (match) {
           for (const id of match.ids) if (!ids.includes(id)) ids.push(id)
@@ -524,11 +519,11 @@ export function createDashboard(options: DashboardOptions): Server {
         if (requestedHandle !== null && !targetGroup) return reply(404, { error: 'group_not_found' })
         const knownStrangers = targetGroup ? (options.strangers?.(targetGroup.id) ?? []) : []
         const people = (targetGroup?.people ?? []).map((person) => {
-          const personKeys = new Set(person.ids.map(idKey))
-          const stranger = knownStrangers.find((entry) => entry.ids.some((id) => personKeys.has(idKey(id))))
+          const personIds = new Set(person.ids)
+          const stranger = knownStrangers.find((entry) => entry.ids.some((id) => personIds.has(id)))
           const memberIndex = person.bot
             ? -1
-            : currentGroup.members.findIndex((m) => m.ids.some((id) => personKeys.has(idKey(id))))
+            : currentGroup.members.findIndex((m) => m.ids.some((id) => personIds.has(id)))
           return {
             handle: personHandle(targetGroup!.id, person.ids),
             lastFour: lastFour(canonicalPersonId(person.ids)),
@@ -538,18 +533,18 @@ export function createDashboard(options: DashboardOptions): Server {
           }
         })
         const nonBot = (targetGroup?.people ?? []).filter((person) => !person.bot)
-        const presentKeys = new Set(nonBot.flatMap((person) => person.ids.map(idKey)))
+        const presentIds = new Set(nonBot.flatMap((person) => person.ids))
         const members = currentGroup.members.map((m, i) => ({
           key: memberKey(m, i),
           role: m.role,
           name: m.names[0] ?? null,
           otherNames: m.names.slice(1),
           address: m.address ?? null,
-          present: m.ids.some((id) => presentKeys.has(idKey(id)))
+          present: m.ids.some((id) => presentIds.has(id))
         }))
         const hasBot = (targetGroup?.people ?? []).some((person) => person.bot)
         const everyPersonIsMember = nonBot.every((person) =>
-          currentGroup.members.some((m) => m.ids.some((id) => person.ids.some((pid) => idKey(id) === idKey(pid))))
+          currentGroup.members.some((m) => m.ids.some((id) => person.ids.includes(id)))
         )
         const everyMemberIsPresent = members.every((m) => m.present)
         return reply(200, {
@@ -593,35 +588,18 @@ export function createDashboard(options: DashboardOptions): Server {
               parsed.data.members
             )
             if ('error' in resolved) return reply(resolved.status, { error: resolved.error })
-            const keepNew = new Set(memberNames(resolved.members).map(normName))
-            const former = [...(currentGroup.former ?? [])]
-            const seenFormer = new Set(former.map(normName))
-            for (const name of memberNames(currentGroup.members)) {
-              const key = normName(name)
-              if (!keepNew.has(key) && !seenFormer.has(key)) {
-                seenFormer.add(key)
-                former.push(name)
-              }
-            }
-            const nextGroup: Group = {
-              ...currentGroup,
-              members: resolved.members as Group['members'],
-              nextMember: resolved.nextMember,
-              ...(former.length ? { former } : {})
-            } as Group
-            if (!former.length) delete nextGroup.former
+            const next = { members: resolved.members as Group['members'], nextMember: resolved.nextMember }
             const nextGroups = config.groups.map((item) =>
-              item.chat === currentGroup.chat ? nextGroup : item
+              item === currentGroup ? { ...item, ...next } : item
             ) as GroupGatewayConfig['groups']
-            let nextConfig: GroupGatewayConfig
             try {
-              nextConfig = validateGroupConfig({ ...config, groups: nextGroups })
+              validateGroupConfig({ ...config, groups: nextGroups })
             } catch {
               return reply(400, { error: 'invalid_body' })
             }
             try {
               if (!options.applyMembers) throw new Error('missing applyMembers')
-              await options.applyMembers(currentGroup, nextConfig, nextGroup)
+              await options.applyMembers(currentGroup, next)
             } catch {
               options.logger?.error('gateway.members_failed', { chat: currentGroup.chat, error: 'not_saved' })
               return reply(502, { error: 'not_saved' })
@@ -648,18 +626,16 @@ export function createDashboard(options: DashboardOptions): Server {
           }
           const resolved = resolveMembers(currentGroup, targetGroup.id, targetGroup.people, parsed.data.members)
           if ('error' in resolved) return reply(resolved.status, { error: resolved.error })
-          const nextGroup: Group = {
-            ...withoutFormer(currentGroup),
+          const next = {
             id: targetGroup.id,
             members: resolved.members as Group['members'],
             nextMember: resolved.nextMember
-          } as Group
+          }
           const nextGroups = config.groups.map((item) =>
-            item.chat === currentGroup.chat ? nextGroup : item
+            item === currentGroup ? { ...item, ...next } : item
           ) as GroupGatewayConfig['groups']
-          let nextConfig: GroupGatewayConfig
           try {
-            nextConfig = validateGroupConfig({ ...config, groups: nextGroups })
+            validateGroupConfig({ ...config, groups: nextGroups })
           } catch {
             return reply(400, { error: 'invalid_body' })
           }
@@ -667,7 +643,7 @@ export function createDashboard(options: DashboardOptions): Server {
             options.logger?.error('gateway.group_failed', { chat: currentGroup.chat, error: 'not_saved' })
             return reply(502, { error: 'not_saved' })
           }
-          const failure = await options.switchGroup(currentGroup, nextConfig, nextGroup)
+          const failure = await options.switchGroup(currentGroup, next)
           if (failure) {
             options.logger?.error('gateway.group_failed', { chat: currentGroup.chat, error: failure.error })
             return reply(502, { error: failure.error })

@@ -63,6 +63,8 @@ export const TIMING = {
 interface Entry {
   message: BridgeMessage
   member: Member
+  /** The member's fixed key. The list can change while this waits. */
+  key: string
   /** The member's own words, without the bridge's placeholder for a bare file and without the mention of the bot. */
   text: string
   mention: boolean
@@ -77,6 +79,8 @@ const LABEL = /^(Received today|Received|On file|All \d+ on file|Still needed|Op
 
 /** WhatsApp's bold on the labels of a paper list. The checks strip every marker a model writes. */
 const dress = (text: string): string => text.replace(LABEL, '*$1:*')
+
+const nameKey = (name: string) => name.trim().toLowerCase()
 
 const PAPER_LIST =
   /^(?:Received today|On file|All \d+ on file|Still needed): .*(?:Payslip|EPF Statement|Bank Statement|IC Copy|Employment Letter|Tax Form)/im
@@ -121,6 +125,22 @@ export function createGroupGateway(options: GatewayOptions) {
     }
   }
 
+  /** Saves a group in both files, then in memory. It does not wait for anything, so no other change comes in between. */
+  const commit = (group: Group, next: Group): void => {
+    if (!options.allowedFile || !options.configFile) throw new Error('nowhere to save')
+    const groups = config.groups.map((item) => (item === group ? next : item))
+    writeAllowed(options.allowedFile, groups)
+    try {
+      writeGroupConfig(options.configFile, { ...config, groups })
+    } catch (error) {
+      writeAllowed(options.allowedFile, config.groups)
+      throw error
+    }
+    // The dashboard and running turns hold this object.
+    delete group.former
+    Object.assign(group, next)
+  }
+
   /** One thing at a time per group, so a clear never meets a running turn. */
   const queues = new Map<string, Promise<void>>()
   const enqueue = (group: Group, job: () => Promise<void>) => {
@@ -132,6 +152,7 @@ export function createGroupGateway(options: GatewayOptions) {
 
   const memberOf = (group: Group, id: string) =>
     group.members.find((m) => m.ids.some((own) => idKey(own) === idKey(id)))
+  const withKey = (group: Group, key: string) => group.members.find((m, i) => memberKey(m, i) === key)
   const namesOf = (group: Group) => [
     ...group.members.flatMap((member) => [...member.names, ...(member.address ? [member.address] : [])]),
     ...(group.former ?? [])
@@ -176,12 +197,11 @@ export function createGroupGateway(options: GatewayOptions) {
     text: string,
     facts?: IntakeAnswer['facts']
   ): Promise<string | undefined> => {
-    const sender = memberKey(entry.member, (group.members as Member[]).indexOf(entry.member))
     const reply = await askChild(
       group.child,
       {
         chat: group.chat,
-        sender,
+        sender: entry.key,
         mid: entry.message.messageId.replace(/[^A-Za-z0-9]/g, ''),
         text,
         ...(facts ? { facts } : {})
@@ -236,7 +256,7 @@ export function createGroupGateway(options: GatewayOptions) {
       } else if (buyer && message.hasMedia) logger.warn('group.file_missing', { booking: group.bookingId })
       if (item.file || item.text || item.mention) items.push(item)
     }
-    if (items.length === 0) return
+    if (items.length === 0) return removeFiles(entries.map((entry) => entry.message))
 
     const started = Date.now()
     let answer: IntakeAnswer
@@ -306,11 +326,14 @@ export function createGroupGateway(options: GatewayOptions) {
     waiting.delete(group.id)
     const expectedId = group.id
     enqueue(group, async () => {
-      if (group.id !== expectedId) {
-        await removeFiles(batch.entries.map((entry) => entry.message))
-        return
-      }
-      await handleBatch(group, batch.entries)
+      // A change of members or group may have come first. Whoever left is not heard.
+      const heard = batch.entries.flatMap((entry) => {
+        const member = group.id === expectedId ? withKey(group, entry.key) : undefined
+        return member ? [{ ...entry, member }] : []
+      })
+      const kept = new Set(heard.map((entry) => entry.message))
+      await removeFiles(batch.entries.map((entry) => entry.message).filter((message) => !kept.has(message)))
+      if (heard.length > 0) await handleBatch(group, heard)
     })
   }
 
@@ -363,17 +386,17 @@ export function createGroupGateway(options: GatewayOptions) {
           .replace(/@(\d{5,20})(?!\d)/g, (_all, id: string) => (bot.has(id) ? '' : '@member'))
           .replace(/[^\S\n]+/g, ' ')
           .trim()
-    const entry: Entry = { message, member, text, mention }
     const expectedId = group.id
-    const expectedKey = memberKey(member, (group.members as Member[]).indexOf(member))
+    const key = memberKey(member, (group.members as Member[]).indexOf(member))
+    const entry: Entry = { message, member, key, text, mention }
 
-    const batch = waiting.get(group.id)
-    if (batch) batch.last = Date.now()
+    const open = waiting.get(group.id)
+    if (open) open.last = Date.now()
 
     if (!message.hasMedia && readCommand(text, [])) {
       enqueue(group, async () => {
         if (group.id !== expectedId) return
-        const current = group.members.find((m, i) => memberKey(m, i) === expectedKey)
+        const current = withKey(group, key)
         if (!current) return
         const outcome = await commands({
           chat: group.id,
@@ -393,7 +416,7 @@ export function createGroupGateway(options: GatewayOptions) {
       if (mention && text) {
         enqueue(group, async () => {
           if (group.id !== expectedId) return
-          const current = group.members.find((m, i) => memberKey(m, i) === expectedKey)
+          const current = withKey(group, key)
           if (!current) return
           await handleMention(group, { ...entry, member: current })
         })
@@ -408,6 +431,9 @@ export function createGroupGateway(options: GatewayOptions) {
       await removeFiles([message])
       return
     }
+    // The group or its members may have changed during that read.
+    if (group.id !== expectedId || !withKey(group, key)) return removeFiles([message])
+    const batch = waiting.get(group.id)
     const files = (list: readonly Entry[]) => list.filter((item) => item.message.hasMedia).length
     if (
       batch &&
@@ -417,13 +443,13 @@ export function createGroupGateway(options: GatewayOptions) {
     ) {
       flush(group)
     }
-    const open = waiting.get(group.id) ?? { entries: [], bytes: 0, since: Date.now(), last: 0 }
-    open.entries.push(entry)
-    open.bytes += size
-    open.last = Date.now()
-    waiting.set(group.id, open)
+    const next = waiting.get(group.id) ?? { entries: [], bytes: 0, since: Date.now(), last: 0 }
+    next.entries.push(entry)
+    next.bytes += size
+    next.last = Date.now()
+    waiting.set(group.id, next)
     // Only files are worth waiting for: more of them usually follow.
-    if (files(open.entries) === 0) flush(group)
+    if (files(next.entries) === 0) flush(group)
   }
 
   const fileSize = async (message: BridgeMessage): Promise<number> => {
@@ -488,98 +514,54 @@ export function createGroupGateway(options: GatewayOptions) {
       new Promise<void>((resolve, reject) => {
         enqueue(group, () => clearGroup(group).then(resolve, reject))
       }),
-    /** Flushes waiting messages, then saves allowed senders, config file, and memory in place. */
-    applyMembers: (group: Group, nextConfig: GroupGatewayConfig, nextGroup: Group) => {
+    /** The new member list, after whatever waits or runs in that group. Names that go are still hidden from the model. */
+    applyMembers: (group: Group, next: Pick<Group, 'members' | 'nextMember'>) => {
       flush(group)
       return new Promise<void>((resolve, reject) => {
         enqueue(group, async () => {
           try {
-            if (!options.allowedFile || !options.configFile) throw new Error('missing save path')
-            const prevGroups = structuredClone(config.groups)
-            writeAllowed(options.allowedFile, nextConfig.groups)
-            try {
-              writeGroupConfig(options.configFile, nextConfig)
-            } catch (error) {
-              try {
-                writeAllowed(options.allowedFile, prevGroups)
-              } catch {
-                logger.error('group.rollback_failed', { chat: group.chat })
-              }
-              throw error
-            }
-            group.members = nextGroup.members
-            if (nextGroup.former?.length) group.former = nextGroup.former
-            else delete group.former
-            if (nextGroup.nextMember !== undefined) group.nextMember = nextGroup.nextMember
+            const kept = new Set(namesOf({ ...group, ...next, former: group.former } as Group).map(nameKey))
+            const gone = namesOf({ ...group, former: undefined } as Group).filter((name) => !kept.has(nameKey(name)))
+            const former = [...(group.former ?? []), ...new Set(gone)]
+            const { former: _old, ...rest } = group
+            commit(group, { ...rest, ...next, ...(former.length > 0 ? { former } : {}) } as Group)
             resolve()
           } catch (error) {
-            reject(error)
+            reject(error as Error)
           }
         })
       })
     },
-    /** Mutes, clears child then tokens and former, drops waiting old-group files, and saves the new group. */
-    switchGroup: (group: Group, nextConfig: GroupGatewayConfig, nextGroup: Group) =>
+    /** Another WhatsApp group for this scope. The child forgets first, and the new group starts muted. */
+    switchGroup: (group: Group, next: Pick<Group, 'id' | 'members' | 'nextMember'>) =>
       new Promise<{ error: 'not_cleared' | 'not_saved' } | undefined>((resolve) => {
-        const oldId = group.id
         enqueue(group, async () => {
+          const oldId = group.id
           // Every way out answers: a request left open would hold back every later change.
           try {
-            const prevMuted = state.muted(oldId)
+            const wasMuted = state.muted(oldId)
             state.setMuted(oldId, true)
             try {
               await clearChild(group.child)
             } catch {
-              state.setMuted(oldId, prevMuted)
-              resolve({ error: 'not_cleared' })
-              return
+              state.setMuted(oldId, wasMuted)
+              return resolve({ error: 'not_cleared' })
             }
             await dropWaiting(oldId)
             state.clearTokens(oldId)
-            if (group.former?.length) {
-              if (!options.configFile) throw new Error('missing config path')
-              const clearedGroups = config.groups.map((item) =>
-                item.id === oldId ? withoutFormer(item) : item
-              ) as GroupGatewayConfig['groups']
-              writeGroupConfig(options.configFile, { ...config, groups: clearedGroups })
-              delete group.former
-            }
-            if (!options.allowedFile || !options.configFile) throw new Error('missing save path')
-            const prevConfig = structuredClone(config)
-            const prevGroups = structuredClone(config.groups)
-            let wroteAllowed = false
-            let wroteConfig = false
+            // Before the config names the new group, so that a crash in between cannot start it unmuted.
+            state.openMuted(oldId, next.id)
+            const { former: _former, ...rest } = group
             try {
-              writeAllowed(options.allowedFile, nextConfig.groups)
-              wroteAllowed = true
-              writeGroupConfig(options.configFile, nextConfig)
-              wroteConfig = true
-              state.moveChat(oldId, nextGroup.id, true)
+              commit(group, { ...rest, ...next } as Group)
             } catch (error) {
-              if (wroteConfig) {
-                try {
-                  writeGroupConfig(options.configFile, prevConfig)
-                } catch {
-                  logger.error('group.rollback_failed', { chat: group.chat })
-                }
-              }
-              if (wroteAllowed) {
-                try {
-                  writeAllowed(options.allowedFile, prevGroups)
-                } catch {
-                  logger.error('group.rollback_failed', { chat: group.chat })
-                }
-              }
+              state.drop(next.id)
               throw error
             }
-            group.id = nextGroup.id
-            group.members = nextGroup.members
-            delete group.former
-            if (nextGroup.nextMember !== undefined) group.nextMember = nextGroup.nextMember
-            await dropWaiting(oldId)
             botKeys.delete(oldId)
             strangers.delete(oldId)
             resolve(undefined)
+            state.drop(oldId)
           } catch {
             resolve({ error: 'not_saved' })
           }

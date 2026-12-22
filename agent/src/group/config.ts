@@ -160,7 +160,15 @@ export function validateGroupConfig(raw: unknown): GroupGatewayConfig {
 
 /** Reads the config. An error names the field, never the value, because values are real ids. */
 export function loadGroupConfig(file: string): GroupGatewayConfig {
-  return validateGroupConfig(parse(readFileSync(file, 'utf8')))
+  const text = readFileSync(file, 'utf8')
+  let raw: unknown
+  try {
+    raw = parse(text)
+  } catch {
+    // The parser's own message quotes the line.
+    throw new Error('the gateway config is not valid YAML')
+  }
+  return validateGroupConfig(raw)
 }
 
 /** Writes the config atomically beside itself with owner-only permissions. */
