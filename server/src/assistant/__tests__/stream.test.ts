@@ -297,6 +297,109 @@ const later = () => {
 }
 const never = new Promise<void>(() => {})
 
+const CLAIM = "I've proposed it, it is waiting on the card."
+const PROPOSE: Step[] = [start, ...toolCall('propose_add_task', TASK)]
+const MADE = 'The task is waiting for your approval.'
+
+describe('an answer that claims a card nobody made', () => {
+  const run = async (...replies: Step[][]) => {
+    const api = upstream(...replies)
+    const { assistant, rows } = assistantOn(api.fetchImpl)
+    const events = await (await open(assistant)).rest()
+    return { events, rows, bodies: api.seen.bodies }
+  }
+
+  test('is asked once more, and the real call gets its card and keeps its sentence', async () => {
+    const { events, rows, bodies } = await run(said(CLAIM), PROPOSE, said(MADE))
+    expect(bodies).toHaveLength(3)
+    expect(JSON.stringify(bodies[1]!.messages)).toContain('No card exists')
+    expect([...rows.values()]).toEqual(['pending'])
+    expect(answerIn(events)).toBe(MADE)
+    expect(held(events)).toBe(MADE)
+    // Held until the round ended, so the false words were never sent at all.
+    expect(JSON.stringify(events)).not.toContain('proposed it')
+  })
+
+  test('twice gives the plain fallback and no third call', async () => {
+    const { events, rows, bodies } = await run(said(CLAIM), said(CLAIM))
+    expect(bodies).toHaveLength(2)
+    expect(rows.size).toBe(0)
+    expect(answerIn(events)).toStartWith("Mortar's data does not hold the answer")
+    expect(held(events)).toBe(answerIn(events)!)
+  })
+
+  test('is taken back off the stream before it is asked again', async () => {
+    const { events } = await run(LOOK, said('Gin owes 4 papers. ', CLAIM), said('No change was made.'))
+    expect(kinds(events).slice(2)).toEqual(['delta', 'reset', 'delta', 'answer', 'follow_ups'])
+    expect(JSON.stringify(events)).not.toContain('proposed it')
+    expect(held(events)).toBe('No change was made.')
+    expect(answerIn(events)).toBe('No change was made.')
+  })
+
+  test('repeated after the reminder never reaches the page in part either', async () => {
+    const { events } = await run(said(CLAIM), said('It is waiting for your ', 'approval.'))
+    expect(JSON.stringify(events)).not.toContain('waiting for your')
+    expect(held(events)).toStartWith("Mortar's data does not hold the answer")
+  })
+
+  test('in the last round is still asked again', async () => {
+    const { events, rows, bodies } = await run(LOOK, LOOK, LOOK, said(CLAIM), PROPOSE, said(MADE))
+    expect(bodies).toHaveLength(6)
+    expect([...rows.values()]).toEqual(['pending'])
+    expect(held(events)).toBe(MADE)
+  })
+
+  test('after a proposal the tool refused is not believed either', async () => {
+    const refused: Step[] = [start, ...toolCall('propose_add_task', { ...TASK, bookingId: 'BK-7777' })]
+    const { events, rows, bodies } = await run(refused, said(CLAIM), said(CLAIM))
+    expect(bodies).toHaveLength(3)
+    expect(rows.size).toBe(0)
+    expect(held(events)).toStartWith("Mortar's data does not hold the answer")
+  })
+
+  test.each([
+    'It is waiting for your approval.',
+    'It is awaiting your approval.',
+    'That is pending your approval.',
+    'The details are on the card.',
+    'I put up a card for it.',
+    'I\u2019ve proposed the task.',
+    'I am proposing the task.',
+    'It is waiting for **your approval**.',
+    'Nothing else changed, it is on the card.',
+    'I did not change the date but it is on the card.',
+    'Nothing changed and it is on the card.'
+  ])('is caught when it reads "%s"', async (claim) => {
+    const { bodies } = await run(said(claim), said('No change was made.'))
+    expect(bodies).toHaveLength(2)
+  })
+
+  test.each([
+    'Nothing is waiting for your approval.',
+    'No task is pending your approval.',
+    "It isn't on the card.",
+    'I have **proposed** nothing.'
+  ])('is not seen in the denial "%s"', async (denial) => {
+    const { events, bodies } = await run(LOOK, said(denial))
+    expect(bodies).toHaveLength(2)
+    expect(held(events)).toBe(denial)
+    expect(answerIn(events)).toBe(denial)
+  })
+
+  test('is caught where the person can propose nothing, as in an unlinked Slack question', async () => {
+    const replies = [CLAIM, CLAIM]
+    const fetchImpl = (async () =>
+      Response.json({
+        content: [{ type: 'text', text: replies.shift() }],
+        stop_reason: 'end_turn'
+      })) as unknown as typeof fetch
+    const { assistant } = assistantOn(fetchImpl)
+    const answered = await assistant.answerAs(PROFILE, QUESTION, 'slack:test')
+    expect(answered).toEqual({ answer: expect.stringContaining('does not hold the answer') })
+    expect(replies).toHaveLength(0)
+  })
+})
+
 describe('what the stream route releases', () => {
   test('before any tool has returned, the text is held until the round ends and sent whole', async () => {
     const api = upstream(said('Which booking ', 'do you mean?'))
