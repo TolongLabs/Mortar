@@ -1,11 +1,14 @@
 /**
- * Mortar AI, where every persona lands: the chats on a left rail, the thread in
- * the middle and the composer pinned under it. It runs the same request, answer
- * and approve flow as the Ask Mortar AI modal. Chats live in memory only.
+ * Mortar AI, where every persona lands, on Today: the person's one thread. Until
+ * the first question the composer sits in the middle, between a heading and the
+ * suggested questions and queue; after it the composer is pinned under the thread
+ * and the queue is one scroll up. It runs the same request, answer and approve
+ * flow as the Ask Mortar AI modal. The thread lives in memory only.
  */
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Menu } from 'lucide-react'
+import { motion, useReducedMotion } from 'framer-motion'
+import { Calendar, Menu } from 'lucide-react'
 import { QUEUE_QUESTION } from '@mortar/core'
 import { ChatThread } from '@/components/brain/ChatThread'
 import { Composer } from '@/components/brain/Composer'
@@ -14,72 +17,122 @@ import { SuggestionChips } from '@/components/brain/SuggestionChips'
 import { ThreadScroller } from '@/components/brain/ThreadScroller'
 import type { Chat, ChatSessions } from '@/components/brain/chatSessions'
 import { useChatStore } from '@/components/brain/chatStore'
-import { CHIP_LIMIT, useAsk } from '@/components/brain/useAsk'
-import { useExpired } from '@/components/brain/useExpired'
-import { MortarMark } from '@/components/brand/MortarMark'
-import { useIsDesktop } from '@/components/layout/AppSidebar'
+import { useAsk } from '@/components/brain/useAsk'
+import { BrandRow, Reveal, SidebarShell, useIsDesktop, useSidebarCollapsed } from '@/components/layout/AppSidebar'
 import { ModeSwitch } from '@/components/layout/ModeSwitch'
 import { ProfileMenu } from '@/components/layout/ProfileMenu'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { useWorkspaceSync } from '@/components/layout/useWorkspaceSync'
-import { Button } from '@/components/ui/button'
 import { NotificationPopover } from '@/components/ui/NotificationPopover'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
+import { TourButton } from '@/tour/TourButton'
 
-/** A past chat, marked while one of its proposals still waits for an answer. */
-function ChatLink({ chat, active, onOpen }: { chat: Chat; active: boolean; onOpen: () => void }) {
-  const last = chat.pending ? undefined : chat.turns[chat.turns.length - 1]
-  // The one that expires last keeps the mark until nothing is left to approve.
-  const open = last?.actions
-    ?.filter((action) => !chat.decisions[action.id])
-    .sort((a, b) => b.expiresAt.localeCompare(a.expiresAt))[0]
-  const expired = useExpired(open?.expiresAt)
-  const title = chat.turns[0]?.question ?? chat.pending?.question
+/** Suggested questions on the page, `What Needs Me Today?` first. */
+const QUESTIONS = 3
+
+/** The rail's one entry, and the only thread there is. */
+function TodayLink({ expanded, onOpen }: { expanded: boolean; onOpen: () => void }) {
+  const link = (
+    <Link
+      to="/ai"
+      onClick={onOpen}
+      aria-current="page"
+      aria-label={expanded ? undefined : 'Today'}
+      className={cn(
+        'mt-2 flex h-9 shrink-0 items-center gap-2 overflow-hidden rounded-v2-sm bg-v2-nav-active px-[9px] text-[14px] leading-5 text-v2-text shadow-v2-raised outline-none transition-[width,margin] duration-[240ms] focus-visible:ring-2 focus-visible:ring-v2-focus motion-reduce:transition-none',
+        expanded ? 'w-full' : 'ml-1.5 w-9'
+      )}
+    >
+      <Calendar aria-hidden="true" className="size-[18px] shrink-0" />
+      <Reveal show={expanded}>Today</Reveal>
+    </Link>
+  )
+  if (expanded) return link
   return (
-    <li>
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-current={active ? 'true' : undefined}
-        className={cn(
-          'flex h-9 w-full items-center gap-2 rounded-v2-sm px-2 text-left text-[14px] leading-5 outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-v2-focus',
-          active ? 'bg-v2-nav-active text-v2-text shadow-v2-raised' : 'text-v2-text-secondary hover:bg-v2-hover'
-        )}
-      >
-        <span className="min-w-0 flex-1 truncate">{title}</span>
-        {open && !expired && (
-          <span className="size-2 shrink-0 rounded-full bg-v2-accent">
-            <span className="sr-only">Proposal Waiting</span>
-          </span>
-        )}
-      </button>
-    </li>
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>{link}</TooltipTrigger>
+        <TooltipContent side="right">Today</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   )
 }
 
-/** One chat: its thread, and the composer holding its own draft and photo. */
+/** Today: one composer, in the middle until the first question and under the thread after it. */
 function ChatPane({ chat, sessions }: { chat: Chat; sessions: ChatSessions }) {
   const composer = useAsk(sessions, chat)
   const { context, chips, ask, retry } = composer
+  const { profile } = usePersona()
+  const reduce = useReducedMotion()
 
   const thinking = chat.pending !== null
-  const empty = chat.turns.length === 0 && !thinking
+  const started = chat.turns.length > 0 || thinking
   const last = chat.turns[chat.turns.length - 1]
   const missed = !thinking && !!last && !last.answer && !last.reply
-  const suggestions = [QUEUE_QUESTION, ...chips].slice(0, CHIP_LIMIT)
+  const suggestions = (
+    <SuggestionChips
+      questions={[QUEUE_QUESTION, ...chips].slice(0, QUESTIONS)}
+      onAsk={(q) => void ask(q)}
+      icons={false}
+    />
+  )
 
+  // The composer keeps its place among these children, so it stays the same element before and after.
   return (
-    <>
-      <ThreadScroller chat={chat} className="px-4 sm:px-6">
-        <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 py-6">
-          <QueueCards />
-          <ChatThread chat={chat} sessions={sessions} context={context} onRetry={retry} />
-          {(empty || missed) && <SuggestionChips questions={suggestions} onAsk={(q) => void ask(q)} icons={false} />}
+    <div
+      className={cn(
+        'flex min-h-0 flex-1 flex-col',
+        !started && 'overflow-y-auto pb-6 pt-[76px] lg:pt-4 lg:[justify-content:safe_center]'
+      )}
+    >
+      {started ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+          {/* The newest turn is at least as tall as the box, so its question can reach the top. */}
+          <ThreadScroller chat={chat} className="scroll-pt-10 px-4 [container-type:size] sm:px-6">
+            <div
+              className={cn(
+                'mx-auto flex w-full max-w-[720px] flex-col gap-6 py-6',
+                // Not after a miss: the questions offered again belong right under the answer.
+                !missed && '[&_[data-turn]:last-child]:min-h-[calc(100cqh-4rem)]'
+              )}
+            >
+              <QueueCards />
+              <ChatThread chat={chat} sessions={sessions} context={context} onRetry={retry} />
+              {missed && suggestions}
+            </div>
+          </ThreadScroller>
         </div>
-      </ThreadScroller>
-      <Composer composer={composer} busy={thinking} onStop={() => sessions.stop(chat.id)} multiline />
-    </>
+      ) : (
+        <h2 className="shrink-0 px-4 pb-7 text-center text-[26px] leading-[34px] tracking-[-0.02em] text-v2-text sm:text-[30px] sm:leading-9">
+          What do you need, {profile.callName ?? profile.name.split(' ')[0]}?
+        </h2>
+      )}
+      {/* It moves by transform only, from the middle to the bottom, on the first question. */}
+      <motion.div
+        layout={reduce ? false : 'position'}
+        layoutDependency={started}
+        transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
+        className="shrink-0"
+      >
+        <Composer
+          composer={composer}
+          busy={thinking}
+          onStop={() => sessions.stop(chat.id)}
+          multiline
+          // The sides leave the Guided Tour button its corner.
+          className={cn('lg:px-16', started ? 'pb-4 pl-4 pr-[60px] pt-3 lg:pb-6' : 'px-4')}
+        />
+      </motion.div>
+      {!started && (
+        <div className="mx-auto flex w-full max-w-[720px] shrink-0 flex-col gap-6 px-5 pt-5">
+          {suggestions}
+          <QueueCards />
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -88,60 +141,23 @@ export function MortarAiPage() {
   const chat = sessions.active
   const desktop = useIsDesktop()
   const [railOpen, setRailOpen] = useState(false)
+  const [collapsed, toggle] = useSidebarCollapsed()
   useWorkspaceSync()
 
-  const past = sessions.chats.filter((c) => c.turns.length > 0 || c.pending)
-
-  const rail = (
+  // The drawer never collapses, and leaves the bell and the switch to the top bar.
+  const rail = (expanded: boolean) => (
     <div className="flex h-full flex-col gap-1 p-3">
-      <div className="flex shrink-0 items-center gap-3 px-1 py-2">
-        <Link
-          to="/app"
-          aria-label="Mortar home"
-          className="flex size-9 shrink-0 items-center justify-center rounded-v2-sm bg-v2-surface outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
-        >
-          <MortarMark size={22} title="" />
-        </Link>
-        <span className="min-w-0 flex-1 text-[17px] font-bold leading-[22px] tracking-[-0.01em] text-v2-text">
-          Mortar
-        </span>
-        {desktop && <NotificationPopover />}
-      </div>
+      <BrandRow expanded={expanded} onToggle={desktop ? toggle : undefined} bell={desktop} />
       {desktop && (
-        <div className="flex shrink-0 flex-col pt-1">
-          <ModeSwitch />
+        <div className="flex shrink-0 flex-col">
+          <ModeSwitch compact={!expanded} />
         </div>
       )}
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        className="mt-2.5 shrink-0"
-        onClick={() => {
-          sessions.startChat()
-          setRailOpen(false)
-        }}
-      >
-        New Chat
-      </Button>
-      <nav aria-label="Past chats" className="mt-2 min-h-0 flex-1 overflow-y-auto">
-        <ul className="flex flex-col gap-0.5">
-          {past.map((c) => (
-            <ChatLink
-              key={c.id}
-              chat={c}
-              active={c.id === chat.id}
-              onOpen={() => {
-                sessions.openChat(c.id)
-                setRailOpen(false)
-              }}
-            />
-          ))}
-        </ul>
-      </nav>
-      <ProfileMenu />
+      <TodayLink expanded={expanded} onOpen={() => setRailOpen(false)} />
+      <div className="min-h-0 flex-1" />
+      <ProfileMenu compact={!expanded} />
       <div className="mt-1 flex w-full shrink-0 justify-center">
-        <ThemeToggle />
+        <ThemeToggle compact={!expanded} />
       </div>
     </div>
   )
@@ -152,18 +168,13 @@ export function MortarAiPage() {
       className="flex h-dvh flex-col overflow-hidden bg-v2-canvas font-v2-sans lg:flex-row lg:gap-4 lg:p-4"
     >
       {desktop ? (
-        <aside
-          aria-label="Chats"
-          className="h-full w-[232px] shrink-0 overflow-hidden rounded-v2-xl bg-v2-sidebar shadow-v2-shell"
-        >
-          {rail}
-        </aside>
+        <SidebarShell collapsed={collapsed}>{rail(!collapsed)}</SidebarShell>
       ) : (
         <>
           <div className="flex h-14 shrink-0 items-center gap-2 border-b border-v2-hairline bg-v2-sidebar px-3 sm:px-6">
             <button
               type="button"
-              aria-label="Open chats"
+              aria-label="Open menu"
               onClick={() => setRailOpen(true)}
               className="flex size-9 shrink-0 items-center justify-center rounded-v2-sm text-v2-text-secondary hover:bg-v2-hover hover:text-v2-text"
             >
@@ -179,8 +190,8 @@ export function MortarAiPage() {
               aria-describedby={undefined}
               className="w-[264px] max-w-[85vw] gap-0 bg-v2-sidebar p-0"
             >
-              <SheetTitle className="sr-only">Chats</SheetTitle>
-              {rail}
+              <SheetTitle className="sr-only">Menu</SheetTitle>
+              {rail(true)}
             </SheetContent>
           </Sheet>
         </>
@@ -189,6 +200,7 @@ export function MortarAiPage() {
         <h1 className="sr-only">Mortar AI</h1>
         <ChatPane key={chat.id} chat={chat} sessions={sessions} />
       </main>
+      <TourButton />
     </div>
   )
 }

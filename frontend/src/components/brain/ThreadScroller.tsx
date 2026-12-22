@@ -38,7 +38,9 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
     const turns = box.querySelectorAll('[data-turn]')
     const newest = turns[turns.length - 1]
     // Only the thread scrolls: `scrollIntoView` would move the whole window too.
-    if (newest) box.scrollTop += newest.getBoundingClientRect().top - box.getBoundingClientRect().top
+    // The box's scroll padding is the room kept above that turn.
+    const above = parseFloat(getComputedStyle(box).scrollPaddingTop) || 0
+    if (newest) box.scrollTop += newest.getBoundingClientRect().top - box.getBoundingClientRect().top - above
     following.current = asked !== undefined || gapBelow(box) <= NEAR_PX
     lastTop.current = box.scrollTop
     setAway(!following.current)

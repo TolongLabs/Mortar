@@ -220,6 +220,21 @@ describe('AppSidebar', () => {
     expect(await screen.findByRole('radiogroup', { name: 'Theme' })).toBeTruthy()
   })
 
+  it('swaps the two words for one button to Mortar AI when the sidebar collapses, and back', () => {
+    renderSidebar()
+    const inert = (el: Element) => el.closest('[inert]') !== null
+    const one = () => screen.getByRole('link', { name: 'Go To Mortar AI' })
+    const words = () => screen.getByRole('navigation', { name: 'Switch view' })
+    expect([inert(words()), inert(one())]).toEqual([false, true])
+    expect(words().querySelector('svg, img')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    expect([inert(words()), inert(one())]).toEqual([true, false])
+    expect(one().getAttribute('href')).toBe('/ai')
+    expect(one().querySelector('img')!.getAttribute('src')).toBe('/ai-mascot-avatar.png')
+    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }))
+    expect([inert(words()), inert(one())]).toEqual([false, true])
+  })
+
   it('opens Find A Booking on the slash key and goes to the picked case', () => {
     renderSidebar()
     fireEvent.keyDown(window, { key: '/' })

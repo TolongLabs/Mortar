@@ -1,7 +1,7 @@
-/** The question field, with Attach and Send, pinned under a thread. */
+/** The question field, with Attach and Send: pinned under a thread, or in the middle of an unasked Today. */
 import { useLayoutEffect, useRef } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowUp, Paperclip, Square, X } from 'lucide-react'
+import { ArrowUp, Paperclip, Plus, Square, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -14,7 +14,8 @@ export function Composer({
   onStop,
   pageLabel,
   hint,
-  multiline = false
+  multiline = false,
+  className
 }: {
   composer: Ask
   busy: boolean
@@ -22,8 +23,10 @@ export function Composer({
   onStop: () => void
   pageLabel?: string
   hint?: string
-  /** The page's field grows with Shift+Enter. */
+  /** The page's field: a pill that grows with Shift+Enter. */
   multiline?: boolean
+  /** Replaces the padding around the field. */
+  className?: string
 }) {
   const { draft, setDraft, image, imageError, attach, dropImage, fileRef, fieldRef, context, ask } = composer
   const reduceMotion = useReducedMotion()
@@ -34,7 +37,7 @@ export function Composer({
   }, [busy, fieldRef])
   return (
     <form
-      className="shrink-0 px-6 pb-4 pt-3"
+      className={cn('shrink-0', className ?? 'px-6 pb-4 pt-3')}
       onSubmit={(e) => {
         e.preventDefault()
         void ask(draft)
@@ -73,7 +76,14 @@ export function Composer({
             {pageLabel}
           </motion.span>
         )}
-        <div className="flex min-h-[72px] items-center gap-2 rounded-v2-lg border border-v2-hairline bg-v2-surface p-3 has-[input:focus-visible]:border-v2-focus has-[textarea:focus-visible]:border-v2-focus">
+        <div
+          className={cn(
+            'flex items-center border border-v2-hairline bg-v2-surface has-[input:focus-visible]:border-v2-focus has-[textarea:focus-visible]:border-v2-focus',
+            multiline
+              ? 'min-h-14 gap-1 rounded-[28px] p-[9px] shadow-v2-raised'
+              : 'min-h-[72px] gap-2 rounded-v2-lg p-3'
+          )}
+        >
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -86,7 +96,11 @@ export function Composer({
                   aria-label="Attach A Photo Or A Scan"
                   className="size-9 shrink-0 rounded-full text-v2-text-secondary hover:bg-v2-hover hover:text-v2-text"
                 >
-                  <Paperclip aria-hidden="true" className="size-5" />
+                  {multiline ? (
+                    <Plus aria-hidden="true" className="size-5" />
+                  ) : (
+                    <Paperclip aria-hidden="true" className="size-5" />
+                  )}
                 </Button>
               </TooltipTrigger>
               <TooltipContent>Attach A Photo Or A Scan</TooltipContent>
