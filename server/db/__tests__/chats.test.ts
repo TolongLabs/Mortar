@@ -334,6 +334,35 @@ describe.skipIf(!TEST_DATABASE_URL)('saved threads', () => {
     expect(String(badRow.question)).toContain('[hidden]')
   })
 
+  test.each([
+    ['(012) 000 0000', '000 0000'],
+    ['012.000.0000', '000.0000'],
+    ['+60 00-000 0009', '000 0009'],
+    ['(03) 0000 0000', '0000'],
+    ['account: 123,456,789', '456'],
+    ['5142.3456.7891', '3456'],
+    ['RM514234567891', '514234567891'],
+    ['12 Kampung Contoh, Ipoh', 'Contoh'],
+    ['12 example road, testville', 'example road']
+  ])('a private detail the masker does not know is not stored: %s', async (text, secret) => {
+    const id = await dayThread()
+    const action = { id: 'A-8', bookingId: await booking(), title: text, summary: text, owner: `Nurul ${text}` }
+    const saved = { ...action, expiresAt: clock.toISOString() }
+    await chats.saveTurn(OWNER, id, turn([], { question: text, answer: `Note ${text}`, actions: [saved] }), clock)
+    const [row] =
+      await sql`select question, answer, actions::text as actions from assistant_turns where chat_id = ${id}`
+    expect(JSON.stringify(row)).not.toContain(secret)
+  })
+
+  test('ordinary words, dates, units and amounts are stored as written', async () => {
+    const id = await dayThread()
+    const answer =
+      'There are a lot of papers waiting on BK-9009, A-09-06, since 2026-12-19 and 23/12/2026. RM 12,550,000.50 and RM 612800; 22, 22, 13 and 3.'
+    await chats.saveTurn(OWNER, id, turn([], { answer }), clock)
+    const [row] = await sql`select answer from assistant_turns where chat_id = ${id}`
+    expect(row.answer).toBe(answer)
+  })
+
   test('a proposal opens with its real state, and without a card when its row is gone', async () => {
     const mine = await booking()
     const id = await dayThread()
@@ -434,6 +463,17 @@ describe.skipIf(!TEST_DATABASE_URL)('saved threads', () => {
     await dayThread('2026-09-03', 'manager', old)
     await applySchema(sql)
     expect(await count()).toBe(1)
+  })
+
+  test('a save or a new question never brings an expired thread back', async () => {
+    const mine = await booking()
+    const old = new Date(clock.getTime() - 91 * DAY)
+    const expired = await bookingThread(mine, OWNER, old)
+    await chats.saveTurn(OWNER, expired, turn([mine]), old)
+    expect(await chats.saveTurn(OWNER, expired, turn([mine]), clock)).toBe(false)
+    const fresh = await bookingThread(mine)
+    expect(fresh).not.toBe(expired)
+    expect((await open(fresh)).body.turns).toEqual([])
   })
 
   test('100 threads for each profile, the least recently used one making room', async () => {
@@ -586,6 +626,24 @@ describe.skipIf(!TEST_DATABASE_URL)('saved threads', () => {
         expect(await turnCount(id)).toBe(0)
       })
     }
+
+    test('Delete Demo Data waits for threads in ID order, so a purge cannot deadlock with it', async () => {
+      const demo = await booking()
+      await sql`update bookings set demo_seed = true where id = ${demo}`
+      await sql`insert into assistant_chats (id, profile_id, day, booking_id, created_at, updated_at, used_at) values
+        ('a-thread', ${OWNER}, ${TODAY_MY}, null, ${clock}, ${clock}, ${clock}),
+        ('b-thread', ${OWNER}, null, ${demo}, ${clock}, ${clock}, ${clock})`
+      let deletion: Promise<void> = Promise.resolve()
+      // The purge holds the first thread and wants the second.
+      await sql.begin(async (tx) => {
+        await tx`select id from assistant_chats where id = 'a-thread' for update`
+        deletion = deleteDemoData(sql)
+        await Bun.sleep(300)
+        await tx`select id from assistant_chats where id = 'b-thread' for update`
+      })
+      await deletion
+      expect(Number((await sql`select count(*) as n from assistant_chats`)[0].n)).toBe(0)
+    })
 
     test('purgeUnused and deleteBooking run together without deadlocking', async () => {
       const b1 = await booking()

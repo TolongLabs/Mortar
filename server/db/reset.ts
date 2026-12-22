@@ -328,6 +328,12 @@ export async function addDemoData(sql: SQL, seedDay?: IsoDate, at: Date = new Da
 export async function deleteDemoData(sql: SQL): Promise<void> {
   await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(20_260_917)`
+    // Bookings before threads, as every other delete takes them. A thread is a working note that may quote demo
+    // cases anywhere in its text, so all of them go, in ID order, before a booking's delete can cascade into one.
+    await tx`select id from bookings where demo_seed order by id for update`
+    const threads = await tx`select id from assistant_chats order by id for update`
+    if (threads.length > 0)
+      await tx`delete from assistant_chats where id in ${tx(threads.map((r: { id: string }) => r.id))}`
     // Jev answers and reviews first: they key off ids the deletes below remove.
     // A visitor's own message or update on a demo booking cascades away with
     // it, so its answers and reviews are matched by booking, not by flag.
@@ -348,10 +354,6 @@ export async function deleteDemoData(sql: SQL): Promise<void> {
     await tx`delete from intake_rejects where booking_id in (select id from bookings where demo_seed)`
     await tx`delete from bookings where demo_seed`
     await tx`delete from playbooks where demo_seed`
-    // A thread is a working note that may quote demo cases anywhere in its text, so all of them go in ID order.
-    const threads = await tx`select id from assistant_chats order by id for update`
-    if (threads.length > 0)
-      await tx`delete from assistant_chats where id in ${tx(threads.map((r: { id: string }) => r.id))}`
     // Only the four keys Add Demo Data writes; any other key is the app's.
     await tx`delete from meta where key in ('seed', 'referenceDate', 'resetAt', 'resetAtWall')`
     await tx`delete from meta where key = 'forecast_model_v1'`

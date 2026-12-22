@@ -79,6 +79,34 @@ export interface ChatStore {
 const textList = (sql: SQL, values: string[]) =>
   sql`array(select jsonb_array_elements_text(${JSON.stringify(values)}::text::jsonb))`
 
+/** Kept as written: a booking ID, a unit, a date, an amount in RM. Then any other run of 8 digits or more, however it is parted. */
+const LONG_NUMBER =
+  /(\bBK-\d{3,6}\b|\b[A-Z]-\d{1,3}[A-Z]?-\d{1,3}[A-Z]?\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{4}\b|\bRM ?\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?(?![\d,])|\bRM ?\d{1,8}(?:\.\d{1,2})?(?![\d.,]*\d))|\+?\(?\d(?:(?:[ ().\u2010-\u2015\u2212-]|,(?=\d))*\d){7,}/gi
+/** A house number and its street, which the masker knows only by some street words. */
+const STREET =
+  /\b\d{1,4}[A-Z]?,? +(?:(?:kampung|kg|taman|jalan|jln|lorong|persiaran|lebuh|lebuhraya)\b|(?:\p{L}+ ){1,2}(?:road|street|avenue|lane)\b)[^\n]*/giu
+
+/**
+ * What a thread may store: names and amounts come back through mask-turn's `restore`, as on the page, and nothing
+ * else does. A saved text outlives its question, so it is also read for numbers and streets the masker cannot tell.
+ */
+function scrubWith(mask: ReturnType<typeof createTurnMask>) {
+  const clean = (text: string) =>
+    mask
+      .mask(text)
+      .replace(TOKEN, (t) => mask.restore(t) ?? '[hidden]')
+      .replace(STREET, '[hidden]')
+      .replace(LONG_NUMBER, (_, kept?: string) => kept ?? '[hidden]')
+  // The masker reads "lot" and what follows as an address.
+  return (text: string) =>
+    text
+      .split(/(\s*\ba lot of\b\s*)/i)
+      .map((part, i) => (i % 2 ? part : clean(part)))
+      .join('')
+}
+
+const cutoffAt = (now: Date) => new Date(now.getTime() - CHAT_UNUSED_DAYS * 86_400_000)
+
 const iso = (value: unknown) => new Date(value as string).toISOString()
 
 const toChat = (r: Record<string, unknown>): ChatRow => ({
@@ -138,6 +166,9 @@ export function createChatStore(sql: SQL): ChatStore {
           if (held.length === 0) return null
         }
         await tx`select pg_advisory_xact_lock(${CHAT_CREATE_LOCK}::int, hashtext(${profileId}))`
+        // One past its unused days is gone already, so its old turns never come back with it.
+        await tx`delete from assistant_chats where profile_id = ${profileId} and used_at < ${cutoffAt(now)}
+          and ${target.kind === 'day' ? tx`day = ${target.day}` : tx`booking_id = ${target.bookingId}`}`
         const id = crypto.randomUUID()
         const made =
           target.kind === 'day'
@@ -192,17 +223,26 @@ export function createChatStore(sql: SQL): ChatStore {
               )
             }
           }
-          const owned =
-            await tx`select id from assistant_chats where id = ${chatId} and profile_id = ${profileId} for update`
+          const owned = await tx`select id from assistant_chats where id = ${chatId} and profile_id = ${profileId}
+              and used_at >= ${cutoffAt(now)} for update`
           if (owned.length === 0) return false
           const [{ n }] = await tx`select count(*)::int as n from assistant_turns where chat_id = ${chatId}`
           if (n >= MAX_TURNS) return false
-          // Reuse mask-turn's restore rule so only safe names and amounts survive; every other token is hidden.
-          const scrub = (text: string) => mask.mask(text).replace(TOKEN, (t) => mask.restore(t) ?? '[hidden]')
+          const scrub = scrubWith(mask)
           await tx`insert into assistant_turns (chat_id, question, answer, status, citations, booking_ids, actions, created_at)
             values (${chatId}, ${scrub(turn.question)}, ${scrub(turn.answer)}, ${turn.status},
               ${JSON.stringify(turn.citations)}::text::jsonb, ${textList(tx, bookingIds)},
-              ${JSON.stringify(turn.actions.map((a) => ({ ...a, title: scrub(a.title), summary: scrub(a.summary) })))}::text::jsonb, ${now})`
+              ${JSON.stringify(
+                turn.actions.map((a) => ({
+                  id: a.id,
+                  bookingId: a.bookingId,
+                  title: scrub(a.title),
+                  summary: scrub(a.summary),
+                  owner: a.owner && scrub(a.owner),
+                  dueOn: a.dueOn,
+                  expiresAt: a.expiresAt
+                }))
+              )}::text::jsonb, ${now})`
           await tx`update assistant_chats set updated_at = ${now}, used_at = ${now} where id = ${chatId}`
           return true
         })
@@ -220,10 +260,9 @@ export function createChatStore(sql: SQL): ChatStore {
     },
 
     async get(profileId, id, now, allowedBookings) {
-      const cutoff = new Date(now.getTime() - CHAT_UNUSED_DAYS * 86_400_000)
       return sql.begin(async (tx) => {
         const [chat] = await tx`update assistant_chats set used_at = greatest(used_at, ${now})
-          where id = ${id} and profile_id = ${profileId} and used_at >= ${cutoff}
+          where id = ${id} and profile_id = ${profileId} and used_at >= ${cutoffAt(now)}
             ${allowedBookings ? tx`and (booking_id is null or booking_id = any(${textList(tx, [...allowedBookings])}))` : tx``}
           returning id, day::text as day, booking_id, created_at, updated_at, used_at`
         if (!chat) return null
@@ -251,9 +290,8 @@ export function createChatStore(sql: SQL): ChatStore {
     },
 
     async purgeUnused(now) {
-      const cutoff = new Date(now.getTime() - CHAT_UNUSED_DAYS * 86_400_000)
       await sql.begin(async (tx) => {
-        const hit = await tx`select id from assistant_chats where used_at < ${cutoff} order by id for update`
+        const hit = await tx`select id from assistant_chats where used_at < ${cutoffAt(now)} order by id for update`
         if (hit.length === 0) return
         await tx`delete from assistant_chats where id in ${tx(hit.map((r: { id: string }) => r.id))}`
       })
