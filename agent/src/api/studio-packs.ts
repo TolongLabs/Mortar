@@ -697,8 +697,11 @@ function reconcileOnePack(deps: RecoverDeps, id: string): boolean {
     }
     rmSync(baseFileFor(deps.paths, id), { force: true })
     ensureAuditRow(deps.storage, id, journal.opId, journal.oldRevision, '', () => new Date(journal.at))
+    // Renamed before it is deleted, so a crash halfway leaves nothing that has to match the journal.
+    const retired = join(backupParent, 'retired-' + journal.opId)
+    if (existsSync(backupDir)) renamePack(backupDir, retired)
     // Staging stays: a publish may be waiting in it for this removal.
-    cleanStageDir(backupDir)
+    cleanStageDir(retired)
     removeJournal(journalPath)
     return true
   }
@@ -1505,12 +1508,14 @@ export function finishPack(deps: RecoverDeps, id: string): void {
   maybeReconcile({ ...deps, cardId: id }, id)
 }
 
-/** As finishPack, for a read: one that cannot be finished stays pending, so the copy does not load. */
-export function settlePack(deps: RecoverDeps, id: string): void {
+/** As finishPack, for a read: false when one cannot be finished. It stays pending, and the copy does not load. */
+export function settlePack(deps: RecoverDeps, id: string): boolean {
   try {
     finishPack(deps, id)
+    return true
   } catch (error) {
     if (!(error instanceof StudioPackError)) throw error
+    return false
   }
 }
 

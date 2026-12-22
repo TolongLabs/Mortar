@@ -34,6 +34,7 @@ interface CardAnswer {
   defaultChanged: boolean
   broken: boolean
   unknown: boolean
+  stuck: boolean
   same: boolean
   card: StudioCard
   moods: StudioMoodsDoc
@@ -153,8 +154,8 @@ export default function AgentCard() {
         await clash(unsaved ? 'Someone else saved first. Your draft is kept: compare below.' : STALE_MESSAGE)
         return
       }
-      if (code === 'unknown_files') {
-        setLatest({ ...latest!, unknown: true })
+      if (code === 'unknown_files' || code === 'needs_repair') {
+        setLatest({ ...latest!, ...(code === 'needs_repair' ? { stuck: true } : { unknown: true }) })
         setStatus('Not saved.')
         return
       }
@@ -208,8 +209,9 @@ export default function AgentCard() {
       // The write was good. A card that cannot be read back is not a failed save.
       const card = await load().catch(() => null)
       const same = answer.same === false || card?.same === false ? false : card ? answer.same : null
+      // Without it, what the page shows is the card that was just replaced.
       if (card) adopt({ ...card, same: same !== false })
-      else setLatest({ ...latest, same: same !== false })
+      else setFailed(true)
       setStatus(outcome(same, done))
     } catch (error) {
       await refused(error)
@@ -222,7 +224,9 @@ export default function AgentCard() {
   if (failed)
     return (
       <div className="agent-inline-alert" role="alert">
-        <p>The card is unavailable.</p>
+        <p ref={stateLine} tabIndex={-1}>
+          {status && status + ' '}The card is unavailable.
+        </p>
         <Button size="sm" onClick={read}>
           Try Again
         </Button>
@@ -250,6 +254,7 @@ export default function AgentCard() {
         {latest.inUse === 'edited' && latest.defaultChanged && <p>The default has changed since.</p>}
         {latest.broken && <p>The edited card does not load, so the default is in use.</p>}
         {latest.unknown && <p>The edited card holds files this page does not know.</p>}
+        {latest.stuck && <p>An interrupted change needs a repair on the server. Nothing can be saved until then.</p>}
         {!latest.same && <p>The two groups use different cards.</p>}
         {removable && (
           <div className="studio-row">

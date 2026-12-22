@@ -37,7 +37,7 @@ const isDoc = (value: unknown): value is Doc => typeof value === 'object' && val
 export const voiceOf = (card: Doc): Doc => pick(card, CARD_FIELDS)
 
 function state(deps: CardDeps) {
-  settlePack(deps, CARD_ID)
+  const stuck = !settlePack(deps, CARD_ID)
   const shipped = readPackTree(deps.defaultDir, CARD_ID, true)
   const copy = packCopy(deps.paths, CARD_ID)
   let edited: PackTree | undefined
@@ -52,7 +52,7 @@ function state(deps: CardDeps) {
       unknown = true
     }
   }
-  return { shipped, copy, edited, current: edited ?? shipped, unknown }
+  return { shipped, copy, edited, current: edited ?? shipped, unknown, stuck }
 }
 
 /** The state to write over: nothing pending, and no file a save or a removal would lose. */
@@ -64,7 +64,7 @@ function writable(deps: CardDeps) {
 }
 
 export function getCard(deps: CardDeps) {
-  const { shipped, copy, edited, current, unknown } = state(deps)
+  const { shipped, copy, edited, current, unknown, stuck } = state(deps)
   const { privateInstructions: _private, ...card } = current.card
   const basedOn = edited ? copy.base : null
   return {
@@ -72,6 +72,8 @@ export function getCard(deps: CardDeps) {
     source: edited ? 'data' : 'repository',
     writable: edited !== undefined && !unknown,
     unknown,
+    // An interrupted change that only a person can finish, on the volume. Every write is refused until then.
+    stuck,
     revision: current.revision,
     card,
     moods: current.moods,

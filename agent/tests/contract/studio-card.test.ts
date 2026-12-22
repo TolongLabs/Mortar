@@ -1,4 +1,4 @@
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -266,7 +266,7 @@ describe('the voice card', () => {
     renameSync(backup, `${copy}-note`)
     renameSync(`${copy}-twin`, backup)
     kept()
-    expect(getCard(deps).inUse).toBe('default')
+    expect(getCard(deps)).toMatchObject({ inUse: 'default', stuck: true })
     expect(existsSync(copy)).toBe(true)
     renameSync(backup, `${copy}-twin`)
     renameSync(`${copy}-note`, backup)
@@ -275,6 +275,28 @@ describe('the voice card', () => {
     kept()
     expect(readFileSync(join(backup, 'note.txt'), 'utf8')).toBe('made up')
     expect(conflicts).toEqual(['mortar', 'mortar', 'mortar', 'mortar'])
+  })
+
+  it('finishes a removal that stopped halfway through deleting the copy', () => {
+    const { deps, storage, paths, copy, root, save } = setup()
+    save(rename('Edited'))
+    writeFileSync(join(copy, 'card.yml'), 'displayName: [\n')
+    // A folder that cannot be emptied stops the deletion. Which files went first is chance, so one is taken here.
+    mkdirSync(join(copy, 'stickers'))
+    writeFileSync(join(copy, 'stickers', 'held.webp'), 'made up')
+    chmodSync(join(copy, 'stickers'), 0o500)
+    expect(() => deleteCard(deps, getCard(deps).revision)).toThrow()
+    expect(existsSync(copy)).toBe(false)
+    const parent = join(root, '.studio-stage', 'mortar.backup')
+    for (const name of readdirSync(parent)) {
+      rmSync(join(parent, name, 'card.yml'), { force: true })
+      chmodSync(join(parent, name, 'stickers'), 0o700)
+    }
+    expect(recoverStudioPacks({ storage, paths, cardId: 'mortar' })).toEqual({ recovered: ['mortar'] })
+    expect(readdirSync(parent)).toEqual([])
+    expect(pendingStudioPacks(paths).size).toBe(0)
+    save(rename('Again'))
+    expect(getCard(deps)).toMatchObject({ inUse: 'edited', stuck: false, card: { displayName: 'Again' } })
   })
 
   it('finishes a removal of a broken copy that had already moved it', () => {

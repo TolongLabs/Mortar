@@ -55,6 +55,7 @@ interface ChildCard {
   defaultChanged: boolean
   broken: boolean
   unknown: boolean
+  stuck: boolean
   card: Record<string, unknown>
   moods: Record<string, unknown>
   rules: string
@@ -188,6 +189,7 @@ export function createDashboard(options: DashboardOptions): Server {
     const [first, second] = groups
     const [a, b] = await Promise.all(groups.map(childCard))
     if (!a || !b) return unavailable
+    if (a.stuck || b.stuck) return { status: 409, body: { error: 'needs_repair' } }
     if (a.unknown || b.unknown) return { status: 409, body: { error: 'unknown_files' } }
     if (a.revision !== expectedRevision) return { status: 409, body: { error: 'stale_revision' } }
     const method = patch ? 'PUT' : 'DELETE'
@@ -243,6 +245,7 @@ export function createDashboard(options: DashboardOptions): Server {
         defaultChanged: a.defaultChanged || b.defaultChanged,
         broken: a.broken || b.broken,
         unknown: a.unknown || b.unknown,
+        stuck: a.stuck || b.stuck,
         same: sameCards(a, b),
         card: a.card,
         moods: a.moods,

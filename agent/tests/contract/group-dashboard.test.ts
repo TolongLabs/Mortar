@@ -679,6 +679,22 @@ describe('the card on the dashboard', () => {
     }
   })
 
+  it('says when a child needs a repair, and writes neither', async () => {
+    const dashboard = await startAgentDashboard()
+    const { origin, children } = dashboard
+    await rename(origin, 'Edited')
+    const stage = join(children.internal.dataDir, '.studio-stage')
+    mkdirSync(stage, { recursive: true })
+    const journal = { version: 2, id: 'mortar', opId: 'a'.repeat(32), phase: 'staged', at: '2026-12-23T00:00:00.000Z' }
+    const removal = { ...journal, oldRevision: '0'.repeat(64), newRevision: '', removal: true }
+    writeFileSync(join(stage, 'mortar.journal.json'), JSON.stringify(removal))
+    expect(await read(origin)).toMatchObject({ stuck: true })
+    const refused = { status: 409, body: { error: 'needs_repair' } }
+    expect(await rename(origin, 'Two')).toEqual(refused)
+    expect(await send(origin, 'DELETE', { expectedRevision: (await read(origin)).revision })).toEqual(refused)
+    expect((await childCard(dashboard, 0)).card.displayName).toBe('Edited')
+  })
+
   it('reports a broken copy in either child, keeps answering, and removes it', async () => {
     const dashboard = await startAgentDashboard()
     const { origin, children } = dashboard

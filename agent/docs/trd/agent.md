@@ -137,7 +137,8 @@ a copy was made from is kept in `characters/mortar.base` on that volume.
 
 A removal is journalled like a publish, with `removal` set and `oldRevision` naming the copy: its revision, or a hash
 of its files when it has none. Only the recovery of the card reads it. A copy or backup that the journal does not name
-is kept, the journal stays pending and is reported, and every write answers 409 until someone repairs the volume.
+is kept, the journal stays pending and is reported, `stuck` is true in both `GET` answers, and every write answers 409
+until someone repairs the volume (`needs_repair` at the gateway).
 
 A copy that holds a file the studio does not know is what the child runs with, when it loads, and is shown. No save or
 removal touches it: both answer 409 `{ "error": "unknown_files" }`. To get out, remove that file from
@@ -161,7 +162,7 @@ On the child, under `/api/characters/mortar/studio`:
 
 On the gateway:
 
-- `GET /api/card` answers `{ inUse, revision, defaultChanged, broken, unknown, same, card, moods, rules }` with the
+- `GET /api/card` answers `{ inUse, revision, defaultChanged, broken, unknown, stuck, same, card, moods, rules }` with the
   buyer's child's card. `same` is false when the two children differ in `inUse` or voice. Locked fields do not count. `rules` is `{ external, internal }`, which no
   route changes. A silent child answers 502.
 - `PUT /api/card { expectedRevision, patch }` and `DELETE /api/card { expectedRevision }` write the buyer's child, then

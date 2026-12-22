@@ -660,6 +660,25 @@ it('saves nothing while an edit is left to choose, and names unknown files and c
     await page.getByRole('button', { name: 'Save Again' }).click()
     await expect(page.getByText('Saved. Could not check that both groups use it.')).toBeVisible()
     await page.unroute('**/api/card')
+    // The replaced card is not left on the page.
+    await expect(inUse(page)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Try Again' }).click()
+    await expect(inUse(page)).toBeVisible()
+
+    // An interrupted change that only a person can finish is named, and the draft stays.
+    await page.route('**/api/card', (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({ status: 409, json: { error: 'needs_repair' } })
+        : route.fallback()
+    )
+    await tab(page, 'Identity').click()
+    await page.getByLabel('Display name').fill('Stuck')
+    await save(page)
+    await expect(inUse(page)).toContainText('An interrupted change needs a repair on the server.')
+    await tab(page, 'Identity').click()
+    await expect(page.getByLabel('Display name')).toHaveValue('Stuck')
+    await page.unroute('**/api/card')
+    page.once('dialog', (dialog) => void dialog.accept())
     await page.reload()
     await tab(page, 'Identity').click()
 
