@@ -1383,8 +1383,8 @@ it('phone: says each state and reason, offers one action, and never presses by i
       ['disconnected', 'attempt_not_counted', 'Disconnected', 'Try Again', [/recorded/]],
       ['disconnected', 'new_raw_reason', 'Disconnected', 'Try Again', []],
       ['disconnected', 'stop_not_saved', 'Disconnected', 'Try Again', [unsaved]],
-      ['refused', 'logged_out', 'Refused By WhatsApp', 'Try Again', [/new code/]],
-      ['refused', 'session_not_paired', 'Refused By WhatsApp', 'Try Again', [/saved link/]],
+      ['refused', 'logged_out', 'Refused By WhatsApp', 'Try Again', [/no longer linked.*new code/]],
+      ['refused', 'session_not_paired', 'Refused By WhatsApp', 'Try Again', [/saved link.*new code/]],
       ['refused', 'refused_403', 'Refused By WhatsApp', 'Try Again', [restricted]],
       ['refused', 'stop_not_saved', 'Refused By WhatsApp', 'Try Again', [unsaved, restricted]],
       ['stopped', 'stopped_by_owner', 'Stopped', 'Try Again', []],
@@ -1522,6 +1522,18 @@ it('phone: draws the code, keeps its text nowhere, and drops it on scan, cancel,
     await visibility(page, false)
     await expect(qrImage(page)).toBeVisible()
 
+    // Nor does the answer to a press.
+    release = bridge.hold()
+    bridge.onPress(scanning())
+    await button(card, 'Cancel').click()
+    await visibility(page, true)
+    release()
+    await expect(button(card, 'Cancel')).toBeEnabled()
+    await expect(qrImage(page)).toHaveCount(0)
+    bridge.onPress(undefined)
+    await visibility(page, false)
+    await expect(qrImage(page)).toBeVisible()
+
     // An answer that took long has used up part of the code's time.
     bridge.set(scanning(4))
     release = bridge.hold()
@@ -1577,7 +1589,7 @@ it('phone: draws the code, keeps its text nowhere, and drops it on scan, cancel,
     await expect(page.getByLabel('Owner token')).toBeVisible()
     await expect(qrImage(page)).toHaveCount(0)
     await nowhere()
-    expect(bridge.presses()).toEqual(['POST /link/stop'])
+    expect(bridge.presses()).toEqual(['POST /link/stop', 'POST /link/stop'])
     expect(errors).toEqual([])
   } finally {
     await browser.close()

@@ -171,7 +171,8 @@ export default function AgentPhone() {
     const at = poll.current
     if (at.pressing) return
     at.pressing = true
-    at.epoch++
+    // Leaving the tab moves it on too: an answer that comes then must not bring a code back.
+    const epoch = ++at.epoch
     window.clearTimeout(at.timer)
     wantFocus.current = true
     setPressing(true)
@@ -180,7 +181,7 @@ export default function AgentPhone() {
     try {
       const result = await ask(action, since)
       if (!result) throw new Error('phone')
-      if (at.alive && result !== 'changed') show(result.answer, result.serverNow)
+      if (at.alive && epoch === at.epoch && result !== 'changed') show(result.answer, result.serverNow)
     } catch {
       if (at.alive) setNotDone(true)
     }
