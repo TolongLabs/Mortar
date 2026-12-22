@@ -148,7 +148,7 @@ export function UploadDocumentPage() {
       if (mounted.current) take(files, new Map(files.map((file, i) => [file, SAMPLE_DOCUMENTS[i]])))
     } catch (e) {
       const id = `in-${++counter.current}`
-      setItems((all) => [...all, { id, name: 'Sample Files', state: 'failed', error: messageOf(e) }])
+      setItems((all) => [...all, { id, name: 'Example Files', state: 'failed', error: messageOf(e) }])
     } finally {
       if (mounted.current) setLoadingSample(false)
     }

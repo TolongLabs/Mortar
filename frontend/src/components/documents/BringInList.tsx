@@ -19,7 +19,7 @@ export type BringInItem = {
   error?: string
   /** The short danger label on a failed row, such as Wrong File Type. */
   pill?: string
-  /** Set only when the file came from Use Sample; it adds the preview link. */
+  /** Set only when the file came from Fill An Example; it adds the preview link. */
   sample?: SampleFile
 }
 

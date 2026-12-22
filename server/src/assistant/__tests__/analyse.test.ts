@@ -362,9 +362,9 @@ describe.skipIf(!TEST_DATABASE_URL)('count_sales and analyse', () => {
       expect(lead).toContain(`Nearby projects average ${mean}`)
     })
 
-    test('says what data it used and labels it as sample', async () => {
+    test('says which bookings and projects it counted, and calls none of them sample', async () => {
       const body = await json(await analyse('Anything'))
-      expect(body.dataUsed).toMatch(/sample/i)
+      expect(body.dataUsed).toMatch(/^Our bookings, and the nearby projects( \(within \d+ km\))?\.$/)
       expect(body.sample).toBe(true)
     })
 
@@ -542,11 +542,11 @@ describe.skipIf(!TEST_DATABASE_URL)('count_sales and analyse', () => {
     })
   })
   describe('unit types split by Bumiputera', () => {
-    test('the answer is labelled sample data, because the Bumiputera flag on our bookings is made up', async () => {
+    test('the answer says it covers our bookings only', async () => {
       await seed(1, 4, 2)
       const counted = countSales(await snapshot(), { groupBy: ['unit_type', 'bumiputera'] })
       expect(counted.sample).toBe(true)
-      expect(counted.dataUsed).toMatch(/sample/i)
+      expect(counted.dataUsed).toBe('Our bookings only; the nearby projects have no unit type figures.')
     })
 
     test('the takeaway names the unit type with the most sold in total, both halves added', () => {

@@ -229,7 +229,7 @@ describe('ImportPage', () => {
     expect(await screen.findByText(/Only XLSX Or CSV Files Can Be Read/)).toBeTruthy()
   })
 
-  describe('Use Sample', () => {
+  describe('Fill An Example', () => {
     const SAMPLE_CSV = [
       'Unit No,Purchaser Name,IC Number,Phone,SPA Price (RM),Booking Date,Gross Monthly Income (RM)',
       'B-07-02,Sample Buyer One,000000-00-0901,+60 00-000 0901,"520,000",16/9/2026,"8,000"',
@@ -246,7 +246,7 @@ describe('ImportPage', () => {
       renderImport()
       await screen.findByRole('heading', { name: 'Add Bookings' })
       openUploadTab()
-      fireEvent.click(screen.getByRole('button', { name: 'Use Sample' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Fill An Example' }))
 
       expect(await screen.findByText('2 Rows Read')).toBeTruthy()
       expect(fetchMock).toHaveBeenCalledWith('/samples/sample-booking-sheet.csv')
@@ -259,7 +259,7 @@ describe('ImportPage', () => {
       expect(preview.getAttribute('target')).toBe('_blank')
 
       fireEvent.click(screen.getByRole('button', { name: 'Remove sample-booking-sheet.csv' }))
-      expect(await screen.findByRole('button', { name: 'Use Sample' })).toBeTruthy()
+      expect(await screen.findByRole('button', { name: 'Fill An Example' })).toBeTruthy()
     })
 
     it('shows no preview for a file the person picked, even one named like the sample', async () => {
@@ -280,9 +280,9 @@ describe('ImportPage', () => {
       renderImport()
       await screen.findByRole('heading', { name: 'Add Bookings' })
       openUploadTab()
-      fireEvent.click(screen.getByRole('button', { name: 'Use Sample' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Fill An Example' }))
 
-      expect((await screen.findByRole('alert')).textContent).toBe('The sample could not be loaded. Try again.')
+      expect((await screen.findByRole('alert')).textContent).toBe('The example could not be loaded. Try again.')
       expect(importBookings).not.toHaveBeenCalled()
     })
   })

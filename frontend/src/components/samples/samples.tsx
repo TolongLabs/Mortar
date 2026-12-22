@@ -28,7 +28,7 @@ export const SAMPLE_DOCUMENTS: SampleFile[] = [
 /** Fetches a bundled sample as a `File`, exactly as a file input would hand it over. */
 export async function loadSample(sample: SampleFile): Promise<File> {
   const res = await fetch(sample.href)
-  if (!res.ok) throw new Error('The sample could not be loaded. Try again.')
+  if (!res.ok) throw new Error('The example could not be loaded. Try again.')
   return new File([await res.blob()], sample.name, { type: sample.type })
 }
 
@@ -36,7 +36,7 @@ export async function loadSample(sample: SampleFile): Promise<File> {
 export function UseSampleButton({
   onClick,
   disabled,
-  label = 'Use Sample'
+  label = 'Fill An Example'
 }: {
   onClick: () => void
   disabled?: boolean

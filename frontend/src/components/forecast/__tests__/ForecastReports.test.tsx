@@ -446,7 +446,7 @@ describe('ForecastReports', () => {
     expect(method.textContent).toMatch(
       /2 bookings that went to another bank after a rejection, 1 completed booking, 1 signed, and 1 still open/i
     )
-    expect(method.textContent).toMatch(/may be small/i)
+    expect(method.textContent).toMatch(/may be too few to judge by/i)
     expect(method.textContent).toMatch(/no recoverable money or units are forecast/i)
   })
 
@@ -634,7 +634,7 @@ describe('ForecastReports with the bookings behind them', () => {
     fireEvent.click(method)
     expect(method.getAttribute('aria-expanded')).toBe('true')
     const dialog = screen.getByRole('dialog')
-    expect(dialog.textContent).toContain('History sample: 22 resolved bookings, 11 signed by booking day 30')
+    expect(dialog.textContent).toContain('History: 22 resolved bookings, 11 signed by booking day 30')
     expect(within(dialog).getByText(/buyer withdrawal without recorded closure stays in the estimate/i)).toBeTruthy()
     expect(within(dialog).getByText(/1 unsigned booking aged 30 days or older is outside this estimate/i)).toBeTruthy()
 

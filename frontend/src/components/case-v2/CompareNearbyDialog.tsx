@@ -25,40 +25,6 @@ const ROW = 'max-sm:flex max-sm:h-auto max-sm:flex-wrap max-sm:items-baseline ma
 const CELL = 'px-3 tabular-nums max-sm:p-0'
 const DETAIL = 'max-sm:text-[12px] max-sm:leading-4 max-sm:text-v2-text-secondary'
 
-/** Says where the figures come from, on hover, keyboard focus and tap. */
-function SimulatedNote() {
-  const [open, setOpen] = useState(false)
-  return (
-    <p className="flex items-center gap-1 text-[12px] leading-4 text-v2-text-muted">
-      Simulated projects
-      <TooltipProvider>
-        <Tooltip open={open} onOpenChange={setOpen}>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Where This Data Comes From"
-              // A press closes a tooltip by default, so a tap would never show it.
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={(event) => {
-                event.preventDefault()
-                setOpen(true)
-              }}
-            >
-              <Info aria-hidden="true" className="size-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            Made-up projects for this demo. With permission, this could use the housing ministry’s public project
-            records.
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-    </p>
-  )
-}
-
 /** The booking's project beside the ones nearby, and a message about it for staff to copy. Mortar sends nothing. */
 export function CompareNearbyDialog({
   booking,
@@ -158,10 +124,8 @@ export function CompareNearbyDialog({
               })}
             </TableBody>
           </Table>
-          <SimulatedNote />
         </div>
         <div className="space-y-3 rounded-v2-md bg-v2-surface-muted p-3">
-          <p className="px-1 text-[12px] leading-4 text-v2-text-muted">Example message</p>
           <MessageLanguage value={language} onChange={setLanguage} />
           <p aria-label="Message" lang={language} className="px-1 text-[13px] leading-[18px] text-v2-text-secondary">
             {message}

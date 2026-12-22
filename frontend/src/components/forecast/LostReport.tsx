@@ -135,7 +135,7 @@ function LostMethod({ exits, secondBank }: Pick<ForecastInsights, 'exits' | 'sec
       </p>
       <p>
         {resolvedCount > 0
-          ? `${signedCount} of ${completed} signed. This is an observed sample and may be small. It does not guarantee another booking will sign.`
+          ? `${signedCount} of ${completed} signed. That may be too few to judge by, and does not guarantee another booking will sign.`
           : 'No completed bookings that went to another bank after a rejection are recorded.'}
       </p>
       <p>

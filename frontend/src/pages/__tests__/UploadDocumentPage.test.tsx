@@ -587,10 +587,10 @@ describe('What Mortar Reads path (#640)', () => {
     for (const item of items) expect(within(item).queryAllByRole('button')).toHaveLength(0)
   })
 
-  it('shows Choose Files, Use Sample and Read This Message, with Choose Files the only accent button', () => {
+  it('shows Choose Files, Fill An Example and Read This Message, with Choose Files the only accent button', () => {
     renderPage()
     expect(screen.getByRole('button', { name: 'Choose Files' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Use Sample' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Fill An Example' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Read This Message' })).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Message To Read'), {
       target: { value: 'Please call me about my booking.' }

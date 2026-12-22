@@ -26,7 +26,7 @@ const HEALTH: Health = {
   mcp: false
 }
 
-/** The fixed answer to any question typed into Ask Mortar AI during the tour. Made-up numbers, labelled sample data. */
+/** The fixed answer to any question typed into Ask Mortar AI during the tour. Made-up numbers. */
 const ANALYSIS: AnalyseAnswer = {
   takeaway: 'This is a practice answer: it compares our Bumiputera share with the nearby projects.',
   table: {
@@ -40,7 +40,7 @@ const ANALYSIS: AnalyseAnswer = {
     { label: 'Aster Heights', value: 42 },
     { label: 'Meranti Row', value: 45 }
   ],
-  dataUsed: 'Practice figures only. Sample data, not real figures.',
+  dataUsed: 'Practice figures only.',
   sample: true,
   source: 'ai'
 }

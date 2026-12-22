@@ -122,7 +122,7 @@ function lostAnswer(context: AskContext): AskReply {
   const result = insightsFor(context)
   const retrySummary =
     result.secondBank.resolvedCount > 0
-      ? `${result.secondBank.signedCount} of ${result.secondBank.resolvedCount} completed booking${result.secondBank.resolvedCount === 1 ? '' : 's'} that went to another bank after a rejection signed. The observed sample may be small and does not guarantee another booking will sign.`
+      ? `${result.secondBank.signedCount} of ${result.secondBank.resolvedCount} completed booking${result.secondBank.resolvedCount === 1 ? '' : 's'} that went to another bank after a rejection signed. That may be too few to judge by, and does not guarantee another booking will sign.`
       : 'No completed bookings that went to another bank after a rejection are recorded.'
   const reviewText =
     result.secondBank.followUp.length === 0

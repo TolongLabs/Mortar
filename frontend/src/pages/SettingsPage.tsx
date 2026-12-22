@@ -146,7 +146,7 @@ export function SettingsPage() {
           <SettingsSection
             id="demo-data"
             title="Demo Data"
-            note={persona !== 'manager' ? 'Only a manager can add or delete shared demo data.' : undefined}
+            note={persona !== 'manager' ? 'Only a manager can add or delete it.' : undefined}
           >
             <DemoDataCard
               snapshot={snapshot}

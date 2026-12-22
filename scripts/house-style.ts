@@ -24,7 +24,33 @@ export const RULES = [
   }
 ] as const
 
-export type Finding = { rule: (typeof RULES)[number]['rule']; line: number; column: number }
+/**
+ * Words that call the app's data made up. The app shows none of them: Add Demo Data, Delete Demo Data and Fill An
+ * Example are controls, and a comment is not shown.
+ */
+export const DATA_LABEL = {
+  rule: 'data label',
+  pattern:
+    /\b(?:sample|simulated|made-up|fictional|example)\s+(?:data|figures?|numbers?|bookings?|buyers?|projects?|profiles?|messages?)\b|\bdemo\s+(?:profiles?|figures?|bookings?|buyers?|projects?|only)\b|\bdemo data\b|\bnot real (?:figures|data)\b|['"`>]Demo['"`<]/gi,
+  fix: 'delete it and write nothing in its place'
+} as const
+
+export type Finding = { rule: (typeof RULES)[number]['rule'] | typeof DATA_LABEL.rule; line: number; column: number }
+
+const isShown = (file: string) =>
+  /^(?:frontend|server|packages\/[^/]+)\/src\/.*\.tsx?$/.test(file) && !/__tests__|\.test\.|\.fixture\./.test(file)
+
+/** Data labels in text the app or its model can show, with comments blanked so a position stays right. */
+export function dataLabels(path: string, text: string): Finding[] {
+  if (!isShown(path)) return []
+  const shown = text.replace(/\/\*[\s\S]*?\*\/|(?<![:'"`\w])\/\/.*/g, (comment) => comment.replace(/[^\n]/g, ' '))
+  return shown.split('\n').flatMap((line, index) =>
+    [...line.matchAll(DATA_LABEL.pattern)]
+      // Title Case Demo Data names the Settings controls.
+      .filter(([label]) => label !== 'Demo Data')
+      .map((match) => ({ rule: DATA_LABEL.rule, line: index + 1, column: match.index + 1 }))
+  )
+}
 
 export const ALLOWLIST: readonly string[] = []
 
@@ -54,7 +80,7 @@ export function isExempt(path: string): boolean {
 
 export const isBinary = (bytes: Uint8Array): boolean => bytes.subarray(0, 8000).includes(0)
 
-const fixFor = (rule: Finding['rule']) => RULES.find((each) => each.rule === rule)?.fix
+const fixFor = (rule: Finding['rule']) => [...RULES, DATA_LABEL].find((each) => each.rule === rule)?.fix
 
 function main(): void {
   const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
@@ -70,16 +96,17 @@ function main(): void {
     if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) continue
     const bytes = readFileSync(path)
     if (isBinary(bytes)) continue
-    for (const { rule, line, column } of findings(bytes.toString('utf8'))) {
+    const text = bytes.toString('utf8')
+    for (const { rule, line, column } of [...findings(text), ...dataLabels(file, text)]) {
       console.log(`${file}:${line}:${column} ${rule}, ${fixFor(rule)}`)
       count++
     }
   }
   if (count === 0) {
-    console.log('house-style: no em dash or emoji')
+    console.log('house-style: no em dash, emoji or data label')
     return
   }
-  console.log(`house-style: ${count} em dash or emoji to fix`)
+  console.log(`house-style: ${count} to fix`)
   process.exitCode = 1
 }
 

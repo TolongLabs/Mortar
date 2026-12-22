@@ -63,7 +63,7 @@ describe('EvidenceLog', () => {
     expect(rows).toEqual(['Documents Received · Payslip', 'Documents Requested · Payslip', 'Buyer Contacted · Payslip'])
   })
 
-  it('reads the demo generator and the story fixtures as Demo, and staff and Jev as they are', () => {
+  it('names Mortar AI as a source, and no source for history that came with the booking', () => {
     const { container } = render(
       <EvidenceLog
         events={[
@@ -78,7 +78,7 @@ describe('EvidenceLog', () => {
     const sources = [...container.querySelectorAll('tbody tr')].map(
       (row) => row.querySelector('[data-slot=source]')?.textContent
     )
-    expect(sources).toEqual(['Mortar AI', 'Demo', 'Demo'])
+    expect(sources).toEqual(['Mortar AI', undefined, undefined])
   })
 
   it.each([

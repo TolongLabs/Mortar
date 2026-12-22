@@ -165,7 +165,7 @@ export function DirectTableImport({
         <div>
           <h2 className="text-base font-semibold text-v2-text">Type Bookings In</h2>
           <p className="mt-1 text-sm text-v2-text-secondary">
-            Enter Buyer Names And Choose Available Units. Demo Buyer Details Are Filled In For You.
+            Enter Buyer Names And Choose Available Units. Other Buyer Details Are Filled In For You.
           </p>
           {settingsError && (
             <div

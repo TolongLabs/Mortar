@@ -846,7 +846,7 @@ export function createApp(options: AppOptions): App {
       async (req) => {
         const b = await body(req)
         const profile = b && typeof b.profileId === 'string' ? profileFor(b.profileId) : null
-        if (!profile) return error(400, 'profileId must name an available demo profile')
+        if (!profile) return error(400, 'profileId must name an available profile')
         const token = await signProfile(profile.id)
         return new Response(JSON.stringify({ profile }), {
           headers: {
@@ -1809,9 +1809,9 @@ export function createApp(options: AppOptions): App {
       async ({ profile }) => {
         if (profile.persona !== 'manager') return error(403, 'manager profile required')
         if (options.resetEnabled === false) {
-          return error(403, 'demo data is turned off on this server (MORTAR_DEMO_RESET=off)')
+          return error(403, 'Demo Data is turned off on this server (MORTAR_DEMO_RESET=off)')
         }
-        if (!options.addDemoData) return error(503, 'demo data is not configured on this server')
+        if (!options.addDemoData) return error(503, 'Demo Data is not configured on this server')
         try {
           return json(await options.addDemoData())
         } catch (e) {
@@ -1829,9 +1829,9 @@ export function createApp(options: AppOptions): App {
       async ({ profile }) => {
         if (profile.persona !== 'manager') return error(403, 'manager profile required')
         if (options.resetEnabled === false) {
-          return error(403, 'demo data is turned off on this server (MORTAR_DEMO_RESET=off)')
+          return error(403, 'Demo Data is turned off on this server (MORTAR_DEMO_RESET=off)')
         }
-        if (!options.deleteDemoData) return error(503, 'demo data is not configured on this server')
+        if (!options.deleteDemoData) return error(503, 'Demo Data is not configured on this server')
         try {
           await options.deleteDemoData()
         } finally {
@@ -2062,7 +2062,7 @@ export function createApp(options: AppOptions): App {
         response.headers.set('cache-control', 'no-store')
       return response
     }
-    if (!profile) return sessionError(401, 'select a demo profile to continue')
+    if (!profile) return sessionError(401, 'select a profile to continue')
     const selectedProfile = req.headers.get('x-mortar-profile')
     if (selectedProfile && selectedProfile !== profile.id)
       return sessionError(409, 'profile changed in another tab; select your profile again')

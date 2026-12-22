@@ -74,10 +74,10 @@ describe('Lost Bookings financing outcomes', () => {
     }
   })
 
-  it('shows the completed sample and warns that it may be small', () => {
+  it('shows the completed sample and warns that it may be too few', () => {
     const method = openMethod(renderLost())
     expect(method.getByText(/4 of 7 completed bookings signed/)).toBeTruthy()
-    expect(method.getByText(/observed sample and may be small/i)).toBeTruthy()
+    expect(method.getByText(/may be too few to judge by/i)).toBeTruthy()
   })
 
   it('shows the observed count for each second-bank outcome', () => {
