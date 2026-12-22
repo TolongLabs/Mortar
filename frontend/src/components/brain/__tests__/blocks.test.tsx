@@ -253,7 +253,7 @@ describe('BuyerMessageBlock', () => {
     )
     Object.assign(navigator.clipboard, { write })
     const snap = makeSnap(['ic_copy', 'bank_statement', 'payslip'])
-    let arrive = (_: Snapshot) => {}
+    let arrive: (snap: Snapshot) => void = () => {}
     mocks.refresh.mockReturnValueOnce(new Promise<Snapshot>((resolve) => (arrive = resolve)))
     try {
       panel()
