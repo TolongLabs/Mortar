@@ -423,7 +423,8 @@ function caseDetail(bookingId: string, summary: CaseSummary, snapshot: Snapshot,
     `open tasks: ${tasks.length > 0 ? '' : 'none'}`,
     // The colon keeps the masker from reading the digits an id ends in and the date after them as one number.
     ...tasks.map(
-      (t) => `  ${canPropose ? t.id + ': ' : ''}${t.dueOn} ${t.action.replace(/_/g, ' ')}: ${t.title} (${t.ownerRole})`
+      (t) =>
+        `  ${canPropose ? t.id + ': ' : ''}${t.dueOn} ${t.action.replace(/_/g, ' ')}, title: ${t.title} (${t.ownerRole})`
     )
   ]
   if (canPropose) {
