@@ -907,6 +907,8 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       ] as never
       const mask = createTurnMask()
       const text = await runTool('get_case', { bookingId: BOOKING.id }, actor, store, true)
+      // Quoted and before its kind, or the model takes the kind for the title and finds no such task.
+      expect(text).toContain('"Call the buyer" (call buyer, sales_admin)')
       const read = mask.mask(`Paid 123 45 678 today\n${text}`, true)
       const seen = /(TSK-\S+): /.exec(read)![1]!
       const turn = await actions.begin({ actor, channel: 'web', conversation: 'c1' })
