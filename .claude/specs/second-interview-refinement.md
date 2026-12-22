@@ -373,13 +373,13 @@ W6 shipped the layout. The owner judged that it does not feel like ChatGPT or cl
 1.  **Stop** ends the model call and keeps the words already shown, marked as stopped.
 1.  **Waiting** is one mark and one short line that names the current check. No box.
 1.  **Answers** are plain text with lists and hairline tables. Lavender stays for a proposal that waits for a person. One line of copy and retry icons sits under the answer.
-1.  **A message ready to send,** if time allows: asked what a buyer still owes, the answer shows the finished request with one Copy button. Mortar writes the text from its own records (`papersRequestDraft`), and Mortar sends nothing.
+1.  **A message ready to send:** asked what a buyer still owes, the answer shows the finished request with one Copy button. Mortar writes the text from its own records (`papersRequestDraft`), and Mortar sends nothing.
 
-**After the interview:**
+**Also before the interview,** as the owner decided on 22 December:
 
 1.  **Threads that stay:** Today starts fresh each day, with earlier days above it, and each booking has its own thread for each person. The rail lists Today with the threads used today under it, then the rest under Earlier. There are no titles to write. A thread is kept on the server for the person who wrote it, never for a role, and no one else can open it, a Manager included. A booking thread closes when the person loses access to that booking. Delete Demo Data clears every thread. The live demo has no passwords, so whoever picks a profile sees that profile's threads.
 1.  **The bank email, already written:** when the sixth paper is filed, Today shows the finished email. A person checks and sends it. The filing starts it, not a timer.
-1.  **What changed since the person last looked,** worked out from confirmed events when the page opens.
+1.  **A brief of what changed since the person last looked,** worked out from confirmed events when the page opens, never by a model. The first visit after a demo reset covers everything since the start of yesterday, so every profile gets a brief at once. An event stamped later than now is left out: demo data holds some later the same day. A refresh within 30 minutes shows the same brief.
 1.  **Drawings:** Mortar AI chooses one of three kinds, and Mortar draws it from its own records: booking progress, missing papers, and the forecast chart. The model never supplies a figure, a label or markup for a drawing.
 1.  **The due date on a task card** can be changed before approving it.
 
@@ -391,7 +391,7 @@ W6 shipped the layout. The owner judged that it does not feel like ChatGPT or cl
 1.  **What is restored:** names, and amounts, which are never hidden. Nothing else is put back, in an answer, a proposal or a saved thread: no IC, phone, email, account number, address or long unlabelled number. A proposal that holds one, or a token the model invented, is refused before it is stored.
 1.  **When text is released:** after a tool has returned, as it arrives. A round with no tool call, such as "Which booking do you mean?", is checked and sent whole when it ends. A tool call, a refusal, an error or the deadline after some text sends `reset`, and the words go.
 1.  **Stop:** a turn has one final state. If the browser already has the final answer, Stop does nothing. Otherwise the server ends the model call, cancels every pending proposal of that turn, and the page shows no card. A stop that crosses the final answer on the way can reopen as complete.
-1.  **Saved threads** (after the interview): the server writes each turn, never the browser. Each turn records every booking its question, tools, page and proposals used, and those of earlier turns in the same thread only, so losing one booking hides at most one day of Today. A turn is withheld from the page and from the model when the person may no longer open one of its bookings. Saving locks the thread and its bookings and shares the reset's lock, so nothing deleted comes back. Turns unused for 90 days are removed for every profile at server start and when anyone opens the rail, because a timer would keep the database awake. A thread is a working note, not a record of the sale.
+1.  **Saved threads:** the server writes each turn, never the browser. Each turn records every booking its question, tools, page and proposals used, and those of earlier turns in the same thread only, so losing one booking hides at most one day of Today. A turn is withheld from the page and from the model when the person may no longer open one of its bookings. Saving locks the thread and its bookings and shares the reset's lock, so nothing deleted comes back. Turns unused for 90 days are removed for every profile at server start and when anyone opens the rail, because a timer would keep the database awake. A thread is a working note, not a record of the sale.
 1.  **Drawings** keep the figures as drawn, with their date and time, so they never contradict the text beside them.
 
 **Tickets, in merge order.** The issue holds the acceptance criteria.
@@ -404,9 +404,14 @@ W6 shipped the layout. The owner judged that it does not feel like ChatGPT or cl
 | #755 | Plain answers | #754 | Cut tables, keep lists |
 | #756 | Today opens with the composer in the middle | #755 | Cut the movement, keep both layouts |
 | #771 | Booking threads under Today, in memory | #756 | Cut after #762 |
-| #762 | A message ready to send | #755 | First to go |
-
-**After Presentation:** #757 to #759 (saved threads), then #763 (the bank email, already written), #764 (what changed), #760 (drawings) and #765 (the due date). #757's first version stays on `feat/chat-757`, with its review findings on the issue.
+| #762 | A message ready to send | #755 | Keep with #764 |
+| #764 | The brief of what changed | #756 | Keep with #762 |
+| #765 | The due date on a task card | #755 | Cut third |
+| #760 | Drawings | #762 | Cut the forecast chart first |
+| #763 | The bank email, already written | #764 | Cut second |
+| #757 | The store for saved threads | #756 | Keep unused until #759 |
+| #758 | Save each turn | #757, #760 | Cut with #759 |
+| #759 | Threads stay in the rail | #758 | Cut first |
 
 Every merge is followed by Part A on the live site. After the full walk is recorded, no W13 ticket merges unless the full walk is repeated.
 
@@ -574,10 +579,12 @@ The owner builds W7 by hand, outside the three. When G1's gate is met, the first
 
 | Role                                   | Used for                                                                                                     | Worker, then fallbacks in order                                                                |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| Builder                                | All implementation and mechanical work: code, the ported tests, hiding pages, renames, fixtures, doc rows     | `agy/gemini-4-helium` at high, then `meta/muse-ember-1.1` at xhigh, then native `claude-sonnet-5-5` at medium |
+| Builder                                | All implementation and mechanical work: code, the ported tests, hiding pages, renames, fixtures, doc rows     | `agy/gemini-helium` at high, then `claude/claude-sonnet-5-6` at medium |
 | Tester                                 | Writing and running each ticket's tests, and proving its acceptance criteria                                 | Native `claude-sonnet-5-5` at high                                                             |
-| Merge reviewer                         | One review of each pull request before it merges, against `REVIEW.md` and the ticket                         | `codex2/gpt-6.3-astra` at medium                                                               |
-| Advisor                                | A dead end (three failed fixes), or a question the spec does not settle                                      | `codex2/gpt-6.3-astra` at xhigh, then native `claude-fable-5-2` at xhigh                       |
+| Merge reviewer                         | One review of each pull request before it merges, against `REVIEW.md` and the ticket                         | `codex2/gpt-6.3-astra` at medium, then `agy/gemini-4-neon` at high, then `cc` with `claude-opus-5-6` at medium                                                               |
+| Advisor                                | A dead end (three failed fixes), or a question the spec does not settle                                      | `codex2/gpt-6.3-astra` at xhigh, then `agy/gemini-4-neon` at xhigh, then `cc` with `claude-opus-5-6` at xhigh                       |
+
+**When `codex2` reaches its 5-hour limit,** its work goes to AGY, and to `cc`, the owner's other Claude account, only when AGY cannot take it either. Any other task on `codex2` follows the same order, with the nearest model of each. Work goes back to `codex2` when its limit resets.
 
 The orchestrator reviews every patch before it lands and keeps the security work under its own eyes: W8's key checks, W10's hooks and the gateway's deidentification are built by a worker but read line by line by the orchestrator and the merge reviewer. Workers read made-up data only; the bridge log and any `.env` never go to one.
 
@@ -632,7 +639,8 @@ No stage has a date. Each starts as soon as the one before it allows, in priorit
 Cut from the top. Never cut the last two.
 
 1.  G1, the AI gateway: it moves to After Presentation.
-1.  W13's message ready to send (#762).
+1.  W13's saved threads (#757 to #759), then the bank email (#763), the due date (#765) and the drawings (#760).
+1.  W13's message ready to send (#762) and brief (#764).
 1.  W13's booking threads (#771): keep Today alone.
 1.  #685, and the small fixes in group B that the walk does not need.
 1.  W11's shared dashboard: open one tab per child.
@@ -693,7 +701,7 @@ Checked on 17 December 2026. Check again before quoting one on stage.
 
 ## Done
 
-1.  Every acceptance criterion on #656 to #661, #713 to #720, #752 to #756, #762 and #771 is ticked, except on a ticket cut by [If We Run Late](#if-we-run-late) and moved to After Presentation, `bun run verify` is green, and the agent repository's tests pass.
+1.  Every acceptance criterion on #656 to #661, #713 to #720, #752 to #760, #762 to #765 and #771 is ticked, except on a ticket cut by [If We Run Late](#if-we-run-late) and moved to After Presentation, `bun run verify` is green, and the agent repository's tests pass.
 1.  The pass rule in [W5](#w5-the-live-run-661) is met, and the runs are recorded on #661, or its fallback is in place and noted on #661.
 1.  The presentation files match the live site ([P1](#p1-the-presentation-files)).
 1.  Someone outside the build can run the demo from the agent repository's README alone.

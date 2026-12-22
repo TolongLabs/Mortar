@@ -58,6 +58,7 @@ import { documentMethods, type DocumentStore } from './documents'
 import { createOAuthStore, type OAuthStore } from './oauth'
 import { createConnectionStore, type ConnectionStore } from './connections'
 import { createFlowStore, type FlowStore } from './flow'
+import { createChatStore, dropTurnsOf, type ChatStore } from './chats'
 import { FORECAST_MODEL_KEY, FORECAST_MODEL_TTL_MS, forecastModelExpired, isForecastModel } from './forecast-model'
 
 export interface LayoutRuleRow {
@@ -181,16 +182,27 @@ export interface Database extends DocumentStore {
   actions: {
     expire(scope: ActionScope, now: Date): Promise<void>
     insert(action: ActionRecord): Promise<void>
+    setDueOn(
+      id: string,
+      actor: string,
+      dueOn: string,
+      cutoff: Date
+    ): Promise<
+      | { status: 'updated'; args: ActionRecord['args'] }
+      | { status: 'missing' | 'forbidden' | 'used' | 'expired' | 'wrong_kind' }
+    >
     decide(
       id: string,
       actor: string,
       decision: 'approved' | 'cancelled',
       now: Date,
       cutoff: Date,
-      slackConversation?: string
+      slackConversation?: string,
+      /** Decides only while the stored due date is still this one. */
+      shownDue?: string
     ): Promise<
       | { status: 'approved' | 'cancelled' | 'expired'; kind: ActionRecord['kind']; args: ActionRecord['args'] }
-      | { status: 'missing' | 'forbidden' | 'used' | 'expired' }
+      | { status: 'missing' | 'forbidden' | 'used' | 'expired' | 'changed' }
     >
     finish(id: string, ok: boolean, result: string): Promise<void>
   }
@@ -203,6 +215,7 @@ export interface Database extends DocumentStore {
   /** The booking flow's records and the buyer's yes; absent in a bare test double. */
   flow?: FlowStore
   oauth?: OAuthStore
+  chats?: ChatStore
   renovation?: RenovationStore
   /** Interior floor plans and unit mapping; absent in a bare test double. */
   layouts?: LayoutStore
@@ -809,7 +822,22 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         await sql`insert into assistant_actions (id,kind,args,booking_id,requested_by,channel,conversation,created_at)
           values (${id},${kind},${JSON.stringify(args)}::text::jsonb,${bookingId},${requestedBy},${channel},${conversation},${createdAt})`
       },
-      async decide(id, actor, decision, now, cutoff, slackConversation) {
+      async setDueOn(id, actor, dueOn, cutoff) {
+        const [row] = await sql`update assistant_actions set args=jsonb_set(args, '{dueOn}', to_jsonb(${dueOn}::text))
+          where id=${id} and requested_by=${actor} and channel='web'
+            and kind='propose_add_task' and status='pending' and created_at > ${cutoff}
+          returning args`
+        if (row) return { status: 'updated', args: jsonb<Record<string, string>>(row.args) }
+        const [existing] = await sql`select status,requested_by,kind,channel,created_at <= ${cutoff} as past
+          from assistant_actions where id=${id}`
+        if (!existing) return { status: 'missing' }
+        if (existing.requested_by !== actor || existing.channel !== 'web') return { status: 'forbidden' }
+        if (existing.kind !== 'propose_add_task') return { status: 'wrong_kind' }
+        if (existing.status === 'expired' || (existing.status === 'pending' && existing.past))
+          return { status: 'expired' }
+        return { status: 'used' }
+      },
+      async decide(id, actor, decision, now, cutoff, slackConversation, shownDue) {
         const [row] = await sql`update assistant_actions set
           status=case when created_at <= ${cutoff} then 'expired' else ${decision} end,
           decided_at=${now}, decided_by=case when created_at <= ${cutoff} then null else ${actor} end
@@ -819,12 +847,14 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
                 ? sql`channel='slack' and conversation=${slackConversation}
               and exists(select 1 from slack_links where member_id=split_part(conversation,':',2) and profile_id=${actor})`
                 : sql`channel='web'`
-            } returning status,kind,args`
+            } ${shownDue === undefined ? sql`` : sql`and args->>'dueOn'=${shownDue}`} returning status,kind,args`
         if (row) return { status: row.status, kind: row.kind, args: jsonb<Record<string, string>>(row.args) }
-        const [existing] = await sql`select status,requested_by from assistant_actions where id=${id}`
+        const [existing] = await sql`select status,requested_by,channel,args->>'dueOn' as due
+          from assistant_actions where id=${id}`
         if (!existing) return { status: 'missing' }
         if (existing.requested_by !== actor) return { status: 'forbidden' }
-        if (existing.status === 'pending') return { status: 'forbidden' }
+        if (existing.status === 'pending')
+          return { status: shownDue !== undefined && existing.channel === 'web' ? 'changed' : 'forbidden' }
         return { status: existing.status === 'expired' ? 'expired' : 'used' }
       },
       async finish(id, ok, result) {
@@ -858,6 +888,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
     }),
     connections: createConnectionStore(sql),
     oauth: createOAuthStore(sql),
+    chats: createChatStore(sql),
     async ping() {
       await sql`select 1`
     },
@@ -1237,7 +1268,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         // instead of the row being cascade-deleted out from under a request
         // that already got a 200 (the catch-all in app.ts turns that failure
         // into a 409).
-        await tx`select id from bookings where id in ${tx(ids)} for update`
+        await tx`select id from bookings where id in ${tx(ids)} order by id for update`
         // The import wrote one booked event per booking; any other event,
         // a second booked one included, is activity since.
         const moved = await tx`select b.id from bookings b where b.id in ${tx(ids)} and (
@@ -1265,6 +1296,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         // Events cascade from bookings; cached Jev answers are keyed by booking id
         // and would otherwise greet the next booking to reuse the number.
         await tx`delete from jev_answers where subject_id in ${tx(ids)}`
+        await dropTurnsOf(tx, ids)
         await tx`delete from bookings where id in ${tx(ids)}`
         await tx`update imports set undone_at = ${undoneAt}, undone_by = ${undoneBy},
           removed = ${JSON.stringify(removed)}::text::jsonb where id = ${id}`
@@ -1295,6 +1327,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         await tx`insert into booking_removals (booking_id, unit, project, buyer_name, price_rm, removed_by, removed_at)
           values (${id}, ${booking.unit}, ${booking.project}, ${booking.buyer_name}, ${booking.price_rm}, ${removedBy}, ${removedAt})`
         await tx`delete from jev_answers where subject_id = ${id} and demo_seed`
+        await dropTurnsOf(tx, [id])
         await tx`delete from bookings where id = ${id}`
         return true
       })

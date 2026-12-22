@@ -12,6 +12,7 @@ import { usePersona } from '@/lib/persona'
 import {
   askAssistantStream,
   decideAssistantAction,
+  updateAssistantActionDue,
   type AssistantAction,
   type AssistantBlock,
   type AssistantImage,
@@ -45,6 +46,7 @@ export type Turn = {
 }
 
 export type Decision = { state: 'saving' | 'approved' | 'dismissed' | 'expired' | 'failed'; reason?: string }
+export type DueState = { saving: boolean; error?: string }
 
 export type Chat = {
   /** Also the conversation id the server knows it by. */
@@ -55,6 +57,7 @@ export type Chat = {
   /** The turn being answered now: it becomes the last of `turns` under the same id. */
   pending: Turn | null
   decisions: Record<string, Decision>
+  due: Record<string, DueState>
 }
 
 export type AskInput = {
@@ -73,7 +76,7 @@ function said(turn: Turn): string {
   return text ? `${text} (Stopped)` : '(Stopped before an answer)'
 }
 
-const newChatEntry = (): Chat => ({ id: crypto.randomUUID(), turns: [], pending: null, decisions: {} })
+const newChatEntry = (): Chat => ({ id: crypto.randomUUID(), turns: [], pending: null, decisions: {}, due: {} })
 
 function freshStore(owner: string) {
   const chat = newChatEntry()
@@ -92,6 +95,7 @@ export function useChatSessions() {
   /** Each chat's request in flight, and how the person stops it. */
   const controllers = useRef(new Map<string, { controller: AbortController; stop: () => void }>())
   const decided = useRef(new Set<string>())
+  const dueBusy = useRef(new Set<string>())
 
   const abortAll = useCallback(() => {
     for (const { controller } of controllers.current.values()) controller.abort()
@@ -281,16 +285,64 @@ export function useChatSessions() {
   /** Ends the chat's request and keeps the words already shown. */
   const stop = useCallback((chatId: string) => controllers.current.get(chatId)?.stop(), [])
 
+  /** Changes the due date on a waiting new-task proposal before approval. */
+  const changeDue = useCallback(
+    async (chatId: string, actionId: string, dueOn: string) => {
+      if (decided.current.has(actionId) || dueBusy.current.has(actionId)) return
+      dueBusy.current.add(actionId)
+      const setDue = (next: DueState) => update(chatId, (c) => ({ ...c, due: { ...c.due, [actionId]: next } }))
+      setDue({ saving: true })
+      try {
+        const updated = await updateAssistantActionDue(actionId, dueOn)
+        update(chatId, (c) => ({
+          ...c,
+          turns: c.turns.map((t) =>
+            t.actions?.some((a) => a.id === actionId)
+              ? {
+                  ...t,
+                  actions: t.actions.map((a) =>
+                    a.id === actionId ? { ...a, dueOn: updated.dueOn, summary: updated.summary } : a
+                  )
+                }
+              : t
+          ),
+          due: { ...c.due, [actionId]: { saving: false } }
+        }))
+      } catch (e) {
+        const reason = e instanceof Error ? e.message : 'Could not save the due date.'
+        const status = (e as { status?: number } | null)?.status
+        // Decided or expired elsewhere: the card is over, not waiting.
+        if (status === 409 || status === 410) {
+          decided.current.add(actionId)
+          const over: Decision = { state: status === 410 ? 'expired' : 'failed', reason }
+          update(chatId, (c) => ({ ...c, decisions: { ...c.decisions, [actionId]: over } }))
+        } else setDue({ saving: false, error: reason })
+      } finally {
+        dueBusy.current.delete(actionId)
+      }
+    },
+    [update]
+  )
+
   /** One click decides one proposal; `refresh` reads the records again afterwards. */
   const decide = useCallback(
-    async (chatId: string, actionId: string, decision: 'approve' | 'cancel', refresh: () => Promise<void>) => {
+    async (
+      chatId: string,
+      actionId: string,
+      decision: 'approve' | 'cancel',
+      refresh: () => Promise<void>,
+      shownDue?: string
+    ) => {
       if (decided.current.has(actionId)) return
+      if (decision === 'approve' && dueBusy.current.has(actionId)) return
       decided.current.add(actionId)
       const mark = (next: Decision) =>
         update(chatId, (c) => ({ ...c, decisions: { ...c.decisions, [actionId]: next } }))
       mark({ state: 'saving' })
       try {
-        await decideAssistantAction(actionId, decision)
+        await (decision === 'approve' && shownDue
+          ? decideAssistantAction(actionId, decision, shownDue)
+          : decideAssistantAction(actionId, decision))
         mark({ state: decision === 'approve' ? 'approved' : 'dismissed' })
       } catch (e) {
         const reason = e instanceof Error ? e.message : 'Could not save your decision.'
@@ -324,6 +376,7 @@ export function useChatSessions() {
     dashboard: store.dashboard,
     send,
     stop,
+    changeDue,
     decide,
     markActed,
     clear,
