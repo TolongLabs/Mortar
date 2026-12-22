@@ -104,18 +104,6 @@ export function useChatSessions() {
     setStore((s) => freshStore(s.owner))
   }, [abortAll])
 
-  /** Starts another chat beside the ones kept; an empty one is reused. */
-  const startChat = useCallback(() => {
-    setStore((s) => {
-      const empty = s.chats.find((c) => !c.turns.length && !c.pending)
-      if (empty) return { ...s, activeId: empty.id }
-      const chat = newChatEntry()
-      return { ...s, chats: [chat, ...s.chats], activeId: chat.id }
-    })
-  }, [])
-
-  const openChat = useCallback((activeId: string) => setStore((s) => ({ ...s, activeId })), [])
-
   const rememberDashboard = useCallback((dashboard: string) => {
     setStore((s) => (s.dashboard === dashboard ? s : { ...s, dashboard }))
   }, [])
@@ -257,7 +245,6 @@ export function useChatSessions() {
   const active = store.chats.find((c) => c.id === store.activeId) ?? store.chats[0]!
 
   return {
-    chats: store.chats,
     active,
     dashboard: store.dashboard,
     send,
@@ -265,8 +252,6 @@ export function useChatSessions() {
     decide,
     markActed,
     clear,
-    startChat,
-    openChat,
     rememberDashboard
   }
 }

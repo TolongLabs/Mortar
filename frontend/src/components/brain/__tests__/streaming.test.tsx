@@ -6,6 +6,8 @@ import { DEFAULT_SEED, REFERENCE_DATE, STORIES } from '@mortar/core'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { PersonaProvider } from '@/lib/persona'
 import { AskPanel } from '../AskPanel'
+import { ThreadScroller } from '../ThreadScroller'
+import type { Chat } from '../chatSessions'
 
 const mocks = vi.hoisted(() => ({ ask: vi.fn() }))
 
@@ -391,7 +393,8 @@ describe('following the words', () => {
   /** jsdom lays nothing out, so the thread's box is given its sizes. */
   function box() {
     const el = screen.getByRole('log').closest<HTMLElement>('[tabindex="-1"]')!
-    const size = { height: 1000, top: 0 }
+    // A short question leaves the thread at its end.
+    const size = { height: 1000, top: 600 }
     Object.defineProperties(el, {
       scrollHeight: { configurable: true, get: () => size.height },
       clientHeight: { configurable: true, get: () => 400 },
@@ -508,6 +511,34 @@ describe('following the words', () => {
     await call.end()
     expect(size.top).toBe(900)
     spy.mockRestore()
+  })
+
+  it('opens on a long first question from its first line, and stays there while it is checked', () => {
+    const chat = (tools: string[]): Chat => ({
+      id: 'c1',
+      turns: [],
+      decisions: {},
+      pending: { id: 0, question: 'Long', answer: { text: '', citations: [] }, reply: null, source: 'assistant', tools }
+    })
+    let top = 0
+    const spies = [
+      turnAt(250),
+      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(1000),
+      vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(400),
+      vi.spyOn(Element.prototype, 'scrollTop', 'get').mockImplementation(() => top),
+      vi.spyOn(Element.prototype, 'scrollTop', 'set').mockImplementation((v) => (top = Math.min(v, 600)))
+    ]
+    const thread = (tools: string[]) => (
+      <ThreadScroller chat={chat(tools)} className="">
+        <div data-turn="" />
+      </ThreadScroller>
+    )
+    const { rerender } = render(thread([]))
+    expect(top).toBe(250)
+    rerender(thread(['Reading Documents']))
+    expect(top).toBe(250)
+    expect(jump()).toBeTruthy()
+    spies.forEach((s) => s.mockRestore())
   })
 
   it('brings a sent question into view once', async () => {

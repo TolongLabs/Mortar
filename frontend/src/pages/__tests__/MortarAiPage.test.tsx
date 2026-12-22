@@ -203,7 +203,7 @@ describe('Mortar AI queue', () => {
   it('shows the person their cards, and suggested questions under them', () => {
     mocks.snapshot.current = { ...base, tasks: [task] }
     open()
-    const queue = screen.getByRole('region', { name: 'What Needs You Today' })
+    const queue = screen.getByRole('region', { name: 'Needs You Today' })
     expect(
       within(queue)
         .getByText(/Call The Banker/)
@@ -232,17 +232,97 @@ describe('Mortar AI on a phone and without data', () => {
     expect(mocks.refresh).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps the chats behind a menu button, which closes on New Chat', async () => {
+  it('keeps the rail behind a menu button, which closes on Today', async () => {
     window.matchMedia = vi.fn().mockReturnValue({
       matches: false,
       addEventListener: () => {},
       removeEventListener: () => {}
     }) as unknown as typeof window.matchMedia
     open()
+    expect(screen.queryByRole('link', { name: 'Today' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Today' }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Today' })).toBeNull())
+  })
+})
+
+const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+const queue = () => screen.getByRole('region', { name: 'Needs You Today' })
+const chips = () => screen.queryAllByRole('button', { name: /\?$/ })
+
+describe('Mortar AI opening', () => {
+  it('shows Today only: no New Chat and no past chats', async () => {
+    open()
+    send('What is stuck?')
+    await answered('Here it is.')
     expect(screen.queryByRole('button', { name: 'New Chat' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Open chats' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'New Chat' }))
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'New Chat' })).toBeNull())
+    expect(screen.queryByRole('navigation', { name: 'Past chats' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Today' }).getAttribute('aria-current')).toBe('page')
+  })
+
+  it('opens on the heading, the composer, three questions, then the queue', () => {
+    open()
+    const heading = screen.getByRole('heading', { level: 2, name: 'What do you need, Nurul?' })
+    expect(chips()).toHaveLength(3)
+    expect(before(heading, field())).toBe(true)
+    expect(before(field(), chips()[0]!)).toBe(true)
+    expect(before(chips()[2]!, queue())).toBe(true)
+    expect(screen.queryByText('Try Asking')).toBeNull()
+  })
+
+  it.each(DEMO_PROFILES.map((p) => p.id))('offers What Needs Me Today? to %s', (id) => {
+    open()
+    act(() => setProfile(DEMO_PROFILES.find((p) => p.id === id)!))
+    expect(screen.getByRole('button', { name: 'What Needs Me Today?' })).toBeTruthy()
+  })
+
+  it('keeps the same composer on the first question, with its focus, and puts the queue above the thread', async () => {
+    open()
+    const before_ = field()
+    before_.focus()
+    send('What is stuck?')
+    fireEvent.change(field(), { target: { value: 'Next one' } })
+    await answered('Here it is.')
+    expect(field()).toBe(before_)
+    expect(document.activeElement).toBe(before_)
+    expect(field().value).toBe('Next one')
+    expect(screen.queryByRole('heading', { name: /What do you need/ })).toBeNull()
+    expect(before(queue(), thread())).toBe(true)
+    expect(before(thread(), field())).toBe(true)
+    expect(chips()).toHaveLength(0)
+  })
+
+  it('offers the Guided Tour', () => {
+    open()
+    expect(screen.getByRole('button', { name: 'Take A Guided Tour' })).toBeTruthy()
+  })
+})
+
+describe('Mortar AI sidebar', () => {
+  const aside = () => screen.getByRole('complementary', { name: 'Sidebar' })
+  const inert = (el: Element) => el.closest('[inert]') !== null
+
+  it('collapses to one button that goes to the dashboard, and stores it for both views', () => {
+    open()
+    expect(inert(screen.getByRole('link', { name: 'Go To Dashboard' }))).toBe(true)
+    const today = screen.getByRole('link', { name: 'Today' })
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    expect(aside().getAttribute('data-state')).toBe('collapsed')
+    expect(localStorage.getItem('mortar.sidebar.collapsed')).toBe('1')
+    expect(inert(screen.getByRole('navigation', { name: 'Switch view' }))).toBe(true)
+    // The same element, so its width moves with the rail.
+    expect(screen.getByRole('link', { name: 'Today' })).toBe(today)
+    const go = screen.getByRole('link', { name: 'Go To Dashboard' })
+    expect(inert(go)).toBe(false)
+    fireEvent.click(go)
+    expect(at()).toBe('/chase')
+  })
+
+  it('opens collapsed when the stored value says so', () => {
+    localStorage.setItem('mortar.sidebar.collapsed', '1')
+    open()
+    expect(aside().getAttribute('data-state')).toBe('collapsed')
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeTruthy()
   })
 })
 
@@ -270,7 +350,7 @@ describe('Mortar AI composer and thread', () => {
         })
     )
     open()
-    expect(thread().getAttribute('aria-busy')).toBe('false')
+    expect(screen.queryByRole('log')).toBeNull()
     send('Slow one')
     expect(thread().getAttribute('aria-busy')).toBe('true')
     await act(async () => finish())
@@ -288,21 +368,65 @@ describe('Mortar AI composer and thread', () => {
     expect(card.textContent).toContain(base.bookings.find((b) => b.id === 'BK-9001')!.buyer.name)
   })
 
-  it('keeps a draft and its photo out of the next chat', async () => {
+  it('keeps a photo attached while the first answer arrives on the composer', async () => {
+    let finish = () => {}
+    mocks.ask.mockImplementation(
+      (_input, onEvent: OnEvent) =>
+        new Promise<void>((resolve) => {
+          finish = () => {
+            onEvent({ type: 'answer', answer: { answer: 'Here it is.', citations: [] } })
+            resolve()
+          }
+        })
+    )
     open()
-    send('First chat')
-    await answered('Here it is.')
+    const node = field()
+    fireEvent.click(screen.getByRole('button', { name: 'What Needs Me Today?' }))
     fireEvent.change(document.querySelector('input[type="file"]')!, {
       target: { files: [new File([new Uint8Array([0xff, 0xd8])], 'letter.jpg', { type: 'image/jpeg' })] }
     })
     await screen.findByText('letter.jpg')
-    fireEvent.change(field(), { target: { value: 'Half a question' } })
-    fireEvent.click(screen.getByRole('button', { name: 'New Chat' }))
-    expect(screen.queryByText('letter.jpg')).toBeNull()
-    expect((field() as HTMLTextAreaElement).value).toBe('')
+    await act(async () => finish())
+    expect(field()).toBe(node)
+    expect(screen.getByText('letter.jpg')).toBeTruthy()
   })
 
-  it('lands a late answer in the chat that asked, after a switch of chat and view', async () => {
+  it('offers questions again inside the unanswered turn, which holds the room that keeps it at the top', async () => {
+    mocks.ask.mockRejectedValue(new Error('offline'))
+    open()
+    send('zzz')
+    const chip = await screen.findByRole('button', { name: 'What Needs Me Today?' })
+    expect(chip.closest('[data-turn]')).toBe(document.querySelector('[data-turn]'))
+  })
+
+  it('clears the photo it sent, and keeps one attached in its place while waiting', async () => {
+    let finish = () => {}
+    const late = (_input: unknown, onEvent: OnEvent) =>
+      new Promise<void>((resolve) => {
+        finish = () => {
+          onEvent({ type: 'answer', answer: { answer: 'Here it is.', citations: [] } })
+          resolve()
+        }
+      })
+    mocks.ask.mockImplementation(late)
+    open()
+    const attach = async (name: string) => {
+      fireEvent.change(document.querySelector('input[type="file"]')!, {
+        target: { files: [new File([new Uint8Array([0xff, 0xd8])], name, { type: 'image/jpeg' })] }
+      })
+      await screen.findByText(name)
+    }
+    await attach('first.jpg')
+    send('What is this?')
+    await attach('second.jpg')
+    await act(async () => finish())
+    expect(screen.getByText('second.jpg')).toBeTruthy()
+    send('And this?')
+    await act(async () => finish())
+    expect(screen.queryByText('second.jpg')).toBeNull()
+  })
+
+  it('lands a late answer in Today after a switch of view', async () => {
     let finish = () => {}
     mocks.ask.mockImplementationOnce(
       (_input, onEvent: OnEvent) =>
@@ -314,17 +438,11 @@ describe('Mortar AI composer and thread', () => {
         })
     )
     open()
-    send('First chat')
-    fireEvent.click(screen.getByRole('button', { name: 'New Chat' }))
-    send('Second chat')
-    await answered('Here it is.')
+    send('First question')
     fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
     await act(async () => finish())
     fireEvent.click(screen.getByRole('link', { name: 'Mortar AI' }))
-    expect(within(thread()).queryByText('Late answer.')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'First chat' }))
     expect(within(thread()).getByText('Late answer.')).toBeTruthy()
-    expect(within(thread()).queryByText('Here it is.')).toBeNull()
   })
 
   it.each(['profile switch', 'sign-out'])('clears the chats and stops the request on %s', async (how) => {
@@ -354,7 +472,7 @@ describe('Mortar AI composer and thread', () => {
     expect(signal.aborted).toBe(true)
     await act(async () => finish())
     act(() => void go('/ai'))
-    expect(screen.queryByRole('button', { name: 'Private question' })).toBeNull()
+    expect(screen.queryByText('Private question')).toBeNull()
     expect(screen.queryByText('Private answer.')).toBeNull()
     expect(screen.queryByText('Too late.')).toBeNull()
   })
@@ -409,12 +527,11 @@ describe('Mortar AI proposals', () => {
     expect(mocks.decide).not.toHaveBeenCalled()
   })
 
-  it('marks a past chat with a waiting proposal until it is decided', async () => {
+  it('keeps a waiting proposal in Today after a switch of view', async () => {
     await propose(action('a'))
-    const rail = screen.getByRole('navigation', { name: 'Past chats' })
-    expect(within(rail).getByText('Proposal Waiting')).toBeTruthy()
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Dismiss' })))
-    expect(within(rail).queryByText('Proposal Waiting')).toBeNull()
+    fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Mortar AI' }))
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy()
   })
 
   it('draws the same card on the page and in the modal', async () => {

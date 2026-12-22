@@ -8,6 +8,8 @@ import { buildReveals } from '../revealsMotion'
 it('fades blocks in without hiding them from the Tab key or a screen reader', () => {
   // No scroll trigger is registered, because jsdom lays nothing out. The state each reveal waits in is what counts.
   vi.spyOn(console, 'warn').mockImplementation(() => {})
+  // Time stands still, or on a slow machine a reveal has begun before it is looked at.
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now())
   const { container } = render(
     <MemoryRouter>
       <LandingPage />

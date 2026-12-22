@@ -383,6 +383,7 @@ Collapse and expand take 240 ms with ease-in-out:
 
 1.  Labels, counts, the wordmark, the name and the role fade out and slide 4 px left in the first 80 ms. On expand they fade in from 120 to 240 ms, 40 ms apart from top to bottom.
 1.  The bell, search, Add and Ask fade, and their rows close to 0 height (0 to 120 ms).
+1.  The switch narrows to one button over the 240 ms. Its words fade out in the first 80 ms and its icon fades in from 120 to 240 ms. Expanding plays it back.
 1.  The width moves from 232 to 72, and the content shell edge follows in the same frame.
 1.  The logo, nav icons and avatar stay in one 48 px column and move only vertically.
 1.  The theme segments crossfade into the round button (120 to 240 ms).
@@ -603,14 +604,15 @@ Five stages from booking to signed SPA. Each stage needs its own confirmed evide
 
 Mortar AI (`/ai`) is every role's home, in its own shell with no Hero Card.
 
-- **Layout:** a 232 px rail (brand row, the switch, New Chat, past chats, the profile trigger, the theme toggle), a centred 720 px thread and the composer pinned to the bottom. Below `lg` the rail opens from the menu button in the top bar, and the switch sits in that bar.
-- **Switch:** `Mortar AI` and `Dashboard`, under the brand row in the rail and the sidebar, and in the top bar below `lg`. The collapsed sidebar shows one Mortar AI tile. Dashboard returns to the page the person left.
-- **Queue:** the thread opens on `What Needs You Today`: compact booking cards from Today's own selectors, then the person's open tasks, four of each at most with View All. With neither, it reads `Nothing to act on today.`
-- **Suggestions:** an empty chat shows four suggested questions under the queue, the first `What Needs Me Today?`, with no icons.
+- **Layout:** the [Sidebar](#sidebar)'s shell and brand row, then the switch, `Today` with a calendar icon, the profile trigger and the theme toggle, beside a centred 720 px column. Below `lg` the rail opens from the menu button in the top bar, and the switch sits in that bar.
+- **Switch:** under the brand row in the rail and the sidebar, and in the top bar below `lg`. Open, it is the words `Mortar AI` and `Dashboard` with no icons. In a collapsed rail it is one 36 px icon button that shows where a click goes: a four-panel grid on Mortar AI, the mascot's face on the dashboard. Its tooltip and accessible name are `Go To Dashboard` or `Go To Mortar AI`. Dashboard returns to the page the person left.
+- **Today:** the person's one thread. There is no New Chat and no list of chats. It is kept in memory, across a switch of view and the Guided Tour, and cleared on sign-out and on a profile switch.
+- **Opening:** centred in the column: the heading `What do you need, {name}?` (30 px, 26 px on a phone), the composer, up to three suggested questions as a row of pills with no label, the first `What Needs Me Today?`, then the queue.
+- **First question:** the composer moves to the bottom in 300 ms by transform only, and stays the same element, so focus and draft stay. The thread scrolls to the question, 40 px below the top of the shell. Reduced motion moves nothing.
+- **Queue:** `Needs You Today`, above the turns and one scroll up after the first question: one row for each booking from Today's own selectors, then the person's open tasks, four of each at most with View All. A row is the buyer and unit, then the reason, divided by hairlines and stacked below `sm`. With neither, it reads `Nothing to act on today.`
 - **Turn:** as in [Ask Mortar AI](#ask-mortar-ai).
 - **Proposal Card:** shared with the modal: the title, then on one line who it is for, the booking with its unit and the due date, then Approve and Dismiss. It is lavender (`bg/tint-lavender`) while it waits for a person, then a plain card reading `Approved`, `Dismissed`, `Expired` or `Failed` with the reason. An update to review has no owner or due date.
-- **Past chats:** titled by their first question, kept in memory, and cleared on sign-out and on a profile switch. A dot marks a chat with a waiting proposal.
-- **Composer:** Enter sends and Shift+Enter adds a line. Focus stays in the field.
+- **Composer:** a 56 px pill with a plus button to attach and the round Send. Enter sends and Shift+Enter adds a line. Focus stays in the field. It leaves the Guided Tour button's corner free.
 - **Screen readers:** the thread is a named `log`, busy while an answer is written and never live, with a hidden heading on each turn. Each finished or stopped answer is announced once.
 
 ## App Shell
@@ -685,7 +687,7 @@ The sidebar is the dashboard's only page navigation. Every role's first item is 
 1.  The page links in three groups, Work, Bring In and Plan, each under a `v2/Nav Group Label`: 12 px muted text with no icon, description, card or fold, so every link shows. A `v2/Nav Link` is a 22 px thumbnail of the page's hero image, the label and a count. Active is a white pill (`bg/nav-active`) with a coral icon.
 1.  At the bottom, the profile trigger (Avatar Photo, name, role) and the Light and Dark segmented theme toggle.
 
-**Collapsed:** a 72 px rail with only the logo (it expands on hover in the logo tile), the page icon tabs with a 24 px hairline where each later group label was, the profile avatar, and the theme switch as one round button. The bell, search, Add and Ask are hidden.
+**Collapsed:** a 72 px rail with only the logo (it expands on hover in the logo tile), the switch as one button, the page icon tabs with a 24 px hairline where each later group label was, the profile avatar, and the theme switch as one round button. The bell, search, Add and Ask are hidden.
 
 ### Profile Menu
 

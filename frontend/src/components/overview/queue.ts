@@ -35,6 +35,10 @@ function specificBlocker(reasons: readonly string[]): string | undefined {
   return headline && !headline.generic ? headline.text : undefined
 }
 
+/** Why a case needs a move, in a few words. The generic "No Update For N Days" gives way to who holds the case. */
+export const shortReason = (summary: CaseSummary) =>
+  specificBlocker(summary.stallReasons) ?? (summary.passedTo ? 'Passed To You' : ballInCourt(summary).waitingFor)
+
 export type QueueItem = {
   id: string
   booking: Booking
@@ -80,9 +84,8 @@ export function personalQueue({
     rows.push({
       id: booking.id,
       booking,
-      // The generic "No Update For N Days" would repeat the status pill, so the row names who holds it instead.
-      blocker:
-        specificBlocker(summary.stallReasons) ?? (summary.passedTo ? 'Passed To You' : ballInCourt(summary).waitingFor),
+      // The status pill beside it already counts the days without an update.
+      blocker: shortReason(summary),
       // Ten days with no update, not a missed due date: "Overdue" is kept for tasks past their due
       // date and the Manager's decisions, which is what Overview's due or overdue figure counts.
       status: overdue

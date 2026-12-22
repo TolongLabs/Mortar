@@ -37,6 +37,8 @@ export function useAsk(
   const chips = useMemo(() => suggestedQuestions(persona).slice(0, CHIP_LIMIT), [persona])
 
   const attach = useCallback((file: File | null) => {
+    // Emptied once read, so the same photo can be chosen again later.
+    if (fileRef.current) fileRef.current.value = ''
     if (!file) return
     const mime = IMAGE_TYPES.find((type) => type === file.type)
     if (!mime) {
@@ -66,7 +68,6 @@ export function useAsk(
   const dropImage = useCallback(() => {
     setImage(null)
     setImageError(null)
-    if (fileRef.current) fileRef.current.value = ''
   }, [])
 
   const { send } = sessions
@@ -85,9 +86,10 @@ export function useAsk(
       if (!question.trim() || !context || chat.pending) return
       setDraft('')
       const sent = await submit(question, image?.data)
-      if (sent && image) dropImage()
+      // A photo attached since then belongs to the next question.
+      if (sent) setImage((now) => (now === image ? null : now))
     },
-    [submit, context, chat.pending, image, dropImage]
+    [submit, context, chat.pending, image]
   )
 
   /** The same question and photo as a new turn, leaving what is typed or attached since alone. */
