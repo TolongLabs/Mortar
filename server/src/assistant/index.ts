@@ -19,9 +19,13 @@ import {
 } from '@mortar/core'
 import { scopeSnapshot } from '@mortar/core'
 import { createAnswerGate, plainId, writtenIds } from './answer-stream'
+import type { TurnInput } from '../../db/chats'
+import { openThread, type OpenThread } from './chats'
 import {
   clientIp,
   MAX_HISTORY_ANSWER_CHARS,
+  MAX_HISTORY_TURNS,
+  MAX_POSTED_ANSWER_CHARS,
   readAssistantRequest,
   RateLimiter,
   type AssistantRequest
@@ -107,7 +111,8 @@ export function createAssistant(options: AssistantOptions) {
     caller?: AbortSignal,
     emit?: (event: AssistantStreamEvent) => void,
     profile?: StaffProfile,
-    write?: WriteContext
+    write?: WriteContext,
+    thread?: OpenThread
   ): Promise<AssistantAnswer> {
     // One deadline for the whole request, the tool loop included. A fresh timer
     // per turn would let four rounds outlive the browser's own patience, and a
@@ -125,6 +130,12 @@ export function createAssistant(options: AssistantOptions) {
     let allowedBookingIds = new Set<string>()
     const known = new Set<string>()
     const usedTools = new Set<string>()
+    /** With `known`, every booking a saved turn depends on. */
+    const used = new Set<string>()
+    /** The answer the page was given, which makes a saved turn complete or cut short. */
+    let final: (AssistantAnswer & { status: TurnInput['status'] }) | undefined
+    /** The words the page held when the question ended without an answer. */
+    let unfinished = ''
 
     const context =
       write ??
@@ -151,7 +162,8 @@ export function createAssistant(options: AssistantOptions) {
       shown = ''
     }
     /** Sends what the page still lacks of the answer, then the answer itself. */
-    const conclude = (answer: AssistantAnswer) => {
+    const conclude = (answer: AssistantAnswer, status: TurnInput['status'] = 'complete') => {
+      final = { ...answer, status }
       say(answer.answer.slice(shown.length))
       emit?.({ type: 'answer', answer })
     }
@@ -161,6 +173,18 @@ export function createAssistant(options: AssistantOptions) {
       const scoped = scopeSnapshot(await options.db.snapshot(), profile!)
       carryOn()
       allowedBookingIds = new Set(scoped.bookings.map((booking) => booking.id))
+      if (thread) {
+        // A saved thread is its own history: the request's is ignored, and so is a turn on a booking now out of reach.
+        const sent = thread.earlier
+          .filter((t) => t.answer && t.bookingIds.every((id) => allowedBookingIds.has(id)))
+          .slice(-MAX_HISTORY_TURNS)
+        for (const id of sent.flatMap((t) => t.bookingIds)) used.add(id)
+        input = {
+          ...input,
+          history: sent.map((t) => ({ question: t.question, answer: t.answer.slice(0, MAX_POSTED_ANSWER_CHARS) }))
+        }
+        for (const id of cited(input.question, allowedBookingIds)) used.add(id)
+      }
       // Nothing the model reads or writes is real: see mask-turn.ts. Only bookings this person may see are ever taught.
       const mask = createTurnMask([
         ...scoped.bookings.flatMap((b) => [b.project, b.legalFirm]),
@@ -193,7 +217,7 @@ export function createAssistant(options: AssistantOptions) {
       for (const id of asked) known.add(id)
       // A follow-up may name what the last answers named, as long as the person may still see it.
       for (const turn of input.history) for (const id of cited(turn.answer, allowedBookingIds)) known.add(id)
-      teach([...known, said, ...buyersNamed(said, scoped.bookings)].join(' '))
+      teach([...known, ...used, said, ...buyersNamed(said, scoped.bookings)].join(' '))
       const contents: ModelContent[] = [
         ...input.history.flatMap((turn) => [
           { role: 'user' as const, parts: [{ text: mask.mask(turn.question, isOwnQuestion(turn.question)) }] },
@@ -269,7 +293,7 @@ export function createAssistant(options: AssistantOptions) {
           const cut = CUT_SHORT.test(candidate.finishReason ?? '')
           const text = cut ? `${words} This answer was cut short.`.trim() : words || noAnswer(input, Boolean(turn))
           const answer = { answer: text, citations: cited(text, known) }
-          conclude(answer)
+          conclude(answer, cut ? 'cut_short' : 'complete')
           // The answer decides what a person can follow up on, so the chips are
           // built from its citations rather than from the tools alone: a chip
           // that named a booking the answer never mentioned would be a guess.
@@ -281,6 +305,9 @@ export function createAssistant(options: AssistantOptions) {
         const results: { name: string; text: string }[] = []
         for (const call of calls) {
           const name = call.name ?? ''
+          // A tool can say something about the booking it was asked for without writing its id back.
+          const about = mask.unmaskDeep(call.args ?? {}).bookingId
+          if (typeof about === 'string') for (const id of cited(about.toUpperCase(), allowedBookingIds)) used.add(id)
           if (turn && name.startsWith('propose_')) {
             const args = mask.restoreProposal(call.args ?? {})
             // A title is the model's own words on a card, so it passes the same gate as an answer.
@@ -363,6 +390,7 @@ export function createAssistant(options: AssistantOptions) {
       return withExtras(answer)
     } catch (e) {
       // A failure or the deadline: the route sends its fallback next. A person who stopped is sent nothing.
+      unfinished = shown
       if (!caller?.aborted) takeBack()
       throw e
     } finally {
@@ -370,6 +398,26 @@ export function createAssistant(options: AssistantOptions) {
         await turn?.withdraw().catch((e) => console.error('ask mortar: could not cancel:', String(e)))
       turn?.close()
       clearTimeout(timer)
+      // Last, so a Stop that lands while saving cannot withdraw the proposals of a finished answer.
+      await thread?.save({
+        question: input.question,
+        ...(final
+          ? {
+              answer: final.answer,
+              status: final.status,
+              citations: final.citations,
+              actions: turn?.actions ?? [],
+              blocks
+            }
+          : {
+              answer: unfinished,
+              status: caller?.aborted ? 'stopped' : 'failed',
+              citations: [],
+              actions: [],
+              blocks: []
+            }),
+        bookingIds: [...new Set([...used, ...known])]
+      })
     }
   }
 
@@ -411,6 +459,10 @@ export function createAssistant(options: AssistantOptions) {
     const model = target
     const limited = limiter.check(clientIp(req))
     if (limited) return limited
+    let thread: OpenThread | undefined
+    if (posted?.save === true && options.db.chats) {
+      thread = await openThread(options.db.chats, profile.id, parsed.bookingId, now)
+    }
     const encoder = new TextEncoder()
     const disconnect = new AbortController()
     let canceled = false
@@ -422,7 +474,7 @@ export function createAssistant(options: AssistantOptions) {
         const onAbort = () => disconnect.abort()
         req.signal.addEventListener('abort', onAbort, { once: true })
         if (req.signal.aborted) onAbort()
-        void ask(parsed, model, disconnect.signal, send, profile)
+        void ask(parsed, model, disconnect.signal, send, profile, undefined, thread)
           .catch((e) => {
             if (disconnect.signal.aborted) return
             console.error('ask mortar:', e instanceof Error ? e.message : String(e))
