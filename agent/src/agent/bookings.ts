@@ -31,7 +31,8 @@ export interface BookingsReaderOptions {
 const DEFAULT_CACHE_MS = 5 * 60_000
 const FIND_LIMIT = 12
 const BOOKING_ID = /^BK-\d{3,6}$/
-const UNIT_PATTERN = /^[A-Za-z0-9][A-Za-z0-9./ -]{0,31}$/
+/** `A-23A-02`: block, floor and unit, as Mortar writes them. No space, so no name; its last part is no phone number's. */
+const UNIT_PATTERN = /^(?:[A-Za-z0-9]{1,8}-){1,3}\d{1,3}[A-Za-z]?$/
 const STAGE_KEYS = [
   'booked',
   'loan_applied',
@@ -52,11 +53,10 @@ const PAPER_LABELS = new Map<string, string>([
   ['tax form', 'Tax Form']
 ])
 
-/** `A-12-03 (Project)`. A unit has a digit, and too few of them for a phone number or an IC. */
+/** `A-12-03 (Project)`. */
 function safeUnit(segment: string): string | undefined {
   const unit = /^(.+?) \(/.exec(segment)?.[1]?.trim() ?? ''
-  const digits = unit.replace(/\D/g, '').length
-  return UNIT_PATTERN.test(unit) && digits > 0 && digits < 6 ? unit : undefined
+  return UNIT_PATTERN.test(unit) && unit.replace(/\D/g, '').length < 8 ? unit : undefined
 }
 
 function safeStage(segments: string[]): string | undefined {
@@ -82,9 +82,14 @@ function papersIn(values: string[]): string[] {
 /** `get_papers`: one `Paper: state` line for each paper. */
 function missingFromPapers(text: string): string[] {
   if (/^No papers apply to BK-\d+\.$/.test(text.trim())) return []
-  const rows = [...text.matchAll(/^([A-Za-z ]{1,48}): (needed|to send|on file)$/gm)]
-  if (rows.length === 0) throw new Error('mortar answered in another form')
-  return papersIn(rows.filter((row) => row[2] === 'needed').map((row) => row[1]!))
+  const rows = text
+    .trim()
+    .split(/\r?\n/)
+    .map((line) => /^([A-Za-z ]{1,48}): (needed|to send|on file)$/.exec(line.trim()))
+  if (!rows.every((row) => row !== null)) throw new Error('mortar answered in another form')
+  // Every paper is read, not only a needed one: a list with a stranger in it is not one to trust.
+  const labels = papersIn(rows.map((row) => row[1]!))
+  return labels.filter((_, index) => rows[index]![2] === 'needed')
 }
 
 /** `get_case`: one line that lists them, or `none`. */

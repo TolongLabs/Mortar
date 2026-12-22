@@ -36,7 +36,7 @@ async function startBookingsStub() {
     const out = (value: string) => ({ content: [{ type: 'text' as const, text: odd ?? value }] })
     mcp.registerTool('get_papers', { description: 'papers', inputSchema: { bookingId: z.string() } }, () => {
       calls.push('get_papers')
-      return out('Buyer: Ali bin Abu, IC 000000-00-1234, phone 00-000 1234\nPayslip: needed\nEPF Statement: on file')
+      return out('Payslip: needed\nEPF Statement: on file')
     })
     mcp.registerTool(
       'find_bookings',
@@ -314,6 +314,9 @@ describe('the agent dashboard', () => {
     ['external', '', 'Something went wrong.'],
     ['external', '', 'Payslip: lost'],
     ['external', '', 'Birth Certificate: needed'],
+    ['external', '', 'Birth Certificate: on file'],
+    ['external', '', 'Payslip: lost\nEPF Statement: on file'],
+    ['external', '', 'Buyer: Ali bin Abu\nPayslip: on file'],
     ['internal', '?id=BK-9009', 'BK-9009: no such booking.'],
     ['internal', '?id=BK-9009', 'documents still outstanding: a new paper'],
     ['internal', '', 'Something went wrong.'],
@@ -333,9 +336,21 @@ describe('the agent dashboard', () => {
     const stub = await startBookingsStub()
     const { origin } = await startAgentDashboard({ mortarUrl: stub.url })
     const row = (unit: string, id: number) => `BK-90${id}: ${unit}; buyer Ali bin Abu; stage booked`
-    const units = ['Ali bin Abu (Demo)', '00-000 1234 (Demo)', 'Ali bin Abu', 'buyer 12', 'C-1-2 (Demo)']
+    const units = [
+      'Ali bin Abu (Demo)',
+      '00-000 1234 (Demo)',
+      'Ali bin Abu',
+      'buyer 12 (Demo)',
+      'Ali 1234 (Demo)',
+      '000000-00-1234 (Demo)',
+      'A-23A-02 (Demo)',
+      'C-1-2 (Demo)'
+    ]
     stub.answer(
-      ['5 booking(s) match. Here are up to 5 of them.', ...units.map((unit, i) => row(unit, 10 + i))].join('\n')
+      [
+        `${units.length} booking(s) match. Here are up to ${units.length} of them.`,
+        ...units.map((unit, i) => row(unit, 10 + i))
+      ].join('\n')
     )
     const text = await (await fetch(`${origin}/api/internal/bookings`, { headers: auth })).text()
     expect(JSON.parse(text).bookings.map((each: { unit?: string }) => each.unit)).toEqual([
@@ -343,6 +358,9 @@ describe('the agent dashboard', () => {
       undefined,
       undefined,
       undefined,
+      undefined,
+      undefined,
+      'A-23A-02',
       'C-1-2'
     ])
     expect(text).not.toMatch(/Ali|00-000/)
@@ -351,8 +369,8 @@ describe('the agent dashboard', () => {
   it('a child refuses every write but a setting, even with the owner token', async () => {
     const { config } = await startAgentDashboard()
     const child = config.groups[0]!.childApi
-    const write = async (path: string) =>
-      (await fetch(new URL(`/owner-api/core/${path}`, child), { method: 'PUT', headers: json, body: '{}' })).status
+    const write = async (path: string, method = 'PUT', prefix = '/owner-api/core/') =>
+      (await fetch(new URL(prefix + path, child), { method, headers: json, body: '{}' })).status
     const { chats } = (await (await fetch(new URL('/owner-api/core/chats', child), { headers: auth })).json()) as {
       chats: { chatId: string }[]
     }
@@ -364,6 +382,9 @@ describe('the agent dashboard', () => {
       expect(await write(path)).toBe(403)
     }
     expect(await write('characters/mortar/studio')).toBe(403)
+    expect(await write('characters', 'POST')).toBe(403)
+    expect(await write(`chats/${chats[0]!.chatId}/status`, 'PUT', '/api/')).toBe(403)
+    expect(await write('characters', 'POST', '/api/')).toBe(403)
     // A setting passes the lock and meets its own check: no revision was sent.
     expect(await write('settings')).toBe(428)
   })

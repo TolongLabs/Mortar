@@ -39,7 +39,7 @@ export async function startAgentBookingsStub() {
     const out = (value: string) => ({ content: [{ type: 'text' as const, text: value }] })
     mcp.registerTool('get_papers', { description: 'papers', inputSchema: { bookingId: z.string() } }, () => {
       calls.push('get_papers')
-      return out('Buyer: Ali bin Abu, IC 000000-00-1234, phone 00-000 1234\nPayslip: needed\nEPF Statement: on file')
+      return out('Payslip: needed\nEPF Statement: on file')
     })
     mcp.registerTool(
       'find_bookings',

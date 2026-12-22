@@ -297,3 +297,45 @@ it('shows bookings, fetches papers once on open and passes axe at desktop and 39
     await browser.close()
   }
 })
+
+it('switches scope only after a change is saved, and stays when one fails', async () => {
+  const { origin } = await startAgentDashboard()
+  const browser = await chromium.launch()
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage()
+    await signIn(page, origin)
+    const scope = page.getByRole('group', { name: 'Scope' }).first()
+    const internal = scope.getByRole('button', { name: 'Internal' })
+    const replies = page.getByRole('region', { name: 'Replies' })
+    const mute = page.getByRole('region', { name: 'External group' }).getByRole('switch', { name: 'Mute', exact: true })
+    await expect(replies.getByRole('button', { name: 'Short' })).toHaveAttribute('aria-pressed', 'false')
+
+    // Slow, then refused: the page and its message stay.
+    let answer: 'refuse' | 'save' = 'refuse'
+    for (const path of ['**/api/external/options', '**/api/gateway/mute']) {
+      await page.route(path, async (route) => {
+        if (route.request().method() === 'GET') return route.continue()
+        await new Promise((resolve) => setTimeout(resolve, 600))
+        return answer === 'refuse'
+          ? route.fulfill({ status: 502, json: { error: 'child_unavailable' } })
+          : route.continue()
+      })
+    }
+    for (const change of [() => replies.getByRole('button', { name: 'Short' }).click(), () => mute.click()]) {
+      await change()
+      await internal.click()
+      await page.waitForTimeout(1200)
+      await expect(internal).toHaveAttribute('aria-pressed', 'false')
+    }
+    await expect(mute).toHaveAttribute('aria-checked', 'false')
+
+    // Slow, then saved: the switch waits for it.
+    answer = 'save'
+    await mute.click()
+    await internal.click()
+    await expect(internal).toHaveAttribute('aria-pressed', 'true')
+    await expect(mute).toHaveAttribute('aria-checked', 'true')
+  } finally {
+    await browser.close()
+  }
+})

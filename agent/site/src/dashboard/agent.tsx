@@ -31,8 +31,16 @@ import './agent.css'
 
 type Scope = 'external' | 'internal'
 const scopeKey = 'mortar-agent-scope'
-/** Ends when no change is on its way, so a switch of scope drops none. */
-let savesDone: Promise<void> = Promise.resolve()
+/** Every change on its way, and whether all of them were saved, so a switch of scope drops none and hides no failure. */
+let saves: Promise<boolean> = Promise.resolve(true)
+let saving = 0
+function track(save: Promise<boolean>) {
+  saves = Promise.all([saving > 0 ? saves : true, save]).then((all) => all.every(Boolean))
+  saving += 1
+  void save.finally(() => {
+    saving -= 1
+  })
+}
 
 export function agentScope(): Scope {
   try {
@@ -61,14 +69,16 @@ export function ScopeSwitch() {
         value={agentScope()}
         options={['external', 'internal']}
         labels={{ external: 'External', internal: 'Internal' }}
-        onChange={(scope) => {
+        onChange={async (scope) => {
+          // A change that failed keeps the page, and its message, where they are.
+          if (saving > 0 && !(await saves)) return
           try {
             localStorage.setItem(scopeKey, scope)
           } catch {
             return
           }
           // Every open view reads from the other child, so the page starts again.
-          void savesDone.finally(() => location.reload())
+          location.reload()
         }}
       />
     </div>
@@ -835,9 +845,11 @@ function AgentChats() {
     void loadOptions()
   }, [loadOptions])
 
+  /** True when every change it took was saved. */
   const drainQueue = useCallback(async () => {
-    if (processingRef.current) return
+    if (processingRef.current) return true
     processingRef.current = true
+    let ok = true
     try {
       while (queueRef.current.length > 0) {
         const item = queueRef.current.shift()!
@@ -856,6 +868,7 @@ function AgentChats() {
           setSavingOptions((prev) => ({ ...prev, [item.key]: false }))
           toast(result.changed ? `Saved ${item.label}.` : 'No change.')
         } catch (error) {
+          ok = false
           if (item.epoch !== epochRef.current) continue
           if (error instanceof ApiError && error.status === 409) {
             epochRef.current += 1
@@ -873,6 +886,7 @@ function AgentChats() {
               setOptionsFailed(false)
             } catch {
               setOptionValues({ ...confirmedRef.current })
+              setOptionsFailed(true)
             }
             setRefreshing(false)
             setSavingOptions((prev) => {
@@ -890,6 +904,7 @@ function AgentChats() {
     } finally {
       processingRef.current = false
     }
+    return ok
   }, [scope])
 
   function changeOption(key: string, value: unknown, label: string, focusEl?: Element | null) {
@@ -898,7 +913,7 @@ function AgentChats() {
     setOptionValues((prev) => ({ ...prev, [key]: value }))
     setSavingOptions((prev) => ({ ...prev, [key]: true }))
     queueRef.current.push({ key, value, label, revertTo, epoch: epochRef.current })
-    savesDone = Promise.all([savesDone, drainQueue()]).then(() => undefined)
+    track(drainQueue())
   }
 
   async function toggleMute(group: AgentGroup, on: boolean) {
@@ -910,8 +925,10 @@ function AgentChats() {
         prev ? prev.map((item) => (item.chat === group.chat ? { ...item, muted: result.muted } : item)) : prev
       )
       toast(result.muted ? 'Group muted.' : 'Group unmuted.')
+      return true
     } catch {
       toast('Not saved. Try again.', false)
+      return false
     } finally {
       setMuting((prev) => ({ ...prev, [group.chat]: false }))
     }
@@ -931,7 +948,7 @@ function AgentChats() {
                 label="Mute"
                 checked={group.muted}
                 disabled={Boolean(muting[group.chat])}
-                onChange={(on) => void toggleMute(group, on)}
+                onChange={(on) => track(toggleMute(group, on))}
               />
             </div>
             <dl className="system-facts">
@@ -975,9 +992,15 @@ function AgentChats() {
                         label={'/' + command.name}
                         checked={command.on}
                         onChange={(on) => {
-                          void call('gateway/command', { chat: group.chat, command: command.name, on })
-                            .catch(() => toast('Not saved. Try again.', false))
-                            .then(groups.reload)
+                          const save = call('gateway/command', { chat: group.chat, command: command.name, on }).then(
+                            () => true,
+                            () => {
+                              toast('Not saved. Try again.', false)
+                              return false
+                            }
+                          )
+                          track(save)
+                          void save.then(groups.reload)
                         }}
                       />
                     </td>
