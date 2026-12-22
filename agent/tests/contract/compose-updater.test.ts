@@ -20,8 +20,8 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 const SCRIPT = resolve('deploy/updater/compose-update.mjs')
 const TOKEN = 'a'.repeat(64)
 const SECRET_VALUE = 'sk-live-super-secret-value-999'
-const SECRET_PHONE = '60123456789'
-const SECRET_JID = '60123456789@s.whatsapp.net'
+const SECRET_PHONE = '1234567890'
+const SECRET_JID = '1234567890@s.whatsapp.net'
 const SECRET_MSG = 'private buyer message text'
 const LIVE_PROJECT = 'mortar-live-test'
 const TRIAL_PROJECT = 'mortar-trial-test'
@@ -85,6 +85,23 @@ maybe_kill() {
 }
 
 case "$1" in
+  container|network|volume)
+    label="label=com.docker.compose.project=$TRIAL_PROJECT"
+    if [ "$2" = ls ]; then
+      [[ "$*" == *"$label"* ]] || { echo "LIVE DOWN FORBIDDEN" >> "$FAKE/calls"; exit 99; }
+      if [ "$1" = container ]; then for f in "$FAKE"/trial-img-*; do [ -e "$f" ] && echo "trial-\${f##*-}"; done; fi
+      if [ "$1" = volume ] && [ -e "$FAKE/trial-volume" ]; then echo trial-volume; fi
+      exit 0
+    fi
+    [[ "\${@: -1}" == trial-* ]] || { echo "LIVE DOWN FORBIDDEN" >> "$FAKE/calls"; exit 99; }
+    if [ "$1" = container ]; then rm -f "$FAKE"/trial-img-*; echo down >> "$FAKE/trial-down"; fi
+    if [ "$1" = volume ] && [ ! -e "$FAKE/trial-stuck" ]; then rm -f "$FAKE/trial-volume"; fi
+    ;;
+  run)
+    [[ "$*" == *"--network none --read-only --volume mortar-live-test_gateway-data:/config:ro"* ]] || exit 1
+    for a in "$@"; do [ -e "$FAKE/images/$a" ] && broken "$a" stored && exit 1; done
+    exit 0
+    ;;
   build)
     tag=$(arg --tag "$@")
     sha=""
@@ -179,6 +196,8 @@ case "$1" in
       case "$cmd" in
         up)
           cp "$file" "$FAKE/last-trial.compose.yml"
+          touch "$FAKE/trial-volume"
+          maybe_kill trial-up
           for svc in external internal gateway; do
             img=$(awk "/^  $svc:/{flag=1} flag && /image:/{print \\$2; exit}" "$file")
             echo "$img" > "$FAKE/trial-img-$svc"
@@ -188,10 +207,6 @@ case "$1" in
         ps)
           svc="\${rest[\${#rest[@]}-1]}"
           [ -e "$FAKE/trial-img-$svc" ] && echo "trial-$svc" || true
-          ;;
-        down)
-          echo "trial-down $*" >> "$FAKE/trial-down"
-          rm -f "$FAKE"/trial-img-*
           ;;
       esac
       exit 0
@@ -210,6 +225,7 @@ case "$1" in
           echo "MISSING --no-deps" >> "$FAKE/calls"
           exit 98
         fi
+        echo "LIVE UP" >> "$FAKE/calls"
         # Capture whether this call is a rollback (when switching already started).
         if [ -e "$FAKE/switched-once" ]; then
           touch "$FAKE/in-goback"
@@ -585,7 +601,7 @@ it('allows a Compose change only to gateway, and rolls back to the old Compose f
   expect(read(join(home, 'volume-marker'))).toBe('current-volume-data')
 })
 
-it.each(['build', 'trial-start', 'trial', 'trial-sha', 'trial-prompt'])(
+it.each(['build', 'trial-start', 'trial', 'trial-sha', 'trial-prompt', 'stored'])(
   'never switches when %s fails, tears down trial, and refuses after three tries',
   async (stage) => {
     const next = commit({ 'agent/BROKEN': stage })
@@ -753,15 +769,59 @@ it('retries and reports a failed rollback on every run until it succeeds', async
   expect(live()).toEqual(allAt(first))
 }, 20_000)
 
-it('runs only one instance at a time and cleans up a stale lock', async () => {
+it('runs only one instance at a time, and a killed one leaves no lock behind', async () => {
   commit({ 'agent/prompts/mortar.md': 'Be warm.' })
-  writeFileSync(join(home, 'updater/run.lock'), `${process.pid}\n`)
+  const holder = spawn('flock', [join(home, 'updater/lock'), 'sleep', '30'], { detached: true })
+  await new Promise((done) => setTimeout(done, 300))
   expect(await update()).toBe(0)
   expect(calls()).toBe('')
 
-  writeFileSync(join(home, 'updater/run.lock'), '999999\n')
+  process.kill(-(holder.pid as number), 'SIGKILL')
+  await new Promise((done) => holder.on('close', done))
   expect(await update()).toBe(0)
-  expect(calls()).toContain('docker build')
+  expect(calls()).toContain('LIVE UP')
+})
+
+it('removes the trial that a killed run left, even under HOLD', async () => {
+  commit({ 'agent/prompts/mortar.md': 'Be warm.' })
+  writeFileSync(join(fake, 'kill-trial-up'), '')
+  expect(await update()).toBeNull()
+  expect(existsSync(join(fake, 'trial-volume'))).toBe(true)
+  writeFileSync(join(home, 'HOLD'), '')
+  await update()
+  expect(existsSync(join(fake, 'trial-volume'))).toBe(false)
+  expect(live()).toEqual(allAt(first))
+})
+
+it('never switches while a trial cannot be removed', async () => {
+  commit({ 'agent/prompts/mortar.md': 'Be warm.' })
+  writeFileSync(join(fake, 'trial-stuck'), '')
+  await update()
+  expect(calls()).not.toContain('LIVE UP')
+})
+
+it('refuses a trial with the name of the live project before it asks Docker anything', async () => {
+  commit({ 'agent/prompts/mortar.md': 'Be warm.' })
+  const file = join(home, 'updater/settings.json')
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(read(file)), trial: LIVE_PROJECT }))
+  expect(await update()).toBe(1)
+  expect(calls()).toBe('')
+})
+
+it('changes nothing when the live containers run another commit than the one on record', async () => {
+  commit({ 'agent/prompts/mortar.md': 'Be warm.' })
+  writeFileSync(join(fake, 'images', imageOf(first), 'SHA'), 'another')
+  await update()
+  expect(calls()).not.toContain('LIVE UP')
+  expect(logText()).toContain('runs another commit')
+})
+
+it('changes nothing when the phone state cannot be read', async () => {
+  commit({ 'agent/prompts/mortar.md': 'Be warm.' })
+  writeFileSync(join(fake, 'phone-state'), '')
+  await update()
+  expect(calls()).not.toContain('LIVE UP')
+  expect(logText()).toContain('bridge does not answer')
 })
 
 it.each([
@@ -774,7 +834,7 @@ it.each([
   writeFileSync(join(home, 'compose.env'), `${lines}AGENT_BOOKING=BK-9009\n`)
   await update()
   expect(live()).toEqual(allAt(first))
-  expect(calls()).not.toContain('compose up')
+  expect(calls()).not.toContain('LIVE UP')
 })
 
 it('keeps the last three versions and never deletes the running image', async () => {

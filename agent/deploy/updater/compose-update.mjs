@@ -4,7 +4,7 @@
 // A person replaces this script and handles bridge, net, Compose bridge/net, format and updater changes.
 // update.mjs exports nothing and runs at top level, so readJson, writeOwn, sh, until, short, checked and FORMATS are
 // copied here from update.mjs rather than moving or changing that file.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import * as fs from 'node:fs'
 import { homedir } from 'node:os'
@@ -14,7 +14,6 @@ const HOME = process.env.MORTAR_AGENT_HOME ?? join(homedir(), '.mortar-agent')
 const OWN = join(HOME, 'updater')
 const HOLD = join(HOME, 'HOLD')
 const STATE = join(OWN, 'state.json')
-const RUN_LOCK = join(OWN, 'run.lock')
 const ENV = join(HOME, 'compose.env')
 const COMPOSE_DIR = join(OWN, 'compose')
 const COMPOSE_REL = 'agent/deploy/mortar.compose.yml'
@@ -54,7 +53,8 @@ const settings = {
   ...rawSettings
 }
 
-const state = { running: '', refused: {}, releases: [], ...readJson(STATE, {}) }
+/** Read from its file only under the lock, so a run that waited never writes an old one back. */
+const state = { running: '', refused: {}, releases: [] }
 
 function writeOwn(file, text) {
   fs.writeFileSync(`${file}.next`, text, { mode: 0o600 })
@@ -102,42 +102,10 @@ async function until(seconds, check) {
   }
 }
 
-/** Keeps a separate PID lock from systemd's flock file so direct runs and timer runs never overlap. */
-function acquireLock() {
-  fs.mkdirSync(OWN, { recursive: true, mode: 0o700 })
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      const fd = fs.openSync(RUN_LOCK, 'wx', 0o600)
-      fs.writeFileSync(fd, `${process.pid}\n`)
-      fs.closeSync(fd)
-      return () => {
-        try {
-          if (fs.readFileSync(RUN_LOCK, 'utf8').trim() === String(process.pid)) fs.unlinkSync(RUN_LOCK)
-        } catch {}
-      }
-    } catch (error) {
-      if (error?.code !== 'EEXIST') throw error
-      let pid = 0
-      try {
-        pid = Number(fs.readFileSync(RUN_LOCK, 'utf8').trim())
-      } catch {
-        return undefined
-      }
-      if (!Number.isInteger(pid) || pid <= 0) return undefined
-      try {
-        process.kill(pid, 0)
-        return undefined
-      } catch (killError) {
-        if (killError?.code !== 'ESRCH') return undefined
-      }
-      try {
-        fs.unlinkSync(RUN_LOCK)
-      } catch {
-        return undefined
-      }
-    }
-  }
-  return undefined
+/** The kernel holds the lock on this open file and lets go when the process ends, however it ends. */
+function lock() {
+  const fd = fs.openSync(join(OWN, 'lock'), 'a', 0o600)
+  return spawnSync('flock', ['--nonblock', '3'], { stdio: ['ignore', 'ignore', 'ignore', fd] }).status === 0
 }
 
 function newestAgentCommit() {
@@ -396,6 +364,39 @@ volumes:
 `
 }
 
+/** Found by label, so what a killed run left behind goes too. */
+function removeTrial() {
+  const left = (kind) => {
+    const all = kind === 'container' ? ['--all'] : []
+    const label = `label=com.docker.compose.project=${settings.trial}`
+    return sh('docker', [kind, 'ls', '--quiet', ...all, '--filter', label])
+      .split(/\s+/)
+      .filter(Boolean)
+  }
+  for (const kind of ['container', 'network', 'volume']) {
+    const ids = left(kind)
+    if (ids.length > 0) sh('docker', [kind, 'rm', ...(kind === 'container' ? ['--force'] : []), ...ids])
+    if (left(kind).length > 0) throw new Error(`the trial left a ${kind} behind`)
+  }
+  delete state.trial
+  save()
+}
+
+/** The new code reads the live group config and token map, with no network and no way to write. */
+function readsStored(commit) {
+  const code = `const { loadGroupConfig } = await import('/app/dist/src/group/config.js')
+    const { createGroupState } = await import('/app/dist/src/group/state.js')
+    loadGroupConfig('/config/group.yml')
+    createGroupState('/config/state.json')`
+  const volume = `${settings.project}_gateway-data:/config:ro`
+  const locked = ['--rm', '--network', 'none', '--read-only', '--volume', volume, '--entrypoint', 'node']
+  try {
+    sh('docker', ['run', ...locked, imageOf(commit), '--input-type=module', '--eval', code])
+  } catch {
+    throw new Error('it cannot read the live groups')
+  }
+}
+
 /** Starts a disconnected trial project with made-up keys and empty volumes, never touching live volumes or bridge. */
 async function trial(commit) {
   const work = join(OWN, 'work')
@@ -429,6 +430,9 @@ async function trial(commit) {
   )
   fs.writeFileSync(trialFile, trialComposeText(imageOf(commit), configMount), { mode: 0o600 })
 
+  removeTrial()
+  state.trial = true
+  save()
   const trialOpts = { project: settings.trial, file: trialFile, envFile: '', overrides: [], cwd: trialDir }
   try {
     compose(['up', '--detach', '--wait'], trialOpts)
@@ -450,10 +454,8 @@ async function trial(commit) {
       }
     }
   } finally {
-    try {
-      compose(['down', '--volumes', '--remove-orphans'], trialOpts)
-    } catch {}
     fs.rmSync(trialDir, { recursive: true, force: true })
+    removeTrial()
   }
 }
 
@@ -519,7 +521,7 @@ async function checkLive({ commit, image, bridgeBefore, requireBridgeLink }) {
   if (!(await groupsConfigured().catch(() => false))) return 'both groups are not configured'
   if (requireBridgeLink && bridgeBefore) {
     const after = await bridgeSnapshot().catch(() => undefined)
-    if (!after) return 'the bridge is not running'
+    if (!after?.linkState) return 'the bridge does not answer'
     if (after.id !== bridgeBefore.id) return 'the bridge container changed'
     if (after.startedAt !== bridgeBefore.startedAt) return 'the bridge restarted'
     if (bridgeBefore.linkState === 'connected' && after.linkState !== 'connected') {
@@ -622,7 +624,9 @@ function saveComposeSnapshot(commit) {
 }
 
 async function main() {
+  if (settings.trial === settings.project) throw new Error('the trial needs a project name of its own')
   if (state.switching) return goBack('the switch was cut short')
+  if (state.trial) removeTrial()
   if (fs.existsSync(HOLD)) return note('held by the HOLD file')
   const disk = fs.statfsSync(HOME)
   if (disk.bavail * disk.bsize < settings.freeGb * 1e9) return note(`less than ${settings.freeGb} GB of disk is free`)
@@ -664,6 +668,7 @@ async function main() {
   try {
     build(commit)
     await trial(commit)
+    readsStored(commit)
   } catch (error) {
     // A download can fail once; the same failure three times is the commit's own.
     state.tries = { [commit]: (state.tries?.[commit] ?? 0) + 1 }
@@ -680,9 +685,9 @@ async function main() {
 
   const beforeImage = liveImage()
   const bridgeBefore = await bridgeSnapshot()
-  if (!bridgeBefore) return note('the live bridge is not running, so nothing is changed')
+  if (!bridgeBefore?.linkState) return note('the live bridge does not answer, so nothing is changed')
   const liveBeforeProblem = await checkLive({
-    commit: '',
+    commit: state.running,
     image: beforeImage,
     bridgeBefore,
     requireBridgeLink: false
@@ -727,14 +732,12 @@ async function main() {
   prune()
 }
 
-const release = acquireLock()
-if (release) {
+if (lock()) {
   try {
+    Object.assign(state, readJson(STATE, {}))
     await main()
   } catch (error) {
     note(`stopped: ${error.message}`)
     process.exitCode = 1
-  } finally {
-    release()
   }
 }
