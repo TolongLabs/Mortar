@@ -76,6 +76,10 @@ export type AssistantStreamEvent =
   | { type: 'action'; action: AssistantAction }
   | { type: 'tool_call'; label: string }
   | { type: 'tool_result'; label: string }
+  /** The answer as it is written. Joined since the last `reset`, the pieces are the final `answer`. */
+  | { type: 'delta'; text: string }
+  /** The pieces so far are not the answer: drop them. */
+  | { type: 'reset' }
   | { type: 'answer'; answer: AssistantAnswer }
   | { type: 'follow_ups'; questions: string[] }
   | { type: 'error'; message: string }
@@ -126,6 +130,22 @@ export function createAssistant(options: AssistantOptions) {
     let turn: ActionTurn | undefined
     const withActions = (answer: AssistantAnswer) =>
       turn?.actions.length ? { ...answer, actions: turn.actions } : answer
+    /** The text the page holds: every delta since the last reset. */
+    let shown = ''
+    const say = (text: string) => {
+      if (!text) return
+      shown += text
+      emit?.({ type: 'delta', text })
+    }
+    const takeBack = () => {
+      if (shown) emit?.({ type: 'reset' })
+      shown = ''
+    }
+    /** Sends what the page still lacks of the answer, then the answer itself. */
+    const conclude = (answer: AssistantAnswer) => {
+      say(answer.answer.slice(shown.length))
+      emit?.({ type: 'answer', answer })
+    }
     try {
       if (context?.actor) turn = await options.actions?.begin(context, caller)
       carryOn()
@@ -177,12 +197,30 @@ export function createAssistant(options: AssistantOptions) {
       ]
 
       for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+        const gate = createAnswerGate(mask.restore, known)
+        // Text is released as it arrives only once a tool has returned: every round after the first.
+        let live = false
+        let space = ''
+        /** Released as the answer will be trimmed, so the pieces join to it exactly. */
+        const release = (out: string) => {
+          const text = shown ? space + out : (space + out).trimStart()
+          const ready = text.trimEnd()
+          space = text.slice(ready.length)
+          say(ready)
+        }
+        const onText = (piece: string) => {
+          if (round === 0) return
+          live = true
+          release(gate.push(piece))
+        }
         const response = await callModel(model, {
           systemInstruction: systemPrompt(input.persona, page, Boolean(turn), todayInMalaysia(now())),
           contents,
           tools: turn ? [...TOOL_DECLARATIONS, ...WRITE_DECLARATIONS] : [...TOOL_DECLARATIONS],
           signal: controller.signal,
-          fetchImpl: options.fetchImpl
+          fetchImpl: options.fetchImpl,
+          // Only the stream route has somewhere to send pieces.
+          ...(emit && { onText })
         })
         carryOn()
         const candidate = response.candidates?.[0]
@@ -190,24 +228,27 @@ export function createAssistant(options: AssistantOptions) {
           // Blocked, or nothing came back. The reason is never the caller's to
           // fix, so it is not sent on.
           const answer = { answer: noAnswer(input, Boolean(turn)), citations: [] }
-          emit?.({ type: 'answer', answer })
+          takeBack()
+          conclude(answer)
           return withActions(answer)
         }
         const parts = candidate.content?.parts ?? []
         const calls = parts.flatMap((part) => (part.functionCall ? [part.functionCall] : []))
         if (calls.length === 0) {
-          const gate = createAnswerGate(mask.restore, known)
-          const words = (gate.push(parts.map((p) => p.text ?? '').join(' ')) + gate.flush()).trim()
+          if (live) release(gate.flush())
+          const words = live ? shown : (gate.push(parts.map((p) => p.text ?? '').join(' ')) + gate.flush()).trim()
           const cut = CUT_SHORT.test(candidate.finishReason ?? '')
           const text = cut ? `${words} This answer was cut short.`.trim() : words || noAnswer(input, Boolean(turn))
           const answer = { answer: text, citations: cited(text, known) }
-          emit?.({ type: 'answer', answer })
+          conclude(answer)
           // The answer decides what a person can follow up on, so the chips are
           // built from its citations rather than from the tools alone: a chip
           // that named a booking the answer never mentioned would be a guess.
           emit?.({ type: 'follow_ups', questions: followUps(usedTools, answer.citations) })
           return withActions(answer)
         }
+        // Words ahead of a tool call are not the answer.
+        takeBack()
         const results: { name: string; text: string }[] = []
         for (const call of calls) {
           const name = call.name ?? ''
@@ -257,9 +298,13 @@ export function createAssistant(options: AssistantOptions) {
       // The model was still asking for facts when the cap closed the loop. Its
       // answers so far are not in hand, so say so rather than answer blind.
       const answer = { answer: noAnswer(input, Boolean(turn)), citations: [] }
-      emit?.({ type: 'answer', answer })
+      conclude(answer)
       emit?.({ type: 'follow_ups', questions: followUps(usedTools, []) })
       return withActions(answer)
+    } catch (e) {
+      // A failure or the deadline: the route sends its fallback next. A person who stopped is sent nothing.
+      if (!caller?.aborted) takeBack()
+      throw e
     } finally {
       if (caller?.aborted)
         await turn?.withdraw().catch((e) => console.error('ask mortar: could not cancel:', String(e)))
@@ -333,7 +378,13 @@ export function createAssistant(options: AssistantOptions) {
         disconnect.abort()
       }
     })
-    return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' } })
+    // Each event is its own chunk, and these stop a proxy from holding or rewriting them.
+    const headers = {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-cache, no-transform',
+      'x-accel-buffering': 'no'
+    }
+    return new Response(stream, { headers })
   }
   async function answerAs(
     profile: StaffProfile,
