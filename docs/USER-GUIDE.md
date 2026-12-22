@@ -184,8 +184,9 @@ On the page, your queue for today shows first, with suggested questions under it
 
 1. On a dashboard page, select `Ask Mortar AI` in the top bar (or press its shortcut). The panel opens with the current case as context when opened from a case page.
 2. Type into `Ask about your bookings` and send. Suggested questions offer starting points; the conversation is grounded in the signed-in profile's scoped snapshot, so it answers only from bookings that profile can open.
-3. Ask to add or complete a task, or to confirm or dismiss a pending update. Review up to three cards per question. Select `Approve` on each change you want or `Dismiss` to discard it.
-4. Only you can approve your cards. They expire after 10 minutes or when you ask another question in the same chat. The card then reads `Approved`, `Dismissed`, `Expired` or `Failed`, and names its booking. On `Failed`, read the reason and check the booking before asking again.
-5. When no chat model is configured, the endpoint answers `503` `{ fallback: true }`; when the engine fails, `POST /api/assistant` returns `503` `{ error }` and `POST /api/assistant/stream` emits an SSE `error` event. In all of those cases, the panel falls back to scripted `askBrain` answers over the same snapshot (`frontend/src/components/brain/AskPanel.tsx`).
+3. The answer appears as it is written. `Stop` takes the place of the send button until it ends, and keeps the words already shown, marked `Stopped`. Scroll up to read while it writes, then select `Jump To Latest` to follow again.
+4. Ask to add or complete a task, or to confirm or dismiss a pending update. Review up to three cards per question. Select `Approve` on each change you want or `Dismiss` to discard it.
+5. Only you can approve your cards. They expire after 10 minutes or when you ask another question in the same chat. The card then reads `Approved`, `Dismissed`, `Expired` or `Failed`, and names its booking. On `Failed`, read the reason and check the booking before asking again.
+6. When no chat model is configured, the endpoint answers `503` `{ fallback: true }`; when the engine fails, `POST /api/assistant` returns `503` `{ error }` and `POST /api/assistant/stream` emits an SSE `error` event. In all of those cases, the panel falls back to scripted `askBrain` answers over the same snapshot (`frontend/src/components/brain/AskPanel.tsx`).
 
 **Notes:** On Gemini's free tier, use it with simulated demo data only; real buyer data needs a paid tier or Vertex AI under a data processing agreement (`.env.example`).

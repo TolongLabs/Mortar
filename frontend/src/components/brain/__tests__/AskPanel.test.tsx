@@ -1,5 +1,5 @@
 import { StrictMode } from 'react'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Snapshot } from '@mortar/core'
@@ -36,6 +36,9 @@ vi.mock('@/lib/data', () => ({
   useSnapshot: () => ({ snapshot: activeSnapshot, loading: false, error: null, refresh: mocks.refresh }),
   useCases: () => []
 }))
+
+// The announcement for screen readers repeats the answer; these queries are about what is on screen.
+configure({ defaultIgnore: 'script, style, [data-announcer]' })
 
 vi.mock('@/lib/api', () => ({
   decideAssistantAction: mocks.decideAssistantAction,

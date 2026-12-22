@@ -1,6 +1,7 @@
 /** The question field, with Attach and Send, pinned under a thread. */
+import { useLayoutEffect, useRef } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowUp, Paperclip, X } from 'lucide-react'
+import { ArrowUp, Paperclip, Square, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -10,12 +11,15 @@ import { ACCEPT, type Ask } from './useAsk'
 export function Composer({
   composer,
   busy,
+  onStop,
   pageLabel,
   hint,
   multiline = false
 }: {
   composer: Ask
   busy: boolean
+  /** Ends the answer being written. */
+  onStop: () => void
   pageLabel?: string
   hint?: string
   /** The page's field grows with Shift+Enter. */
@@ -23,6 +27,11 @@ export function Composer({
 }) {
   const { draft, setDraft, image, imageError, attach, dropImage, fileRef, fieldRef, context, ask } = composer
   const reduceMotion = useReducedMotion()
+  const sendRef = useRef<HTMLButtonElement>(null)
+  // Stop turns back into a Send that may be disabled, which would drop keyboard focus.
+  useLayoutEffect(() => {
+    if (!busy && document.activeElement === sendRef.current) fieldRef.current?.focus()
+  }, [busy, fieldRef])
   return (
     <form
       className="shrink-0 px-6 pb-4 pt-3"
@@ -115,16 +124,30 @@ export function Composer({
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
-                  type="submit"
+                  ref={sendRef}
+                  type={busy ? 'button' : 'submit'}
                   size="icon"
-                  disabled={!context || busy || draft.trim().length === 0}
-                  aria-label="Ask"
+                  disabled={!busy && (!context || draft.trim().length === 0)}
+                  aria-label={busy ? 'Stop' : 'Ask'}
+                  onClick={
+                    busy
+                      ? (e) => {
+                          // The button is a submit again before the click ends, which would send the draft.
+                          e.preventDefault()
+                          onStop()
+                        }
+                      : undefined
+                  }
                   className="size-9 shrink-0 rounded-full bg-v2-accent text-v2-on-accent hover:bg-v2-accent-hover disabled:opacity-100 disabled:bg-v2-accent disabled:text-v2-on-accent"
                 >
-                  <ArrowUp aria-hidden="true" className="size-5" />
+                  {busy ? (
+                    <Square aria-hidden="true" className="size-3.5 fill-current" />
+                  ) : (
+                    <ArrowUp aria-hidden="true" className="size-5" />
+                  )}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Ask</TooltipContent>
+              <TooltipContent>{busy ? 'Stop' : 'Ask'}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
         </div>

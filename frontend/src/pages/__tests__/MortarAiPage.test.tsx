@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Snapshot, Task } from '@mortar/core'
@@ -10,6 +10,9 @@ import { AskPanel } from '@/components/brain/AskPanel'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider, usePersona } from '@/lib/persona'
+
+// The announcement for screen readers repeats the answer; these queries are about what is on screen.
+configure({ defaultIgnore: 'script, style, [data-announcer]' })
 
 const mocks = vi.hoisted(() => ({
   ask: vi.fn(),
@@ -159,6 +162,18 @@ describe('Mortar AI route', () => {
     expect(at()).toBe('/ai')
     expect(within(thread()).getByText('What is stuck?')).toBeTruthy()
     expect(within(thread()).getByText('Here it is.')).toBeTruthy()
+  })
+})
+
+describe('Mortar AI announcements', () => {
+  it('announces a new answer, and does not read it out again on coming back', async () => {
+    open()
+    const said = () => thread().querySelector('[data-announcer]')!.textContent
+    send('What is stuck?')
+    await waitFor(() => expect(said()).toBe('Here it is.'))
+    fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Mortar AI' }))
+    expect(said()).toBe('')
   })
 })
 

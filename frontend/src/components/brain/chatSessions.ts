@@ -32,6 +32,12 @@ export type Turn = {
   followUps: string[]
   /** The person pressed the scripted answer's task button. */
   acted?: boolean
+  /** The words are still arriving. */
+  live?: boolean
+  /** The person stopped it, and `answer` holds only the words shown by then. */
+  stopped?: boolean
+  /** How many characters at the end of `answer` are the newest piece. */
+  fresh?: number
 }
 
 export type Decision = { state: 'saving' | 'approved' | 'dismissed' | 'expired' | 'failed'; reason?: string }
@@ -40,8 +46,8 @@ export type Chat = {
   /** Also the conversation id the server knows it by. */
   id: string
   turns: Turn[]
-  /** The question being answered now, with the checks run so far. */
-  pending: { question: string; tools: string[] } | null
+  /** The turn being answered now: it becomes the last of `turns` under the same id. */
+  pending: Turn | null
   decisions: Record<string, Decision>
 }
 
@@ -57,6 +63,13 @@ export type AskInput = {
 }
 
 const FOLLOW_UP_LIMIT = 4
+
+/** What the model is told it answered, a stopped answer marked as such. */
+function said(turn: Turn): string {
+  const text = turn.answer?.text ?? turn.reply?.text ?? ''
+  if (!turn.stopped) return text
+  return text ? `${text} (Stopped)` : '(Stopped before an answer)'
+}
 
 const newChatEntry = (): Chat => ({ id: crypto.randomUUID(), turns: [], pending: null, decisions: {} })
 
@@ -74,11 +87,12 @@ export function useChatSessions() {
     store = freshStore(profile.id)
     setStore(store)
   }
-  const controllers = useRef(new Map<string, AbortController>())
+  /** Each chat's request in flight, and how the person stops it. */
+  const controllers = useRef(new Map<string, { controller: AbortController; stop: () => void }>())
   const decided = useRef(new Set<string>())
 
   const abortAll = useCallback(() => {
-    for (const controller of controllers.current.values()) controller.abort()
+    for (const { controller } of controllers.current.values()) controller.abort()
     controllers.current.clear()
   }, [])
   useEffect(() => abortAll, [abortAll, profile.id])
@@ -115,30 +129,58 @@ export function useChatSessions() {
       const question = input.question.trim()
       if (!question || controllers.current.has(chat.id)) return false
       const controller = new AbortController()
-      controllers.current.set(chat.id, controller)
-      update(chat.id, (c) => ({ ...c, pending: { question, tools: [] } }))
       // The model reads the last few exchanges, so "what about the other one?"
       // still knows which one. Answers are the only text carried back; the
       // question is already in the transcript the server can see.
-      const history = chat.turns
-        .slice(-6)
-        .map((t) => ({ question: t.question, answer: t.answer?.text ?? t.reply?.text ?? '' }))
-      let turn: Turn
-      const streamed: { answer: { answer: string; citations: string[] } | null } = { answer: null }
-      let streamedFollowUps: string[] = []
+      const history = chat.turns.slice(-6).map((t) => ({ question: t.question, answer: said(t) }))
+      const asked = { id: chat.turns.length, question, reply: null, source: 'assistant' as const }
+      let shown = ''
+      let fresh = 0
+      let answer: { answer: string; citations: string[] } | null = null
+      let followUps: string[] = []
+      let stopped = false
       const actions: AssistantAction[] = []
-      const streamedTools: string[] = []
+      const tools: string[] = []
+      const add = (turn: Turn) => {
+        controllers.current.delete(chat.id)
+        update(chat.id, (c) => ({ ...c, pending: null, turns: [...c.turns, turn] }))
+      }
+      const stop = () => {
+        // The final answer is here, so there is nothing left to stop.
+        if (answer) return
+        stopped = true
+        controller.abort()
+        // No actions: the server cancels every proposal of a stopped question.
+        add({ ...asked, answer: { text: shown, citations: [] }, fresh, stopped, actions: [], tools, followUps: [] })
+      }
+      const write = (patch: { text?: string; fresh?: number }) => {
+        shown = patch.text ?? shown
+        fresh = patch.fresh ?? fresh
+        const written = { answer: { text: shown, citations: [] }, fresh, tools: [...tools] }
+        update(chat.id, (c) => (c.pending ? { ...c, pending: { ...c.pending, ...written } } : c))
+      }
+      controllers.current.set(chat.id, { controller, stop })
+      update(chat.id, (c) => ({
+        ...c,
+        pending: { ...asked, answer: { text: '', citations: [] }, live: true, tools: [], followUps: [] }
+      }))
+      let turn: Turn
       try {
         const handleEvent = (event: AssistantStreamEvent) => {
+          if (controller.signal.aborted) return
           if (event.type === 'action') actions.push(event.action)
           if (event.type === 'tool_call') {
-            streamedTools.push(event.label)
-            update(chat.id, (c) =>
-              c.pending ? { ...c, pending: { ...c.pending, tools: [...c.pending.tools, event.label] } } : c
-            )
+            tools.push(event.label)
+            write({})
           }
-          if (event.type === 'answer') streamed.answer = event.answer
-          if (event.type === 'follow_ups') streamedFollowUps = event.questions
+          if (event.type === 'delta') write({ text: shown + event.text, fresh: event.text.length })
+          if (event.type === 'reset') write({ text: '', fresh: 0 })
+          if (event.type === 'answer') {
+            answer = event.answer
+            // The same words keep their last piece as it is, so nothing is drawn again.
+            if (event.answer.answer !== shown) write({ text: event.answer.answer, fresh: 0 })
+          }
+          if (event.type === 'follow_ups') followUps = event.questions
         }
         await askAssistantStream(
           {
@@ -153,41 +195,41 @@ export function useChatSessions() {
           handleEvent,
           controller.signal
         )
-        const result = streamed.answer
+        if (controller.signal.aborted) return stopped
+        const result = answer as { answer: string; citations: string[] } | null
         if (!result) throw new Error('The assistant stream ended without an answer')
         turn = {
-          id: chat.turns.length,
-          question,
+          ...asked,
           answer: { text: result.answer, citations: result.citations },
-          reply: null,
-          source: 'assistant',
+          fresh,
           actions,
-          tools: streamedTools,
-          followUps: streamedFollowUps.slice(0, FOLLOW_UP_LIMIT)
+          tools,
+          followUps: followUps.slice(0, FOLLOW_UP_LIMIT)
         }
       } catch {
-        if (controller.signal.aborted) return false
+        // Stopped, signed out or gone elsewhere: nothing more is added here.
+        if (controller.signal.aborted) return stopped
         // No model key, a model that could not answer, or a dropped request.
         // The scripted answers count the same snapshot, so the panel still
         // says something true.
-        const reply = askBrain(question, input.context)
         turn = {
-          id: chat.turns.length,
-          question,
+          ...asked,
           answer: null,
-          reply,
+          reply: askBrain(question, input.context),
           source: 'scripted',
           actions,
           tools: [],
           followUps: input.fallbackFollowUps
         }
       }
-      controllers.current.delete(chat.id)
-      update(chat.id, (c) => ({ ...c, pending: null, turns: [...c.turns, turn] }))
+      add(turn)
       return true
     },
     [update]
   )
+
+  /** Ends the chat's request and keeps the words already shown. */
+  const stop = useCallback((chatId: string) => controllers.current.get(chatId)?.stop(), [])
 
   /** One click decides one proposal; `refresh` reads the records again afterwards. */
   const decide = useCallback(
@@ -224,6 +266,7 @@ export function useChatSessions() {
     active,
     dashboard: store.dashboard,
     send,
+    stop,
     decide,
     markActed,
     clear,

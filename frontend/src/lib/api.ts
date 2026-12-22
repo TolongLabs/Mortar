@@ -409,6 +409,10 @@ export interface AssistantAnswer {
 export type AssistantStreamEvent =
   | { type: 'action'; action: AssistantAction }
   | { type: 'tool_call' | 'tool_result'; label: string }
+  /** A piece of the answer being written. The pieces since the last `reset` join to the final answer. */
+  | { type: 'delta'; text: string }
+  /** Drops every piece shown so far. */
+  | { type: 'reset' }
   | { type: 'answer'; answer: AssistantAnswer }
   | { type: 'follow_ups'; questions: string[] }
   | { type: 'error'; message: string }
