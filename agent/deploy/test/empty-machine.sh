@@ -210,7 +210,7 @@ node -e "
 
 echo "8. Asking in each group and waiting for its answer..."
 say() {
-  compose exec -T bridge node -e "fetch('http://127.0.0.1:3011/_test/message',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chatId:process.argv[1],senderId:process.argv[2],text:'What papers are still needed for BK-9009?'})}).then(r=>process.exit(r.ok?0:1))" "$1" "$2"
+  compose exec -T bridge node -e "fetch('http://127.0.0.1:3011/_test/message',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chatId:process.argv[1],senderId:process.argv[2],text:process.argv[3]||'What papers are still needed for BK-9009?'})}).then(r=>process.exit(r.ok?0:1))" "$1" "$2" "${3:-}"
 }
 answered_in() {
   compose exec -T bridge node -e "fetch('http://127.0.0.1:3011/_test/state').then(r=>r.json()).then(d=>process.exit(d.sent.some(m=>m.chatId===process.argv[1]&&/Payslip/.test(m.text))?0:1))" "$1"
@@ -298,6 +298,25 @@ compose logs --no-color bridge gateway > "$TEST_HOME/before-repair.log" 2>&1
 run_setup setup > "$TEST_HOME/setup.out"
 compose up -d --no-deps --force-recreate --wait stub-gateway >/dev/null
 run_setup doctor
+
+echo "9d. Clearing both memories between two walks..."
+name_codes() {
+  compose exec -T gateway node -e "const c=JSON.parse(require('fs').readFileSync('/config/state.json')).chats;console.log(Object.values(c).reduce((n,x)=>n+Object.keys(x.tokens).length,0))"
+}
+say 1234567890123456@g.us 1234567890@s.whatsapp.net "Demo Agent asked me what papers are still needed for BK-9009?"
+for _ in $(seq 1 20); do [ "$(name_codes)" -eq 0 ] || break; sleep 1; done
+[ "$(name_codes)" -gt 0 ] || { echo "FAIL: no name codes to clear, so this step proves nothing" >&2; exit 1; }
+kept() { docker inspect --format '{{.Id}} {{.State.StartedAt}}' "$(compose ps -q bridge)"; compose exec -T gateway sha256sum /config/group.yml; }
+kept_before="$(kept)"
+[ "$(run_setup reset)" = "cleared: external, internal" ] || { echo "FAIL: reset did not clear both groups" >&2; exit 1; }
+[ "$(name_codes)" = 0 ] || { echo "FAIL: reset left name codes" >&2; exit 1; }
+[ "$kept_before" = "$(kept)" ] || { echo "FAIL: reset changed the members or the bridge" >&2; exit 1; }
+# Stopped half way: the gateway comes back.
+(run_setup reset >/dev/null 2>&1) & reset_pid=$!
+for _ in $(seq 1 100); do [ -n "$(compose ps -q --status running gateway)" ] || break; sleep 0.1; done
+pkill -INT -f "$AGENT_DIR/setup.sh reset" || { echo "FAIL: reset ended before it could be stopped" >&2; exit 1; }
+wait "$reset_pid" || true
+run_setup doctor >/dev/null || { echo "FAIL: not healthy after a reset" >&2; exit 1; }
 
 echo "10. Writing a refusal and checking bridge makes no new attempt after restart..."
 compose exec -T bridge node -e "fetch('http://127.0.0.1:3011/_test/refuse',{method:'POST'}).then(r=>process.exit(r.ok?0:1))"
