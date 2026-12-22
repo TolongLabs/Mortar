@@ -339,6 +339,13 @@ describe('what the stream route releases', () => {
     expect(held(events)).toBe(answerIn(events)!)
   })
 
+  test('an ending the gate held back is still said', async () => {
+    // The last "an" could go on to be a token, so it is only released once the reply has ended.
+    const events = await ask(LOOK, said('It waits on the ', 'loan'))
+    expect(answerIn(events)).toBe('It waits on the loan')
+    expect(held(events)).toBe('It waits on the loan')
+  })
+
   test('words ahead of a tool call are taken back', async () => {
     const events = await ask(
       LOOK,
