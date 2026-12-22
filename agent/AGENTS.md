@@ -4,6 +4,9 @@ This repository builds **AIRA**, a WhatsApp chatbot agent that plays a configure
 below imports a document, with a note on what it covers; harnesses without import support should open the files
 directly. Edit this file, never `CLAUDE.md` or `GEMINI.md`, which are symlinks to it.
 
+This folder is part of Mortar. Branches, commits, issues, pull requests and merges follow
+[Mortar's contributing guide](../.github/CONTRIBUTING.md), which wins over any document in this folder.
+
 ## Hard Rules
 
 - Real character packs are private and never enter the repository.
@@ -15,15 +18,11 @@ directly. Edit this file, never `CLAUDE.md` or `GEMINI.md`, which are symlinks t
 
 - @docs/agents/coding-guidelines.md — how to approach a task: think before coding, keep it simple, change only what
   the request needs, and loop until the result is verified.
-- @docs/agents/graphify.md — query the knowledge graph in `graphify-out/` before reading or searching raw files.
 - @docs/agents/rtk.md — shell output comes back condensed; re-run a command with `rtk proxy` only when its result is
   unusable.
-- @docs/agents/skills.md — which skills are installed in `.agents/skills/`, and how to restore or update them.
 
 ## References
 
-- @docs/references/git-workflow.md — how every change gets from a branch to `main`, how commits and titles are named,
-  and what enforces each step.
 - @docs/references/markdown-style.md — the style every Markdown document here follows: line limits, ATX headings, and
   informative links.
 

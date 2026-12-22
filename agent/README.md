@@ -71,7 +71,7 @@ Do every step below as that user.
    mkdir -p ~/.hermes/document_cache ~/.hermes/image_cache ~/.hermes/audio_cache
    ```
 
-The rest of this page runs from `~/mortar-agent/app`.
+The rest of this page runs from `~/mortar-agent/app/agent`.
 
 ## Set The Keys
 

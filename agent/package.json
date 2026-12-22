@@ -36,10 +36,6 @@
     "migrate:settings": "tsx scripts/migrate-settings.ts",
     "migrate:library": "tsx scripts/migrate-library.ts"
   },
-  "lint-staged": {
-    "*.{ts,tsx}": "biome check --write --no-errors-on-unmatched",
-    "*.{md,json,yml,yaml}": "prettier --write"
-  },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
     "@biomejs/biome": "2.6.8",
