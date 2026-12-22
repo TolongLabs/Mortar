@@ -153,10 +153,10 @@ export function createAssistant(options: AssistantOptions) {
       carryOn()
       allowedBookingIds = new Set(scoped.bookings.map((booking) => booking.id))
       // Nothing the model reads or writes is real: see mask-turn.ts. Only bookings this person may see are ever taught.
-      const mask = createTurnMask([
-        ...scoped.bookings.flatMap((b) => [b.project, b.legalFirm]),
-        ...scoped.applications.map((a) => a.bank)
-      ])
+      const mask = createTurnMask(
+        [...scoped.bookings.flatMap((b) => [b.project, b.legalFirm]), ...scoped.applications.map((a) => a.bank)],
+        [...scoped.tasks, ...scoped.events].map((record) => record.id)
+      )
       const taught = new Set<string>()
       const teach = (text: string) => {
         for (const id of text.match(BOOKING_ID) ?? []) {
