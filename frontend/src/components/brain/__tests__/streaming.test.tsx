@@ -173,6 +173,23 @@ describe('Stop', () => {
     }
   )
 
+  it('does not send the draft when Stop is held past the end of the answer', async () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    panel()
+    const call = await send('First')
+    fireEvent.change(field(), { target: { value: 'Half a thou' } })
+    fireEvent.pointerDown(button('Stop')!)
+    await call.emit(answer('Done.'))
+    await call.end()
+    now.mockReturnValue(3000)
+    await act(async () => void fireEvent.click(button('Ask')!, { detail: 1 }))
+    expect(calls).toHaveLength(1)
+    fireEvent.pointerDown(button('Ask')!)
+    await act(async () => void fireEvent.click(button('Ask')!, { detail: 1 }))
+    expect(calls).toHaveLength(2)
+    now.mockRestore()
+  })
+
   it('takes the next question at once, with the stopped one in its history', async () => {
     panel()
     await (await send('First')).emit(delta('Half'))

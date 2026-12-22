@@ -32,6 +32,7 @@ export function Composer({
   const reduceMotion = useReducedMotion()
   const sendRef = useRef<HTMLButtonElement>(null)
   const freeSince = useRef(-Infinity)
+  const pressedStop = useRef(false)
   // Stop turns back into a Send that may be disabled, which would drop keyboard focus.
   useLayoutEffect(() => {
     if (busy)
@@ -137,6 +138,7 @@ export function Composer({
                   size="icon"
                   disabled={!busy && (!context || draft.trim().length === 0)}
                   aria-label={busy ? 'Stop' : 'Ask'}
+                  onPointerDown={() => (pressedStop.current = busy)}
                   onClick={
                     busy
                       ? (e) => {
@@ -148,8 +150,8 @@ export function Composer({
                         }
                       : (e) => {
                           // A click meant for Stop, as the answer ends or as its second click, must not send the draft.
-                          if (e.detail > 0 && performance.now() - freeSince.current < MEANT_FOR_STOP_MS)
-                            e.preventDefault()
+                          const late = performance.now() - freeSince.current < MEANT_FOR_STOP_MS
+                          if (e.detail > 0 && (pressedStop.current || late)) e.preventDefault()
                         }
                   }
                   className="size-9 shrink-0 rounded-full bg-v2-accent text-v2-on-accent hover:bg-v2-accent-hover disabled:opacity-100 disabled:bg-v2-accent disabled:text-v2-on-accent"
