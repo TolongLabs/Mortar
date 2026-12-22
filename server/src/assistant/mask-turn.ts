@@ -14,7 +14,7 @@
 import type { Booking, Message, LoanApplication } from '@mortar/core'
 import { maskForAi, type KnownValue } from '../documents/mask'
 
-const TOKEN = /\[([A-Z]+)_\d+\]/g
+export const TOKEN = /\[([A-Z]+)_\d+\]/g
 export const TOKEN_KINDS = ['IC', 'NAME', 'PHONE', 'ADDR', 'AMOUNT', 'ACCOUNT', 'EMAIL', 'REF']
 const KIND = TOKEN_KINDS.join('|')
 /** The longest bracketed word read as a kind, invented ones included. A longer one is ordinary text. */
