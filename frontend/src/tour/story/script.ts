@@ -300,7 +300,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     keepsPage: true,
     target: `${tour('what-works-result')}[data-outcome="kept"]`,
     title: 'Keep What Works',
-    body: 'In this second scenario, buyers who got the comparison clearly signed more. Mortar keeps the step and suggests it first from now on. Both scenarios are made up, but the test is real.'
+    body: 'In this second scenario, the buyers staff were asked to compare for clearly signed more. Mortar keeps the step and suggests it first from now on. Both scenarios are made up, but the test is real.'
   },
   {
     chapter: 'Manager',

@@ -46,7 +46,7 @@ export function WhatWorksCards({
       data-outcome={result && filled === CARDS ? result.outcome : undefined}
       className="@container rounded-v2-lg outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
     >
-      <div className="grid grid-cols-1 gap-4 @[560px]:grid-cols-2 @[880px]:min-h-[302px] @[880px]:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 @[560px]:grid-cols-2 @[880px]:min-h-[324px] @[880px]:grid-cols-4">
         <Card
           title="The Hunch"
           holds="The step that looked best in past bookings, for buyers who found a cheaper project."
@@ -114,7 +114,7 @@ function Card({
 }) {
   const reduce = useReducedMotion()
   return (
-    <article aria-atomic="true" className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-4')}>
+    <article aria-atomic="true" data-filled={!!children} className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-4')}>
       <h2 className="text-[17px] font-medium leading-6 tracking-[-0.01em]">{title}</h2>
       {children ? (
         <motion.div
@@ -211,8 +211,8 @@ function FairTest({ result: { step, trial } }: { result: WhatWorksResult }) {
   return (
     <>
       <p className={TEXT}>
-        {count(trial.asked.total + trial.usual.total)} new bookings, <Phrase>split by chance</Phrase> so both groups are
-        alike. Staff were asked to try it in only one.
+        {count(trial.asked.total + trial.usual.total)} new bookings, <Phrase>split by chance</Phrase> so keen buyers
+        fall in both groups. Staff were asked to try it in only one.
       </p>
       <Groups rows={[signedIn(STEP_WORDING[step].asked, trial.asked), signedIn('Carried On As Usual', trial.usual)]} />
     </>
@@ -257,10 +257,10 @@ function Verdict({
         <NowFirst />
       ) : (
         <p className={TEXT}>
-          {before ? (
+          {before === 'compare_nearby' ? (
             <>
               <Phrase>{NEXT_ACTION_LABELS.call_buyer}</Phrase> comes first again, in place of{' '}
-              {STEP_WORDING[before].name}.
+              {STEP_WORDING.compare_nearby.name}.
             </>
           ) : (
             <>
@@ -286,14 +286,14 @@ function NowFirst() {
   if (changed === 0) return <p className={TEXT}>None of your open bookings changes today.</p>
   return (
     <p className={TEXT}>
-      It now comes first on{' '}
+      It now comes first on <Phrase>{count(changed)} of your open bookings</Phrase>, in place of{' '}
+      {NEXT_ACTION_LABELS.call_buyer}.{' '}
       <Link
         to={ALL_ACTIONS}
         className="rounded-v2-xs font-medium text-v2-link underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-v2-focus"
       >
-        {count(changed)} of your open bookings
+        See All Actions
       </Link>
-      , in place of {NEXT_ACTION_LABELS.call_buyer}.
     </p>
   )
 }
@@ -310,8 +310,8 @@ function Hidden({ result: { outcome, step, hidden } }: { result: WhatWorksResult
       <p className={TEXT}>
         {helps ? (
           <>
-            <Phrase>Comparing was built to help:</Phrase> {Math.round(comparisonAdds * 100)} more signings for every 100
-            buyers.
+            <Phrase>Comparing was built to help:</Phrase> it adds {Math.round(comparisonAdds * 100)} points to a buyer’s
+            chance of signing.
           </>
         ) : (
           <>
@@ -321,12 +321,15 @@ function Hidden({ result: { outcome, step, hidden } }: { result: WhatWorksResult
         )}
         {!right && ' Chance misled Mortar this time.'}
       </p>
-      <Groups
-        rows={[
-          { label: 'Keen Buyers Got It', percent: compared.keen * 100 },
-          { label: 'Unsure Buyers Got It', percent: compared.unsure * 100 }
-        ]}
-      />
+      <div className="mt-auto flex flex-col gap-1">
+        <h3 className="text-[13px] font-medium leading-[18px]">Chance Of A Comparison</h3>
+        <Groups
+          rows={[
+            { label: 'Keen Buyers', percent: compared.keen * 100 },
+            { label: 'Unsure Buyers', percent: compared.unsure * 100 }
+          ]}
+        />
+      </div>
     </>
   )
 }

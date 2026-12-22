@@ -46,12 +46,7 @@ const figuresIn = (title: (typeof CARD_TITLES)[number]) =>
   [...card(title).textContent!.matchAll(/\d[\d,]*/g)].map(([n]) => Number(n.replace(/,/g, '')))
 /** A group as its card shows it: the share, then the counts. */
 const group = ({ signed, total }: SignedCount) => [Math.round((100 * signed) / total), signed, total]
-const PROMISES = {
-  'The Hunch': 'The step that looked best in past bookings',
-  'The Fair Test': 'split by chance into two groups',
-  'The Verdict': 'Kept or dropped, and what changes for your team.',
-  'What Was Hidden': 'What was built into the scenario, and whether Mortar found it.'
-}
+const isFilled = (title: (typeof CARD_TITLES)[number]) => card(title).dataset.filled === 'true'
 
 beforeEach(() => {
   motion.reduced = true
@@ -69,7 +64,9 @@ describe('What Works', () => {
         .map((h) => h.textContent)
     ).toEqual(CARD_TITLES)
     for (const title of CARD_TITLES) {
-      expect(card(title).textContent).toContain(PROMISES[title])
+      expect(isFilled(title)).toBe(false)
+      // The card holds words of its own under its title.
+      expect(card(title).textContent!.length).toBeGreaterThan(title.length + 20)
       expect(figuresIn(title)).toEqual([])
     }
     expect(result().hasAttribute('data-outcome')).toBe(false)
@@ -87,7 +84,7 @@ describe('What Works', () => {
     open()
     click('Run Scenario A')
     for (const filled of [0, 1, 2, 3, 4]) {
-      const waiting = CARD_TITLES.filter((title) => card(title).textContent!.includes(PROMISES[title]))
+      const waiting = CARD_TITLES.filter((title) => !isFilled(title))
       expect(waiting).toEqual(CARD_TITLES.slice(filled))
       expect(result().getAttribute('data-outcome')).toBe(filled === 4 ? 'dropped' : null)
       act(() => vi.advanceTimersByTime(740))
@@ -100,10 +97,10 @@ describe('What Works', () => {
     open()
     click('Run Scenario A')
     act(() => vi.advanceTimersByTime(1_000))
-    expect(card('The Hunch').textContent).not.toContain(PROMISES['The Hunch'])
+    expect(isFilled('The Hunch')).toBe(true)
     click('Run Scenario B')
     act(() => vi.advanceTimersByTime(500))
-    expect(card('The Hunch').textContent).toContain(PROMISES['The Hunch'])
+    expect(isFilled('The Hunch')).toBe(false)
   })
 
   it('makes coral only the scenario to run next, and nothing while the cards fill', () => {
@@ -129,7 +126,7 @@ describe('What Works', () => {
     open()
     click('Run Scenario B')
     expect(result().getAttribute('data-outcome')).toBe('kept')
-    for (const title of CARD_TITLES) expect(card(title).textContent).not.toContain(PROMISES[title])
+    for (const title of CARD_TITLES) expect(isFilled(title)).toBe(true)
   })
 
   it('starts each scenario at run 1, and Run Again moves to the next run', () => {
@@ -173,7 +170,7 @@ describe('What Works', () => {
       expect(figuresIn('The Fair Test')).toEqual([1_000, ...group(trial!.asked), ...group(trial!.usual)])
       const { compared, comparisonAdds } = hidden
       expect(figuresIn('What Was Hidden')).toEqual([
-        ...(comparisonAdds > 0 ? [comparisonAdds * 100, 100] : []),
+        ...(comparisonAdds > 0 ? [comparisonAdds * 100] : []),
         compared.keen * 100,
         compared.unsure * 100
       ])
@@ -203,7 +200,7 @@ describe('What Works', () => {
     expect(card('What Was Hidden').textContent).toContain(`Mortar Was ${mortarWas}`)
   })
 
-  it('counts only the open bookings whose first step changes, and opens the list that shows them', () => {
+  it('counts only the open bookings whose first step changes, and links to All Actions', () => {
     cases = [
       ...['BK-1', 'BK-2', 'BK-3', 'BK-4'].map((id) => stalledCase(id, { buyerConcern: true })),
       // The buyer walked away, so the step stays Decide Whether To Release The Unit.
@@ -212,10 +209,9 @@ describe('What Works', () => {
     ]
     open()
     click('Run Scenario B')
-    expect(card('The Verdict').textContent).toContain(
-      'It now comes first on 4 of your open bookings, in place of Call The Buyer.'
-    )
-    const link = within(card('The Verdict')).getByRole('link', { name: '4 of your open bookings' })
+    expect(figuresIn('The Verdict')).toEqual([4])
+    expect(card('The Verdict').textContent).toContain('4 of your open bookings')
+    const link = within(card('The Verdict')).getByRole('link', { name: 'See All Actions' })
     expect(link.getAttribute('href')).toBe('/chase?view=all')
     click('Run Scenario A')
     expect(screen.queryAllByRole('link')).toEqual([])
@@ -248,7 +244,7 @@ describe('What Works', () => {
     expect(keptStep()).toBe('compare_nearby')
     click('Undo')
     expect(keptStep()).toBeNull()
-    for (const title of CARD_TITLES) expect(card(title).textContent).toContain(PROMISES[title])
+    for (const title of CARD_TITLES) expect(isFilled(title)).toBe(false)
     expect(document.activeElement).toBe(result())
   })
 

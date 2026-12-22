@@ -136,7 +136,7 @@ Who can open it: every persona (`/what-works` in `frontend/src/App.tsx`).
 
 1. Press `Run Scenario A`, then `Run Scenario B`. In each, buyers have found a cheaper project, and four cards fill from left to right in about 3 seconds.
 2. `The Hunch` names the step that looked best in past bookings. `The Fair Test` shows how many buyers signed when staff were asked to take that step, against when they carried on as usual.
-3. `The Verdict` says `Kept` or `Dropped` and what changes. After `Kept`, the count of open bookings links to `All Actions`, and `Undo` clears the result.
+3. `The Verdict` says `Kept`, `Dropped` or `Nothing Kept`, and what changes. After `Kept`, it counts the open bookings whose first step changes, and `Undo` clears the result.
 4. `What Was Hidden` says what was built into the scenario, and whether Mortar got it right.
 5. `Run Again` tests the same scenario on newly made bookings, so the figures change.
 
