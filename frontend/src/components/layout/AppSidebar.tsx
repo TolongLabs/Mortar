@@ -2,7 +2,7 @@
  * The v2 sidebar, the app's only navigation (docs/DESIGN.md, Sidebar).
  *
  * Expanded (232 px), top to bottom: the brand row with the bell, slash search,
- * Add and Ask AI, the page links with their hero thumbnails, labels and counts
+ * Add and Ask, the page links with their hero thumbnails, labels and counts
  * under the quiet group labels Work, Bring In and Plan, then the profile trigger
  * and the Light and Dark switch. Collapsed, it is a
  * 72 px rail of the logo, the page tiles, the avatar and a round theme button;
@@ -136,7 +136,7 @@ function Reveal({
   )
 }
 
-/** A row that closes to no height when the rail collapses: search, and Add with Ask AI. */
+/** A row that closes to no height when the rail collapses: search, and Add with Ask. */
 function Collapsible({ show, children }: { show: boolean; children: ReactNode }) {
   return (
     <motion.div
@@ -249,7 +249,7 @@ function SidebarBody({
   withAsk = true
 }: {
   expanded: boolean
-  /** The drawer leaves Ask AI to the top bar, which keeps it mounted on small screens. */
+  /** The drawer leaves Ask to the top bar, which keeps it mounted on small screens. */
   withAsk?: boolean
   /** Desktop: collapses or expands the rail. */
   onToggle?: () => void
@@ -380,7 +380,7 @@ function SidebarBody({
               <AskTrigger>
                 <button type="button" data-tour="ask-mortar" aria-label="Ask Mortar AI" className={QUICK}>
                   <Sparkles aria-hidden="true" className="size-3.5" />
-                  Ask AI
+                  Ask
                 </button>
               </AskTrigger>
             )}
