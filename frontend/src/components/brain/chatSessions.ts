@@ -56,6 +56,8 @@ export type Chat = {
 }
 
 export type AskInput = {
+  /** Reads the records again when the server says a thread's booking is gone. */
+  refresh: () => Promise<void>
   question: string
   context: AskContext
   persona: Persona
@@ -224,6 +226,8 @@ export function useChatSessions() {
       if (controller.signal.aborted) return stopped
       if (lost) {
         deleteThread(chat.id)
+        // Fresh records take the booking out of the picker too.
+        void input.refresh()
         return true
       }
       const result = answer as { answer: string; citations: string[] } | null

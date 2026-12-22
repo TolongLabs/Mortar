@@ -869,6 +869,8 @@ describe('Mortar AI booking threads', () => {
     expect(crumb()).toBeNull()
     expect(screen.queryByRole('list', { name: 'Booking threads' })).toBeNull()
     expect(screen.queryByRole('log')).toBeNull()
+    // The picker reads the same records, so they are read again.
+    expect(mocks.refresh).toHaveBeenCalledTimes(1)
   })
 
   it.each([
