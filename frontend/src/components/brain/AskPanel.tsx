@@ -236,6 +236,8 @@ export function AskPanel({
 
       {chat ? (
         <AskPanelBody
+          // What is typed or attached for one thread never goes to another.
+          key={chat.id}
           chat={chat}
           sessions={sessions}
           onNavigate={onNavigate}
