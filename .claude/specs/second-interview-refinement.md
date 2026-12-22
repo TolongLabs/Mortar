@@ -20,6 +20,7 @@ Contents:
 1.  [W4, The Page Updates By Itself (#660)](#w4-the-page-updates-by-itself-660)
 1.  [W5, The Live Run (#661)](#w5-the-live-run-661)
 1.  [W6, Mortar AI First (#713)](#w6-mortar-ai-first-713)
+1.  [W13, The Chat Page Feels Like ChatGPT And Claude (#751)](#w13-the-chat-page-feels-like-chatgpt-and-claude-751)
 1.  [W7, The Landing Page (#714)](#w7-the-landing-page-714)
 1.  [W8, Scoped Read Keys (#715)](#w8-scoped-read-keys-715)
 1.  [W9, The Agent Core (#716)](#w9-the-agent-core-716)
@@ -95,7 +96,7 @@ Every ticket serves this walk. Run the three parts in order, on fresh demo data,
 | 2   | Sign-in   | Picks Nurul Aina                        | Mortar AI, her queue as cards above suggested questions           |
 | 3   | Mortar AI | Clicks "What needs me today?"           | An answer naming the bookings that need her, each one a link      |
 | 4   | Mortar AI | Types "Add a task to call Gin about the missing papers tomorrow" | A proposal card with **Approve** and **Dismiss**; nothing has changed yet |
-| 5   | Mortar AI | Clicks **Approve**                      | The card reads Approved, and the task joins her queue cards       |
+| 5   | Mortar AI | Clicks **Approve**                      | The card reads Approved                                           |
 | 6   | Mortar AI | Clicks **Dashboard**                    | Today (`/chase`), with the new task in her queue                  |
 | 7   | Dashboard | Opens Ask Mortar AI and asks it to mark that task done | The same proposal card in the modal; **Approve** closes the task |
 | 8   | Dashboard | Clicks **Mortar AI**                    | The same chat, as she left it                                     |
@@ -340,11 +341,73 @@ DrxgClanPC holds the spare number, so pairing needs both people online at once. 
 1.  The empty chat opens on live work: the persona's "What needs me today" as cards, from Today's own selectors, `inQueue` and `rankQueue` (`frontend/src/pages/ChasePage.tsx`), above the suggested questions. The demo's first answer then comes from data, not from model text.
 1.  Follow the findings in R1's What W6 Takes.
 1.  One **Mortar AI** and **Dashboard** switch, in the same place in both shells. Coming back keeps the open chat.
-1.  Past chats live in memory, keyed by profile ID, above both shells. They clear on sign-out and on a profile switch. No new server storage.
+1.  Past chats live in memory, keyed by profile ID, above both shells. They clear on sign-out and on a profile switch. [W13](#w13-the-chat-page-feels-like-chatgpt-and-claude-751) replaces the rail with one Today thread, and later saves it.
 
 **Must not change:** any dashboard screen, and who may use which action.
 
 **Check:** `docs/DESIGN.md` tokens, both modes, 390 px, reduced motion, then `/impeccable audit` and `break-ui` on the page. Tests: Approve changes the record once, as the signed-in person; Dismiss and an expired card change nothing; the page and the modal render the same card. Review by `frontend-reviewer`.
+
+## W13, The Chat Page Feels Like ChatGPT And Claude (#751)
+
+W6 shipped the layout. The owner judged that it does not feel like ChatGPT or claude.ai, so this ticket changes how the page behaves. The Figma page is **Mortar AI (Proposal)** in the Mortar Design System file, and the owner has approved its seven screens.
+
+**What both apps do,** measured in the owner's browser at 1920 px wide with one made-up task:
+
+| Moment          | ChatGPT                                                              | claude.ai                                                      |
+| --------------- | -------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Empty chat      | One 24 px heading, composer in the middle, 768 by 52 px              | One heading, composer in the middle, 656 by 113 px             |
+| Send            | The composer reaches the bottom in about 0.3 s                       | About 0.1 s, and it widens to 768 px                           |
+| While answering | Send is **Stop** from the first moment                               | The same                                                       |
+| Waiting         | One small accent dot where the answer will start                     | A small accent mark, then one short grey line                  |
+| Arriving        | Words fade in as they come, the last few dimmer                      | The same                                                       |
+| Answer          | Plain text on the page, 16 px on 26 px, hairline tables, no box      | Plain text, 15 px on 21 px, hairline tables, no box            |
+| Under it        | Small grey icons: copy, feedback, more                               | Copy, read aloud, retry                                        |
+| Drawing         | A step card inside the answer, text below it                         | A flow drawing inside the answer, text below it                |
+
+**What Mortar must do:**
+
+1.  **Today, not New Chat:** the page opens on **Today**, the person's one thread. It starts with a short heading, the composer in the middle, up to 3 suggested questions and the person's queue. On the first question the composer moves to the bottom and the thread scrolls to that question. The queue stays at the top of Today, one scroll up. There is no New Chat button. Reduced motion skips the movement.
+1.  **Word by word:** the answer appears as the model writes it. A masked name never shows as its token, not even for one frame, and an answer that fails a check never stays on the page as if it were true.
+1.  **Stop** ends the model call and keeps the words already shown, marked as stopped.
+1.  **Waiting** is one mark and one short line that names the current check. No box.
+1.  **Answers** are plain text with lists and hairline tables. Lavender stays for a proposal that waits for a person. One line of copy and retry icons sits under the answer.
+1.  **A message ready to send,** if time allows: asked what a buyer still owes, the answer shows the finished request with one Copy button. Mortar writes the text from its own records (`papersRequestDraft`), and Mortar sends nothing.
+
+**After the interview:**
+
+1.  **Threads that stay:** Today starts fresh each day, with earlier days above it, and each booking has its own thread for each person. The rail lists Today, then bookings with recent activity. There are no titles to write. A thread is kept on the server for the person who wrote it, never for a role, and no one else can open it, a Manager included. A booking thread closes when the person loses access to that booking. Delete Demo Data clears every thread. The live demo has no passwords, so whoever picks a profile sees that profile's threads.
+1.  **The bank email, already written:** when the sixth paper is filed, Today shows the finished email. A person checks and sends it. The filing starts it, not a timer.
+1.  **What changed since the person last looked,** worked out from confirmed events when the page opens.
+1.  **Drawings:** Mortar AI chooses one of three kinds, and Mortar draws it from its own records: booking progress, missing papers, and the forecast chart. The model never supplies a figure, a label or markup for a drawing.
+1.  **The due date on a task card** can be changed before approving it.
+
+**Must not change:** the approve flow, who may use which action, what is masked before a model call, and the walk in [Part A](#the-walk).
+
+**How it works:**
+
+1.  **One gate for every word.** The server scans masked text for tokens and booking IDs and holds back only a piece that could still become one. It checks IDs in any letter case before and after names go back in, and drops an unfinished token at the end. Text without spaces still flows. The final answer is built from the same released text.
+1.  **What is restored:** names, and amounts, which are never hidden. Nothing else is put back, in an answer, a proposal or a saved thread: no IC, phone, email, account number, address or long unlabelled number. A proposal that holds one, or a token the model invented, is refused before it is stored.
+1.  **When text is released:** after a tool has returned, as it arrives. A round with no tool call, such as "Which booking do you mean?", is checked and sent whole when it ends. A tool call, a refusal, an error or the deadline after some text sends `reset`, and the words go.
+1.  **Stop:** a turn has one final state. If the browser already has the final answer, Stop does nothing. Otherwise the server ends the model call, cancels every pending proposal of that turn, and the page shows no card. A stop that crosses the final answer on the way can reopen as complete.
+1.  **Saved threads** (after the interview): the server writes each turn, never the browser. Each turn records every booking its question, tools, page and proposals used, and those of earlier turns in the same thread only, so losing one booking hides at most one day of Today. A turn is withheld from the page and from the model when the person may no longer open one of its bookings. Saving locks the thread and its bookings and shares the reset's lock, so nothing deleted comes back. Turns unused for 90 days are removed for every profile at server start and when anyone opens the rail, because a timer would keep the database awake. A thread is a working note, not a record of the sale.
+1.  **Drawings** keep the figures as drawn, with their date and time, so they never contradict the text beside them.
+
+**Tickets, in merge order.** The issue holds the acceptance criteria.
+
+| Issue | What | After | If time runs out |
+| --- | --- | --- | --- |
+| #752 | The gate, what is restored, and Stop on the server | - | Keep: it also fixes faults that are live today |
+| #753 | Stream the answer in pieces | #752 | Cut with #754 |
+| #754 | Words and Stop in the page | #753 | Cut the fade first |
+| #755 | Plain answers | #754 | Cut tables, keep lists |
+| #756 | Today opens with the composer in the middle | #755 | Cut the movement, keep both layouts |
+| #762 | A message ready to send | #755 | First to go |
+
+**After Presentation:** #757 to #759 (saved threads), then #763 (the bank email, already written), #764 (what changed), #760 (drawings) and #765 (the due date). #757's first version stays on `feat/chat-757`, with its review findings on the issue.
+
+Every merge is followed by Part A on the live site. After the full walk is recorded, no W13 ticket merges unless the full walk is repeated.
+
+**G1 waits for W13.** Both change the provider clients, the masking and the tool loop, and G1's subspec returns only whole answers and keeps history in the browser. G1 moves to After Presentation, and its subspec takes on streaming, Stop and saved chats before it starts.
 
 ## W7, The Landing Page (#714)
 
@@ -455,7 +518,7 @@ The file ends with **What W6 Takes**: the choices the findings support, one line
 
 Planned in its own subspec, [AI Gateway Refactor](ai-gateway-refactor.md). Every model call goes through one gateway that masks, picks the provider, unmasks, and enforces time and budget limits, so no call path can forget to mask again.
 
-**Gate:** it does not start unless `ai-gateway-refactor.md` is on `main`. It starts only when the W5 pass rule is met and W6 and W8 have merged. If the gate is not met when the full walk is recorded, it moves to After Presentation. It is the first thing cut when time runs short, and the walk never waits for it.
+**Gate:** it does not start unless `ai-gateway-refactor.md` is on `main`. It starts only when the W5 pass rule is met and W6, W8 and [W13](#w13-the-chat-page-feels-like-chatgpt-and-claude-751) have merged. If the gate is not met when the full walk is recorded, it moves to After Presentation. It is the first thing cut when time runs short, and the walk never waits for it.
 
 ## P1, The Presentation Files
 
@@ -517,7 +580,7 @@ Every open issue on 21 December 2026, except #75, which is the suggestions threa
 
 | Group                          | Issues                                                     | Why                                                                     |
 | ------------------------------ | ---------------------------------------------------------- | ----------------------------------------------------------------------- |
-| **A, the walk needs it**       | #657 to #661, #713 to #721                                 | This pass, under #656                                                   |
+| **A, the walk needs it**       | #657 to #661, #713 to #721, #751 to #756, #762                   | This pass, under #656                                                   |
 | **B, merge first** | #674, #675, #679, #677, #678, #705, #707                   | Their pull requests are in [Open Pull Requests](#open-pull-requests)    |
 | **C, after the interview**     | #695 to #698, #702 to #704, #709, #711, #648               | eSPA steps and dashboard changes. Milestone `After Presentation`       |
 | **D, superseded**              | #686 to #693                                               | Ported by W10. Close when it merges                                     |
@@ -531,7 +594,8 @@ Each merge to `main` deploys the live site. A pull request merges on green CI af
 1.  W1 (#657), then W2 (#658) and W8 (#715). Both change `server/src/app.ts`, so the second rebases on the first.
 1.  R1 (#719), then W6 (#713). W4 (#660) and W7 (#714) any time. W6 and W7 both change `frontend/src/App.tsx`.
 1.  W12 (#720) after #682. Then set `AI_PROVIDER=anthropic` on Render.
-1.  G1 (#721), only after its gate, step by step as its subspec orders.
+1.  W13 (#751), in the order of [its table](#w13-the-chat-page-feels-like-chatgpt-and-claude-751).
+1.  G1 (#721), after W13 and its gate, step by step as its subspec orders.
 1.  In the agent's repository, any time: W9, then W3 and W10, then W11. They touch no Mortar code.
 1.  Set the Render variables once W2 and W8 are live.
 
@@ -546,7 +610,7 @@ No stage has a date. Each starts as soon as the one before it allows, in priorit
 1.  **The agent meets Mortar.** W3 and W10 pass against the stub bridge, then in the paired groups against the live site. W4, W6 and W7 merge.
 1.  **First full walk.** W11's kept pages show. The owner sets the Render variables and runs the walk once end to end.
 1.  **Pass or fall back,** by the rule in [W5](#w5-the-live-run-661).
-1.  **Record and match.** Record one full walk. P1 brings the deck and script in line. G1 starts only if its gate is met.
+1.  **Record and match.** Record one full walk. P1 brings the deck and script in line. G1 waits until after the interview.
 1.  **Rehearse** on the live site.
 1.  **Interview.**
 1.  **Clean the host** the day after, as [Security On The Host](#security-on-the-host) says.
@@ -556,6 +620,7 @@ No stage has a date. Each starts as soon as the one before it allows, in priorit
 Cut from the top. Never cut the last two.
 
 1.  G1, the AI gateway: it moves to After Presentation.
+1.  W13's message ready to send (#762).
 1.  #685, and the small fixes in group B that the walk does not need.
 1.  W11's shared dashboard: open one tab per child.
 1.  Long memory: keep the turn window only. `/forget` stays.
@@ -615,7 +680,7 @@ Checked on 17 December 2026. Check again before quoting one on stage.
 
 ## Done
 
-1.  Every acceptance criterion on #656 to #661 and #713 to #720 is ticked, `bun run verify` is green, and the agent repository's tests pass.
+1.  Every acceptance criterion on #656 to #661, #713 to #720, #752 to #756 and #762 is ticked, except on a ticket cut by [If We Run Late](#if-we-run-late) and moved to After Presentation, `bun run verify` is green, and the agent repository's tests pass.
 1.  The pass rule in [W5](#w5-the-live-run-661) is met, and the runs are recorded on #661, or its fallback is in place and noted on #661.
 1.  The presentation files match the live site ([P1](#p1-the-presentation-files)).
 1.  Someone outside the build can run the demo from the agent repository's README alone.
