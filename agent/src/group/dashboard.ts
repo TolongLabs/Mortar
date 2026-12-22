@@ -198,10 +198,12 @@ export function createDashboard(options: DashboardOptions): Server {
     if (written.status !== 200) return written
     const saved = written.body as { revision: string; changed: boolean }
 
+    // A save that changes nothing on the default is no reason to touch the second's own card.
+    if (patch && a.inUse === 'default' && !saved.changed)
+      return { status: 200, body: { revision: saved.revision, changed: false, same: sameCards(a, b) } }
+
     const writeSecond = async () => {
       if (!patch) return writeCard(second, method, { expectedRevision: b.revision })
-      // The first is still on the default, so the second goes back to it.
-      if (a.inUse === 'default' && !saved.changed) return writeCard(second, 'DELETE', { expectedRevision: b.revision })
       if (sameCards(a, b)) return writeCard(second, method, { expectedRevision: b.revision, patch })
       // The two differ, and one patch on each would keep them apart: the second takes the first's whole voice.
       const now = await childCard(first)

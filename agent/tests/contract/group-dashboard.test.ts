@@ -595,14 +595,18 @@ describe('the card on the dashboard', () => {
     for (const child of [0, 1] as const) expect((await childCard(dashboard, child)).inUse).toBe('default')
   })
 
-  it('repairs two cards with an empty save while the buyer is on the default', async () => {
+  it('leaves the staff card alone when a save changes nothing on the default', async () => {
     const dashboard = await startAgentDashboard()
     const { origin } = dashboard
     await editChild(dashboard, 1, 'Staff Side')
     expect(await read(origin)).toMatchObject({ inUse: 'default', same: false, otherEdited: true })
-    const saved = await send(origin, 'PUT', { expectedRevision: (await read(origin)).revision, patch: {} })
-    expect(saved).toMatchObject({ status: 200, body: { same: true } })
-    for (const child of [0, 1] as const) expect((await childCard(dashboard, child)).inUse).toBe('default')
+    const { revision, card } = await read(origin)
+    for (const patch of [{}, { card: { displayName: (card as { displayName: string }).displayName } }]) {
+      const saved = await send(origin, 'PUT', { expectedRevision: revision, patch })
+      expect(saved).toMatchObject({ status: 200, body: { changed: false, same: false } })
+    }
+    expect((await childCard(dashboard, 0)).inUse).toBe('default')
+    expect((await childCard(dashboard, 1)).card.displayName).toBe('Staff Side')
   })
 
   it('passes on why the second child refuses a card, and puts the first back', async () => {

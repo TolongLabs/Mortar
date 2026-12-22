@@ -176,7 +176,7 @@ On the gateway:
   the staff one, one save at a time, with a 64 KB body. A stale revision answers 409 `{ "error": "stale_revision" }`.
   When the second write fails the first is put back and the answer is 502, or the second child's own 400 with its
   `reason`; when putting back fails too it is 502 `{ "error": "cards_differ" }`. While the cards differ, a save or a
-  removal makes them the same: a save that leaves the buyer's child on the default returns the staff child to it. While
+  removal makes them the same. A save that changes nothing while the buyer's child is on the default writes neither. While
   either child is `unknown`, both routes answer 409 `{ "error": "unknown_files" }` and write nothing. After both writes
   the gateway reads both cards: the answer's `same` is false when they differ, and null when one cannot be read, which
   is still a saved card.
@@ -184,8 +184,8 @@ On the gateway:
 On the Characters page:
 
 - A save sends only the changed fields, with the revision the draft was read at. It sends no mood's `stickers`.
-- Blank lines in a one-per-line field are left out of the save and stay on the page as typed. A draft that differs only
-  by them sends nothing.
+- Blank lines in a one-per-line field are left out of the save and of a conflict. A draft that differs only by them
+  sends nothing.
 - The page makes the server's checks before it sends. A refusal shows the server's `reason`.
 - **Save Again** shows only while the cards differ and an edited card is shown. It sends `PUT` with an empty patch, so
   the staff child takes the buyer's child's voice.
@@ -193,7 +193,8 @@ On the Characters page:
   and the staff child's card edited, the page says that one group uses an edited card.
 - A conflict is a path both sides changed, or a change inside what the other side removed or replaced. It shows once, at
   the outer path, with each side's whole value there, and a choice applies that whole value.
-- While an edit of a conflict is left to choose, nothing saves and leaving the page asks first.
+- While an edit of a conflict is left to choose, the fields and Back To Default are locked, nothing saves, and leaving
+  the page asks first.
 
 ## Gateway to Child
 

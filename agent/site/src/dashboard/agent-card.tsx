@@ -150,7 +150,8 @@ export default function AgentCard() {
 
   const moods = useMoodState(draft)
   const conflicts = useConflict<CardView>({
-    draft,
+    // What a save would send: a blank line is no change, and no clash.
+    draft: tidy(draft),
     setDraft,
     pristine,
     setPristine,
@@ -347,7 +348,7 @@ export default function AgentCard() {
               warning={'The edited card will be removed.' + (unsaved ? ' Unsaved changes will be lost.' : '')}
               size="md"
               className="studio-button"
-              disabled={busy}
+              disabled={busy || unresolved}
               onConfirm={() => replace('DELETE', BACK)}
             />
           </div>
@@ -366,7 +367,11 @@ export default function AgentCard() {
           />
         </div>
         <div className="studio-form">
-          <fieldset className="agent-card-fields" disabled={busy}>
+          {/* A choice sets a whole value, so an edit made before it could be lost under it. */}
+          {unresolved && (section === 'studio-identity' || section === 'studio-moods') && (
+            <p className="studio-banner">Choose between the edits on Review first.</p>
+          )}
+          <fieldset className="agent-card-fields" disabled={busy || unresolved}>
             {section === 'studio-identity' && <IdentitySection draft={draft} setDraft={setDraft} voiceOnly />}
             {section === 'studio-moods' && <MoodsSection draft={draft} setDraft={setDraft} state={moods} voiceOnly />}
           </fieldset>
@@ -392,6 +397,7 @@ export default function AgentCard() {
                     ? 'Choose between the edits below before saving.'
                     : 'No unsaved changes.'}
               </p>
+              {!latest.same && <p>Saving replaces the card of both groups.</p>}
               <fieldset className="agent-card-fields" disabled={busy}>
                 <ConflictPanel
                   base={pristine.revision}

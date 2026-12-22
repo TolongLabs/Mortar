@@ -630,9 +630,13 @@ it('saves nothing while an edit is left to choose, and names unknown files and c
       .click()
     await expect.poll(() => asked).toBe('beforeunload')
 
-    // An edit beside the unresolved one does not open the save either.
+    // Until it is chosen, no field takes an edit that a choice could undo, and the choice cannot be thrown away.
     await tab(page, 'Identity').click()
-    await page.getByLabel('Core identity').fill('More words.')
+    await expect(page.getByText('Choose between the edits on Review first.')).toBeVisible()
+    await expect(page.getByLabel('Core identity')).toBeDisabled()
+    await tab(page, 'Moods').click()
+    await expect(page.getByLabel('Tone guidance')).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Back To Default' })).toBeDisabled()
     await tab(page, 'Review').click()
     await expect(saveButton(page)).toHaveAttribute('aria-disabled', 'true')
     let puts = 0
@@ -1102,14 +1106,13 @@ it('never crashes on what the other side removed, and says why it cannot save', 
       for (const index of [0, 1] as const) expect((await moodsOf(dashboard, index)).faceGroups?.['soft']).toEqual(faces)
     }
 
-    // Keep Theirs applies their whole value, over an edit made to it since the rebase.
+    // Keep Theirs applies their whole value, and nothing could be typed over it since the rebase.
     await reset(dashboard, page)
     await removeMood(page)
     await elsewhere(dashboard, { moods: retonedThere })
     await toChoice(page)
     await tab(page, 'Moods').click()
-    await page.getByRole('tab', { name: 'cheerful' }).click()
-    await page.getByLabel('Tone guidance').fill('Later.')
+    await expect(page.getByLabel('Tone guidance')).toBeDisabled()
     await tab(page, 'Review').click()
     await page.getByRole('button', { name: 'Keep theirs' }).click()
     await tab(page, 'Moods').click()
@@ -1146,6 +1149,27 @@ it('never crashes on what the other side removed, and says why it cannot save', 
     await tab(page, 'Moods').click()
     await expect(page.getByLabel('Tone guidance')).toHaveValue('Mine.')
     await page.unroute('**/api/card')
+  })
+})
+
+it('sees no clash in a blank line, and keeps what the other side wrote there', async () => {
+  const dashboard = await startAgentDashboard()
+  await onCardPage(dashboard, async (page) => {
+    await reset(dashboard, page)
+    await page.getByLabel('Openers').press('Enter')
+    await tab(page, 'Identity').click()
+    await page.getByLabel('Display name').fill('Mine')
+    await elsewhere(dashboard, { moods: { moods: { cheerful: { openers: ['Theirs.'] } } } })
+    await save(page)
+    await page.getByRole('button', { name: 'Rebase my edits onto latest' }).click()
+    await expect(choices(page)).toHaveCount(0)
+    await saveButton(page).click()
+    await expect(page.getByText(SAVED)).toBeVisible()
+    for (const index of [0, 1] as const) {
+      const { card, moods } = await childCard(dashboard, index)
+      expect(card.displayName).toBe('Mine')
+      expect(moods.moods['cheerful']).toMatchObject({ openers: ['Theirs.'] })
+    }
   })
 })
 
