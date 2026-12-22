@@ -111,7 +111,7 @@ The optional `page` field gives the model the current Mortar page so it can reso
 
 ## Ask Mortar AI
 
-Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` and `POST /api/assistant/stream` (SSE events `tool_call`, `tool_result`, `action`, `delta`, `reset`, `answer`, `follow_ups` and `error`, see [Streaming](#streaming)). It calls the configured chat model through `callModel` (`server/src/assistant/model.ts`).
+Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` and `POST /api/assistant/stream` (SSE events `tool_call`, `tool_result`, `block`, `action`, `delta`, `reset`, `answer`, `follow_ups` and `error`, see [Streaming](#streaming)). It calls the configured chat model through `callModel` (`server/src/assistant/model.ts`).
 
 ### Provider
 
@@ -133,7 +133,8 @@ Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` an
 `POST /api/assistant/stream` sends the answer as it is written. The `delta` events since the last `reset` join to exactly the `answer` in the final event, the cut-short line included, so a client may also ignore both and read `answer` alone. Every piece passes the answer gate (`createAnswerGate`, `server/src/assistant/answer-stream.ts`), with fresh gate state in each round.
 
 - **Release:** text is held until a tool has returned in the question. From then on it is sent as it arrives. A round before any tool result, such as a question back to the person, is checked and sent when it ends.
-- **Reset:** a tool call, a refusal, a model error or the deadline after some text sends `reset`. A tool call then continues, a refusal sends the usual no-answer text, and a failure sends `error`.
+- **Reset:** a tool call, a refusal, a model error or the deadline after some text sends `reset`. A tool call then continues, a refusal sends the usual no-answer text, and a failure sends `error`. A `reset` does not remove a block already emitted.
+- **Web-only blocks:** `server/src/assistant/blocks.ts` keeps web-only block tools outside `TOOL_DECLARATIONS` so MCP, Slack, `POST /api/assistant` and the WhatsApp agent are never offered them and refuse calls to them. On the stream route, `show_buyer_message({ bookingId })` builds a `buyer_message` block from `usualPapers` (`needed`) and `papersRequestDraft` using scoped records, ignoring every other argument. It emits one block per kind and booking in a turn, returns one plain line to the model without the message text, and emits no block when the booking is outside access or no paper is missing. Stopping a turn drops the block.
 - **Providers:** only Anthropic streams. `callAnthropic` reads the Messages API's server-sent events when the caller passes `onText`. Gemini and the OpenAI-compatible client make one blocking call, and their text passes the gate as one piece. `POST /api/assistant`, Slack and the JSON callers never ask for a stream.
 - **Stop:** when the client disconnects, the server aborts the model request, sends nothing more and cancels the question's pending proposals.
 - **Proxies:** the response carries `cache-control: no-cache, no-transform` and `x-accel-buffering: no`, and each event is written on its own.

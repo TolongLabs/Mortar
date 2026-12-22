@@ -10,6 +10,7 @@ import { notify } from '@/components/ui/toastConfig'
 import { Button } from '@/components/ui/button'
 import { AnswerActions } from './AnswerActions'
 import { AnswerText } from './AnswerText'
+import { BuyerMessageBlock } from './BuyerMessageBlock'
 import { readableAnswer } from './parseAnswer'
 import { CitedBookings } from './CitedBookings'
 import { ProposalCard } from './ProposalCard'
@@ -69,7 +70,12 @@ export function ChatThread({
   const spoken = readableAnswer(last?.answer?.text ?? last?.reply?.text ?? '', last?.stopped)
   // The log is not live, so a new proposal card is heard here too. A stopped turn has none.
   const waiting = (last?.actions ?? []).map((a) => `${a.summary.replace(/\.$/, '')}. Waiting For Your Approval`)
-  const announced = !last ? '' : last.stopped ? `${spoken} Stopped`.trim() : [spoken || NO_ANSWER, ...waiting].join(' ')
+  const ready = (last?.blocks ?? []).map(() => 'Message to buyer ready to copy.')
+  const announced = !last
+    ? ''
+    : last.stopped
+      ? `${spoken} Stopped`.trim()
+      : [spoken || (ready.length > 0 ? '' : NO_ANSWER), ...ready, ...waiting].filter(Boolean).join(' ')
 
   const bookings = new Map<string, Booking>((snapshot?.bookings ?? []).map((b) => [b.id, b]))
 
@@ -157,7 +163,7 @@ export function ChatThread({
             <p className="max-w-full self-end rounded-[22px] bg-v2-hover px-4 py-2.5 text-[15px] leading-6 text-v2-text [overflow-wrap:anywhere]">
               {turn.question}
             </p>
-            {turn.live && !text ? (
+            {turn.live && !text && !turn.blocks?.length ? (
               <Waiting check={turn.tools[turn.tools.length - 1]} />
             ) : (
               <div data-tour={turn.live ? undefined : 'ask-answer'} className="flex min-w-0 flex-col gap-4">
@@ -172,9 +178,14 @@ export function ChatThread({
                     onNavigate={onNavigate}
                   />
                 ) : (
-                  !turn.stopped && <p className="v2-body text-v2-text-secondary">{NO_ANSWER}</p>
+                  !turn.stopped && !turn.blocks?.length && <p className="v2-body text-v2-text-secondary">{NO_ANSWER}</p>
                 )}
                 {turn.stopped && <p className="text-[12px] leading-4 text-v2-text-secondary">Stopped</p>}
+                {turn.blocks?.map((block) =>
+                  block.kind === 'buyer_message' ? (
+                    <BuyerMessageBlock key={`${block.kind}:${block.bookingId}`} block={block} />
+                  ) : null
+                )}
                 {turn.actions?.map((action) => (
                   <ProposalCard
                     key={action.id}

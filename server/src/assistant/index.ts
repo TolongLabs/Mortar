@@ -38,8 +38,11 @@ import {
 import { createTurnMask } from './mask-turn'
 import { systemPrompt } from './prompt'
 import type { createActions, WriteContext, ActionTurn, AssistantAction } from './actions'
+import { isWebBlockTool, runWebBlockTool, WEB_BLOCK_DECLARATIONS, type AssistantBlock } from './blocks'
 import { WRITE_DECLARATIONS, runTool, TOOL_DECLARATIONS, type ToolInput } from './tools'
 import { body, json } from '../util'
+
+export type { AssistantBlock } from './blocks'
 
 /**
  * Four rounds of tools. In practice one does it, a question that needs two is
@@ -68,12 +71,14 @@ export interface AssistantOptions extends AiSettings {
 export interface AssistantAnswer {
   answer: string
   actions?: AssistantAction[]
+  blocks?: AssistantBlock[]
   /** The booking ids the answer names, for the panel to link. */
   citations: string[]
 }
 
 export type AssistantStreamEvent =
   | { type: 'action'; action: AssistantAction }
+  | { type: 'block'; block: AssistantBlock }
   | { type: 'tool_call'; label: string }
   | { type: 'tool_result'; label: string }
   /** The answer as it is written. Joined since the last `reset`, the pieces are the final `answer`. */
@@ -128,8 +133,13 @@ export function createAssistant(options: AssistantOptions) {
         ? { actor: profile, channel: 'web' as const, conversation: input.conversation }
         : undefined)
     let turn: ActionTurn | undefined
-    const withActions = (answer: AssistantAnswer) =>
-      turn?.actions.length ? { ...answer, actions: turn.actions } : answer
+    const blocks: AssistantBlock[] = []
+    const blockKeys = new Set<string>()
+    const withExtras = (answer: AssistantAnswer): AssistantAnswer => ({
+      ...answer,
+      ...(turn?.actions.length ? { actions: turn.actions } : {}),
+      ...(blocks.length ? { blocks } : {})
+    })
     /** The text the page holds: every delta since the last reset. */
     let shown = ''
     const say = (text: string) => {
@@ -144,7 +154,7 @@ export function createAssistant(options: AssistantOptions) {
     /** Sends what the page still lacks of the answer, then the answer itself. */
     const conclude = (answer: AssistantAnswer) => {
       say(answer.answer.slice(shown.length))
-      emit?.({ type: 'answer', answer })
+      emit?.({ type: 'answer', answer: blocks.length ? { ...answer, blocks } : answer })
     }
     try {
       if (context?.actor) turn = await options.actions?.begin(context, caller)
@@ -227,7 +237,7 @@ export function createAssistant(options: AssistantOptions) {
           // Only the stream route has a reader that draws lists and tables: the web page and modal.
           systemInstruction: systemPrompt(input.persona, page, Boolean(turn), todayInMalaysia(now()), Boolean(emit)),
           contents,
-          tools: turn ? [...TOOL_DECLARATIONS, ...WRITE_DECLARATIONS] : [...TOOL_DECLARATIONS],
+          tools: [...TOOL_DECLARATIONS, ...(emit ? WEB_BLOCK_DECLARATIONS : []), ...(turn ? WRITE_DECLARATIONS : [])],
           signal: controller.signal,
           fetchImpl: options.fetchImpl,
           // Only the stream route has somewhere to send pieces.
@@ -241,7 +251,7 @@ export function createAssistant(options: AssistantOptions) {
           const answer = { answer: noAnswer(input, Boolean(turn)), citations: [] }
           takeBack()
           conclude(answer)
-          return withActions(answer)
+          return withExtras(answer)
         }
         const parts = candidate.content?.parts ?? []
         const calls = parts.flatMap((part) => (part.functionCall ? [part.functionCall] : []))
@@ -265,7 +275,7 @@ export function createAssistant(options: AssistantOptions) {
           // built from its citations rather than from the tools alone: a chip
           // that named a booking the answer never mentioned would be a guess.
           emit?.({ type: 'follow_ups', questions: followUps(usedTools, answer.citations) })
-          return withActions(answer)
+          return withExtras(answer)
         }
         // Words ahead of a tool call are not the answer.
         takeBack()
@@ -295,6 +305,27 @@ export function createAssistant(options: AssistantOptions) {
             })
             continue
           }
+          if (emit && isWebBlockTool(name)) {
+            const label = toolLabel(name)
+            if (label) {
+              usedTools.add(name)
+              emit({ type: 'tool_call', label })
+            }
+            const result = await runWebBlockTool(name, mask.unmaskDeep(call.args ?? {}), profile!, options.db)
+            carryOn()
+            if (result.block) {
+              if (allowedBookingIds.has(result.block.bookingId)) known.add(result.block.bookingId)
+              const key = `${result.block.kind}:${result.block.bookingId}`
+              if (!blockKeys.has(key)) {
+                blockKeys.add(key)
+                blocks.push(result.block)
+                emit({ type: 'block', block: result.block })
+              }
+            }
+            results.push({ name, text: result.text })
+            if (label) emit({ type: 'tool_result', label })
+            continue
+          }
           const label = toolLabel(name)
           if (label) {
             usedTools.add(name)
@@ -321,7 +352,7 @@ export function createAssistant(options: AssistantOptions) {
       const answer = { answer: noAnswer(input, Boolean(turn)), citations: [] }
       conclude(answer)
       emit?.({ type: 'follow_ups', questions: followUps(usedTools, []) })
-      return withActions(answer)
+      return withExtras(answer)
     } catch (e) {
       // A failure or the deadline: the route sends its fallback next. A person who stopped is sent nothing.
       if (!caller?.aborted) takeBack()
@@ -428,7 +459,8 @@ function toolLabel(name: string): string | null {
     get_case: 'Reading A Booking',
     get_my_queue: 'Checking Your Queue',
     get_forecast_summary: 'Checking The Forecast',
-    search_playbooks: 'Reading The Playbooks'
+    search_playbooks: 'Reading The Playbooks',
+    show_buyer_message: 'Drafting A Message To The Buyer'
   }
   return labels[name] ?? null
 }

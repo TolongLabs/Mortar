@@ -4,6 +4,7 @@ import {
   followUpDraft,
   followUpRecipient,
   papersRequestDraft,
+  type Booking,
   type DocumentKind,
   type FollowUpInput,
   type FollowUpLanguage
@@ -21,6 +22,28 @@ import {
 import { notify } from '@/components/ui/toastConfig'
 import { MessageLanguage } from './MessageLanguage'
 import { returnFocus } from './returnFocus'
+
+export function papersMessageDrafts(booking: Booking, papers: readonly DocumentKind[]) {
+  const english = papersRequestDraft(booking, papers, 'en')
+  const malay = papersRequestDraft(booking, papers, 'ms')
+  if (!english || !malay) return null
+  return {
+    en: english.text,
+    ms: malay.text,
+    recipient: { to: 'buyer' as const, name: callName(booking.buyer.name) || 'the buyer' }
+  }
+}
+
+export async function copyMessageText(text: string, bookingId: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    notify.success('Message copied.', { href: `/bookings/${bookingId}` })
+    return true
+  } catch {
+    notify.error('Could not copy the message. Try again.')
+    return false
+  }
+}
 
 export function CopyMessageDialog({
   open,
@@ -49,37 +72,32 @@ export function CopyMessageDialog({
 
 /** Mounted with the dialog, so each opening starts from a fresh English draft. */
 function CopyMessageForm({ booking, summary, applications, papers }: FollowUpInput & { papers?: DocumentKind[] }) {
-  const { english, malay, recipient } = useMemo(() => {
+  const { drafts, recipient } = useMemo(() => {
     const input = { booking, summary, applications }
-    if (papers)
-      return {
-        english: papersRequestDraft(booking, papers, 'en'),
-        malay: papersRequestDraft(booking, papers, 'ms'),
-        recipient: { to: 'buyer', name: callName(booking.buyer.name) || 'the buyer' }
-      }
-    return {
-      english: followUpDraft(input, 'en'),
-      malay: followUpDraft(input, 'ms'),
-      recipient: followUpRecipient(input)
+    if (papers) {
+      const built = papersMessageDrafts(booking, papers)
+      return built
+        ? { drafts: { en: built.en, ms: built.ms }, recipient: built.recipient }
+        : { drafts: null, recipient: null }
     }
+    const english = followUpDraft(input, 'en')
+    const malay = followUpDraft(input, 'ms')
+    const to = followUpRecipient(input)
+    return english && malay && to
+      ? { drafts: { en: english.text, ms: malay.text }, recipient: to }
+      : { drafts: null, recipient: null }
   }, [booking, summary, applications, papers])
   const [language, setLanguage] = useState<FollowUpLanguage>('en')
   const [edits, setEdits] = useState<Partial<Record<FollowUpLanguage, string>>>({})
-  if (!english || !malay || !recipient) return null
+  if (!drafts || !recipient) return null
 
-  const drafts = { en: english.text, ms: malay.text }
   const text = edits[language] ?? drafts[language]
 
   // The server writes the WhatsApp message itself, so an edited one can only be copied.
   const edited = text !== drafts[language]
 
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(text)
-      notify.success('Message copied.', { href: `/bookings/${booking.id}` })
-    } catch {
-      notify.error('Could not copy the message. Try again.')
-    }
+    await copyMessageText(text, booking.id)
   }
 
   return (
