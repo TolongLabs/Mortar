@@ -1,0 +1,44 @@
+# 0051. A saved Mortar AI thread is a private working note, not a record of the sale
+
+Contents:
+
+1.  [Context](#context)
+1.  [Decision](#decision)
+1.  [Consequences](#consequences)
+1.  [Alternatives](#alternatives)
+1.  [References](#references)
+
+## Context
+
+Staff expect Today and booking threads with Mortar AI to still be there after a refresh, as in the chat apps they know. A thread quotes buyer names and amounts, and the case it quotes can later be deleted or handed to another desk. Bookings that became transactions are kept for 7 years, and personal data is otherwise kept no longer than needed. What a person decided is already recorded as a confirmed event or a decided proposal.
+
+## Decision
+
+Mortar keeps one Today thread per profile and Malaysian day and one thread per profile and booking, for the profile that wrote them and nobody else, as working notes outside the 7-year records. Each turn carries the bookings it depends on, which are checked again at every read and delete their threads and turns when deleted, and a thread unused for 90 days is deleted.
+
+## Consequences
+
+- A Manager cannot open a colleague's thread, so a thread is no audit trail of what was asked.
+- There are no titles and no rename; each thread is identified by its Malaysian day or its booking.
+- Deleting a thread removes no confirmed event, proposal or booking record.
+- Losing access to a booking closes its booking thread (404 and omitted from the list) and withholds any turn that depends on it; regaining access opens them again.
+- A thread holds no IC, phone, email, account number, address or long unlabelled number, reusing `mask-turn.ts`'s `restore` rule and then reading the text again for long numbers and streets. Names and amounts stay. Both passes match patterns, so a detail written in a shape neither knows can still be stored.
+- A thread holds 100 turns and then takes no more, and a profile holds 100 threads, the least recently used one making room.
+- Delete Demo Data clears every saved thread, a thread about a visitor-created booking included, and leaves visitor bookings untouched.
+- Opening a thread unused for 90 days returns 404 and never revives it.
+- The demo has no passwords, so whoever picks a profile reads that profile's threads.
+
+## Alternatives
+
+| Option                                 | Why not                                                                                                     |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Free-form chats with titles            | Titles can repeat booking names outside a turn's guard and add rename state that day and booking keys omit. |
+| Keep threads in the browser            | Everyone on that browser shares them, and no booking deletion or access change reaches them.                |
+| Treat a thread as a 7-year record      | It records no money and no decision, and it would keep personal data longer than its purpose needs.         |
+| Redact a lost booking's words in place | Free text has no reliable boundary between one booking and another, so the whole turn goes or is withheld.  |
+| Delete old threads on a timer          | A timer keeps the database awake.                                                                           |
+
+## References
+
+- #751: the chat page. #757: the store and routes.
+- [`docs/architecture/security-privacy.md`](/docs/architecture/security-privacy.md#data-retention): retention.

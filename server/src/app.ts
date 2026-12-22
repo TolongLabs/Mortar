@@ -93,6 +93,7 @@ import { createAssistant } from './assistant/index'
 import { RateLimiter } from './assistant/guardrails'
 import { createAnalyse } from './assistant/analyse'
 import { createActions } from './assistant/actions'
+import { chatRoutes } from './assistant/chats'
 import { isPendingProposal, NEXT_ACTIONS, OWNER_ROLES, TOOL_DECLARATIONS } from './assistant/tools'
 import { publicRoutes } from './oauth/public'
 import { sessionRoutes as oauthSessions } from './oauth/session'
@@ -1044,6 +1045,7 @@ export function createApp(options: AppOptions): App {
     ['GET', '/api/snapshot/version', async () => json({ version: db.snapshotVersion?.() })],
     // Page loads ask for the say line, so these routes keep their own limit and never use up Ask Mortar AI's.
     ...assistRoutes({ db, assistant: options.assistant, today, canAccess, summaryFor }),
+    ...chatRoutes(db, now, today),
     ...flow.routes,
     ...documentRoutes({
       db,
@@ -1063,7 +1065,25 @@ export function createApp(options: AppOptions): App {
         occurredAtFor
       }
     }),
-    ['POST', '/api/assistant/actions/:id/approve', ({ params, profile }) => actions.approve(params.id, profile)],
+    [
+      'PATCH',
+      '/api/assistant/actions/:id',
+      async ({ req, params, profile }) => {
+        const input = await body(req)
+        if (!input) return error(400, 'Invalid JSON body')
+        const keys = Object.keys(input)
+        if (keys.length !== 1 || keys[0] !== 'dueOn') return error(400, 'Only the due date can be changed.')
+        return actions.setDueOn(params.id, profile, input.dueOn)
+      }
+    ],
+    [
+      'POST',
+      '/api/assistant/actions/:id/approve',
+      async ({ req, params, profile }) => {
+        const shown = (await body(req))?.dueOn
+        return actions.approve(params.id, profile, undefined, typeof shown === 'string' ? shown : undefined)
+      }
+    ],
     ['POST', '/api/assistant/actions/:id/cancel', ({ params, profile }) => actions.cancel(params.id, profile)],
     ['POST', '/api/assistant', (ctx) => assistant(ctx)],
     ['POST', '/api/assistant/analyse', (ctx) => analyse(ctx)],
@@ -2068,6 +2088,9 @@ export function createApp(options: AppOptions): App {
         // Connection writes may carry credentials in database error details.
         if (pattern.startsWith('/api/connections') || pattern.startsWith('/api/oauth'))
           console.error('connections: request failed', e instanceof SQL.PostgresError ? e.code : '')
+        // A thread holds a person's questions and answers, which a database error's details may repeat.
+        else if (pattern.startsWith('/api/assistant/chats'))
+          console.error('chats: request failed', e instanceof SQL.PostgresError ? e.code : '')
         else console.error(e)
         if (e instanceof SQL.PostgresError) {
           // SQLSTATE class (the first two digits): 22 is data exception (bad

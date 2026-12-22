@@ -37,7 +37,7 @@ Fresh databases boot without demo rows. `bun run db:reset` runs `server/db/cli.t
 
 The same seed loads from the app: sign in as `Robert Khoo` (Manager) and select `Add Demo Data` in the `Demo Data` card on `/settings`. `addDemoData` exits early without duplicating rows when `demo_seed` rows already exist, and refuses with `409` when an open visitor booking holds a story booking's unit.
 
-`deleteDemoData` (`POST /api/admin/demo/delete`) removes the demo bookings and every record attached to them, including visitor-created work on demo bookings, plus the four demo `meta` keys, `forecast_model_v1` and every profile's row in `brief_visits`. Visitor-created bookings, their records, unlinked visitor uploads and `project_settings` remain untouched.
+`deleteDemoData` (`POST /api/admin/demo/delete`) removes the demo bookings and every record attached to them, including visitor-created work on demo bookings, plus the four demo `meta` keys, `forecast_model_v1`, every profile's row in `brief_visits` and every saved Mortar AI thread. Visitor-created bookings, their records, unlinked visitor uploads and `project_settings` remain untouched.
 
 ## Back up and inspect
 
@@ -57,6 +57,7 @@ Code enforces the boundary; time passes by operator policy (`docs/architecture/s
 
 - **Limited booking deletion (code):** `DELETE /api/bookings/:id` refuses with `409` once the booking is a `demo_seed` row or has any event beyond its initial `booked` event, any message, task, loan application, non-demo Jev answer, event review or document. Deletion records a `booking_removals` row without contact or financial dossier fields.
 - **Undo import (code):** `POST /api/imports/:id/undo` removes an import's bookings only while none has progressed, never reuses `BK-nnnn` IDs, and keeps each removed booking's ID, unit, project, buyer name and price (excluding IC and phone).
+- **Saved threads (code):** `applySchema` deletes threads unused for 90 days at each server start, and so does opening the thread list. Opening an old one returns `404` and never revives it.
 - **Demo data isolation (code):** `deleteDemoData` removes seed records and rows attached to demo bookings while preserving visitor-created bookings; servers holding real data must set `MORTAR_DEMO_RESET` to `off`, `false`, `0` or `no`.
 - **Booking documents (code):** Linked documents prevent individual booking deletion and cascade with demo bookings; `purgeUnlinkedDocuments` deletes unlinked bytes 72 hours after upload, and a paper kept for a missing step 90 days after upload or 72 hours after its booking is cancelled or lapses, leaving a metadata stub.
 - **7-year retention and backups (policy only):** every booking that became a transaction is kept for 7 years with its event log, applications, tasks and messages; the application runs no 7-year timer, so operators must keep external backups for 7 years.

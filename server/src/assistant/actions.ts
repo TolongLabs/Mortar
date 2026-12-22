@@ -1,5 +1,5 @@
 import type { StaffProfile, Snapshot } from '@mortar/core'
-import { scopeSnapshot, canManageTaskStatus, ownerName } from '@mortar/core'
+import { scopeSnapshot, canManageTaskStatus, ownerName, todayInMalaysia } from '@mortar/core'
 import type { Database, ActionRecord, ActionScope } from '../../db/index'
 import { error, json, isString, isIsoDate, isOneOf } from '../util'
 import { isPendingProposal, NEXT_ACTIONS, OWNER_ROLES } from './tools'
@@ -17,6 +17,7 @@ export interface AssistantAction {
   expiresAt: string
   /** What the page's card shows, from the same scoped record as the summary. */
   title: string
+  kind?: ActionRecord['kind']
   owner?: string
   dueOn?: string
 }
@@ -50,6 +51,9 @@ const shortDate = (date: string) =>
     .toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
     .replace('Sept', 'Sep')
 
+const taskSummary = (title: string, owner: string, bookingId: string, dueOn: string) =>
+  `Add task "${title}" for ${owner} on ${bookingId}, due ${shortDate(dueOn)}`
+
 /** `spa_appointment_set` as a card heading. */
 const titled = (kind: string) =>
   kind
@@ -78,14 +82,13 @@ function proposal(
       'managerFlaggedBy' in input
     )
       return null
-    const due = shortDate(dueOn)
     // The model picks the desk; Mortar names its person, so the task reaches someone's list.
     const owner = ownerName(ownerRole, booking)
     return {
       kind: name,
       bookingId: booking.id,
       args: { bookingId: booking.id, title, action, ownerRole, ownerName: owner, dueOn },
-      summary: `Add task "${title}" for ${owner} on ${booking.id}, due ${due}`,
+      summary: taskSummary(title, owner, booking.id, dueOn),
       card: { title, owner, dueOn }
     }
   }
@@ -161,6 +164,7 @@ export function createActions(db: Database, now: () => Date, dispatch: Dispatch)
       const action = {
         id,
         bookingId: info.bookingId,
+        kind: info.kind,
         summary,
         ...card,
         expiresAt: new Date(createdAt.getTime() + TTL).toISOString()
@@ -177,17 +181,43 @@ export function createActions(db: Database, now: () => Date, dispatch: Dispatch)
     return { actions, propose, withdraw, close }
   }
 
+  async function setDueOn(id: string, actor: StaffProfile, dueOn: unknown) {
+    if (!isIsoDate(dueOn)) return error(400, 'Choose a valid due date.')
+    const time = now()
+    if (dueOn < todayInMalaysia(time)) return error(400, 'Due date must be today or later.')
+    const row = await db.actions.setDueOn(id, actor.id, dueOn, new Date(time.getTime() - TTL))
+    if (row.status === 'missing') return error(404, 'Action not found.')
+    if (row.status === 'forbidden') return error(403, 'Only the requester can change this action.')
+    if (row.status === 'wrong_kind') return error(400, 'Only a new task can change its due date.')
+    if (row.status === 'expired') return error(410, 'This action expired. Ask again.')
+    if (row.status !== 'updated')
+      return json({ error: 'This action was already decided.', code: 'already_decided' }, 409)
+    const { args } = row
+    return json({ dueOn: args.dueOn, summary: taskSummary(args.title, args.ownerName, args.bookingId, args.dueOn) })
+  }
+
   async function decide(
     id: string,
     actor: StaffProfile,
     decision: 'approved' | 'cancelled',
-    slackConversation?: string
+    slackConversation?: string,
+    /** The due date on the card the person approved. */
+    shownDue?: string
   ) {
     const time = now()
-    const row = await db.actions.decide(id, actor.id, decision, time, new Date(time.getTime() - TTL), slackConversation)
+    const row = await db.actions.decide(
+      id,
+      actor.id,
+      decision,
+      time,
+      new Date(time.getTime() - TTL),
+      slackConversation,
+      ...(shownDue === undefined ? [] : [shownDue])
+    )
     if (row.status === 'missing') return error(404, 'Action not found.')
     if (row.status === 'forbidden') return error(403, 'Only the requester can decide this action.')
     if (row.status === 'expired') return error(410, 'This action expired. Ask again.')
+    if (row.status === 'changed') return error(409, 'The due date changed. Ask again.')
     if (!('kind' in row)) return json({ error: 'This action was already decided.', code: 'already_decided' }, 409)
     if (row.status === 'cancelled') return json({ status: 'cancelled' })
     const { kind, args } = row
@@ -221,7 +251,9 @@ export function createActions(db: Database, now: () => Date, dispatch: Dispatch)
   }
   return {
     begin,
-    approve: (id: string, actor: StaffProfile, conversation?: string) => decide(id, actor, 'approved', conversation),
+    setDueOn,
+    approve: (id: string, actor: StaffProfile, conversation?: string, shownDue?: string) =>
+      decide(id, actor, 'approved', conversation, shownDue),
     cancel: (id: string, actor: StaffProfile, conversation?: string) => decide(id, actor, 'cancelled', conversation)
   }
 }

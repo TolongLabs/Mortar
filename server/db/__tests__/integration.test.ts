@@ -136,6 +136,100 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
     }
   })
 
+  test('setDueOn checks requester, channel, kind, expiry and status in one statement', async () => {
+    const addId = crypto.randomUUID()
+    const completeId = crypto.randomUUID()
+    const slackId = crypto.randomUUID()
+    const expiredId = crypto.randomUUID()
+    const now = new Date()
+    const cutoff = new Date(now.getTime() - 600000)
+    const bookingId = (await db.snapshot()).bookings[0].id
+    const baseArgs = {
+      bookingId,
+      title: 'Call buyer',
+      ownerName: 'Nurul Aina',
+      ownerRole: 'sales_admin',
+      action: 'call_buyer',
+      dueOn: '2026-12-23'
+    }
+    try {
+      await db.actions.insert({
+        id: addId,
+        requestedBy: 'manager',
+        channel: 'web',
+        conversation: addId,
+        kind: 'propose_add_task',
+        bookingId,
+        args: baseArgs,
+        createdAt: now
+      })
+      await db.actions.insert({
+        id: completeId,
+        requestedBy: 'manager',
+        channel: 'web',
+        conversation: completeId,
+        kind: 'propose_complete_task',
+        bookingId,
+        args: { taskId: 'T-1' },
+        createdAt: now
+      })
+      await db.actions.insert({
+        id: slackId,
+        requestedBy: 'manager',
+        channel: 'slack',
+        conversation: 'T1:U1',
+        kind: 'propose_add_task',
+        bookingId,
+        args: baseArgs,
+        createdAt: now
+      })
+      await db.actions.insert({
+        id: expiredId,
+        requestedBy: 'manager',
+        channel: 'web',
+        conversation: expiredId,
+        kind: 'propose_add_task',
+        bookingId,
+        args: baseArgs,
+        createdAt: new Date(cutoff.getTime() - 1000)
+      })
+      expect((await db.actions.setDueOn('missing', 'manager', '2026-12-25', cutoff)).status).toBe('missing')
+      expect((await db.actions.setDueOn(addId, 'other', '2026-12-25', cutoff)).status).toBe('forbidden')
+      expect((await db.actions.setDueOn(slackId, 'manager', '2026-12-25', cutoff)).status).toBe('forbidden')
+      expect((await db.actions.setDueOn(completeId, 'manager', '2026-12-25', cutoff)).status).toBe('wrong_kind')
+      expect((await db.actions.setDueOn(expiredId, 'manager', '2026-12-25', cutoff)).status).toBe('expired')
+
+      const updated = await db.actions.setDueOn(addId, 'manager', '2026-12-25', cutoff)
+      expect(updated).toMatchObject({ status: 'updated', args: { ...baseArgs, dueOn: '2026-12-25' } })
+
+      // The person approved a card that still showed the old date: nothing is decided.
+      const stale = await db.actions.decide(addId, 'manager', 'approved', now, cutoff, undefined, '2026-12-24')
+      expect(stale).toEqual({ status: 'changed' })
+      const [waiting] = await sql`select status from assistant_actions where id=${addId}`
+      expect(waiting.status).toBe('pending')
+
+      // Concurrent date change and approval: either the update lands first (and approval sees it),
+      // or approval wins first (and the update is refused with used). Never a post-approval write.
+      const [dueResult, decideResult] = await Promise.all([
+        db.actions.setDueOn(addId, 'manager', '2026-12-29', cutoff),
+        db.actions.decide(addId, 'manager', 'approved', now, cutoff)
+      ])
+      expect(decideResult.status).toBe('approved')
+      if (dueResult.status === 'updated') {
+        expect(decideResult).toMatchObject({ args: { dueOn: '2026-12-29' } })
+      } else {
+        expect(dueResult.status).toBe('used')
+        expect(decideResult).toMatchObject({ args: { dueOn: '2026-12-25' } })
+        expect('args' in dueResult).toBe(false)
+        const [stored] = await sql`select args from assistant_actions where id=${addId}`
+        expect(stored.args.dueOn).toBe('2026-12-25')
+      }
+      expect((await db.actions.setDueOn(addId, 'manager', '2026-12-30', cutoff)).status).toBe('used')
+    } finally {
+      await sql`delete from assistant_actions where id in (${addId}, ${completeId}, ${slackId}, ${expiredId})`
+    }
+  })
+
   afterAll(async () => {
     await sql`delete from event_reviews where event_id like 'W2TEST-%'`
     await sql`delete from events where booking_id = 'W2TEST-BK'`
