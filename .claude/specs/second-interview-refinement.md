@@ -349,7 +349,7 @@ DrxgClanPC holds the spare number, so pairing needs both people online at once. 
 
 ## W13, The Chat Page Feels Like ChatGPT And Claude (#751)
 
-W6 shipped the layout. The owner judged that it does not feel like ChatGPT or claude.ai, so this ticket changes how the page behaves. The Figma page is **Mortar AI (Proposal)** in the Mortar Design System file, and the owner has approved its seven screens.
+W6 shipped the layout. The owner judged that it does not feel like ChatGPT or claude.ai, so this ticket changes how the page behaves. The Figma page is **Mortar AI (Proposal)** in the Mortar Design System file, and the owner has approved its ten screens.
 
 **What both apps do,** measured in the owner's browser at 1920 px wide with one made-up task:
 
@@ -367,6 +367,8 @@ W6 shipped the layout. The owner judged that it does not feel like ChatGPT or cl
 **What Mortar must do:**
 
 1.  **Today, not New Chat:** the page opens on **Today**, the person's one thread. It starts with a short heading, the composer in the middle, up to 3 suggested questions and the person's queue. On the first question the composer moves to the bottom and the thread scrolls to that question. The queue stays at the top of Today, one scroll up. There is no New Chat button. Reduced motion skips the movement.
+1.  **A thread for one booking (#771):** **+** beside Today starts one, and it sits indented under Today, named by buyer and unit. Today keeps one row that links to it. A thread has two options, Open Booking and Delete Thread, and no rename. It lives in memory, as the chats do today. Every thread belongs to a booking, so it never becomes New Chat again.
+1.  **One sidebar for both views (#756):** the chat page's rail collapses like the dashboard's, and the state is kept between them. Open, the switch is two words. Collapsed, it is one icon button that goes to the other view.
 1.  **Word by word:** the answer appears as the model writes it. A masked name never shows as its token, not even for one frame, and an answer that fails a check never stays on the page as if it were true.
 1.  **Stop** ends the model call and keeps the words already shown, marked as stopped.
 1.  **Waiting** is one mark and one short line that names the current check. No box.
@@ -375,7 +377,7 @@ W6 shipped the layout. The owner judged that it does not feel like ChatGPT or cl
 
 **After the interview:**
 
-1.  **Threads that stay:** Today starts fresh each day, with earlier days above it, and each booking has its own thread for each person. The rail lists Today, then bookings with recent activity. There are no titles to write. A thread is kept on the server for the person who wrote it, never for a role, and no one else can open it, a Manager included. A booking thread closes when the person loses access to that booking. Delete Demo Data clears every thread. The live demo has no passwords, so whoever picks a profile sees that profile's threads.
+1.  **Threads that stay:** Today starts fresh each day, with earlier days above it, and each booking has its own thread for each person. The rail lists Today with the threads used today under it, then the rest under Earlier. There are no titles to write. A thread is kept on the server for the person who wrote it, never for a role, and no one else can open it, a Manager included. A booking thread closes when the person loses access to that booking. Delete Demo Data clears every thread. The live demo has no passwords, so whoever picks a profile sees that profile's threads.
 1.  **The bank email, already written:** when the sixth paper is filed, Today shows the finished email. A person checks and sends it. The filing starts it, not a timer.
 1.  **What changed since the person last looked,** worked out from confirmed events when the page opens.
 1.  **Drawings:** Mortar AI chooses one of three kinds, and Mortar draws it from its own records: booking progress, missing papers, and the forecast chart. The model never supplies a figure, a label or markup for a drawing.
@@ -401,6 +403,7 @@ W6 shipped the layout. The owner judged that it does not feel like ChatGPT or cl
 | #754 | Words and Stop in the page | #753 | Cut the fade first |
 | #755 | Plain answers | #754 | Cut tables, keep lists |
 | #756 | Today opens with the composer in the middle | #755 | Cut the movement, keep both layouts |
+| #771 | Booking threads under Today, in memory | #756 | Cut after #762 |
 | #762 | A message ready to send | #755 | First to go |
 
 **After Presentation:** #757 to #759 (saved threads), then #763 (the bank email, already written), #764 (what changed), #760 (drawings) and #765 (the due date). #757's first version stays on `feat/chat-757`, with its review findings on the issue.
@@ -580,7 +583,7 @@ Every open issue on 21 December 2026, except #75, which is the suggestions threa
 
 | Group                          | Issues                                                     | Why                                                                     |
 | ------------------------------ | ---------------------------------------------------------- | ----------------------------------------------------------------------- |
-| **A, the walk needs it**       | #657 to #661, #713 to #721, #751 to #756, #762                   | This pass, under #656                                                   |
+| **A, the walk needs it**       | #657 to #661, #713 to #721, #751 to #756, #762, #771                   | This pass, under #656                                                   |
 | **B, merge first** | #674, #675, #679, #677, #678, #705, #707                   | Their pull requests are in [Open Pull Requests](#open-pull-requests)    |
 | **C, after the interview**     | #695 to #698, #702 to #704, #709, #711, #648               | eSPA steps and dashboard changes. Milestone `After Presentation`       |
 | **D, superseded**              | #686 to #693                                               | Ported by W10. Close when it merges                                     |
@@ -621,6 +624,7 @@ Cut from the top. Never cut the last two.
 
 1.  G1, the AI gateway: it moves to After Presentation.
 1.  W13's message ready to send (#762).
+1.  W13's booking threads (#771): keep Today alone.
 1.  #685, and the small fixes in group B that the walk does not need.
 1.  W11's shared dashboard: open one tab per child.
 1.  Long memory: keep the turn window only. `/forget` stays.
@@ -680,7 +684,7 @@ Checked on 17 December 2026. Check again before quoting one on stage.
 
 ## Done
 
-1.  Every acceptance criterion on #656 to #661, #713 to #720, #752 to #756 and #762 is ticked, except on a ticket cut by [If We Run Late](#if-we-run-late) and moved to After Presentation, `bun run verify` is green, and the agent repository's tests pass.
+1.  Every acceptance criterion on #656 to #661, #713 to #720, #752 to #756, #762 and #771 is ticked, except on a ticket cut by [If We Run Late](#if-we-run-late) and moved to After Presentation, `bun run verify` is green, and the agent repository's tests pass.
 1.  The pass rule in [W5](#w5-the-live-run-661) is met, and the runs are recorded on #661, or its fallback is in place and noted on #661.
 1.  The presentation files match the live site ([P1](#p1-the-presentation-files)).
 1.  Someone outside the build can run the demo from the agent repository's README alone.
