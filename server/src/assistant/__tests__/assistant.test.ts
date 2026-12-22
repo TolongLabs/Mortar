@@ -493,6 +493,16 @@ describe('get_my_queue', () => {
     const line = text.split('\n').find((l) => l.includes('outstanding'))
     for (const paper of ['payslip', 'EPF statement', 'employment letter', 'tax form']) expect(line).toContain(paper)
     for (const paper of ['bank statement', 'IC copy']) expect(line).not.toContain(paper)
+    // By the labels staff see, newest first, and "today" by the snapshot's own day.
+    const received = async (referenceDate: string) => {
+      const snap = await db.snapshot()
+      const at = { ...db, snapshot: async () => ({ ...snap, meta: { ...snap.meta, referenceDate } }) }
+      return (await runTool('get_case', { bookingId: 'BK-9009' }, manager, at as never)).match(/papers on file: .*/)![0]
+    }
+    expect(await received('2026-09-15')).toBe(
+      'papers on file: IC Copy (received today), Bank Statement (received today)'
+    )
+    expect(await received('2026-09-18')).toMatch(/IC Copy \(received 15 Sept? 2026\), Bank Statement \(received 15 /)
   })
 
   test('get_case supplies pending event IDs only to turns that can propose reviews', async () => {
