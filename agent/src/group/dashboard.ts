@@ -116,6 +116,10 @@ const sameCards = (a: ChildCard, b: ChildCard) =>
     [b.inUse, voiceOf(b.card), moodsVoiceOf(b.moods)]
   )
 
+/** People write their number in a name or a group's title. Nine digits or more are a phone number or an id. */
+const NUMBER = /\+?\p{Nd}(?:[\s().-]*\p{Nd}){8,}/gu
+const withoutNumber = (text: string) => text.replace(NUMBER, (found) => `…${found.slice(-4)}`)
+
 const lastFour = (id: string) => `…${idKey(id).slice(-4)}`
 
 const canonicalPersonId = (ids: readonly string[]) =>
@@ -479,7 +483,7 @@ export function createDashboard(options: DashboardOptions): Server {
           return reply(200, {
             groups: found.map((g) => ({
               handle: groupHandle(g.id),
-              name: g.name,
+              name: withoutNumber(g.name),
               people: g.people.length,
               scope: config.groups.find((item) => item.id === g.id)?.scope ?? null
             }))
@@ -527,7 +531,8 @@ export function createDashboard(options: DashboardOptions): Server {
           return {
             handle: personHandle(targetGroup!.id, person.ids),
             lastFour: lastFour(canonicalPersonId(person.ids)),
-            name: stranger?.name ?? null,
+            // It is offered as another name to hide, and a cut number is no name.
+            name: stranger?.name && withoutNumber(stranger.name) === stranger.name ? stranger.name : null,
             bot: person.bot,
             memberKey: memberIndex === -1 ? null : memberKey(currentGroup.members[memberIndex]!, memberIndex)
           }
@@ -551,7 +556,7 @@ export function createDashboard(options: DashboardOptions): Server {
           revision: groupRevision(currentGroup),
           group: {
             handle: groupHandle(targetGroup?.id ?? currentGroup.id),
-            name: targetGroup?.name ?? null
+            name: targetGroup ? withoutNumber(targetGroup.name) : null
           },
           people,
           members,
@@ -621,6 +626,8 @@ export function createDashboard(options: DashboardOptions): Server {
           const targetHandle = (parsed.data as z.infer<typeof groupBody>).group
           const targetGroup = found.find((g) => groupHandle(g.id) === targetHandle)
           if (!targetGroup) return reply(404, { error: 'group_not_found' })
+          // A press sent twice: clearing the old group would now clear this one.
+          if (targetGroup.id === currentGroup.id) return reply(409, { error: 'same_group' })
           if (config.groups.some((item) => item.chat !== currentGroup.chat && item.id === targetGroup.id)) {
             return reply(409, { error: 'group_in_use' })
           }

@@ -926,6 +926,20 @@ describe('PUT /api/gateway/group', () => {
     expect(g.state.restoreNames(OTHER, '[NAME_1]')).toBeUndefined()
     expect(g.state.restoreNames(EXT, '[NAME_1]')).toBeUndefined()
 
+    // The same press again, with the new revision: nothing is cleared or dropped a second time.
+    const again = await g.api('gateway/group', {
+      method: 'PUT',
+      body: JSON.stringify({
+        chat: 'external',
+        expectedRevision: switched.json['revision'],
+        group: otherHandle,
+        members: [{ handle: newPersonHandle, role: 'buyer', names: ['New Buyer'], address: 'NB' }]
+      })
+    })
+    expect([again.status, again.json]).toEqual([409, { error: 'same_group' }])
+    expect(g.state.muted(OTHER)).toBe(true)
+    expect(g.state.enabled(OTHER, 'help')).toBe(false)
+
     // Old group is ignored; new group is heard after unmute
     g.say(EXT, BUYER, 'old group message')
     await g.settle(100)
@@ -974,6 +988,21 @@ describe('PUT /api/gateway/group', () => {
     expect(joined).toContain('gateway.command')
     expect(joined).not.toContain('@')
     expect(joined).not.toMatch(/\d{9}/)
+  })
+
+  it('cuts a number out of a group title, and offers none as a name', async () => {
+    const g = await setup()
+    g.bridgeGroups[0]!.name = 'BK-9009 +00 00-000 0000 on 28-12-2026'
+    g.bridgeGroups[0]!.people.push({ ids: [BANKER], bot: false })
+    g.queue.push({ unknown: true, chatId: EXT, senderId: BANKER, senderName: '~ 0000 000 0000', ids: [BANKER] })
+    await vi.waitFor(() => expect(g.gateway.strangers(EXT)).toHaveLength(1))
+    const { json } = await g.api('gateway/roster?chat=external')
+    expect(json['group']).toMatchObject({ name: 'BK-9009 …0000 on 28-12-2026' })
+    expect(
+      (json['people'] as { memberKey: string | null; name: string | null; bot: boolean }[]).filter((p) => p.name)
+    ).toEqual([])
+    const found = (await g.api('gateway/found')).json['groups'] as { name: string }[]
+    expect(found[0]!.name).toBe('BK-9009 …0000 on 28-12-2026')
   })
 
   it('uses distinct per-process handles and keeps group unchanged when switch save fails', async () => {

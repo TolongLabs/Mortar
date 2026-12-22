@@ -4,9 +4,18 @@ import { Button, Input, Textarea } from '@/components/ui'
 import { ApiError, call, track } from './agent'
 import { FormSelect } from './form-select'
 import { Loading } from './loading'
-
-type Scope = 'external' | 'internal'
-type Role = 'buyer' | 'banker' | 'solicitor' | 'agent'
+import {
+  buildEditDraft,
+  buildSwitchDraft,
+  type DraftRow,
+  mergeDraft,
+  type Role,
+  type RosterData,
+  type RosterPerson,
+  type Scope,
+  serializeDraft,
+  splitOtherNames
+} from './member-draft'
 
 const EXTERNAL_ROLES: readonly { value: Role; label: string }[] = [
   { value: 'buyer', label: 'Buyer' },
@@ -26,6 +35,8 @@ const NOT_EXACT_MESSAGE = 'The bot stays silent until everyone in the group is a
 const SAVED_MESSAGE = 'Saved. It counts from the next message.'
 const STALE_LIST_MESSAGE = 'This list was changed elsewhere. Check it, then save again.'
 const NOT_SAVED_MESSAGE = 'Not saved. Try again.'
+const NO_ANSWER_MESSAGE = 'No answer, so it may be saved or not. Try again.'
+const KEEP_OPEN_MESSAGE = 'Press Cancel to drop what you entered.'
 const UNSUPPORTED_MESSAGE = 'Members can be changed here after the move to the new setup.'
 const SWITCH_WARNING = "The bot forgets this group's chat and starts muted in the new one."
 const NOT_CLEARED_MESSAGE = 'Nothing was changed. Try again.'
@@ -47,47 +58,7 @@ interface FoundGroup {
 
 type FoundResponse = { state: 'unsupported' } | { groups: FoundGroup[] }
 
-interface RosterPerson {
-  handle: string
-  lastFour: string
-  name: string | null
-  bot: boolean
-  memberKey: string | null
-}
-
-interface RosterMember {
-  key: string
-  role: Role
-  name: string | null
-  otherNames: string[]
-  address: string | null
-  present: boolean
-}
-
-interface RosterData {
-  revision: string
-  group: { handle: string; name: string | null }
-  people: RosterPerson[]
-  members: RosterMember[]
-  exact: boolean
-}
-
 type RosterResponse = { state: 'unsupported' } | RosterData
-
-interface DraftRow {
-  localId: string
-  key?: string
-  handle?: string
-  lastFour?: string
-  waName?: string | null
-  present?: boolean
-  /** Empty until the owner chooses: a buyer's words and files go to the booking, so nobody becomes one by default. */
-  role: Role | ''
-  name: string
-  otherNames: string
-  address: string
-  removed: boolean
-}
 
 interface RowErrors {
   role?: string
@@ -101,37 +72,7 @@ interface DraftErrors {
   rows: Record<string, RowErrors>
 }
 
-interface MemberPayloadRow {
-  key?: string
-  handle?: string
-  role: Role
-  names: string[]
-  address?: string
-}
-
 const roleLabel = (role: string) => ROLE_LABELS[role] ?? role.charAt(0).toUpperCase() + role.slice(1)
-
-const splitOtherNames = (text: string) =>
-  text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-
-function rowToDraft(member: RosterMember, index: number, people: RosterPerson[]): DraftRow {
-  const person = people.find((entry) => entry.memberKey === member.key)
-  return {
-    localId: `m-${index}-${member.key}`,
-    key: member.key,
-    lastFour: person?.lastFour,
-    waName: person?.name ?? null,
-    present: member.present,
-    role: member.role,
-    name: member.name ?? '',
-    otherNames: member.otherNames.join('\n'),
-    address: member.address ?? '',
-    removed: false
-  }
-}
 
 function personToDraft(person: RosterPerson, scope: Scope, index: number): DraftRow {
   return {
@@ -147,48 +88,6 @@ function personToDraft(person: RosterPerson, scope: Scope, index: number): Draft
     address: '',
     removed: false
   }
-}
-
-function buildEditDraft(roster: RosterData): DraftRow[] {
-  return roster.members.map((member, index) => rowToDraft(member, index, roster.people))
-}
-
-function buildSwitchDraft(targetRoster: RosterData, scope: Scope): DraftRow[] {
-  const rows: DraftRow[] = []
-  let index = 0
-  for (const person of targetRoster.people) {
-    if (person.bot || person.memberKey === null) continue
-    const existing = targetRoster.members.find((member) => member.key === person.memberKey)
-    if (!existing) continue
-    rows.push({
-      localId: `s-${index++}-${existing.key}`,
-      key: existing.key,
-      lastFour: person.lastFour,
-      waName: person.name,
-      present: true,
-      role: scope === 'internal' ? 'agent' : existing.role,
-      name: existing.name ?? '',
-      otherNames: existing.otherNames.join('\n'),
-      address: existing.address ?? '',
-      removed: false
-    })
-  }
-  return rows
-}
-
-function serializeDraft(rows: DraftRow[], scope: Scope): MemberPayloadRow[] {
-  return rows
-    .filter((row) => !row.removed)
-    .map((row) => {
-      const names = [row.name.trim(), ...splitOtherNames(row.otherNames)]
-      const address = row.address.trim()
-      return {
-        ...(row.key !== undefined ? { key: row.key } : { handle: row.handle }),
-        role: scope === 'internal' ? 'agent' : (row.role as Role),
-        names,
-        ...(address ? { address } : {})
-      }
-    })
 }
 
 function validateDraft(rows: DraftRow[]): DraftErrors {
@@ -221,6 +120,9 @@ function validateDraft(rows: DraftRow[]): DraftErrors {
   }
   return errors
 }
+
+const sameList = (a: DraftRow[], b: DraftRow[], scope: Scope) =>
+  JSON.stringify(serializeDraft(a, scope)) === JSON.stringify(serializeDraft(b, scope))
 
 function hasErrors(errors: DraftErrors): boolean {
   return Boolean(errors.form) || Object.keys(errors.rows).length > 0
@@ -477,11 +379,13 @@ export function AgentMembers({
   const [loadFailed, setLoadFailed] = useState(false)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<DraftRow[]>([])
-  const [draftRevision, setDraftRevision] = useState('')
+  /** The list the draft began from. */
+  const [draftBase, setDraftBase] = useState<RosterData | null>(null)
   const [initialDraft, setInitialDraft] = useState('')
   const [errors, setErrors] = useState<DraftErrors>({ rows: {} })
   const [status, setStatus] = useState<{ text: string; tone: 'ok' | 'error' } | null>(null)
   const [saving, setSaving] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
   const [staleSnapshot, setStaleSnapshot] = useState<RosterData | null>(null)
 
   const savingRef = useRef(false)
@@ -502,7 +406,8 @@ export function AgentMembers({
   const [targetLoading, setTargetLoading] = useState(false)
   const [targetFailed, setTargetFailed] = useState(false)
   const [switchDraft, setSwitchDraft] = useState<DraftRow[]>([])
-  const [switchRevision, setSwitchRevision] = useState('')
+  const [switchTouched, setSwitchTouched] = useState(false)
+  const targetSeqRef = useRef(0)
   const [switchErrors, setSwitchErrors] = useState<DraftErrors>({ rows: {} })
   const [switchStatus, setSwitchStatus] = useState<string | null>(null)
   const [switching, setSwitching] = useState(false)
@@ -546,7 +451,7 @@ export function AgentMembers({
   })
 
   const dirty = editing && draftKey(draft, scope) !== initialDraft
-  useUnsavedWarning(dirty)
+  useUnsavedWarning(dirty || (dialogOpen && switchTouched))
 
   const loadRoster = useCallback(
     async (silent = false): Promise<RosterData | 'unsupported' | null> => {
@@ -592,7 +497,7 @@ export function AgentMembers({
       pendingFocusRef.current = `name:${next[0]!.localId}`
     }
     setDraft(next)
-    setDraftRevision(roster.revision)
+    setDraftBase(roster)
     setErrors({ rows: {} })
     setStatus(null)
     setStaleSnapshot(null)
@@ -645,15 +550,29 @@ export function AgentMembers({
   function cancelEdit() {
     setEditing(false)
     setDraft([])
-    setDraftRevision('')
+    setDraftBase(null)
     setInitialDraft('')
     setErrors({ rows: {} })
     setStaleSnapshot(null)
     pendingFocusRef.current = '__edit__'
   }
 
+  async function savedMembers() {
+    setEditing(false)
+    setDraft([])
+    setDraftBase(null)
+    setInitialDraft('')
+    setErrors({ rows: {} })
+    setStaleSnapshot(null)
+    setStatus({ text: SAVED_MESSAGE, tone: 'ok' })
+    pendingFocusRef.current = '__edit__'
+    // The rows on screen are the old ones until this is read, so no edit may start from them.
+    setRefreshing(true)
+    await Promise.all([loadRoster(true), onRefreshGroups()]).finally(() => setRefreshing(false))
+  }
+
   function startSaveMembers() {
-    if (savingRef.current || !roster) return
+    if (savingRef.current || !draftBase) return
     const nextErrors = validateDraft(draft)
     setErrors(nextErrors)
     if (hasErrors(nextErrors)) {
@@ -664,14 +583,14 @@ export function AgentMembers({
   }
 
   async function saveMembers(): Promise<boolean> {
-    if (savingRef.current || !roster) return false
+    if (savingRef.current || !draftBase) return false
     savingRef.current = true
     setSaving(true)
     setStatus(null)
     let ok = false
     const payload = {
       chat,
-      expectedRevision: draftRevision,
+      expectedRevision: draftBase.revision,
       members: serializeDraft(draft, scope)
     }
 
@@ -684,36 +603,44 @@ export function AgentMembers({
         return false
       }
       ok = true
-      setEditing(false)
-      setDraft([])
-      setInitialDraft('')
-      setErrors({ rows: {} })
-      setStaleSnapshot(null)
-      setStatus({ text: SAVED_MESSAGE, tone: 'ok' })
-      setRoster((prev) => (prev ? { ...prev, revision: answer.revision } : prev))
-      pendingFocusRef.current = '__edit__'
-      await Promise.all([loadRoster(true), onRefreshGroups()])
+      await savedMembers()
     } catch (error) {
-      if (error instanceof ApiError && error.status === 409 && error.code === 'stale_revision') {
-        setStatus({ text: STALE_LIST_MESSAGE, tone: 'error' })
-        try {
-          const fresh = await call<RosterResponse>(`gateway/roster?chat=${encodeURIComponent(chat)}`)
-          if (isUnsupported(fresh)) {
-            setUnsupported(true)
-            setEditing(false)
-          } else {
-            setRoster(fresh)
-            setStaleSnapshot(fresh)
-            setDraftRevision(fresh.revision)
-          }
-        } catch {
-          setLoadFailed(true)
-        }
-        pendingFocusRef.current = '__save__'
-      } else {
+      pendingFocusRef.current = '__save__'
+      const stale = error instanceof ApiError && error.code === 'stale_revision'
+      if (error instanceof ApiError && !stale) {
         setStatus({ text: NOT_SAVED_MESSAGE, tone: 'error' })
-        pendingFocusRef.current = '__save__'
+        return false
       }
+      // Either the list moved on, or the answer was lost and the list says whether it was saved.
+      let fresh: RosterResponse
+      try {
+        fresh = await call<RosterResponse>(`gateway/roster?chat=${encodeURIComponent(chat)}`)
+      } catch {
+        setStatus({ text: stale ? NOT_SAVED_MESSAGE : NO_ANSWER_MESSAGE, tone: 'error' })
+        return false
+      }
+      if (isUnsupported(fresh)) {
+        setUnsupported(true)
+        setEditing(false)
+        return false
+      }
+      if (fresh.revision === draftBase.revision) {
+        setStatus({ text: NOT_SAVED_MESSAGE, tone: 'error' })
+        return false
+      }
+      const merged = mergeDraft(draft, draftBase, fresh, buildEditDraft)
+      const latest = buildEditDraft(fresh)
+      if (sameList(merged, latest, scope)) {
+        ok = true
+        await savedMembers()
+        return true
+      }
+      setRoster(fresh)
+      setStaleSnapshot(fresh)
+      setDraftBase(fresh)
+      setDraft(merged)
+      setInitialDraft(draftKey(latest, scope))
+      setStatus({ text: STALE_LIST_MESSAGE, tone: 'error' })
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -742,33 +669,34 @@ export function AgentMembers({
   }, [])
 
   const loadTargetRoster = useCallback(
-    async (handle: string, preserveDraft: boolean) => {
+    async (handle: string) => {
+      // Another pick, or closing the dialog, makes an answer still on its way void.
+      const seq = ++targetSeqRef.current
       setTargetLoading(true)
       setTargetFailed(false)
+      setTargetRoster(null)
       try {
         const result = await call<RosterResponse>(
           `gateway/roster?chat=${encodeURIComponent(chat)}&group=${encodeURIComponent(handle)}`
         )
+        if (seq !== targetSeqRef.current) return
         if (isUnsupported(result)) {
           setUnsupported(true)
           setDialogOpen(false)
-          setTargetLoading(false)
-          return
-        }
-        setTargetRoster(result)
-        setSwitchRevision(result.revision)
-        if (!preserveDraft) {
-          setSwitchDraft(buildSwitchDraft(result, scope))
+        } else {
+          setTargetRoster(result)
+          setSwitchDraft(buildSwitchDraft(result))
+          setSwitchTouched(false)
           setSwitchErrors({ rows: {} })
           setSwitchStatus(null)
         }
-        setTargetLoading(false)
       } catch {
+        if (seq !== targetSeqRef.current) return
         setTargetFailed(true)
-        setTargetLoading(false)
       }
+      setTargetLoading(false)
     },
-    [chat, scope]
+    [chat]
   )
 
   function openDialog() {
@@ -776,7 +704,10 @@ export function AgentMembers({
     setTargetHandle(null)
     setTargetRoster(null)
     setSwitchDraft([])
-    setSwitchRevision('')
+    setSwitchTouched(false)
+    targetSeqRef.current++
+    setTargetLoading(false)
+    setTargetFailed(false)
     setSwitchErrors({ rows: {} })
     setSwitchStatus(null)
     setDialogOpen(true)
@@ -784,12 +715,15 @@ export function AgentMembers({
   }
 
   function pickGroup(group: FoundGroup) {
-    setTargetHandle(group.handle)
     setStep(2)
-    void loadTargetRoster(group.handle, false)
+    // Back and the same group again: what was entered is still there.
+    if (group.handle === targetHandle && targetRoster) return
+    setTargetHandle(group.handle)
+    void loadTargetRoster(group.handle)
   }
 
   function addSwitchPerson(person: RosterPerson) {
+    setSwitchTouched(true)
     const added = personToDraft(person, scope, switchDraft.length)
     setSwitchDraft((prev) => [...prev, added])
     setSwitchErrors((prev) => ({ ...prev, form: undefined }))
@@ -797,6 +731,7 @@ export function AgentMembers({
   }
 
   function updateSwitchRow(localId: string, patch: Partial<DraftRow>) {
+    setSwitchTouched(true)
     setSwitchDraft((prev) => prev.map((row) => (row.localId === localId ? { ...row, ...patch } : row)))
     setSwitchErrors((prev) => {
       if (!prev.rows[localId]) return prev
@@ -813,6 +748,7 @@ export function AgentMembers({
   }
 
   function removeSwitchRow(localId: string) {
+    setSwitchTouched(true)
     setSwitchDraft((prev) => prev.map((row) => (row.localId === localId ? { ...row, removed: true } : row)))
     setSwitchErrors((prev) => {
       const nextRows = { ...prev.rows }
@@ -839,6 +775,56 @@ export function AgentMembers({
     track(confirmSwitchGroup())
   }
 
+  async function switchedGroup() {
+    setDialogOpen(false)
+    setSwitchTouched(false)
+    setEditing(false)
+    setDraft([])
+    setDraftBase(null)
+    setInitialDraft('')
+    setErrors({ rows: {} })
+    setStaleSnapshot(null)
+    setStatus(null)
+    setRefreshing(true)
+    await Promise.all([loadRoster(true), onGroupChanged()]).finally(() => setRefreshing(false))
+  }
+
+  /** The answer was lost, or the scope changed elsewhere: only the server knows which group it has now. */
+  async function recheckSwitch(handle: string, base: RosterData, answered: boolean): Promise<boolean> {
+    try {
+      const query = `gateway/roster?chat=${encodeURIComponent(chat)}`
+      const now = await call<RosterResponse>(query)
+      if (!isUnsupported(now) && now.group.handle === handle) {
+        await switchedGroup()
+        return true
+      }
+      const fresh = await call<RosterResponse>(`${query}&group=${encodeURIComponent(handle)}`)
+      if (isUnsupported(fresh)) {
+        setUnsupported(true)
+        setDialogOpen(false)
+        return false
+      }
+      await onRefreshGroups()
+      if (fresh.revision === base.revision) {
+        setSwitchStatus(answered ? NOT_SAVED_MESSAGE : NO_ANSWER_MESSAGE)
+        return false
+      }
+      setTargetRoster(fresh)
+      setSwitchDraft((rows) => mergeDraft(rows, base, fresh, buildSwitchDraft))
+      setSwitchStatus(STALE_LIST_MESSAGE)
+    } catch {
+      setSwitchStatus(answered ? NOT_SAVED_MESSAGE : NO_ANSWER_MESSAGE)
+    }
+    return false
+  }
+
+  /** Esc or a click beside the dialog must not drop what was entered. Cancel does. */
+  function holdOpen(event: Event) {
+    if (!switchTouched || step !== 2) return
+    event.preventDefault()
+    setSwitchStatus(KEEP_OPEN_MESSAGE)
+  }
+
   async function confirmSwitchGroup(): Promise<boolean> {
     if (switchingRef.current || !targetHandle || !targetRoster) return false
     switchingRef.current = true
@@ -847,7 +833,7 @@ export function AgentMembers({
     let ok = false
     const payload = {
       chat,
-      expectedRevision: switchRevision,
+      expectedRevision: targetRoster.revision,
       group: targetHandle,
       members: serializeDraft(switchDraft, scope)
     }
@@ -860,28 +846,16 @@ export function AgentMembers({
         return false
       }
       ok = true
-      setDialogOpen(false)
-      setEditing(false)
-      setDraft([])
-      setInitialDraft('')
-      setErrors({ rows: {} })
-      setStaleSnapshot(null)
-      setStatus(null)
-      await Promise.all([loadRoster(true), onGroupChanged()])
+      await switchedGroup()
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'not_cleared') {
-        setSwitchStatus(NOT_CLEARED_MESSAGE)
-      } else if (error instanceof ApiError && error.code === 'not_saved') {
+      const code = error instanceof ApiError ? error.code : ''
+      if (code === 'not_cleared') setSwitchStatus(NOT_CLEARED_MESSAGE)
+      else if (code === 'group_in_use') setSwitchStatus(GROUP_IN_USE_MESSAGE)
+      else if (code === 'not_saved') {
         setSwitchStatus(SWITCH_NOT_SAVED_MESSAGE)
         await onRefreshGroups()
-      } else if (error instanceof ApiError && error.code === 'group_in_use') {
-        setSwitchStatus(GROUP_IN_USE_MESSAGE)
-      } else if (error instanceof ApiError && error.status === 409 && error.code === 'stale_revision') {
-        setSwitchStatus(STALE_LIST_MESSAGE)
-        await loadTargetRoster(targetHandle, true)
-      } else {
-        setSwitchStatus(NOT_SAVED_MESSAGE)
-      }
+      } else if (code && code !== 'stale_revision' && code !== 'same_group') setSwitchStatus(NOT_SAVED_MESSAGE)
+      else ok = await recheckSwitch(targetHandle, targetRoster, code !== '')
     } finally {
       switchingRef.current = false
       setSwitching(false)
@@ -904,7 +878,7 @@ export function AgentMembers({
         </div>
         {!loading && !loadFailed && !unsupported && roster && !editing && (
           <div className="agent-members-actions">
-            <Button ref={editButtonRef} size="sm" onClick={() => startEdit()}>
+            <Button ref={editButtonRef} size="sm" disabled={refreshing} onClick={() => startEdit()}>
               Edit Members
             </Button>
             <Dialog.Root
@@ -914,14 +888,18 @@ export function AgentMembers({
               }}
             >
               <Dialog.Trigger asChild>
-                <Button size="sm" onClick={openDialog}>
+                <Button size="sm" disabled={refreshing} onClick={openDialog}>
                   Change Group
                 </Button>
               </Dialog.Trigger>
               {/* Inside the shell, whose theme colours the fields. */}
               <Dialog.Portal container={document.querySelector<HTMLElement>('.dashboard-shell')}>
                 <Dialog.Overlay className="dashboard-modal-scrim" />
-                <Dialog.Content className="dashboard-modal agent-group-dialog">
+                <Dialog.Content
+                  className="dashboard-modal agent-group-dialog"
+                  onEscapeKeyDown={holdOpen}
+                  onPointerDownOutside={holdOpen}
+                >
                   <Dialog.Title>Change Group</Dialog.Title>
                   {step === 1 ? (
                     <>
@@ -986,7 +964,7 @@ export function AgentMembers({
                       ) : targetFailed ? (
                         <div className="agent-inline-alert" role="alert">
                           <p>Members unavailable.</p>
-                          <Button size="sm" onClick={() => targetHandle && void loadTargetRoster(targetHandle, true)}>
+                          <Button size="sm" onClick={() => targetHandle && void loadTargetRoster(targetHandle)}>
                             Try Again
                           </Button>
                         </div>
@@ -1199,7 +1177,11 @@ export function AgentMembers({
                               {person.name && <span className="tnum">{person.lastFour}</span>}
                             </span>
                           </div>
-                          <Button size="sm" onClick={() => addPersonToDraft(person)}>
+                          <Button
+                            size="sm"
+                            disabled={refreshing || loadFailed}
+                            onClick={() => addPersonToDraft(person)}
+                          >
                             Add
                           </Button>
                         </li>

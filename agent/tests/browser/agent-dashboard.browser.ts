@@ -1805,13 +1805,13 @@ it('phone: confirms stop and a refused retry, sends a double press once, and say
 const MEMBERS_EXT = '1234567890123456@g.us'
 const MEMBERS_INT = '12345678901234567@g.us'
 const MEMBERS_NEXT = '123456789012345678@g.us'
-const M_BOT = '999000111@s.whatsapp.net'
+const M_BOT = '000000000@s.whatsapp.net'
 const M_BUYER = '1234567890@s.whatsapp.net'
 const M_BUYER_LID = '12345678901234@lid'
 const M_AGENT = '12345678901@s.whatsapp.net'
 const M_STRANGER = '1234567890123@s.whatsapp.net'
 const M_NEW = '12345678901234@s.whatsapp.net'
-const M_DUAL = '12345678901235@s.whatsapp.net'
+const M_DUAL = '123456789012@s.whatsapp.net'
 
 const membersCard = (page: Page) => page.getByRole('region', { name: 'Members', exact: true })
 
@@ -1995,6 +1995,12 @@ it('shows members, validates and edits in place, saves to config, and handles st
       { role: 'buyer', names: ['Gin Tan', 'Gina', 'Ginny'], address: 'Gin' },
       { role: 'agent', names: ['Nurul Aina'], address: undefined },
       { role: 'banker', names: ['Ben Lim', 'Ben Loan Officer'], address: undefined }
+    ])
+
+    expect(saved.members.map((m) => [m.key, m.ids[0]])).toEqual([
+      ['buyer-1', M_BUYER],
+      ['agent-2', M_AGENT],
+      ['member-1', M_STRANGER]
     ])
 
     // Reload shows what the server holds.
@@ -2187,6 +2193,142 @@ it('changes a scope group in two steps, handles failures, and keeps dual-role pe
     expect(switchedConfig.id).toBe(MEMBERS_NEXT)
     expect(switchedConfig.members.map((m) => m.names[0])).toEqual(['Nurul Aina', 'New Buyer'])
     expect(dashboard.state.muted(MEMBERS_NEXT)).toBe(true)
+  } finally {
+    await browser.close()
+  }
+})
+
+it('members: settles lost answers, late answers and lists that moved on', async () => {
+  const people = (...ids: string[]) => [...ids.map((id) => ({ ids: [id], bot: false })), { ids: [M_BOT], bot: true }]
+  const bridge = await startStubBridge({
+    groups: [
+      { id: MEMBERS_EXT, name: 'Old Buyers', people: people(M_BUYER, M_AGENT, M_STRANGER) },
+      { id: MEMBERS_INT, name: 'Staff Group', people: people(M_AGENT) },
+      { id: MEMBERS_NEXT, name: 'Next Buyers', people: people(M_AGENT, M_NEW) },
+      { id: '1234567890123456789@g.us', name: 'Slow Buyers', people: people(M_BUYER) }
+    ]
+  })
+  const dashboard = await startAgentDashboard({ bridgeUrl: bridge.url, withGateway: true })
+  const stored = () => loadGroupConfig(dashboard.configFile).groups[0]!
+  const api = async (path: string, body?: unknown) =>
+    (await (
+      await fetch(`${dashboard.origin}/api/gateway/${path}`, {
+        ...(body ? { method: 'PUT', body: JSON.stringify(body) } : {}),
+        headers: { 'x-tolongai-token': OWNER_TOKEN, 'content-type': 'application/json' }
+      })
+    ).json()) as { revision: string; people: { handle: string; memberKey: string | null; bot: boolean }[] }
+  const browser = await chromium.launch()
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage()
+    await signIn(page, dashboard.origin, '/chats')
+    const card = membersCard(page)
+    const names = card.getByLabel('Name', { exact: true })
+    await expect(card).toContainText('Old Buyers')
+
+    // The save lands and its answer is lost. The page reads the list and says what is true.
+    await card.getByRole('button', { name: 'Edit Members' }).click()
+    await names.first().fill('Gin Lost')
+    // The banker of the fixture is not in this group, and has no name.
+    await names.nth(2).fill('Old Banker')
+    await page.route('**/api/gateway/members', async (route) => {
+      await route.fetch()
+      await route.abort()
+    })
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let reads = 0
+    await page.route('**/api/gateway/roster?chat=external', async (route) => {
+      if (++reads > 1) await held
+      await route.continue()
+    })
+    await card.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(card).toContainText('Saved. It counts from the next message.')
+    // The rows on screen are still the old ones: no edit starts from them.
+    await expect(card.getByRole('button', { name: 'Edit Members' })).toBeDisabled()
+    release()
+    await expect(card).toContainText('Gin Lost')
+    await expect(card.getByRole('button', { name: 'Edit Members' })).toBeFocused()
+    await page.unroute('**/api/gateway/members')
+    await page.unroute('**/api/gateway/roster?chat=external')
+
+    // No answer and nothing saved: the draft stays.
+    await card.getByRole('button', { name: 'Edit Members' }).click()
+    await names.first().fill('Gin Mine')
+    await page.route('**/api/gateway/members', (route) => route.abort())
+    await card.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(card).toContainText('Not saved. Try again.')
+    await expect(names.first()).toHaveValue('Gin Mine')
+    await page.unroute('**/api/gateway/members')
+
+    // Meanwhile someone is added elsewhere. The first save is refused, and the second keeps both changes.
+    const now = await api('roster?chat=external')
+    const kept = stored().members.map(({ key, role, names }) => ({ key, role, names }))
+    const found = now.people.find((person) => !person.bot && !person.memberKey)!
+    await api('members', {
+      chat: 'external',
+      expectedRevision: now.revision,
+      members: [...kept, { handle: found.handle, role: 'solicitor', names: ['Mei Wong'] }]
+    })
+    await card.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(card).toContainText('changed elsewhere')
+    await expect(names).toHaveCount(4)
+    await expect(names.nth(3)).toHaveValue('Mei Wong')
+    await card.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(card).toContainText('Saved. It counts from the next message.')
+    expect(stored().members.map((m) => [m.key, m.names[0]])).toEqual([
+      ['buyer-1', 'Gin Mine'],
+      ['agent-2', 'Nurul Aina'],
+      ['banker-3', 'Old Banker'],
+      ['member-1', 'Mei Wong']
+    ])
+
+    // One group is picked, then another. The first answer comes last and is not shown.
+    const groups = (await api('found')) as unknown as { groups: { handle: string; name: string }[] }
+    const slow = groups.groups.find((group) => group.name === 'Slow Buyers')!.handle
+    let late!: () => void
+    const answered = new Promise<void>((resolve) => {
+      late = resolve
+    })
+    await page.route(`**/api/gateway/roster?chat=external&group=${slow}`, async (route) => {
+      await answered
+      await route.continue()
+    })
+    const dialog = page.getByRole('dialog')
+    await card.getByRole('button', { name: 'Change Group' }).click()
+    await dialog.getByRole('button', { name: /Slow Buyers/ }).click()
+    await dialog.getByRole('button', { name: 'Back' }).click()
+    await dialog.getByRole('button', { name: /Next Buyers/ }).click()
+    const inDialog = dialog.getByLabel('Name', { exact: true })
+    await expect(inDialog).toHaveCount(1)
+    const lateAnswer = page.waitForResponse((response) => response.url().includes(slow))
+    late()
+    await lateAnswer
+    await page.waitForTimeout(100)
+    await expect(inDialog.first()).toHaveValue('Nurul Aina')
+    await expect(dialog).toContainText('Next Buyers')
+
+    // What was entered is not dropped by Esc, a click beside the dialog, or Back and the same group.
+    await inDialog.first().fill('Aina Binti Demo')
+    await inDialog.first().press('Escape')
+    await expect(dialog).toContainText('Press Cancel to drop')
+    await page.mouse.click(5, 5)
+    await expect(inDialog.first()).toHaveValue('Aina Binti Demo')
+    await dialog.getByRole('button', { name: 'Back' }).click()
+    await dialog.getByRole('button', { name: /Next Buyers/ }).click()
+    await expect(inDialog.first()).toHaveValue('Aina Binti Demo')
+
+    // The change is made and its answer is lost.
+    await page.route('**/api/gateway/group', async (route) => {
+      await route.fetch()
+      await route.abort()
+    })
+    await dialog.getByRole('button', { name: 'Change Group' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(card).toContainText('Next Buyers')
+    expect(stored().id).toBe(MEMBERS_NEXT)
+    expect(stored().members.map((m) => [m.key, m.names[0]])).toEqual([['agent-2', 'Aina Binti Demo']])
   } finally {
     await browser.close()
   }
