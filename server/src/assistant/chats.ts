@@ -15,7 +15,8 @@ type Handler = (ctx: { req: Request; params: Record<string, string>; profile: St
 export interface OpenThread {
   /** The turns already saved, oldest first. */
   earlier: TurnRow[]
-  save(turn: TurnInput): Promise<void>
+  /** Whether the turn is in the thread. */
+  save(turn: TurnInput): Promise<boolean>
 }
 
 /**
@@ -45,7 +46,7 @@ export async function openThread(
     earlier,
     async save(turn) {
       // The store logs its own failure.
-      if (id) await store.saveTurn(profileId, id, turn, now()).catch(() => {})
+      return id ? store.saveTurn(profileId, id, turn, now()).catch(() => false) : false
     }
   }
 }
@@ -115,10 +116,10 @@ export function chatRoutes(db: Database, now: () => Date, today: () => IsoDate):
             ...turn,
             // A card whose row is gone is not shown; a pending one past its time has expired.
             actions: actions.flatMap((action) => {
-              const status = statuses.get(action.id)
-              if (!status) return []
-              const lapsed = status === 'pending' && Date.parse(action.expiresAt) <= at
-              return [{ ...action, status: lapsed ? 'expired' : status }]
+              const row = statuses.get(action.id)
+              if (!row) return []
+              const lapsed = row.status === 'pending' && Date.parse(action.expiresAt) <= at
+              return [{ ...action, ...row, status: lapsed ? 'expired' : row.status }]
             })
           }
         })

@@ -27,13 +27,15 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
     setAway(!following.current)
   }
 
-  // A question just sent, or a chat just opened, comes into view once. An empty chat stays at its top.
+  // A question just sent, a chat just opened, or its saved turns just read, comes into view once. An empty chat stays
+  // at its top.
   const asked = chat.pending?.id
+  const opened = `${chat.id} ${chat.history === 'loaded'}`
   const placed = useRef<string>(undefined)
   useLayoutEffect(() => {
     // The answer ending is neither: nothing moves to the top of its turn then.
-    if (asked === undefined && placed.current === chat.id) return
-    placed.current = chat.id
+    if (asked === undefined && placed.current === opened) return
+    placed.current = opened
     const box = ref.current!
     const turns = box.querySelectorAll('[data-turn]')
     const newest = turns[turns.length - 1]
@@ -45,7 +47,7 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
     following.current = gapBelow(box) <= NEAR_PX
     lastTop.current = box.scrollTop
     setAway(!following.current)
-  }, [chat.id, asked])
+  }, [opened, asked])
 
   // Empty is left out, so sending a question is not itself a new word to follow.
   const words = chat.pending?.answer?.text || undefined

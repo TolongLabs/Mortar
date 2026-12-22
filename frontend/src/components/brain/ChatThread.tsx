@@ -39,7 +39,8 @@ export function ChatThread({
   context,
   onRetry,
   after,
-  onNavigate
+  onNavigate,
+  readOnly
 }: {
   chat: Chat
   sessions: ChatSessions
@@ -49,6 +50,8 @@ export function ChatThread({
   /** Shown under the newest answer, inside its turn. */
   after?: ReactNode
   onNavigate?: () => void
+  /** An earlier day: nothing is asked again. */
+  readOnly?: boolean
 }) {
   const { snapshot, refresh } = useSnapshot()
   const [working, setWorking] = useState(false)
@@ -67,8 +70,11 @@ export function ChatThread({
 
   // A screen reader hears an answer once, when it is finished or stopped, and not as it is written. Answers already
   // there when the thread opened are not read out.
-  const [opened] = useState(turns.length)
-  const last = !thinking && turns.length > opened ? turns[turns.length - 1] : undefined
+  const [opened, setOpened] = useState(turns.length)
+  // Past midnight Today starts again with fewer turns than it had.
+  if (turns.length < opened) setOpened(turns.length)
+  const newestTurn = !thinking && turns.length > opened ? turns[turns.length - 1] : undefined
+  const last = newestTurn?.restored ? undefined : newestTurn
   const spoken = readableAnswer(last?.answer?.text ?? last?.reply?.text ?? '', last?.stopped)
   // The log is not live, so a new proposal card is heard here too. A stopped turn has none.
   const waiting = (last?.actions ?? []).map((a) => `${a.summary.replace(/\.$/, '')}. Waiting For Your Approval`)
@@ -171,10 +177,14 @@ export function ChatThread({
             className="flex flex-col gap-[26px] rounded-v2-lg outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
           >
             <h2 className="sr-only">Question {turn.id + 1}</h2>
-            <p className="max-w-full self-end rounded-[22px] bg-v2-hover px-4 py-2.5 text-[15px] leading-6 text-v2-text [overflow-wrap:anywhere]">
-              {turn.question}
-            </p>
-            {turn.live && !text && !turn.blocks?.length ? (
+            {turn.withheld ? (
+              <p className="v2-body text-v2-text-secondary">This answer names a booking you can no longer open.</p>
+            ) : (
+              <p className="max-w-full self-end rounded-[22px] bg-v2-hover px-4 py-2.5 text-[15px] leading-6 text-v2-text [overflow-wrap:anywhere]">
+                {turn.question}
+              </p>
+            )}
+            {turn.withheld ? null : turn.live && !text && !turn.blocks?.length ? (
               <Waiting check={turn.tools[turn.tools.length - 1]} />
             ) : (
               <div data-tour={turn.live ? undefined : 'ask-answer'} className="flex min-w-0 flex-col gap-4">
@@ -189,9 +199,12 @@ export function ChatThread({
                     onNavigate={onNavigate}
                   />
                 ) : (
-                  !turn.stopped && !turn.blocks?.length && <p className="v2-body text-v2-text-secondary">{NO_ANSWER}</p>
+                  !turn.stopped &&
+                  !turn.failed &&
+                  !turn.blocks?.length && <p className="v2-body text-v2-text-secondary">{NO_ANSWER}</p>
                 )}
                 {turn.stopped && <p className="text-[12px] leading-4 text-v2-text-secondary">Stopped</p>}
+                {turn.failed && <p className="text-[12px] leading-4 text-v2-text-secondary">Failed</p>}
                 {turn.blocks?.map((block) =>
                   block.kind === 'buyer_message' ? (
                     <BuyerMessageBlock key={`${block.kind}:${block.bookingId}`} block={block} />
@@ -213,6 +226,7 @@ export function ChatThread({
                     today={today}
                     decision={chat.decisions[action.id]}
                     due={chat.due[action.id]}
+                    // The next question ends a proposal, on a restored card too.
                     stale={thinking || turn.id !== turns.length - 1}
                     onChangeDue={(dueOn) => void sessions.changeDue(chat.id, action.id, dueOn)}
                     onDecide={(decision) =>
@@ -258,7 +272,7 @@ export function ChatThread({
                     <AnswerActions
                       text={readableAnswer(text ?? '', turn.stopped)}
                       onCopied={onCopied}
-                      onRetry={newest ? () => onRetry(turn) : undefined}
+                      onRetry={newest && !readOnly ? () => onRetry(turn) : undefined}
                       notes={[
                         ...(text && turn.source === 'scripted' ? ['Counted From Your Bookings'] : []),
                         ...(text && newest ? ['Check Before Acting'] : [])

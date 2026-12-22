@@ -106,7 +106,7 @@ Saved threads (`server/src/assistant/chats.ts`) belong to the signed-in profile:
 | `GET`    | `/api/assistant/chats/:id` | The thread owner | None    | The thread with `turns`: `{ id, createdAt, question, answer, status, citations, actions, blocks }`, or `{ id, createdAt, withheld: true }`.                            |
 | `DELETE` | `/api/assistant/chats/:id` | The thread owner | None    | `{ ok: true }`                                                                                                                                                         |
 
-A turn whose dependent booking the person can no longer open returns `{ id, createdAt, withheld: true }`. Each action carries its live `status` from the proposal; a pending one past `expiresAt` reads `expired`, and one whose proposal is gone is left out. Opening a thread unused for 90 days returns `404` and never revives it.
+A turn whose dependent booking the person can no longer open returns `{ id, createdAt, withheld: true }`. Each action carries its live `status` from the proposal; a new task carries the due date its proposal holds now, a pending one past `expiresAt` reads `expired`, and one whose proposal is gone is left out. Opening a thread unused for 90 days returns `404` and never revives it.
 
 ### Cases, messages, events, applications, and tasks
 

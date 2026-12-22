@@ -452,6 +452,41 @@ export type ForecastChartBlock =
 
 export type AssistantBlock = BuyerMessageBlock | BookingProgressBlock | ForecastChartBlock
 
+/** One saved thread in the list: a Malaysian day's Today, or a booking's. */
+export interface SavedChat {
+  id: string
+  day?: IsoDate
+  bookingId?: string
+  updatedAt: string
+  questionCount: number
+}
+
+export interface SavedChats {
+  today: SavedChat | null
+  earlierDays: SavedChat[]
+  bookings: SavedChat[]
+}
+
+/** A saved turn, or only its id when it depends on a booking the person may no longer open. */
+export type SavedTurn =
+  | { id: string; withheld: true }
+  | {
+      id: string
+      withheld?: false
+      question: string
+      answer: string
+      status: 'complete' | 'stopped' | 'cut_short' | 'failed'
+      citations: string[]
+      blocks: AssistantBlock[]
+      actions: (AssistantAction & { status: 'pending' | 'approved' | 'cancelled' | 'expired' | 'failed' })[]
+    }
+
+export const fetchChats = () => request<SavedChats>('/api/assistant/chats')
+export const fetchChat = (id: string) =>
+  request<{ turns: SavedTurn[] }>(`/api/assistant/chats/${encodeURIComponent(id)}`)
+export const deleteChat = (id: string) =>
+  request<{ ok: true }>(`/api/assistant/chats/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
 export interface AssistantAnswer {
   actions?: AssistantAction[]
   answer: string
@@ -467,6 +502,8 @@ export type AssistantStreamEvent =
   | { type: 'delta'; text: string }
   /** Drops every piece shown so far. */
   | { type: 'reset' }
+  /** The turn is in its saved thread, so a later read of that thread holds it. */
+  | { type: 'saved' }
   | { type: 'answer'; answer: AssistantAnswer }
   | { type: 'follow_ups'; questions: string[] }
   | { type: 'error'; message: string }
@@ -486,6 +523,8 @@ export const askAssistant = (input: {
   /** The last few exchanges, oldest first, so the model can follow a thread. */
   history?: { question: string; answer: string }[]
   image?: AssistantImage
+  /** Keeps the turn in the person's thread, which the server then reads in place of `history`. */
+  save?: boolean
 }) => post<AssistantAnswer>('/api/assistant', input, JEV_TIMEOUT_MS)
 
 export async function askAssistantStream(
