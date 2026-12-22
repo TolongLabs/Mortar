@@ -60,11 +60,10 @@ export function createInbox({ allowed, sessionDir, home, download, log = () => {
     const senderId = msg.key.participant || chatId
     const isGroup = chatId.endsWith('@g.us')
     const senderNumber = senderId.replace(/@.*/, '')
-    const { senders, groups } = allowed()
-    if (!matchesAllowedUser(senderId, senders, sessionDir)) {
-      if (isGroup && groups.has(chatId)) unknown(chatId, senderId, msg.pushName || '')
-      return
-    }
+    // Being a member of one group says nothing about another, and nobody writes to the bot directly.
+    const senders = allowed().get(chatId)
+    if (!senders) return
+    if (!matchesAllowedUser(senderId, senders, sessionDir)) return unknown(chatId, senderId, msg.pushName || '')
 
     const messageContent = getMessageContent(msg)
     const contextInfo = getContextInfo(messageContent)

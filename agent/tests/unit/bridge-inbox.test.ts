@@ -80,10 +80,10 @@ describe('the allowed senders file', () => {
 
   it('never reads an asterisk as everyone', async () => {
     const b = setup()
-    writeFileSync(`${b.file}.tmp`, JSON.stringify({ groups: [], senders: ['*'] }))
+    writeFileSync(`${b.file}.tmp`, JSON.stringify({ groups: [{ id: GROUP, senders: ['*'] }] }))
     renameSync(`${b.file}.tmp`, b.file)
     await b.say(MEMBER, { conversation: 'hello' })
-    expect(b.inbox.drain()).toEqual([])
+    expect(b.inbox.drain().filter((entry) => !entry['unknown'])).toEqual([])
   })
 
   it('knows a member by the other id that the session maps', async () => {
@@ -104,6 +104,16 @@ describe('what comes in', () => {
     await b.say(STRANGER, { conversation: 'other group' }, 'ID3', { remoteJid: '999999999999@g.us' })
     await b.say(STRANGER, { conversation: 'direct' }, 'ID4', { remoteJid: STRANGER, participant: undefined })
     expect(b.inbox.drain()).toEqual([{ unknown: true, chatId: GROUP, senderId: STRANGER, senderName: 'Display Name' }])
+    expect(b.downloads).toEqual([])
+  })
+
+  it('treats a member of one group as unknown in another, and reads nothing sent directly', async () => {
+    const b = setup()
+    const OTHER = '9999999999999999@g.us'
+    writeAllowed(b.file, [...groups([MEMBER]), { id: OTHER, members: [] } as unknown as Group])
+    await b.say(MEMBER, document, 'ID1', { remoteJid: OTHER })
+    await b.say(MEMBER, document, 'ID2', { remoteJid: MEMBER, participant: undefined })
+    expect(b.inbox.drain()).toEqual([{ unknown: true, chatId: OTHER, senderId: MEMBER, senderName: 'Display Name' }])
     expect(b.downloads).toEqual([])
   })
 
@@ -221,6 +231,15 @@ describe('the routes', () => {
     })
     await createBridge(url).send(GROUP, 'hi')
     expect(sent).toEqual([[GROUP, { text: 'hi' }]])
+    socket['sendMessage'] = async () => {
+      throw new Error(`no session for ${MEMBER}`)
+    }
+    const failed = await fetch(`${url}/send`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chatId: GROUP, message: 'hi' })
+    })
+    expect([failed.status, await failed.json()]).toEqual([500, { error: 'send_failed' }])
     expect(await (await fetch(`${url}/health`)).json()).toMatchObject({ status: 'connected', queueLength: 0 })
   })
 })

@@ -73,8 +73,9 @@ export function createBridgeServer({ link, inbox }) {
         if (i < chunks.length - 1) await new Promise((resolve) => setTimeout(resolve, CHUNK_DELAY_MS))
       }
       return [200, { success: true, messageId: messageIds[messageIds.length - 1], messageIds }]
-    } catch (err) {
-      return [500, { error: err.message }]
+    } catch {
+      // The library's own words can name the chat.
+      return [500, { error: 'send_failed' }]
     }
   }
 

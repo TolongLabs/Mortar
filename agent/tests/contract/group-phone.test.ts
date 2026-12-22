@@ -149,10 +149,10 @@ describe('the gateway and the new bridge', () => {
     g.gateway.start()
     closers.push(() => g.gateway.stop())
     const read = () => JSON.parse(readFileSync(g.allowedFile, 'utf8')) as unknown
-    expect(read()).toEqual({ groups: [GROUP], senders: [MEMBER] })
+    expect(read()).toEqual({ groups: [{ id: GROUP, senders: [MEMBER] }] })
     g.config.groups[0]?.members.push({ role: 'agent', ids: ['12345678901@s.whatsapp.net'], names: [] } as never)
     g.gateway.writeAllowed()
-    expect(read()).toEqual({ groups: [GROUP], senders: [MEMBER, '12345678901@s.whatsapp.net'] })
+    expect(read()).toEqual({ groups: [{ id: GROUP, senders: [MEMBER, '12345678901@s.whatsapp.net'] }] })
   })
 
   it('keeps the newest unknown senders, and treats none as a message', async () => {

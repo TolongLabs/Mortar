@@ -7,6 +7,7 @@ import { createStore } from './store.js'
 const DROPS = new Set([408, 428, 503, 515])
 const RESTART = 515
 const LOGGED_OUT = 401
+const LOGGED_OUT_REASON = 'logged_out'
 export const LIMITS = {
   drops: 5,
   /** Attempts since a connection last held, counted on disk, so restarting the process does not start over. */
@@ -21,9 +22,6 @@ export const LIMITS = {
   qrMs: 20_000,
   qrGraceMs: 10_000
 }
-/** These sessions cannot log in again, so the next start begins a new one. */
-const DEAD = new Set(['logged_out', 'session_not_paired'])
-
 /**
  * `makeSocket(sessionDir)` prepares, then resolves to the function that opens the connection, so that a stop during
  * the preparation opens none.
@@ -119,7 +117,7 @@ export function createLink({ makeSocket, clock, sessionDir, onUpsert = () => {},
       const code = lastDisconnect?.error?.output?.statusCode ?? 500
       clearTimers()
       if (!DROPS.has(code))
-        return halt('refused', code === LOGGED_OUT ? 'logged_out' : `refused_${Number(code) || 'unknown'}`)
+        return halt('refused', code === LOGGED_OUT ? LOGGED_OUT_REASON : `refused_${Number(code) || 'unknown'}`)
       if (view.state === 'waiting_for_scan') {
         if (code !== RESTART) return halt('not_linked', 'qr_expired')
         // The scan was accepted: WhatsApp asks for one restart, with the session it has just given.
@@ -160,7 +158,11 @@ export function createLink({ makeSocket, clock, sessionDir, onUpsert = () => {},
   }
 
   return {
-    status: () => ({ ...view }),
+    /** A QR code whose time is over is gone, also before the next one comes. */
+    status() {
+      const { qr, qrExpiresAt, ...rest } = view
+      return qr && clock.now() < Date.parse(qrExpiresAt) ? { ...view } : rest
+    },
     /** The socket, only while it is connected. */
     socket: () => (view.state === 'connected' ? sock : undefined),
     /** At the start of the process: connects only with a session that nothing has stopped. */
@@ -176,7 +178,8 @@ export function createLink({ makeSocket, clock, sessionDir, onUpsert = () => {},
     start() {
       if (active) return
       const stop = store.readStop(now())
-      if (stop && DEAD.has(stop.reason)) store.setAside(stop.since)
+      // Only a logout is certain. A code asked of a saved session can also mean that it could not be read once.
+      if (stop?.reason === LOGGED_OUT_REASON) store.setAside(stop.since)
       // Before the stop is cleared: a crash in between leaves the stop.
       store.writeAttempts(0)
       store.clearStop()
