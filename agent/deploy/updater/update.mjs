@@ -190,8 +190,8 @@ function remove(name) {
 
 /** Compose falls back to another image when this line is missing, so its absence is an error. */
 function liveImage() {
-  const lines = fs.readFileSync(ENV, 'utf8').match(/^AGENT_IMAGE=.+$/gm) ?? []
-  if (lines.length !== 1) throw new Error('run/.env needs exactly one AGENT_IMAGE line')
+  const lines = fs.readFileSync(ENV, 'utf8').match(/^AGENT_IMAGE=.*$/gm) ?? []
+  if (lines.length !== 1 || lines[0] === 'AGENT_IMAGE=') throw new Error('run/.env needs exactly one AGENT_IMAGE line')
   return lines[0].slice('AGENT_IMAGE='.length)
 }
 const compose = (...args) =>
@@ -199,6 +199,12 @@ const compose = (...args) =>
     cwd: RUN,
     seconds: 240
   })
+
+/** The gateway's folder and both children are of this version. */
+function inPlace({ image, app }) {
+  const images = compose('ps', '--all', '--format', '{{.Image}}').trim().split('\n')
+  return fs.realpathSync(APP) === fs.realpathSync(app) && images.length === 2 && images.every((each) => each === image)
+}
 
 /** The gateway stops first and starts last, so it never meets children of another version. The bridge keeps new messages. */
 function switchTo({ image, app }) {
@@ -212,8 +218,7 @@ function switchTo({ image, app }) {
   fs.symlinkSync(app, `${APP}.next`)
   fs.renameSync(`${APP}.next`, APP)
   compose('up', '--detach', '--wait')
-  const images = compose('ps', '--format', '{{.Image}}').trim().split('\n')
-  if (images.length !== 2 || images.some((each) => each !== image)) throw new Error('the children run another image')
+  if (!inPlace({ image, app })) throw new Error('the children run another image')
   sh('systemctl', ['--user', 'start', settings.gateway])
 }
 
@@ -245,10 +250,10 @@ async function goBack(why) {
   try {
     switchTo(before)
   } catch {
-    // One child that does not start must not keep the gateway from the other group.
-    sh('systemctl', ['--user', 'start', settings.gateway])
+    // One child that does not start must not keep the gateway from the other group. A refused gateway never starts.
+    if (fs.realpathSync(APP) === fs.realpathSync(before.app)) sh('systemctl', ['--user', 'start', settings.gateway])
   }
-  if (!(await healthy({ bridge: false }))) {
+  if (!inPlace(before) || !(await healthy({ bridge: false }))) {
     process.exitCode = 1
     return note(`${short(commit)} refused: ${why}; THE VERSION BEFORE IT IS NOT HEALTHY, a person is needed`)
   }

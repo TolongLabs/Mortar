@@ -349,9 +349,31 @@ it('keeps trying to put the version before back until it is up', async () => {
   expect(live()).toEqual(at(first))
 }, 20_000)
 
+it('never starts the refused gateway when going back fails halfway, and tries again', async () => {
+  const next = commit({ 'agent/prompts/mortar.md': 'Be warm.' })
+  await update()
+  const before = { image: at(first).children, app: join(home, 'releases', at(first).gateway) }
+  writeFileSync(
+    join(home, 'updater/state.json'),
+    JSON.stringify({ ...state(), running: first, switching: { commit: next, before } })
+  )
+  // Going back stops before it can change the folder.
+  const env = read(join(home, 'run/.env'))
+  writeFileSync(join(home, 'run/.env'), 'AGENT_BOOKING=BK-9009\n')
+  await update()
+  expect(live().gateway).toBe('stopped')
+  expect(state().switching).toBeTruthy()
+  expect(existsSync(join(home, 'releases', at(next).gateway))).toBe(true)
+  writeFileSync(join(home, 'run/.env'), `${env}\n`)
+  await update()
+  expect(live()).toEqual(at(first))
+  expect(state().switching).toBeUndefined()
+}, 20_000)
+
 it.each([
   ['missing', ''],
-  ['there twice', 'AGENT_IMAGE=a\nAGENT_IMAGE=b\n']
+  ['there twice', 'AGENT_IMAGE=a\nAGENT_IMAGE=b\n'],
+  ['there twice, once empty', 'AGENT_IMAGE=\nAGENT_IMAGE=b\n']
 ])('changes nothing when the image line is %s, so Compose cannot pick another image', async (_name, lines) => {
   commit({ 'agent/prompts/mortar.md': 'Be warm.' })
   writeFileSync(join(home, 'run/.env'), `${lines}AGENT_BOOKING=BK-9009\n`)
