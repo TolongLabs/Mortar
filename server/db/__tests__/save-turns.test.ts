@@ -379,11 +379,12 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
 
   test('two words of a name are a dependency even when many buyers share each word', async () => {
     const wanted = await booking('Tan Wei Ming')
-    await bookings(6, 'Tan Sample')
-    await bookings(6, 'Wei Sample')
+    const nora = await booking('Nora Lina Fixture')
+    await bookings(6, 'Tan Demo')
+    await bookings(6, 'Wei Demo')
     replies = [says('They differ.')]
-    await ask({ question: 'Compare the first one with Tan Wei' })
-    expect((await turnRows())[0]!.booking_ids).toEqual([wanted])
+    await ask({ question: 'Compare Nora Lina Fixture with Tan Wei' })
+    expect([...(await turnRows())[0]!.booking_ids].sort()).toEqual([wanted, nora].sort())
   })
 
   test('every buyer, unit and loosely written ID in a question is a dependency, with no tool called', async () => {
