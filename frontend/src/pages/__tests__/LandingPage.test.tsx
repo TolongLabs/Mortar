@@ -34,7 +34,7 @@ describe('landing page', () => {
     expect(claim.textContent).toBe('Booked Is Not Sold.Signed Is.')
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByText('Mortar names what is stuck on every booking, and who moves next.')).toBeTruthy()
-    expect(document.body.textContent).not.toMatch(/sample|simulated|demo/i)
+    expect(document.body.textContent).not.toMatch(/sample|simulated|example|demo/i)
     expect(text(find('[data-statement]'))).toBe('Most bookings stall between the bank and the SPA.')
   })
 
@@ -95,7 +95,7 @@ describe('landing page', () => {
     cards.forEach((card, index) => {
       expect(within(card).getByText(`${index + 1} of 5`)).toBeTruthy()
       expect(card.querySelectorAll('.l-covers li')).toHaveLength(3)
-      expect(card.textContent).not.toMatch(/sample|demo/i)
+      expect(card.textContent).not.toMatch(/sample|simulated|example|demo/i)
     })
   })
 

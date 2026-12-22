@@ -845,7 +845,7 @@ The landing follows one example booking, unit `A-09-06`, from booked to signed. 
 - **One Sign In at a time:** the bar leaves as the closing section brings its own Sign In, and the closing one waits until the bar has gone.
 - **Hero:** “Booked Is Not Sold. Signed Is.” over the building at dusk, the lead line, and a booking card that names the unit, the buyer, the wait and the papers missing.
 - **What Changes:** the same work Before and With Mortar, four lines each, on a shell card and a coral card.
-- **From Booked To Signed:** five numbered cards, Papers, Bank, Approval, Signing and Forecast. Each pairs a short text with a product view over a photo. The views are drawings with a written caption for screen readers; nothing in them can be clicked.
+- **From Booked To Signed:** five numbered cards, Papers, Bank, Approval, Signing and Forecast. Each pairs a short text with a product view over a photo. The views are drawings; nothing in them can be clicked.
 - **Mortar AI:** It Reads, It Suggests, You Approve, It Records, as four steps where one is open.
 - **The team:** a coral block with Nurul Aina, Tan Mei Ling, Arvind Raj and Robert Khoo, each with an avatar, name, role and one sentence about the job.
 - **FAQ:** four questions in one card, the first one open.

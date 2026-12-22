@@ -47,7 +47,7 @@ const FAQS: { question: string; answer: string[] }[] = [
     question: 'Where Does The Data Come From, And How Is It Refreshed?',
     answer: [
       'In this prototype, no files are loaded. Add Bookings is the placeholder for the real intake: the bookings spreadsheet the team already exports, refreshed whenever a new export lands. Today is a daily tool, so a daily refresh is the working assumption.',
-      'In Settings, Add Demo Data fills an empty account and Delete Demo Data empties it again, with everything on those bookings; the bookings you created yourself stay.'
+      'In Settings, a manager can press Add Demo Data to add a full set of bookings, and Delete Demo Data to remove them with everything on them. It also deletes every saved Mortar AI thread. The bookings you created yourself stay.'
     ]
   },
   {
