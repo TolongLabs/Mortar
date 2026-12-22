@@ -3,7 +3,7 @@
  * the middle and the composer pinned under it. It runs the same request, answer
  * and approve flow as the Ask Mortar AI modal. Chats live in memory only.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Menu } from 'lucide-react'
 import { QUEUE_QUESTION } from '@mortar/core'
@@ -11,6 +11,7 @@ import { ChatThread } from '@/components/brain/ChatThread'
 import { Composer } from '@/components/brain/Composer'
 import { QueueCards } from '@/components/brain/QueueCards'
 import { SuggestionChips } from '@/components/brain/SuggestionChips'
+import { ThreadScroller } from '@/components/brain/ThreadScroller'
 import type { Chat, ChatSessions } from '@/components/brain/chatSessions'
 import { useChatStore } from '@/components/brain/chatStore'
 import { CHIP_LIMIT, useAsk } from '@/components/brain/useAsk'
@@ -61,7 +62,6 @@ function ChatLink({ chat, active, onOpen }: { chat: Chat; active: boolean; onOpe
 function ChatPane({ chat, sessions }: { chat: Chat; sessions: ChatSessions }) {
   const composer = useAsk(sessions, chat)
   const { context, chips, ask } = composer
-  const thread = useRef<HTMLDivElement>(null)
 
   const thinking = chat.pending !== null
   const empty = chat.turns.length === 0 && !thinking
@@ -69,25 +69,16 @@ function ChatPane({ chat, sessions }: { chat: Chat; sessions: ChatSessions }) {
   const missed = !thinking && !!last && !last.answer && !last.reply
   const suggestions = [QUEUE_QUESTION, ...chips].slice(0, CHIP_LIMIT)
 
-  // The newest exchange comes into view; an empty chat starts at its queue.
-  useEffect(() => {
-    const box = thread.current
-    const turns = box?.querySelectorAll('[data-turn], [data-pending]')
-    const newest = turns?.[turns.length - 1]
-    // Only the thread scrolls: `scrollIntoView` would move the whole window too.
-    if (box && newest) box.scrollTop += newest.getBoundingClientRect().top - box.getBoundingClientRect().top
-  }, [chat.id, chat.turns.length, thinking])
-
   return (
     <>
-      <div ref={thread} className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
+      <ThreadScroller chat={chat} className="px-4 sm:px-6">
         <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 py-6">
           <QueueCards />
           <ChatThread chat={chat} sessions={sessions} context={context} onAsk={(q) => void ask(q)} bookingCards />
           {(empty || missed) && <SuggestionChips questions={suggestions} onAsk={(q) => void ask(q)} icons={false} />}
         </div>
-      </div>
-      <Composer composer={composer} busy={thinking} multiline />
+      </ThreadScroller>
+      <Composer composer={composer} busy={thinking} onStop={() => sessions.stop(chat.id)} multiline />
     </>
   )
 }

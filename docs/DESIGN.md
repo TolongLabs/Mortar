@@ -375,7 +375,7 @@ Motion is short, functional and interruptible. Durations are the `v2 Motion` col
 | Widgets and list rows on first load       | Fade in and rise 4 px, 40 ms apart, at most 6.                                                                                                                                                                                                                                                                             |
 | Skeleton                                  | One soft pulse, 1200 ms loop.                                                                                                                                                                                                                                                                                              |
 | Figures                                   | Crossfade. They never count up.                                                                                                                                                                                                                                                                                            |
-| Mortar AI thinking                        | Three dots 200 ms apart, check lines tick in.                                                                                                                                                                                                                                                                              |
+| Mortar AI thinking                        | One accent dot pulses beside the current check. Only the newest words fade in, over 200 ms. Reduced motion has neither.                                                                                                                                                                                                    |
 
 ### Sidebar Motion
 
@@ -590,8 +590,11 @@ Five stages from booking to signed SPA. Each stage needs its own confirmed evide
 - **Column:** a centred 640 px reading column.
 - **Start:** a greeting in `v2/Lead`, one line saying it never changes a booking, and Try Asking as a 2 x 2 grid of role-specific suggestions.
 - **Turn:** the question as a right-aligned bubble. Mortar AI's reply sits in a lavender speech card with the mascot and a source pill (Counted From Your Bookings or From Mortar's Data), then an expandable `N checks completed` row with the tools as mono chips, then the answer with key figures in medium weight, then Bookings Cited as mono chips that open the case, then an optional action (for example `Chase All 6`) with a caption saying what it does (`Adds 6 tasks to your Overview. Nothing is sent.`), and follow-up chips.
-- **Thinking:** three pulsing dots and live check lines.
-- **Composer:** one rounded field with Attach on the left and a round Accent send button on the right. Opened from a case, it shows a context chip (`About BK-9001 · ...`). Hints read `Enter to send · Shift+Enter for a new line · Esc to close`.
+- **Waiting:** one small accent dot and one short line naming the current check (`Reading Your Question` before the first one), with no box and no list of checks.
+- **Arriving:** the words take the line's place in the reply card as they are written. Nothing types them out on a timer.
+- **Stopped:** the words already shown stay, over a quiet `Stopped`. No Proposal Card shows for that question.
+- **Following:** the thread follows new words only while the person is at the bottom. Scrolling up stops it and shows `Jump To Latest` over the foot of the thread.
+- **Composer:** one rounded field with Attach on the left and a round Accent send button on the right, which is `Stop` (a square) from the moment a question is sent until its answer ends. Opened from a case, it shows a context chip (`About BK-9001 · ...`). Hints read `Enter to send · Shift+Enter for a new line · Esc to close`.
 - **Unavailable:** a calm banner, and the suggestions still work.
 - **Behaviour:** it opens from the sidebar Ask button and from other Ask buttons with the question prefilled. Focus starts in the field and returns to the trigger. The modal's chat lives until it closes. A proposal is the [Proposal Card](#mortar-ai-page). On phones it fills the screen less 16 px. Answers never change once given, and when nothing matches the modal says so and re-offers the suggestions rather than guessing.
 
@@ -607,7 +610,7 @@ Mortar AI (`/ai`) is every role's home, in its own shell with no Hero Card.
 - **Proposal Card:** shared with the modal: what will change, the booking, Approve and Dismiss, then `Approved`, `Dismissed`, `Expired` or `Failed` with the reason.
 - **Past chats:** titled by their first question, kept in memory, and cleared on sign-out and on a profile switch. A dot marks a chat with a waiting proposal.
 - **Composer:** Enter sends and Shift+Enter adds a line. Focus stays in the field.
-- **Screen readers:** the thread is a named `log`, busy while an answer is written, with a hidden heading on each turn.
+- **Screen readers:** the thread is a named `log`, busy while an answer is written and never live, with a hidden heading on each turn. Each finished or stopped answer is announced once.
 
 ## App Shell
 

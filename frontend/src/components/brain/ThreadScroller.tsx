@@ -1,0 +1,96 @@
+/** A thread's scrolling box: it follows arriving words only while the person is at the bottom. */
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowDown } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import type { Chat } from './chatSessions'
+
+/** How close to the bottom counts as being there again. */
+const NEAR_PX = 40
+
+const gapBelow = (box: HTMLElement) => box.scrollHeight - box.scrollTop - box.clientHeight
+
+export function ThreadScroller({ chat, className, children }: { chat: Chat; className: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const following = useRef(true)
+  /** Where the box was last seen, so a move upwards is known to be the person's. */
+  const lastTop = useRef(0)
+  const [away, setAway] = useState(false)
+
+  const settle = () => {
+    const box = ref.current!
+    const gap = gapBelow(box)
+    if (gap <= 1) following.current = true
+    else if (box.scrollTop < lastTop.current) following.current = false
+    else if (gap <= NEAR_PX) following.current = true
+    lastTop.current = box.scrollTop
+    setAway(!following.current)
+  }
+
+  // A question just sent, or a chat just opened, comes into view once. An empty chat stays at its top.
+  const asked = chat.pending?.id
+  const placed = useRef<string>(undefined)
+  useLayoutEffect(() => {
+    // The answer ending is neither: nothing moves to the top of its turn then.
+    if (asked === undefined && placed.current === chat.id) return
+    placed.current = chat.id
+    const box = ref.current!
+    const turns = box.querySelectorAll('[data-turn]')
+    const newest = turns[turns.length - 1]
+    // Only the thread scrolls: `scrollIntoView` would move the whole window too.
+    if (newest) box.scrollTop += newest.getBoundingClientRect().top - box.getBoundingClientRect().top
+    following.current = asked !== undefined || gapBelow(box) <= NEAR_PX
+    lastTop.current = box.scrollTop
+    setAway(!following.current)
+  }, [chat.id, asked])
+
+  // Empty is left out, so sending a question is not itself a new word to follow.
+  const words = chat.pending?.answer?.text || undefined
+  const checks = chat.pending?.tools.length || undefined
+  useLayoutEffect(() => {
+    const box = ref.current!
+    // A move up whose scroll event has not arrived yet still counts.
+    if (box.scrollTop < lastTop.current && gapBelow(box) > 1) following.current = false
+    if (following.current) box.scrollTop = box.scrollHeight
+    lastTop.current = box.scrollTop
+    setAway(!following.current && gapBelow(box) > 1)
+  }, [words, checks, chat.turns.length])
+
+  const jump = () => {
+    const box = ref.current!
+    following.current = true
+    box.scrollTop = box.scrollHeight
+    lastTop.current = box.scrollTop
+    setAway(false)
+    // The button goes away, so the keyboard lands on the newest turn instead of the top of the page.
+    const turns = box.querySelectorAll<HTMLElement>('[data-turn]')
+    turns[turns.length - 1]?.focus({ preventScroll: true })
+  }
+
+  const started = chat.turns.length > 0 || chat.pending !== null
+
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div
+        ref={ref}
+        tabIndex={-1}
+        onScroll={settle}
+        className={cn('min-h-0 flex-1 overflow-y-auto outline-none', className)}
+      >
+        {children}
+      </div>
+      {away && started && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={jump}
+          className="absolute bottom-2 left-1/2 h-8 -translate-x-1/2 gap-1 rounded-full bg-v2-surface px-3 text-[12px] font-medium leading-4 text-v2-text shadow-v2-raised hover:bg-v2-hover"
+        >
+          <ArrowDown aria-hidden="true" className="size-3.5" />
+          Jump To Latest
+        </Button>
+      )}
+    </div>
+  )
+}
