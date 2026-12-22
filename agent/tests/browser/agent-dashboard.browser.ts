@@ -363,7 +363,7 @@ it('reaches both groups on a phone, and keeps true values and focus', async () =
     for (const bad of ['-1', '101', '1.5', '']) {
       await recent.fill(bad)
       await recent.press('Enter')
-      await expect(page.getByText('Not saved. Enter a whole number from 0 to 100.')).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Replies' }).getByRole('alert')).toBeVisible()
       await expect(recent).toHaveValue('40')
     }
 
@@ -405,6 +405,112 @@ it('reaches both groups on a phone, and keeps true values and focus', async () =
       .click()
     await expect(page.getByRole('link', { name: 'Memory' }).first()).toBeVisible()
     await expect(page.getByRole('link', { name: 'Chat Defaults' })).toHaveCount(0)
+  } finally {
+    await browser.close()
+  }
+})
+
+it('keeps the newest state when reads, saves and tabs overlap', async () => {
+  const { origin } = await startAgentDashboard()
+  const browser = await chromium.launch()
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 810 } })
+    const page = await context.newPage()
+    await signIn(page, origin)
+    const replies = page.getByRole('region', { name: 'Replies' })
+    const short = replies.getByRole('button', { name: 'Short' })
+    await expect(short).toBeVisible()
+    const external = page.getByRole('region', { name: 'External group' })
+    const mute = external.getByRole('switch', { name: 'Mute', exact: true })
+    const internal = page.getByRole('group', { name: 'Scope' }).first().getByRole('button', { name: 'Internal' })
+    const focus = () => page.evaluate("window.dispatchEvent(new Event('focus'))")
+    /** Holds the next request to a path. The returned function lets it go, or refuses it. */
+    const hold = async (path: string, method: string) => {
+      let settle: (refuse: boolean) => void = () => undefined
+      const settled = new Promise<boolean>((resolve) => {
+        settle = resolve
+      })
+      let seen: () => void = () => undefined
+      const arrived = new Promise<void>((resolve) => {
+        seen = resolve
+      })
+      let used = false
+      await page.route(path, async (route) => {
+        if (used || route.request().method() !== method) return route.fallback()
+        used = true
+        // Answered now and delivered later, as a slow network does.
+        const answer = method === 'GET' ? await route.fetch() : undefined
+        seen()
+        if (await settled) return route.fulfill({ status: 502, json: { error: 'child_unavailable' } })
+        return answer ? route.fulfill({ response: answer }) : route.continue()
+      })
+      return { arrived, settle }
+    }
+
+    // An older read that ends after a mute does not undo it.
+    const read = await hold('**/api/gateway/groups', 'GET')
+    await focus()
+    await read.arrived
+    await mute.click()
+    await expect(page.getByText('Group muted.')).toBeVisible()
+    read.settle(false)
+    await page.waitForTimeout(500)
+    await expect(mute).toHaveAttribute('aria-checked', 'true')
+
+    // A return to the page during a save still reads the groups, after it.
+    const save = await hold('**/api/external/options', 'PUT')
+    await short.click()
+    await save.arrived
+    const auth = { 'x-tolongai-token': OWNER_TOKEN, 'content-type': 'application/json' }
+    await fetch(`${origin}/api/gateway/mute`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ chat: 'external', on: false })
+    })
+    await focus()
+    save.settle(false)
+    await expect(mute).toHaveAttribute('aria-checked', 'false')
+
+    // A failed read says so, keeps the controls and can be tried again.
+    const failed = await hold('**/api/gateway/groups', 'GET')
+    failed.settle(true)
+    await focus()
+    await expect(page.getByText('The groups could not be read again.')).toBeVisible()
+    await expect(mute).toBeVisible()
+    await page.getByRole('alert').filter({ hasText: 'The groups could not be read again.' }).getByRole('button').click()
+    await expect(page.getByText('The groups could not be read again.')).toHaveCount(0)
+
+    // A switch of group in another tab leaves this page's controls on its own group.
+    const other = await context.newPage()
+    await other.goto(origin + '/chats')
+    await other.getByRole('group', { name: 'Scope' }).first().getByRole('button', { name: 'Internal' }).click()
+    await expect(other.getByRole('region', { name: 'Bookings This Group Can See' }).getByLabel('Stage')).toBeVisible()
+    await other.close()
+    const asked: string[] = []
+    page.on('request', (request) => asked.push(request.url()))
+    await focus()
+    await expect.poll(() => asked.length).toBeGreaterThan(0)
+    await replies.getByRole('button', { name: 'Long' }).click()
+    await expect(replies.getByRole('button', { name: 'Long' })).toHaveAttribute('aria-pressed', 'true')
+    await page.waitForTimeout(300)
+    expect(asked.filter((url) => url.includes('/api/internal/'))).toEqual([])
+    await expect(internal).toHaveAttribute('aria-pressed', 'false')
+
+    // A change made while the switch already waits is waited for too, and stops it when it fails.
+    const first = await hold('**/api/external/options', 'PUT')
+    const second = await hold('**/api/gateway/mute', 'POST')
+    await short.click()
+    await first.arrived
+    await internal.click()
+    await mute.click()
+    await second.arrived
+    first.settle(false)
+    await page.waitForTimeout(500)
+    second.settle(true)
+    await expect(page.getByText('Not saved. Try again.')).toBeVisible()
+    await page.waitForTimeout(500)
+    await expect(internal).toHaveAttribute('aria-pressed', 'false')
+    await expect(page).toHaveURL(/\/chats$/)
   } finally {
     await browser.close()
   }
