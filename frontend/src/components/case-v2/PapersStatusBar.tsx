@@ -28,6 +28,7 @@ export function PapersStatusBar({
   action,
   footer,
   index,
+  embedded = false,
   className
 }: {
   title: string
@@ -37,6 +38,8 @@ export function PapersStatusBar({
   /** Under the pills while a paper is needed, such as Copy Message. */
   footer?: ReactNode
   index?: number
+  /** Omit the outer card wrapper and keep every paper row visible (inside a drawing block). */
+  embedded?: boolean
   className?: string
 }) {
   const needed = papers.some((paper) => paper.state === 'needed')
@@ -46,13 +49,62 @@ export function PapersStatusBar({
   const id = useId()
   if (papers.length === 0) return null
   const have = papers.filter((paper) => paper.state !== 'needed').length
-  const shown = pending || open
+  const shown = embedded || pending || open
+  const meta = `${have} of ${papers.length}`
+  const metaTone: V2Tone = needed ? 'warning' : pending ? 'info' : 'positive'
+  const body = (
+    <div className={embedded ? 'space-y-3' : 'space-y-4'}>
+      <div
+        aria-hidden="true"
+        className="grid gap-1"
+        style={{ gridTemplateColumns: `repeat(${papers.length}, minmax(0, 1fr))` }}
+      >
+        {papers.map((paper) => (
+          <i key={paper.document} className={cn('h-1.5 rounded-full', SEGMENT[paper.state])} />
+        ))}
+      </div>
+      {/* Always in the page, so the toggle's aria-controls names a real element; hidden while folded. */}
+      <div id={id} hidden={!shown} className={embedded ? 'space-y-2' : 'space-y-4'}>
+        <ul
+          aria-label="Papers on file"
+          className={cn('space-y-2', embedded ? 'text-[13px] leading-[18px]' : 'text-sm')}
+        >
+          {papers.map((paper) => {
+            const [tone, label] = PILL[paper.state]
+            return (
+              <li key={paper.document} className="flex items-center justify-between gap-3">
+                <span className="min-w-0">
+                  {paper.label}
+                  {paper.note && (
+                    <span className="block text-[13px] leading-[18px] text-v2-text-muted">{paper.note}</span>
+                  )}
+                </span>
+                <StatusPill tone={tone}>{label}</StatusPill>
+              </li>
+            )
+          })}
+        </ul>
+        {needed && footer}
+      </div>
+    </div>
+  )
+  if (embedded) {
+    return (
+      <div className={cn('space-y-3 border-t border-v2-hairline pt-3', className)}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[12px] font-medium leading-4 text-v2-text-muted uppercase">{title}</span>
+          <StatusPill tone={metaTone}>{meta}</StatusPill>
+        </div>
+        {body}
+      </div>
+    )
+  }
   return (
     <WidgetCard
       title={title}
       aria-label={title}
-      meta={`${have} of ${papers.length}`}
-      metaTone={needed ? 'warning' : pending ? 'info' : 'positive'}
+      meta={meta}
+      metaTone={metaTone}
       index={index}
       className={className}
       action={
@@ -72,37 +124,7 @@ export function PapersStatusBar({
         )
       }
     >
-      <div className="space-y-4">
-        <div
-          aria-hidden="true"
-          className="grid gap-1"
-          style={{ gridTemplateColumns: `repeat(${papers.length}, minmax(0, 1fr))` }}
-        >
-          {papers.map((paper) => (
-            <i key={paper.document} className={cn('h-1.5 rounded-full', SEGMENT[paper.state])} />
-          ))}
-        </div>
-        {/* Always in the page, so the toggle's aria-controls names a real element; hidden while folded. */}
-        <div id={id} hidden={!shown} className="space-y-4">
-          <ul aria-label="Papers on file" className="space-y-2 text-sm">
-            {papers.map((paper) => {
-              const [tone, label] = PILL[paper.state]
-              return (
-                <li key={paper.document} className="flex items-center justify-between gap-3">
-                  <span className="min-w-0">
-                    {paper.label}
-                    {paper.note && (
-                      <span className="block text-[13px] leading-[18px] text-v2-text-muted">{paper.note}</span>
-                    )}
-                  </span>
-                  <StatusPill tone={tone}>{label}</StatusPill>
-                </li>
-              )
-            })}
-          </ul>
-          {needed && footer}
-        </div>
-      </div>
+      {body}
     </WidgetCard>
   )
 }

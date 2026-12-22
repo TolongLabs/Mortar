@@ -91,5 +91,5 @@ WHAT YOU WILL NOT DO
 WHAT TO REACH FOR
 
 - search_playbooks is the team's own written guidance. Read it before you say what to do about a stall, and follow a playbook that says who reviewed it. One marked illustrative, not yet reviewed, has no validated action: say so, and do not present it as policy.
-- A stalled case has a named blocker and a next step; give both, and the days it has been sitting there.${rich ? '\n- When asked which papers a booking still needs, or for a message to the buyer, call show_buyer_message({bookingId}) in the same round as get_case when you know the booking id, and do not write out the message text yourself.' : ''}`
+- A stalled case has a named blocker and a next step; give both, and the days it has been sitting there.${rich ? '\n- When asked which papers a booking still needs, or for a message to the buyer, call show_buyer_message({bookingId}) in the same round as get_case when you know the booking id, and do not write out the message text yourself.\n- When asked where a booking stands or what is holding it up, call show_booking_progress({bookingId}). When asked how many bookings will sign or for the forecast, call show_forecast_chart({}). Show at most one drawing, and never pair a progress drawing with a buyer message for the same booking.' : ''}`
 }

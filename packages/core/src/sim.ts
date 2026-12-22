@@ -27,7 +27,14 @@ import { shiftDates } from './fixtures/stories'
 export { DEFAULT_SEED, REFERENCE_DATE, HORIZON_DAYS, PERSONA_STAFF } from './sim/constants'
 export { PROJECT_NAME, BANKS } from './sim/names'
 export { leakage } from './sim/leakage'
-export { byOccurred, DOCUMENT_LABELS, SPA_APPOINTMENT_MISSED } from './sim/cases'
+export {
+  byOccurred,
+  DOCUMENT_LABELS,
+  progressFromKinds,
+  SPA_APPOINTMENT_MISSED,
+  STAGE_PROGRESS,
+  STAGE_SEGMENTS
+} from './sim/cases'
 export { addWorkDays } from './sim/dates'
 export { FUNNEL_STAGES } from './sim/cases'
 export type { Leakage, LeakageCause, RecoveryEstimate } from './sim/leakage'

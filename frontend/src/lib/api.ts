@@ -26,6 +26,7 @@ import type {
   OfferChoice,
   SpaFields,
   DocumentKind,
+  EventKind,
   PassDesk,
   Extraction,
   LoanApplication,
@@ -37,7 +38,10 @@ import type {
   SenderRole,
   SimulationMeta,
   Snapshot,
-  Task
+  Stage,
+  Task,
+  UsualPaper,
+  WeeklySigning
 } from '@mortar/core'
 
 /** Jev-backed routes run a live model call and can take much longer than a plain read or write. */
@@ -411,7 +415,33 @@ export type BuyerMessageBlock = {
   ms: string
 }
 
-export type AssistantBlock = BuyerMessageBlock
+export type BookingProgressBlock = {
+  kind: 'booking_progress'
+  bookingId: string
+  stage: Stage
+  confirmedKinds: EventKind[]
+  stalled: boolean
+  papers: UsualPaper[]
+  drawnAt: string
+}
+
+export type ForecastChartBlock =
+  | {
+      kind: 'forecast_chart'
+      supported: true
+      expectedSignings: number
+      rangeLow: number
+      rangeHigh: number
+      weekly: WeeklySigning[]
+      drawnAt: string
+    }
+  | {
+      kind: 'forecast_chart'
+      supported: false
+      drawnAt: string
+    }
+
+export type AssistantBlock = BuyerMessageBlock | BookingProgressBlock | ForecastChartBlock
 
 export interface AssistantAnswer {
   actions?: AssistantAction[]

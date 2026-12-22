@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { forecastInsights } from '../index'
+import { forecastInsights, progressFromKinds, STAGE_SEGMENTS, weeklySignings } from '../index'
 import type { Booking, CaseEvent, Dataset, EvidenceStatus, EventKind, LoanApplication, Track } from '../types'
 
 const AS_OF = '2026-10-31'
@@ -523,5 +523,37 @@ describe('forecastInsights second-bank observations', () => {
       stage: 'lo_issued',
       holder: 'solicitor'
     })
+  })
+})
+
+describe('weeklySignings and progressFromKinds', () => {
+  it('groups outlook probabilities into five weekly deadline buckets with short date labels', () => {
+    const bars = weeklySignings({
+      asOf: '2026-10-01',
+      outlook: [
+        { deadline: '2026-10-01', probability: 0.4 },
+        { deadline: '2026-10-07', probability: 0.3 },
+        { deadline: '2026-10-08', probability: 0.8 },
+        { deadline: '2026-10-20', probability: null },
+        { deadline: '2026-10-29', probability: 0.5 },
+        { deadline: '2026-11-05', probability: 1 }
+      ] as Parameters<typeof weeklySignings>[0]['outlook']
+    })
+    expect(bars.map((b) => b.label)).toEqual(['1 Oct', '8 Oct', '15 Oct', '22 Oct', '29 Oct'])
+    expect(bars[0]!.value).toBeCloseTo(0.7, 5)
+    expect(bars[1]!.value).toBeCloseTo(0.8, 5)
+    expect(bars[2]!.value).toBe(0)
+    expect(bars[3]!.value).toBe(0)
+    expect(bars[4]!.value).toBeCloseTo(0.5, 5)
+  })
+
+  it('derives the step index matching STAGE_SEGMENTS from confirmed kinds', () => {
+    expect(STAGE_SEGMENTS).toEqual(['Booked', 'Documents', 'Loan Submitted', 'Loan Approved', 'SPA Signed'])
+    expect(progressFromKinds(new Set())).toBe(0)
+    expect(progressFromKinds(new Set(['booked']))).toBe(1)
+    expect(progressFromKinds(new Set(['booked', 'documents_received']))).toBe(2)
+    expect(progressFromKinds(new Set(['booked', 'loan_submitted']))).toBe(3)
+    expect(progressFromKinds(new Set(['booked', 'loan_approved']))).toBe(4)
+    expect(progressFromKinds(new Set(['booked', 'spa_signed']))).toBe(5)
   })
 })

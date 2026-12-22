@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { notify } from '@/components/ui/toastConfig'
 import type { BuyerMessageBlock as BuyerMessageBlockData } from '@/lib/api'
 import { useSnapshot } from '@/lib/data'
+import { BlockFrame } from './DrawingBlock'
 
 export function BuyerMessageBlock({ block }: { block: BuyerMessageBlockData }) {
   const { refreshAndGet } = useSnapshot()
@@ -64,12 +65,7 @@ export function BuyerMessageBlock({ block }: { block: BuyerMessageBlockData }) {
   }
 
   return (
-    <div
-      data-block="buyer_message"
-      role="region"
-      aria-label="Message To Buyer"
-      className="flex flex-col gap-3 rounded-v2-lg border border-v2-hairline bg-v2-surface px-5 py-[18px] text-v2-text"
-    >
+    <BlockFrame kind="buyer_message" label="Message To Buyer">
       {allIn ? (
         <p ref={doneRef} tabIndex={-1} className="text-[14px] font-medium leading-5 outline-none">
           All Papers Are In
@@ -93,6 +89,6 @@ export function BuyerMessageBlock({ block }: { block: BuyerMessageBlockData }) {
           </div>
         </>
       )}
-    </div>
+    </BlockFrame>
   )
 }

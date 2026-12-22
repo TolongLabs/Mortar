@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { AnswerActions } from './AnswerActions'
 import { AnswerText } from './AnswerText'
 import { BuyerMessageBlock } from './BuyerMessageBlock'
+import { BookingProgressBlock, ForecastChartBlock } from './DrawingBlock'
 import { readableAnswer } from './parseAnswer'
 import { CitedBookings } from './CitedBookings'
 import { ProposalCard } from './ProposalCard'
@@ -70,8 +71,14 @@ export function ChatThread({
   const spoken = readableAnswer(last?.answer?.text ?? last?.reply?.text ?? '', last?.stopped)
   // The log is not live, so a new proposal card is heard here too. A stopped turn has none.
   const waiting = (last?.actions ?? []).map((a) => `${a.summary.replace(/\.$/, '')}. Waiting For Your Approval`)
-  const ready = (last?.blocks ?? []).flatMap((b) =>
-    b.kind === 'buyer_message' ? ['Message to buyer ready to copy.'] : []
+  const ready = (last?.blocks ?? []).map((block) =>
+    block.kind === 'buyer_message'
+      ? 'Message to buyer ready to copy.'
+      : block.kind === 'booking_progress'
+        ? `Booking progress shown for ${block.bookingId}.`
+        : block.supported
+          ? 'Forecast chart shown.'
+          : 'Forecast note shown.'
   )
   const announced = !last
     ? ''
@@ -186,7 +193,15 @@ export function ChatThread({
                 {turn.blocks?.map((block) =>
                   block.kind === 'buyer_message' ? (
                     <BuyerMessageBlock key={`${block.kind}:${block.bookingId}`} block={block} />
-                  ) : null
+                  ) : block.kind === 'booking_progress' ? (
+                    <BookingProgressBlock
+                      key={`${block.kind}:${block.bookingId}`}
+                      block={block}
+                      onNavigate={onNavigate}
+                    />
+                  ) : (
+                    <ForecastChartBlock key={block.kind} block={block} onNavigate={onNavigate} />
+                  )
                 )}
                 {turn.actions?.map((action) => (
                   <ProposalCard

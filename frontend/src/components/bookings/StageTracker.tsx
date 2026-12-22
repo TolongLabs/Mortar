@@ -6,32 +6,11 @@
  * callers pass the booking's confirmed event kinds when they have them.
  */
 
-import type { EventKind, Stage } from '@mortar/core'
+import { STAGE_PROGRESS, STAGE_SEGMENTS as SEGMENTS, progressFromKinds, type EventKind, type Stage } from '@mortar/core'
 import { cn } from '@/lib/utils'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 
-export const SEGMENTS = ['Booked', 'Documents', 'Loan Submitted', 'Loan Approved', 'SPA Signed'] as const
-
-export const STAGE_PROGRESS: Record<Stage, number> = {
-  booked: 1,
-  loan_applied: 3,
-  lo_issued: 4,
-  loan_agreement: 5,
-  disbursed: 5,
-  spa_signed: 5,
-  cancelled: 0,
-  lapsed: 0
-}
-
-/** Milestones reached, derived from the confirmed event kinds the case holds. */
-export function progressFromKinds(kinds: ReadonlySet<EventKind>): number {
-  if (kinds.has('spa_signed')) return 5
-  if (kinds.has('loan_approved')) return 4
-  if (kinds.has('loan_submitted')) return 3
-  if (kinds.has('documents_received')) return 2
-  if (kinds.has('booked')) return 1
-  return 0
-}
+export { SEGMENTS, STAGE_PROGRESS, progressFromKinds }
 
 export function StageTracker({
   stage,

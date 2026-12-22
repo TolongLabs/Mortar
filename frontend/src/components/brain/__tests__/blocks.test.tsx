@@ -282,3 +282,146 @@ describe('BuyerMessageBlock', () => {
     expect(screen.queryByRole('region', { name: 'Message To Buyer' })).toBeNull()
   })
 })
+
+const DRAWN_ISO = '2026-12-22T07:10:00Z'
+
+const progressBlockEvent = (overrides: Record<string, unknown> = {}) => ({
+  type: 'block' as const,
+  block: {
+    kind: 'booking_progress' as const,
+    bookingId: 'BK-9009',
+    stage: 'loan_applied' as const,
+    confirmedKinds: ['booked', 'documents_received', 'loan_submitted'],
+    stalled: true,
+    papers: [
+      { document: 'ic_copy', state: 'on_file', banks: [] },
+      { document: 'payslip', state: 'needed', banks: [] },
+      { document: 'tax_form', state: 'to_send', banks: ['Apex Bank'] }
+    ],
+    drawnAt: DRAWN_ISO,
+    ...overrides
+  }
+})
+
+const forecastBlockEvent = (supported = true) => ({
+  type: 'block' as const,
+  block: supported
+    ? {
+        kind: 'forecast_chart' as const,
+        supported: true as const,
+        expectedSignings: 7,
+        rangeLow: 4,
+        rangeHigh: 10,
+        weekly: [
+          { label: '18 Sep', value: 2.1 },
+          { label: '25 Sep', value: 1.4 },
+          { label: '2 Oct', value: 0.9 },
+          { label: '9 Oct', value: 1.5 },
+          { label: '16 Oct', value: 1.1 }
+        ],
+        drawnAt: DRAWN_ISO
+      }
+    : {
+        kind: 'forecast_chart' as const,
+        supported: false as const,
+        drawnAt: DRAWN_ISO
+      }
+})
+
+describe('Drawing blocks', () => {
+  it('renders booking progress with existing steps, current marked, embedded papers, As Of time, link, and announcer', async () => {
+    panel()
+    const call = await send('Where does BK-9009 stand?')
+    const b = progressBlockEvent()
+    await call.emit(b, answerEvent('BK-9009 is at Loan Submitted.'))
+    await call.end()
+
+    const region = screen.getByRole('region', { name: 'Progress For BK-9009' })
+    expect(region.classList).toContain('bg-v2-surface')
+    expect(region.classList).toContain('border-v2-hairline')
+    expect(region.classList).not.toContain('bg-v2-tint-lavender')
+    expect(within(region).queryByRole('heading')).toBeNull()
+
+    const steps = within(region).getByRole('list', { name: 'Case Journey' })
+    const items = within(steps).getAllByRole('listitem')
+    expect(items).toHaveLength(5)
+    expect(items[3]!.getAttribute('aria-current')).toBe('step')
+    expect(items[3]!.textContent).toContain('Loan Approved')
+    expect(items[3]!.textContent).toContain('Stuck')
+
+    const papersList = within(region).getByRole('list', { name: 'Papers on file' })
+    expect(
+      within(papersList)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent)
+    ).toEqual(['IC CopyOn File', 'PayslipNeeded', 'Tax FormApex BankTo Send'])
+    expect(region.textContent).toContain('As Of 22 Dec 2026, 3:10 pm')
+    expect(within(region).getByRole('link', { name: 'Open Booking' }).getAttribute('href')).toBe('/bookings/BK-9009')
+    expect(region.textContent).toContain('BK-9009: step 3 of 5, Loan Submitted. 2 of 3 usual papers on file.')
+    expect(document.querySelector('[data-announcer]')!.textContent).toContain('Booking progress shown for BK-9009.')
+  })
+
+  it('renders supported forecast chart with figures, compact weekly bars, As Of time, link, text alternative, and announcer', async () => {
+    panel()
+    const call = await send('How many bookings will sign?')
+    const b = forecastBlockEvent(true)
+    await call.emit(b, answerEvent('About 7 bookings may sign.'))
+    await call.end()
+
+    const region = screen.getByRole('region', { name: 'Forecast Chart' })
+    expect(region.classList).toContain('bg-v2-surface')
+    expect(region.classList).toContain('border-v2-hairline')
+    expect(region.textContent).toContain('7')
+    expect(region.textContent).toContain('4 \u2013 10')
+    expect(region.textContent).toContain('As Of 22 Dec 2026, 3:10 pm')
+    expect(within(region).getByRole('link', { name: 'Open Forecast' }).getAttribute('href')).toBe('/forecast')
+
+    const img = within(region).getByRole('img')
+    expect(img.getAttribute('aria-label')).toContain('18 Sep 2.1')
+    expect(img.getAttribute('aria-label')).toContain('16 Oct 1.1')
+    expect(region.querySelector('.h-20')).not.toBeNull()
+    expect(document.querySelector('[data-announcer]')!.textContent).toContain('Forecast chart shown.')
+  })
+
+  it('renders the insufficient-history sentence with no figure and no chart when forecast is unsupported', async () => {
+    panel()
+    const call = await send('Show the forecast')
+    const b = forecastBlockEvent(false)
+    await call.emit(b, answerEvent('Not enough history yet.'))
+    await call.end()
+
+    const region = screen.getByRole('region', { name: 'Forecast Note' })
+    expect(region.textContent).toContain('The signing estimate needs more resolved booking history.')
+    expect(within(region).queryByRole('img')).toBeNull()
+    expect(region.querySelector('dl')).toBeNull()
+    expect(region.textContent).toContain('As Of 22 Dec 2026, 3:10 pm')
+    expect(within(region).getByRole('link', { name: 'Open Forecast' }).getAttribute('href')).toBe('/forecast')
+    expect(document.querySelector('[data-announcer]')!.textContent).toContain('Forecast note shown.')
+  })
+
+  it('keeps frozen forecast and progress blocks without recomputing from the snapshot', async () => {
+    panel()
+    const call = await send('Show forecast')
+    const f = forecastBlockEvent(true)
+    await call.emit(f, answerEvent('About 7.'))
+    await call.end()
+
+    const region = screen.getByRole('region', { name: 'Forecast Chart' })
+    expect(region.textContent).toContain('7')
+    expect(region.textContent).toContain('4 \u2013 10')
+    expect(mocks.refresh).not.toHaveBeenCalled()
+  })
+
+  it('drops drawing blocks on Stop and keeps them across a word reset', async () => {
+    panel()
+    const call = await send('Where does BK-9009 stand?')
+    const p = progressBlockEvent()
+    await call.emit(p, { type: 'delta', text: 'First' }, { type: 'reset' }, { type: 'delta', text: 'Second.' })
+    expect(screen.getByRole('region', { name: 'Progress For BK-9009' })).toBeTruthy()
+    expect(screen.queryByText('First')).toBeNull()
+    await click(screen.getByRole('button', { name: 'Stop' }))
+
+    expect(screen.queryByRole('region', { name: 'Progress For BK-9009' })).toBeNull()
+    expect(screen.getByText('Stopped')).toBeTruthy()
+  })
+})

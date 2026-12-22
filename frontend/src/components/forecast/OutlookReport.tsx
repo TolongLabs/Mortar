@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react'
 import {
   HORIZON_DAYS,
   backtest,
+  weeklySignings,
   type Backtest,
   type Dataset,
   type ForecastInsights,
@@ -82,17 +83,6 @@ function AccuracyCheck({ accuracy, reach }: { accuracy: Backtest | null; reach: 
 
 function shortDate(date: string) {
   return formatDate(date).slice(0, -5)
-}
-
-function weeklySignings({ asOf, outlook }: ForecastInsights) {
-  return Array.from({ length: 5 }, (_, index) => {
-    const start = addDays(asOf, index * 7)
-    const end = addDays(start, 7)
-    const value = outlook
-      .filter(({ deadline }) => deadline >= start && deadline < end)
-      .reduce((expected, { probability }) => expected + (probability ?? 0), 0)
-    return { label: shortDate(start), value }
-  })
 }
 
 function stageSignings(outlook: ForecastInsights['outlook']) {

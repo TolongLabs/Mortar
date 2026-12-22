@@ -10,8 +10,8 @@ export * from './projectSettings'
 export * from './units'
 export * from './manager'
 export * from './sim'
-export { forecastInsights } from './sim/insights'
-export type { ForecastInsights, InsightBooking } from './sim/insights'
+export { forecastInsights, weeklySignings } from './sim/insights'
+export type { ForecastInsights, InsightBooking, WeeklySigning } from './sim/insights'
 export { cohortResult, defaultCohortWindow } from './sim/cohort'
 export {
   LIFT_POINTS,

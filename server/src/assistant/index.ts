@@ -38,7 +38,7 @@ import {
 import { createTurnMask } from './mask-turn'
 import { systemPrompt } from './prompt'
 import type { createActions, WriteContext, ActionTurn, AssistantAction } from './actions'
-import { isWebBlockTool, runWebBlockTool, WEB_BLOCK_DECLARATIONS, type AssistantBlock } from './blocks'
+import { blockKey, isWebBlockTool, runWebBlockTool, WEB_BLOCK_DECLARATIONS, type AssistantBlock } from './blocks'
 import { WRITE_DECLARATIONS, runTool, TOOL_DECLARATIONS, type ToolInput } from './tools'
 import { body, json } from '../util'
 
@@ -132,6 +132,8 @@ export function createAssistant(options: AssistantOptions) {
         ? { actor: profile, channel: 'web' as const, conversation: input.conversation }
         : undefined)
     let turn: ActionTurn | undefined
+    /** What this answer already shows, so a drawing is not added twice or beside a message on the same booking. */
+    const blocks: AssistantBlock[] = []
     const blockKeys = new Set<string>()
     const withExtras = (answer: AssistantAnswer): AssistantAnswer => ({
       ...answer,
@@ -308,13 +310,23 @@ export function createAssistant(options: AssistantOptions) {
               usedTools.add(name)
               emit({ type: 'tool_call', label })
             }
-            const result = await runWebBlockTool(name, mask.unmaskDeep(call.args ?? {}), profile!, options.db)
+            const result = await runWebBlockTool(
+              name,
+              mask.unmaskDeep(call.args ?? {}),
+              profile!,
+              options.db,
+              blocks,
+              now()
+            )
             carryOn()
             if (result.block) {
-              if (allowedBookingIds.has(result.block.bookingId)) known.add(result.block.bookingId)
-              const key = `${result.block.kind}:${result.block.bookingId}`
+              if (result.block.kind !== 'forecast_chart' && allowedBookingIds.has(result.block.bookingId)) {
+                known.add(result.block.bookingId)
+              }
+              const key = blockKey(result.block)
               if (!blockKeys.has(key)) {
                 blockKeys.add(key)
+                blocks.push(result.block)
                 emit({ type: 'block', block: result.block })
               }
             }
@@ -456,7 +468,9 @@ function toolLabel(name: string): string | null {
     get_my_queue: 'Checking Your Queue',
     get_forecast_summary: 'Checking The Forecast',
     search_playbooks: 'Reading The Playbooks',
-    show_buyer_message: 'Drafting A Message To The Buyer'
+    show_buyer_message: 'Drafting A Message To The Buyer',
+    show_booking_progress: 'Drawing Booking Progress',
+    show_forecast_chart: 'Drawing The Forecast'
   }
   return labels[name] ?? null
 }

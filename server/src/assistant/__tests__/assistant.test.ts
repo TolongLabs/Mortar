@@ -959,10 +959,12 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       '\n- Answer in about 150 words at most, as one short paragraph of plain sentences. Your answer is shown as plain text in a small panel, so never use bullet points, numbered lists, headings, bold, asterisks, tables or links. A booking id in the sentence becomes a link on its own.\n'
     )
     expect(web).toBe(
-      `${before.replace(PLAIN_SHAPE, RICH_SHAPE)}\n- When asked which papers a booking still needs, or for a message to the buyer, call show_buyer_message({bookingId}) in the same round as get_case when you know the booking id, and do not write out the message text yourself.`
+      `${before.replace(PLAIN_SHAPE, RICH_SHAPE)}\n- When asked which papers a booking still needs, or for a message to the buyer, call show_buyer_message({bookingId}) in the same round as get_case when you know the booking id, and do not write out the message text yourself.\n- When asked where a booking stands or what is holding it up, call show_booking_progress({bookingId}). When asked how many bookings will sign or for the forecast, call show_forecast_chart({}). Show at most one drawing, and never pair a progress drawing with a buyer message for the same booking.`
     )
     expect(slack).not.toContain('show_buyer_message')
     expect(plain).not.toContain('show_buyer_message')
+    expect(slack).not.toContain('show_booking_progress')
+    expect(plain).not.toContain('show_forecast_chart')
     expect(web).not.toContain('never use bullet points')
     expect(web).toContain('a short list')
   })
