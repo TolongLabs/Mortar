@@ -583,6 +583,47 @@ describe('the card on the dashboard', () => {
     expect((await childCard(dashboard, 1)).inUse).toBe('default')
   })
 
+  it('refuses a reserved key as sent, and copies nothing for an empty save', async () => {
+    const dashboard = await startAgentDashboard()
+    const { origin } = dashboard
+    const { revision } = await read(origin)
+    const body = `{"expectedRevision":"${revision}","patch":{"__proto__":{"a":1}}}`
+    const response = await fetch(`${origin}/api/card`, { method: 'PUT', headers: json, body })
+    expect([response.status, await response.json()]).toEqual([403, { error: 'field_locked' }])
+    const empty = await send(origin, 'PUT', { expectedRevision: revision, patch: {} })
+    expect(empty).toMatchObject({ status: 200, body: { changed: false, revision } })
+    for (const child of [0, 1] as const) expect((await childCard(dashboard, child)).inUse).toBe('default')
+  })
+
+  it('repairs two cards with an empty save while the buyer is on the default', async () => {
+    const dashboard = await startAgentDashboard()
+    const { origin } = dashboard
+    await editChild(dashboard, 1, 'Staff Side')
+    expect(await read(origin)).toMatchObject({ inUse: 'default', same: false, otherEdited: true })
+    const saved = await send(origin, 'PUT', { expectedRevision: (await read(origin)).revision, patch: {} })
+    expect(saved).toMatchObject({ status: 200, body: { same: true } })
+    for (const child of [0, 1] as const) expect((await childCard(dashboard, child)).inUse).toBe('default')
+  })
+
+  it('passes on why the second child refuses a card, and puts the first back', async () => {
+    const dashboard = await startAgentDashboard()
+    const real = dashboard.config.groups[1]!.childApi
+    const refusal = { error: 'invalid_body', reason: 'prompt over the ceiling' }
+    const server = createServer(async (req, res) => {
+      const upstream = req.method === 'GET' ? await fetch(new URL(req.url!, real), { headers: auth }) : null
+      res.writeHead(upstream?.status ?? 400, { 'content-type': 'application/json' })
+      res.end(upstream ? await upstream.text() : JSON.stringify(refusal))
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    closers.push(() => {
+      server.closeAllConnections()
+      server.close()
+    })
+    dashboard.config.groups[1]!.childApi = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    expect(await rename(dashboard.origin, 'Too Long')).toEqual({ status: 400, body: refusal })
+    expect((await childCard(dashboard, 0)).inUse).toBe('default')
+  })
+
   it('never interleaves two saves', async () => {
     const dashboard = await startAgentDashboard()
     const { origin } = dashboard

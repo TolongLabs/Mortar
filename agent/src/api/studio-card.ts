@@ -90,17 +90,50 @@ export function getCard(deps: CardDeps) {
 const only = (value: unknown, allowed: string[]) =>
   !isDoc(value) || Object.keys(value).every((k) => allowed.includes(k))
 
+/** Names no document may use, at any depth. */
+export function holdsReservedKey(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false
+  return Object.entries(value).some(
+    ([key, inner]) => ['__proto__', 'constructor', 'prototype'].includes(key) || holdsReservedKey(inner)
+  )
+}
+
+/** A value with no key in it anywhere: any key there is one the card does not have. */
+const keyless = (value: unknown): boolean =>
+  Array.isArray(value) ? value.every(keyless) : !isDoc(value) || Object.keys(value).length === 0
+const valuesKeyless = (value: unknown) => (isDoc(value) ? Object.values(value).every(keyless) : keyless(value))
+
+function voiceMood(mood: unknown): boolean {
+  if (!isDoc(mood)) return keyless(mood)
+  return only(mood, MOOD_FIELDS) && Object.entries(mood).every(([k, v]) => (k === 'beats' ? valuesKeyless : keyless)(v))
+}
+
+function voiceMoods(moods: unknown): boolean {
+  if (!isDoc(moods)) return true
+  const { default: fallback, faceGroups, beats, moods: each } = moods
+  return (
+    only(moods, MOODS_FIELDS) &&
+    keyless(fallback) &&
+    valuesKeyless(faceGroups) &&
+    (Array.isArray(beats)
+      ? beats.every((beat) => only(beat, ['name', 'line']) && valuesKeyless(beat))
+      : keyless(beats)) &&
+    (isDoc(each) ? Object.values(each).every(voiceMood) : keyless(each))
+  )
+}
+
 function assertVoiceOnly(patch: Doc): void {
   const moods = patch['moods']
-  const each = isDoc(moods) && isDoc(moods['moods']) ? Object.values(moods['moods']) : []
+  const card = patch['card']
   if (
+    holdsReservedKey(patch) ||
     !only(patch, ['card', 'moods']) ||
-    !only(patch['card'], CARD_FIELDS) ||
-    !only(moods, MOODS_FIELDS) ||
-    !each.every((mood) => only(mood, MOOD_FIELDS))
+    !only(card, CARD_FIELDS) ||
+    !(isDoc(card) ? valuesKeyless(card) : keyless(card)) ||
+    !voiceMoods(moods)
   )
     throw new StudioPackError('field_locked', 'only the voice of the card can change', 403)
-  for (const value of [patch['card'], moods]) {
+  for (const value of [card, moods]) {
     if (value !== undefined && !isDoc(value)) throw new StudioPackError('invalid_body', 'a patch is an object', 400)
   }
 }
@@ -152,17 +185,18 @@ export function putCard(deps: CardDeps, change: CardChange) {
   if (change.expectedRevision !== current.revision)
     throw new StudioPackError('stale_revision', 'the card changed since it was read', 409)
   if ('undo' in change) return undo(deps, current.revision)
+  // A voice is checked as sent: taking its voice fields alone would drop a locked one in silence.
+  assertVoiceOnly('voice' in change ? change.voice : change.patch)
   const patch = 'voice' in change ? voicePatch(current, change.voice) : change.patch
-  assertVoiceOnly(patch)
   const whole = !edited
   const changes = withStickerLists(patch, current.moods.moods)
+  const files = whole ? patchPackFiles(shipped.files, changes) : shipped.files
+  // A patch that changes nothing on the default makes no copy. A voice does: it makes a second child an edited one.
+  const nothing =
+    whole && 'patch' in change && Object.entries(files).every(([name, bytes]) => bytes === shipped.files[name as never])
+  if (nothing) return { id: CARD_ID, revision: shipped.revision, changed: false }
   const saved = whole
-    ? publishPackCopy(
-        deps,
-        CARD_ID,
-        { files: patchPackFiles(shipped.files, changes), stickers: shipped.stickers },
-        shipped.revision
-      )
+    ? publishPackCopy(deps, CARD_ID, { files, stickers: shipped.stickers }, shipped.revision)
     : updateStudioPack(deps, CARD_ID, { expectedRevision: current.revision, ...changes })
   if (saved.changed) {
     const before = edited ? { tree: edited, base: copy.base } : null

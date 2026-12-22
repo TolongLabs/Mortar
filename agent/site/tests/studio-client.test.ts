@@ -6,6 +6,7 @@ import {
   listLeafChanges,
   putStudio,
   rebaseLeaves,
+  takeSide,
   validateDraft,
   type StudioDraft
 } from '../src/dashboard/studio-client'
@@ -178,6 +179,53 @@ describe('studio conflict compare', () => {
       sets.local.filter((leaf) => leaf.path === 'moods.moods.calm.tone')
     )
     expect(decided.moods.moods.calm.tone).toBe('Mine.')
+  })
+
+  const retoned = () => {
+    const next = testDraft()
+    next.moods.moods.calm.tone = 'Retoned.'
+    return next
+  }
+  const removed = () => {
+    const next = testDraft()
+    delete next.moods.moods.calm
+    return next
+  }
+
+  it.each([
+    ['removed here, edited there', removed, retoned],
+    ['edited here, removed there', retoned, removed]
+  ])('clashes once, at the outer path, for a mood %s', (_name, here, there) => {
+    const mine = here()
+    const theirs = there()
+    const sets = compareDrafts(testDraft(), mine, theirs)
+    expect(sets.clashes).toEqual([
+      {
+        path: 'moods.moods.calm',
+        keys: ['moods', 'moods', 'calm'],
+        mine: mine.moods.moods.calm,
+        theirs: theirs.moods.moods.calm
+      }
+    ])
+    expect([...sets.localOnly, ...sets.remoteOnly]).toEqual([])
+    const rebased = rebaseLeaves(theirs, sets.localOnly)
+    expect(rebased).toEqual(theirs)
+    for (const side of [mine, theirs])
+      expect(takeSide(rebased, side, sets.clashes[0]!.keys).moods.moods.calm).toEqual(side.moods.moods.calm)
+  })
+
+  it('brings a mood back whole when the draft lost it before the choice', () => {
+    const theirs = retoned()
+    expect(takeSide(removed(), theirs, ['moods', 'moods', 'calm', 'tone'])).toEqual(theirs)
+  })
+
+  it('keeps a key with a dot in it whole', () => {
+    const pristine = testDraft()
+    pristine.card.expressionDescriptions = { 'a.webp': 'One.' }
+    const mine = testDraft()
+    mine.card.expressionDescriptions = { 'a.webp': 'Two.' }
+    const sets = compareDrafts(pristine, mine, pristine)
+    expect(rebaseLeaves(pristine, sets.localOnly)).toEqual(mine)
   })
 
   it('lists deletions as leaves for the compare view', () => {

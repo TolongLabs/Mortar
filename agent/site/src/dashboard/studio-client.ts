@@ -176,7 +176,7 @@ function isEmoji(value: string): boolean {
   return /\p{Extended_Pictographic}/u.test(value) && !/[\p{L}\p{N}\s]/u.test(value) && !FOOTER_FORBIDDEN.test(value)
 }
 
-function isFace(value: string): boolean {
+export function isFace(value: string): boolean {
   const match = /^([^()]{0,4})\(([^()\n]{1,20})\)([^()]{0,4})$/u.exec(value)
   return match !== null && !/[A-Za-z0-9]{2}/.test(match[2] ?? '')
 }
@@ -384,6 +384,8 @@ export function applyStudioPatch(base: StudioDraft, patch: StudioPatch): StudioD
 /** One changed leaf, addressed by a dotted path such as `moods.moods.calm.tone`. */
 export interface LeafChange {
   path: string
+  /** The path's keys, which may hold dots themselves. */
+  keys: string[]
   before: unknown
   after: unknown
 }
@@ -391,20 +393,28 @@ export interface LeafChange {
 /** Every leaf that differs between two drafts. Arrays count as one leaf; a removed key has `after: undefined`. */
 export function listLeafChanges(base: StudioDraft, next: StudioDraft): LeafChange[] {
   const out: LeafChange[] = []
-  const walk = (oldValue: unknown, newValue: unknown, path: string): void => {
+  const walk = (oldValue: unknown, newValue: unknown, keys: string[]): void => {
     if (same(oldValue, newValue)) return
     if (isPatchObject(oldValue) && isPatchObject(newValue)) {
       for (const key of new Set([...Object.keys(oldValue), ...Object.keys(newValue)])) {
-        const child = path ? path + '.' + key : key
         const value = Object.hasOwn(newValue, key) ? newValue[key] : undefined
-        walk(oldValue[key], value, child)
+        walk(oldValue[key], value, [...keys, key])
       }
       return
     }
-    out.push({ path, before: oldValue, after: newValue })
+    out.push({ path: keys.join('.'), keys, before: oldValue, after: newValue })
   }
-  walk(base, next, '')
+  walk(base, next, [])
   return out
+}
+
+/** A place both sides changed, at the outermost path either changed, with each side's whole value there. */
+export interface Clash {
+  path: string
+  keys: string[]
+  /** Undefined means removed. */
+  mine: unknown
+  theirs: unknown
 }
 
 export interface ConflictSets {
@@ -412,33 +422,71 @@ export interface ConflictSets {
   local: LeafChange[]
   /** Leaves the latest revision changed against pristine. */
   remote: LeafChange[]
-  /** Paths changed on both sides. These need an explicit decision. */
+  /** Paths changed on both sides, or inside what the other side removed or replaced. These need a decision. */
   overlapping: string[]
+  clashes: Clash[]
   /** Local leaves no remote change touched. Safe to rebase automatically. */
   localOnly: LeafChange[]
   remoteOnly: LeafChange[]
 }
 
-/** Split the draft's intended changes from the latest revision's, by leaf path. */
+/** Whether `keys` is `root` or lies inside it. */
+const within = (keys: string[], root: string[]) => root.every((key, index) => keys[index] === key)
+
+export function valueAt(doc: unknown, keys: string[]): unknown {
+  return keys.reduce<unknown>(
+    (node, key) => (isPatchObject(node) && Object.hasOwn(node, key) ? node[key] : undefined),
+    doc
+  )
+}
+
+/** Split the draft's intended changes from the latest revision's. */
 export function compareDrafts(pristine: StudioDraft, draft: StudioDraft, latest: StudioDraft): ConflictSets {
   const local = listLeafChanges(pristine, draft)
   const remote = listLeafChanges(pristine, latest)
-  const remotePaths = new Set(remote.map((leaf) => leaf.path))
-  const localPaths = new Set(local.map((leaf) => leaf.path))
+  const met = new Map<string, string[]>()
+  for (const mine of local)
+    for (const theirs of remote) {
+      const root = within(mine.keys, theirs.keys) ? theirs : within(theirs.keys, mine.keys) ? mine : null
+      if (root) met.set(root.path, root.keys)
+    }
+  const roots = [...met].filter(([path, keys]) =>
+    [...met].every(([other, root]) => other === path || !within(keys, root))
+  )
+  const apart = (leaf: LeafChange) => !roots.some(([, keys]) => within(leaf.keys, keys))
   return {
     local,
     remote,
-    overlapping: local.map((leaf) => leaf.path).filter((path) => remotePaths.has(path)),
-    localOnly: local.filter((leaf) => !remotePaths.has(leaf.path)),
-    remoteOnly: remote.filter((leaf) => !localPaths.has(leaf.path))
+    overlapping: roots.map(([path]) => path),
+    clashes: roots.map(([path, keys]) => ({ path, keys, mine: valueAt(draft, keys), theirs: valueAt(latest, keys) })),
+    localOnly: local.filter(apart),
+    remoteOnly: remote.filter(apart)
   }
+}
+
+/**
+ * The draft with one side's whole value at a clash's path, removed included. Where the draft no longer has the object
+ * that held it, that object comes back whole from the same side, never in part.
+ */
+export function takeSide(draft: StudioDraft, side: StudioDraft, keys: string[]): StudioDraft {
+  const next = JSON.parse(JSON.stringify(draft)) as StudioDraft
+  let node = next as unknown as Record<string, unknown>
+  let depth = 0
+  while (depth < keys.length - 1 && isPatchObject(node[keys[depth]!])) {
+    node = node[keys[depth]!] as Record<string, unknown>
+    depth++
+  }
+  const value = valueAt(side, keys.slice(0, depth + 1))
+  if (value === undefined) delete node[keys[depth]!]
+  else node[keys[depth]!] = JSON.parse(JSON.stringify(value))
+  return next
 }
 
 /** Build a draft from the latest revision plus exactly the given leaves. Untouched fields stay as latest. */
 export function rebaseLeaves(latest: StudioDraft, leaves: LeafChange[]): StudioDraft {
   const patch: Record<string, unknown> = {}
   for (const leaf of leaves) {
-    const segments = leaf.path.split('.')
+    const segments = leaf.keys
     let node = patch
     for (const segment of segments.slice(0, -1)) {
       if (!isPatchObject(node[segment])) node[segment] = {}

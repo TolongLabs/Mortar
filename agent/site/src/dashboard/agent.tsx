@@ -127,7 +127,9 @@ interface BookingsResponse {
 export class ApiError extends Error {
   constructor(
     readonly status: number,
-    readonly code: string
+    readonly code: string,
+    /** What the server says is wrong, where it says. */
+    readonly reason?: string
   ) {
     super(code)
   }
@@ -147,9 +149,9 @@ export async function call<T>(path: string, body?: unknown, method?: 'GET' | 'PO
     result = await load()
   }
   if (!result.ok) {
-    const payload = (await result.json().catch(() => ({}))) as { error?: unknown }
+    const payload = (await result.json().catch(() => ({}))) as { error?: unknown; reason?: unknown }
     const code = typeof payload.error === 'string' ? payload.error : 'http_' + result.status
-    throw new ApiError(result.status, code)
+    throw new ApiError(result.status, code, typeof payload.reason === 'string' ? payload.reason : undefined)
   }
   return (await result.json()) as T
 }

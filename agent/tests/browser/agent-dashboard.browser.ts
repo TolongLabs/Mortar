@@ -723,16 +723,32 @@ it('says when the two cards differ, do not load or have a newer default', async 
     await page.getByRole('button', { name: 'Try Again' }).click()
     await expect(inUse(page)).toContainText('Default, from GitHub')
 
-    // The staff group's card alone was edited, and the default is shown.
+    // The staff group's card alone was edited, and the default is shown: nothing here removes it unasked.
     await editChild(dashboard, 1, { displayName: 'Staff Only' })
     await page.reload()
     await expect(inUse(page)).toContainText(differ)
+    await expect(inUse(page)).toContainText('One group uses an edited card.')
+    await expect(page.getByRole('button', { name: 'Save Again' })).toHaveCount(0)
     await shot(page, 'card-differ-1440')
-    await page.getByRole('button', { name: 'Save Again' }).click()
-    await expect(page.getByText(SAVED)).toBeVisible()
+    await page.getByRole('button', { name: 'Back To Default' }).click()
+    expect((await childCard(dashboard, 1)).inUse).toBe('edited')
+    await page.getByRole('dialog').getByRole('button', { name: 'Back To Default' }).click()
+    await expect(page.getByText('Back to the default.')).toBeVisible()
     await expect(inUse(page)).not.toContainText(differ)
     await expect(inUse(page).locator('p:focus')).toHaveText('Default, from GitHub')
     expect((await childCard(dashboard, 1)).inUse).toBe('default')
+
+    // Nor when the buyer's copy is broken and the staff one is good.
+    for (const index of [0, 1] as const) await editChild(dashboard, index, { displayName: 'Good' })
+    writeFileSync(join(external.dataDir, 'characters', 'mortar', 'card.yml'), 'displayName: [\n')
+    await page.reload()
+    await expect(inUse(page)).toContainText('The edited card does not load, so the default is in use.')
+    await expect(inUse(page)).toContainText('One group uses an edited card.')
+    await expect(page.getByRole('button', { name: 'Save Again' })).toHaveCount(0)
+    expect((await childCard(dashboard, 1)).card.displayName).toBe('Good')
+    await page.getByRole('button', { name: 'Back To Default' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Back To Default' }).click()
+    await expect(page.getByText('Back to the default.')).toBeVisible()
 
     // The buyer's card was edited, and it is shown.
     await editChild(dashboard, 0, { displayName: 'Buyer Only' })
@@ -934,4 +950,344 @@ it('keeps the newest state when reads, saves and tabs overlap', async () => {
   } finally {
     await browser.close()
   }
+})
+
+type MoodsPatch = Record<string, unknown>
+const tone = (text: string) => ({ patterns: [], tone: text, openers: [], endings: [], faces: [] })
+
+/** Another tab's save, through the gateway, which writes both children. */
+async function elsewhere(dashboard: Dashboard, patch: Record<string, unknown>) {
+  const url = `${dashboard.origin}/api/card`
+  const { revision } = (await (await fetch(url, { headers: ownerJson })).json()) as { revision: string }
+  const body = JSON.stringify({ expectedRevision: revision, patch })
+  expect((await fetch(url, { method: 'PUT', headers: ownerJson, body })).status).toBe(200)
+}
+/** Both children back to one known card: two moods, the second the default, a face group and a beat. */
+async function reset(dashboard: Dashboard, page: Page) {
+  const url = `${dashboard.origin}/api/card`
+  const { revision } = (await (await fetch(url, { headers: ownerJson })).json()) as { revision: string }
+  const body = JSON.stringify({ expectedRevision: revision })
+  expect((await fetch(url, { method: 'DELETE', headers: ownerJson, body })).status).toBe(200)
+  const moods = {
+    default: 'cheerful',
+    faceGroups: { soft: ['(^_^)'] },
+    beats: [{ name: 'hum', line: 'Hum.' }],
+    moods: { cheerful: tone('Base.') }
+  }
+  await elsewhere(dashboard, { moods })
+  const leave = (dialog: { accept: () => Promise<void> }) => void dialog.accept()
+  page.on('dialog', leave)
+  await page.reload()
+  page.off('dialog', leave)
+  await tab(page, 'Moods').click()
+  await expect(page.getByLabel('Tone guidance')).toHaveValue('Base.')
+}
+const moodsOf = async (dashboard: Dashboard, index: 0 | 1) =>
+  (await childCard(dashboard, index)).moods as unknown as {
+    default: string
+    faceGroups?: Record<string, string[]>
+    moods: Record<string, { tone: string } | undefined>
+  }
+/** Taking theirs can leave nothing of the draft, and then there is nothing to save. */
+async function saveIfChanged(page: Page, changed: boolean) {
+  if (!changed) return expect(saveButton(page)).toHaveAttribute('aria-disabled', 'true')
+  await saveButton(page).click()
+  await expect(page.getByText(SAVED)).toBeVisible()
+}
+const choices = (page: Page) => page.getByRole('button', { name: 'Use mine' })
+
+async function toChoice(page: Page) {
+  await save(page)
+  await expect(page.getByText('Someone else saved first.')).toBeVisible()
+  await page.getByRole('button', { name: 'Rebase my edits onto latest' }).click()
+}
+
+const removeMood = (page: Page) => page.getByRole('button', { name: 'Remove', exact: true }).first().click()
+const retone = (page: Page) => page.getByLabel('Tone guidance').fill('Mine.')
+const rename = async (page: Page) => {
+  await page.getByLabel('Rename this mood key').fill('sunny')
+  await page.getByRole('button', { name: 'Rename' }).click()
+}
+const removedThere: MoodsPatch = { default: 'neutral', moods: { cheerful: null } }
+const retonedThere: MoodsPatch = { moods: { cheerful: { tone: 'Theirs.' } } }
+const renamedThere: MoodsPatch = { default: 'sunny', moods: { cheerful: null, sunny: tone('Base.') } }
+
+it('shows a mood removed or renamed on one side and edited on the other once, and applies the choice whole', async () => {
+  const dashboard = await startAgentDashboard()
+  await onCardPage(dashboard, async (page) => {
+    // Each case: the edit here, the save elsewhere, and the clashing mood's tone on each side.
+    const cases = [
+      ['removed', removeMood, retonedThere, undefined, 'Theirs.'],
+      ['edited', retone, removedThere, 'Mine.', undefined],
+      ['renamed', rename, retonedThere, undefined, 'Theirs.'],
+      ['retoned', retone, renamedThere, 'Mine.', undefined]
+    ] as const
+    for (const [name, here, there, mine, theirs] of cases)
+      for (const [button, kept] of [
+        ['Use mine', mine],
+        ['Keep theirs', theirs]
+      ] as const) {
+        await reset(dashboard, page)
+        await here(page)
+        await elsewhere(dashboard, { moods: there })
+        await toChoice(page)
+        await expect(choices(page)).toHaveCount(1)
+        await expect(choices(page)).toBeFocused()
+        const row = page.locator('li', { has: choices(page) })
+        await expect(row.locator('code')).toHaveText('moods.moods.cheerful')
+        await expect(row).toContainText('Removed')
+        await expect(row).toContainText(mine ?? theirs!)
+        if (name === 'edited') {
+          await shot(page, 'card-clash-1440')
+          await page.setViewportSize({ width: 390, height: 844 })
+          await shot(page, 'card-clash-390')
+          expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390)
+          await page.setViewportSize({ width: 1440, height: 810 })
+        }
+        await page.getByRole('button', { name: button }).click()
+        await expect(saveButton(page)).toBeFocused()
+        await saveIfChanged(page, button === 'Use mine' || name === 'renamed' || name === 'removed')
+        for (const index of [0, 1] as const)
+          expect((await moodsOf(dashboard, index)).moods['cheerful']?.tone, `${name}, ${button}`).toBe(kept)
+        await tab(page, 'Moods').click()
+        await expect(page.getByRole('tab', { name: 'cheerful' })).toHaveCount(kept ? 1 : 0)
+      }
+  })
+})
+
+it('never crashes on what the other side removed, and says why it cannot save', async () => {
+  const dashboard = await startAgentDashboard()
+  await onCardPage(dashboard, async (page) => {
+    const faults = page.getByRole('list', { name: 'Validation errors' })
+    const rebaseAndSave = async () => {
+      await toChoice(page)
+      await saveButton(page).click()
+    }
+
+    // The default is set here to a mood removed there.
+    await reset(dashboard, page)
+    await page.getByLabel('Default mood').click()
+    await page.getByRole('option', { name: 'neutral' }).click()
+    await elsewhere(dashboard, { moods: { moods: { neutral: null } } })
+    await rebaseAndSave()
+    await expect(faults).toContainText('moods.default: "neutral" is not a defined mood.')
+    await tab(page, 'Moods').click()
+    await expect(page.getByLabel('Tone guidance')).toHaveValue('Base.')
+    await tab(page, 'Assembled Prompt').click()
+    await expect(page.locator('pre').first()).toBeVisible()
+
+    // A beat given odds here is removed there: the odds stay in reach, to blank.
+    await reset(dashboard, page)
+    await page.getByLabel('hum odds').fill('0.5')
+    await elsewhere(dashboard, { moods: { beats: [] } })
+    await rebaseAndSave()
+    await expect(faults).toContainText('unknown beat "hum"')
+    await tab(page, 'Moods').click()
+    await page.getByLabel('hum odds').fill('')
+    await save(page)
+    await expect(page.getByText(SAVED)).toBeVisible()
+
+    // A face group removed on one side and edited on the other is one choice.
+    for (const [button, faces] of [
+      ['Use mine', ['(o_o)']],
+      ['Keep theirs', undefined]
+    ] as const) {
+      await reset(dashboard, page)
+      await page.getByLabel('Faces in group soft').fill('(o_o)')
+      await elsewhere(dashboard, { moods: { faceGroups: { soft: null } } })
+      await toChoice(page)
+      await expect(choices(page)).toHaveCount(1)
+      await page.getByRole('button', { name: button }).click()
+      await saveIfChanged(page, button === 'Use mine')
+      for (const index of [0, 1] as const) expect((await moodsOf(dashboard, index)).faceGroups?.['soft']).toEqual(faces)
+    }
+
+    // Keep Theirs applies their whole value, over an edit made to it since the rebase.
+    await reset(dashboard, page)
+    await removeMood(page)
+    await elsewhere(dashboard, { moods: retonedThere })
+    await toChoice(page)
+    await tab(page, 'Moods').click()
+    await page.getByRole('tab', { name: 'cheerful' }).click()
+    await page.getByLabel('Tone guidance').fill('Later.')
+    await tab(page, 'Review').click()
+    await page.getByRole('button', { name: 'Keep theirs' }).click()
+    await tab(page, 'Moods').click()
+    await page.getByRole('tab', { name: 'cheerful' }).click()
+    await expect(page.getByLabel('Tone guidance')).toHaveValue('Theirs.')
+
+    // Two choices: focus goes to the other one, and a discard leaves it on Save Changes.
+    await reset(dashboard, page)
+    await retone(page)
+    await tab(page, 'Identity').click()
+    await page.getByLabel('Display name').fill('Mine')
+    await elsewhere(dashboard, { card: { displayName: 'Theirs' }, moods: removedThere })
+    await toChoice(page)
+    await expect(choices(page)).toHaveCount(2)
+    await choices(page).last().click()
+    await expect(choices(page)).toBeFocused()
+    await reset(dashboard, page)
+    await retone(page)
+    await elsewhere(dashboard, { moods: removedThere })
+    await save(page)
+    await page.getByRole('button', { name: 'Discard my changes' }).click()
+    await expect(saveButton(page)).toBeFocused()
+
+    // A save that leaves the cards apart, over a card that lost the mood being edited, is a choice too.
+    await reset(dashboard, page)
+    await retone(page)
+    await page.route('**/api/card', async (route) => {
+      if (route.request().method() !== 'PUT') return route.continue()
+      await elsewhere(dashboard, { moods: removedThere })
+      return route.fulfill({ status: 502, json: { error: 'cards_differ' } })
+    })
+    await save(page)
+    await expect(page.getByRole('button', { name: 'Rebase my edits onto latest' })).toBeVisible()
+    await tab(page, 'Moods').click()
+    await expect(page.getByLabel('Tone guidance')).toHaveValue('Mine.')
+    await page.unroute('**/api/card')
+  })
+})
+
+it('leaves blank lines out of a save without touching what is typed, and gives the reason for a refusal', async () => {
+  const dashboard = await startAgentDashboard()
+  await onCardPage(dashboard, async (page) => {
+    await reset(dashboard, page)
+    let puts = 0
+    page.on('request', (request) => {
+      if (request.method() === 'PUT') puts++
+    })
+    const openers = page.getByLabel('Openers')
+    await openers.press('Enter')
+    await openers.press('Space')
+    await save(page)
+    await expect(page.getByText('No changes to save.')).toBeVisible()
+    expect(puts).toBe(0)
+
+    await tab(page, 'Identity').click()
+    const rules = page.getByLabel('Speech rules')
+    await rules.fill('One.')
+    for (const key of ['Enter', 'Enter', 'Space', 'Space', 'Enter']) await rules.press(key)
+    await rules.pressSequentially('Two.')
+    await rules.press('Enter')
+    await expect(rules).toHaveValue('One.\n\n  \nTwo.\n')
+    await tab(page, 'Moods').click()
+    for (const label of [/^Detection patterns/, /^Openers/, /^Endings/, /^Faces(?! in)/]) {
+      const faces = label.source.startsWith('^Faces')
+      await page.getByLabel(label).fill(faces ? '(o_o)\n\n(^_^)\n' : 'one\n \ntwo\n')
+    }
+    await page.getByLabel('Faces in group soft').fill('(^_^)\n')
+    await save(page)
+    await expect(page.getByText(SAVED)).toBeVisible()
+    for (const index of [0, 1] as const) {
+      const { card, moods } = await childCard(dashboard, index)
+      expect((card as unknown as { speechRules: string[] }).speechRules).toEqual(['One.', 'Two.'])
+      expect(moods.moods['cheerful']).toMatchObject({
+        patterns: ['one', 'two'],
+        openers: ['one', 'two'],
+        endings: ['one', 'two'],
+        faces: ['(o_o)', '(^_^)']
+      })
+    }
+
+    // A group no mood uses is checked too, and so is an emptied one.
+    await tab(page, 'Moods').click()
+    await page.getByLabel('Faces in group soft').fill('words')
+    await save(page)
+    const faults = page.getByRole('list', { name: 'Validation errors' })
+    await expect(faults).toContainText('moods.faceGroups.soft: "words" is not one kaomoji')
+    await tab(page, 'Moods').click()
+    await page.getByLabel('Faces in group soft').fill('\n')
+    await save(page)
+    await expect(faults).toContainText('moods.faceGroups.soft: add a face, or remove the group.')
+
+    await page.route('**/api/card', (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({ status: 400, json: { error: 'invalid_body', reason: 'prompt over the ceiling' } })
+        : route.continue()
+    )
+    await tab(page, 'Moods').click()
+    await page.getByLabel('Faces in group soft').fill('(^_^)')
+    await retone(page)
+    await save(page)
+    await expect(page.getByText('Not saved: prompt over the ceiling')).toBeVisible()
+    await page.unroute('**/api/card')
+  })
+})
+
+it('says why a name was not added, and wraps long names on a phone', async () => {
+  const dashboard = await startAgentDashboard()
+  await onCardPage(dashboard, async (page) => {
+    await reset(dashboard, page)
+    const moods = page.getByRole('region', { name: 'Moods' })
+    const says = (text: string) => expect(moods.getByRole('alert').filter({ hasText: text })).toBeVisible()
+    const add = async (label: string, value: string, button: string) => {
+      await page.getByLabel(label, { exact: label !== 'New mood key' && label !== 'Rename this mood key' }).fill(value)
+      await page.getByRole('button', { name: button }).click()
+    }
+    await add('New mood key', '', 'Add mood')
+    await says('Type a mood name.')
+    await add('New mood key', 'Not Valid', 'Add mood')
+    await says('"Not Valid" is not a valid mood name')
+    await add('New mood key', 'constructor', 'Add mood')
+    await says('"constructor" is not a valid mood name')
+    await add('New mood key', 'cheerful', 'Add mood')
+    await says('A mood named "cheerful" already exists.')
+    await add('Rename this mood key', '', 'Rename')
+    await says('Type a mood name.')
+    await add('Rename this mood key', '9x', 'Rename')
+    await says('"9x" is not a valid mood name')
+    await add('Rename this mood key', 'neutral', 'Rename')
+    await says('A mood named "neutral" already exists.')
+
+    const group = page.getByPlaceholder('group name')
+    for (const [value, text] of [
+      ['', 'Type a face group name.'],
+      ['No Good', '"No Good" is not a valid face group name'],
+      ['soft', 'A face group named "soft" already exists.']
+    ] as const) {
+      await group.fill(value)
+      await page.getByRole('button', { name: 'Add group' }).click()
+      await says(text)
+    }
+    await expect(page.getByLabel('Faces in group soft')).toHaveValue('(^_^)')
+
+    for (const [name, line, text] of [
+      ['', '', 'Type a beat name.'],
+      ['No Good', 'x', '"No Good" is not a valid beat name'],
+      ['hum', 'Again.', 'A beat named "hum" already exists.'],
+      ['sigh', '', 'Write the beat line']
+    ] as const) {
+      await page.getByLabel('New beat name').fill(name)
+      await page.getByLabel('New beat line').fill(line)
+      await page.getByRole('button', { name: 'Add beat' }).click()
+      await says(text)
+    }
+
+    // Names as long as they can be, with nowhere to break.
+    const long = 'm'.repeat(32)
+    await elsewhere(dashboard, {
+      card: { displayName: 'N'.repeat(200) },
+      moods: {
+        default: long,
+        faceGroups: { ['g'.repeat(32)]: ['(^_^)'] },
+        beats: [{ name: 'b'.repeat(32), line: 'x'.repeat(200) }],
+        moods: { [long]: { ...tone('t'.repeat(200)), faceGroups: ['g'.repeat(32)] } }
+      }
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.reload()
+    for (const name of ['Identity', 'Moods', 'Assembled Prompt', 'Review']) {
+      await tab(page, name).click()
+      await expect(page.locator('main .studio-section h3')).toBeVisible()
+      expect(await page.evaluate('document.documentElement.scrollWidth'), name).toBeLessThanOrEqual(390)
+      const wide = await page.evaluate(`[...document.querySelectorAll('#workspace *')]
+        .filter((el) => el.getBoundingClientRect().right > 390)
+        .map((el) => el.tagName + '.' + el.className)
+        .slice(0, 8)`)
+      expect(wide, name).toEqual([])
+      expect(await page.locator('#workspace').evaluate((el) => el.scrollWidth - el.clientWidth), name).toBe(0)
+      await shot(page, `card-long-${name.split(' ')[0]!.toLowerCase()}-390`)
+    }
+  })
 })

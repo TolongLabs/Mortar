@@ -531,7 +531,9 @@ function validateStagedTree(stagingDir: string, id: string, validation?: StudioD
       throw new StudioPackError('invalid_body', 'prompt over the ceiling', 400)
   } catch (error) {
     if (error instanceof PackError) {
-      const first = error.message.split('\n')[0] ?? 'invalid pack'
+      // The first line only names the pack. The second is the first fault.
+      const [heading, fault] = error.message.split('\n')
+      const first = fault?.trim() ?? heading ?? 'invalid pack'
       throw new StudioPackError('pack_unparseable', first, 409)
     }
     throw error

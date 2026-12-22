@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { LOCKED_SETTINGS, OWNER_SETTINGS } from '../agent/scope.js'
 import { siteFile } from '../api/server.js'
-import { CARD_ID, moodsVoiceOf, voiceOf } from '../api/studio-card.js'
+import { CARD_ID, holdsReservedKey, moodsVoiceOf, voiceOf } from '../api/studio-card.js'
 import { hostAllowed, originAllowed } from '../api/writes.js'
 import { COMMANDS, type CommandName } from './commands.js'
 import { type Group, type GroupGatewayConfig, idKey } from './config.js'
@@ -200,11 +200,13 @@ export function createDashboard(options: DashboardOptions): Server {
 
     const writeSecond = async () => {
       if (!patch) return writeCard(second, method, { expectedRevision: b.revision })
+      // The first is still on the default, so the second goes back to it.
+      if (a.inUse === 'default' && !saved.changed) return writeCard(second, 'DELETE', { expectedRevision: b.revision })
       if (sameCards(a, b)) return writeCard(second, method, { expectedRevision: b.revision, patch })
       // The two differ, and one patch on each would keep them apart: the second takes the first's whole voice.
       const now = await childCard(first)
       if (!now) return undefined
-      const voice = { card: voiceOf(now.card), moods: now.moods }
+      const voice = { card: voiceOf(now.card), moods: moodsVoiceOf(now.moods) }
       return writeCard(second, method, { expectedRevision: b.revision, voice })
     }
     const other = await writeSecond()
@@ -220,7 +222,8 @@ export function createDashboard(options: DashboardOptions): Server {
       const back = await writeCard(first, 'PUT', { expectedRevision: saved.revision, undo: true })
       if (back?.status !== 200) return { status: 502, body: { error: 'cards_differ' } }
     }
-    return unavailable
+    // What the second child refuses as invalid would be refused again: its reason goes to the owner.
+    return other?.status === 400 ? other : unavailable
   }
 
   // One save at a time: two could leave each child with a different card.
@@ -247,6 +250,7 @@ export function createDashboard(options: DashboardOptions): Server {
         unknown: a.unknown || b.unknown,
         stuck: a.stuck || b.stuck,
         same: sameCards(a, b),
+        otherEdited: b.inUse === 'edited',
         card: a.card,
         moods: a.moods,
         rules: { external: a.rules, internal: b.rules }
@@ -254,7 +258,10 @@ export function createDashboard(options: DashboardOptions): Server {
     }
     if (request.method !== 'PUT' && request.method !== 'DELETE') return reply(405, { error: 'method_not_allowed' })
     const schema = request.method === 'PUT' ? cardPatch : cardRemoval
-    const parsed = schema.safeParse(await readBody(request, MAX_CARD_BODY))
+    const body = await readBody(request, MAX_CARD_BODY)
+    // Before the schema, whose record drops such a key without a word.
+    if (holdsReservedKey(body)) return reply(403, { error: 'field_locked' })
+    const parsed = schema.safeParse(body)
     if (!parsed.success) return reply(400, { error: 'invalid_body' })
     const { expectedRevision } = parsed.data
     const patch = 'patch' in parsed.data ? (parsed.data.patch as Record<string, unknown>) : undefined

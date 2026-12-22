@@ -24,7 +24,7 @@ import { handleOwnerMessageGet, handleOwnerMessagePost, isOwnerMessagePost, owne
 import { proxyOwnerApi } from './owner-proxy.js'
 import { handlePack, type PackRoutes } from './pack-routes.js'
 import { dispatchGet, isKnownRoute, type SiteApiDeps } from './routes.js'
-import { CARD_ID, deleteCard, getCard, putCard } from './studio-card.js'
+import { CARD_ID, deleteCard, getCard, holdsReservedKey, putCard } from './studio-card.js'
 import { handleStudioExpressions } from './studio-expression-routes.js'
 import {
   createStudioPack,
@@ -193,6 +193,8 @@ async function serveCard(
       return json(response, 405, { error: 'method_not_allowed' })
     const data = await readJson(request, 768 * 1024)
     if ('error' in data) return json(response, data.status, { error: data.error })
+    // On the body as parsed: the schemas below may drop such a key without a word.
+    if (holdsReservedKey(data.body)) return json(response, 403, { error: 'field_locked' })
     let saved: ReturnType<typeof putCard>
     if (request.method === 'DELETE') {
       const result = cardRemoval.safeParse(data.body)
@@ -206,7 +208,11 @@ async function serveCard(
     if (saved.changed) options.onWrite?.()
     return json(response, 200, saved)
   } catch (error) {
-    if (error instanceof StudioPackError) return json(response, error.status, { error: error.code })
+    if (error instanceof StudioPackError) {
+      // The owner is told what the card is refused for. The messages name fields, never their hidden texts.
+      const told = error.code === 'invalid_body' || error.code === 'pack_unparseable'
+      return json(response, error.status, { error: error.code, ...(told ? { reason: error.message } : {}) })
+    }
     throw error
   }
 }

@@ -4,8 +4,11 @@ import { ApiError, call, STALE_MESSAGE } from './agent'
 import { Loading } from './loading'
 import {
   blankDraft,
+  compareDrafts,
   diffDocs,
-  applyStudioPatch,
+  isFace,
+  MOOD_KEY,
+  rebaseLeaves,
   validateCard,
   validateMoods,
   type StudioCard,
@@ -36,6 +39,8 @@ interface CardAnswer {
   unknown: boolean
   stuck: boolean
   same: boolean
+  /** The staff group's card is an edited one. */
+  otherEdited?: boolean
   card: StudioCard
   moods: StudioMoodsDoc
   rules: { external: string; internal: string }
@@ -77,6 +82,49 @@ function withoutStickers(patch: StudioPatch): StudioPatch {
   return { ...patch, moods: { ...patch.moods, moods: Object.fromEntries(each) } as StudioPatch['moods'] }
 }
 
+/** The draft as it is saved: a one-per-line field's blank lines are left out. What is on the page stays as typed. */
+function tidy({ card, moods, lines }: StudioDraft): StudioDraft {
+  const written = (values: string[]) => values.filter((value) => value.trim())
+  const each = Object.entries(moods.moods).map(([key, mood]) => {
+    const { patterns, openers, endings, faces } = mood
+    const kept = { patterns: written(patterns), openers: written(openers), endings: written(endings) }
+    return [key, { ...mood, ...kept, faces: written(faces) }]
+  })
+  const groups = moods.faceGroups && Object.entries(moods.faceGroups).map(([name, faces]) => [name, written(faces)])
+  return {
+    card: { ...card, speechRules: written(card.speechRules) },
+    moods: { ...moods, ...(groups ? { faceGroups: Object.fromEntries(groups) } : {}), moods: Object.fromEntries(each) },
+    lines
+  }
+}
+
+/** The studio's checks, and those the server makes beyond them. */
+function cardFaults({ card, moods }: StudioDraft): string[] {
+  const faults = [...validateCard(card), ...validateMoods(moods)]
+  const reserved = (name: string) => name === 'constructor' || name === 'prototype'
+  for (const [group, faces] of Object.entries(moods.faceGroups ?? {})) {
+    if (!MOOD_KEY.test(group) || reserved(group)) faults.push(`moods.faceGroups: "${group}" is not a valid group name.`)
+    if (!faces.length) faults.push(`moods.faceGroups.${group}: add a face, or remove the group.`)
+    for (const face of faces)
+      if (!isFace(face)) faults.push(`moods.faceGroups.${group}: "${face}" is not one kaomoji in round brackets.`)
+  }
+  const names = (moods.beats ?? []).map((beat) => beat.name)
+  for (const name of new Set(names.filter((name, index) => names.indexOf(name) !== index)))
+    faults.push(`moods.beats: two beats are named "${name}". Remove one.`)
+  for (const name of [...names, ...Object.keys(moods.moods)])
+    if (reserved(name)) faults.push(`moods: "${name}" is a reserved name.`)
+  return [...new Set(faults)]
+}
+
+/** Why a save was refused, when trying again would not help. */
+function refusal(error: unknown): string {
+  if (!(error instanceof ApiError) || (error.status >= 500 && !error.reason)) return FAILED
+  if (error.reason) return `Not saved: ${error.reason}`
+  if (error.code === 'field_locked') return 'Not saved: part of this change is locked.'
+  if (error.code === 'invalid_body') return 'Not saved: the server does not accept this card.'
+  return FAILED
+}
+
 export default function AgentCard() {
   const section = useSection(sections)
   /** The card as last read, for what the page says about it. */
@@ -90,6 +138,15 @@ export default function AgentCard() {
   const [errors, setErrors] = useState<string[]>([])
   const [focusState, setFocusState] = useState(0)
   const stateLine = useRef<HTMLParagraphElement>(null)
+  const review = useRef<HTMLElement>(null)
+  /** Set by a choice in the conflict panel, whose button is gone once made: which choice to go to next. */
+  const [next, setNext] = useState<{ index: number } | null>(null)
+  useEffect(() => {
+    if (!next) return
+    const choices = review.current?.querySelectorAll<HTMLButtonElement>('[data-choice]')
+    const target = choices?.[Math.min(next.index, choices.length - 1)]
+    ;(target ?? review.current?.querySelector<HTMLButtonElement>('[data-save]'))?.focus()
+  }, [next])
 
   const moods = useMoodState(draft)
   const conflicts = useConflict<CardView>({
@@ -162,29 +219,42 @@ export default function AgentCard() {
       }
       if (code === 'cards_differ') {
         const card = await load().catch(() => latest!)
-        const mine = diffDocs(documents(pristine!), draft).patch
+        const sent = tidy(draft)
+        const found = compareDrafts(documents(pristine!), sent, documents(card))
         setLatest({ ...card, same: false })
-        setPristine(card)
-        setDraft(applyStudioPatch(documents(card), mine))
+        // The buyer's card holds this save already, so the two sides agree. Anything else is a choice to make.
+        if (found.clashes.every((clash) => JSON.stringify(clash.mine) === JSON.stringify(clash.theirs))) {
+          setPristine(card)
+          setDraft(rebaseLeaves(documents(card), found.localOnly))
+        } else conflicts.raise(card)
       }
     } catch {
       /* The card could not be read again: the draft stays, and the save is reported as failed. */
     }
-    setStatus(FAILED)
+    setStatus(refusal(error))
   }
 
   async function save() {
     if (!pristine || busy || !dirty || unresolved) return
-    const faults = [...validateCard(draft.card), ...validateMoods(draft.moods)]
+    const tidied = tidy(draft)
+    const faults = cardFaults(tidied)
+    const patch = withoutStickers(diffDocs(documents(pristine), tidied).patch)
+    const body = { expectedRevision: pristine.revision, patch }
+    if (new Blob([JSON.stringify(body)]).size > 64 * 1024) faults.push('card: this change is over 64 KB. Shorten it.')
     setErrors(faults)
     setStatus('')
     if (faults.length) return
+    // Only blank lines: nothing to send, and an empty save would repair the two groups' cards unasked.
+    if (!Object.keys(patch).length) {
+      setDraft(documents(pristine))
+      setStatus('No changes to save.')
+      return
+    }
     setBusy(true)
     try {
-      const patch = withoutStickers(diffDocs(documents(pristine), draft).patch)
-      const answer = await call<Written>('card', { expectedRevision: pristine.revision, patch }, 'PUT')
+      const answer = await call<Written>('card', body, 'PUT')
       // What was sent stands in when the card cannot be read back.
-      const sent: CardView = { ...pristine, ...draft, revision: answer.revision, inUse: 'edited', same: true }
+      const sent: CardView = { ...pristine, ...tidied, revision: answer.revision, inUse: 'edited', same: true }
       const card = await load().catch(() => sent)
       const same = answer.same === false || !card.same ? false : answer.same
       adopt({ ...card, same: same !== false })
@@ -197,8 +267,8 @@ export default function AgentCard() {
   }
 
   /**
-   * Makes both children hold one card. A removal does that for the default; for an edited card, a save of nothing
-   * does, as the gateway then gives the second child the first one's whole voice.
+   * Makes both children hold one card. A removal goes back to the default. For an edited card on the page, a save of
+   * nothing does it, as the gateway then gives the second child the first one's whole voice.
    */
   async function replace(method: 'PUT' | 'DELETE', done: string) {
     if (!latest || busy) return
@@ -256,16 +326,17 @@ export default function AgentCard() {
         {latest.broken && <p>The edited card does not load, so the default is in use.</p>}
         {latest.unknown && <p>The edited card holds files this page does not know.</p>}
         {latest.stuck && <p>An interrupted change needs a repair on the server. Nothing can be saved until then.</p>}
+        {latest.inUse === 'default' && latest.otherEdited && <p>One group uses an edited card.</p>}
         {!latest.same && <p>The two groups use different cards.</p>}
         {removable && (
           <div className="studio-row">
-            {!latest.same && (
+            {!latest.same && latest.inUse === 'edited' && (
               <button
                 type="button"
                 className="studio-button"
                 // A draft's own save makes the two the same, so this one is for the card as it stands.
                 disabled={busy || unsaved}
-                onClick={() => void replace(latest.inUse === 'edited' ? 'PUT' : 'DELETE', SAVED)}
+                onClick={() => void replace('PUT', SAVED)}
               >
                 Save Again
               </button>
@@ -312,7 +383,7 @@ export default function AgentCard() {
             </PreviewSection>
           )}
           {section === 'studio-review' && (
-            <section className="studio-section" data-section="studio-review" aria-label="Review and save">
+            <section ref={review} className="studio-section" data-section="studio-review" aria-label="Review and save">
               <h3>Review Changes</h3>
               <p>
                 {dirty
@@ -322,13 +393,34 @@ export default function AgentCard() {
                     : 'No unsaved changes.'}
               </p>
               <fieldset className="agent-card-fields" disabled={busy}>
-                <ConflictPanel base={pristine.revision} state={conflicts} revisionLength={12} />
+                <ConflictPanel
+                  base={pristine.revision}
+                  revisionLength={12}
+                  whole
+                  state={{
+                    ...conflicts,
+                    rebase: () => {
+                      conflicts.rebase()
+                      setNext({ index: 0 })
+                    },
+                    resolve: (path, keepMine) => {
+                      const index = conflicts.overlap.findIndex((row) => row.path === path)
+                      conflicts.resolve(path, keepMine)
+                      setNext({ index })
+                    },
+                    discard: () => {
+                      conflicts.discard()
+                      setNext({ index: 0 })
+                    }
+                  }}
+                />
               </fieldset>
               <ValidationErrors errors={errors} />
               {/* Not `disabled`: that would drop keyboard focus from the button on every save. */}
               <button
                 type="button"
                 className="studio-button studio-primary"
+                data-save
                 aria-disabled={busy || !dirty || unresolved}
                 onClick={() => void save()}
               >

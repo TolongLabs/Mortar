@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, ty
 import { core } from '@/lib/core'
 import {
   LINE_KINDS,
+  MOOD_KEY,
   OPTIONAL_LINES,
   PROMPT_CEILING,
   REPLY_LENGTHS,
@@ -28,11 +29,13 @@ import {
   rebaseLeaves,
   studioHref,
   studioPaths,
+  takeSide,
   validateDraft,
   validateId,
   validateCard,
   validateLines,
   validateMoods,
+  type Clash,
   type ReplyLength,
   type StudioDoc,
   type StudioDraft,
@@ -124,10 +127,26 @@ const emptyMood = (): StudioMoodEntry => ({
   stickers: []
 })
 
-function formatLeafValue(value: unknown): string {
-  if (value === undefined) return '(removed)'
+function formatLeafValue(value: unknown, removed = '(removed)', whole = false): string {
+  if (value === undefined) return removed
   const text = JSON.stringify(value) ?? '(unreadable)'
-  return text.length > 140 ? text.slice(0, 139) + '…' : text
+  return !whole && text.length > 140 ? text.slice(0, 139) + '…' : text
+}
+
+/** Why a mood, beat or face group cannot take this name, or '' when it can. */
+function nameFault(kind: string, name: string, taken: boolean): string {
+  if (!name) return `Type a ${kind} name.`
+  if (!MOOD_KEY.test(name) || name === 'constructor' || name === 'prototype')
+    return `"${name}" is not a valid ${kind} name: use up to 32 lowercase letters, digits or _, starting with a letter.`
+  return taken ? `A ${kind} named "${name}" already exists.` : ''
+}
+
+function Fault({ text }: { text: string | undefined }) {
+  return text ? (
+    <small className="studio-error" role="alert">
+      {text}
+    </small>
+  ) : null
 }
 
 /* ── sections shared with the Mortar agent's card page (agent-card.tsx) ── */
@@ -166,7 +185,9 @@ export function useMoodState(draft: StudioDraft) {
   const moodKeys = useMemo(() => Object.keys(draft.moods.moods), [draft])
   const activeMood = selectedMood ?? draft.moods.default
   useEffect(() => {
-    if (!moodKeys.includes(activeMood) && moodKeys.length) setSelectedMood(moodKeys[0] ?? null)
+    if (moodKeys.includes(activeMood) || !moodKeys.length) return
+    setSelectedMood(moodKeys[0]!)
+    setRenameKey(moodKeys[0]!)
   }, [moodKeys, activeMood])
   return {
     moodKeys,
@@ -303,6 +324,13 @@ export function MoodsSection({
     setNewGroup
   } = state
   const mood = draft.moods.moods[activeMood]
+  // Why the last add or rename did nothing. Only the Mortar card says so: the studio's editor is as it was.
+  const [faults, setFaults] = useState<{ rename?: string; mood?: string; group?: string }>({})
+  const say = (field: keyof typeof faults, text: string) => {
+    if (voiceOnly) setFaults((all) => ({ ...all, [field]: text }))
+  }
+  // A beat this mood still names after its definition went stays in reach, so its odds can be blanked.
+  const beatNames = [...new Set([...(draft.moods.beats ?? []).map((b) => b.name), ...Object.keys(mood?.beats ?? {})])]
   function updateMood(key: string, next: StudioMoodEntry) {
     setDraft((d) => ({ ...d, moods: { ...d.moods, moods: { ...d.moods.moods, [key]: next } } }))
   }
@@ -360,15 +388,23 @@ export function MoodsSection({
       </div>
       {mood ? (
         <>
-          <Field label="Rename this mood key">
+          <Field label="Rename this mood key" error={faults.rename ?? ''}>
             <span className="studio-row">
-              <input value={renameKey} onChange={(e) => setRenameKey(e.target.value)} />
+              <input
+                value={renameKey}
+                onChange={(e) => {
+                  setRenameKey(e.target.value)
+                  say('rename', '')
+                }}
+              />
               <button
                 type="button"
                 className="studio-button"
                 onClick={() => {
                   const next = renameKey.trim()
-                  if (!next || next === activeMood || Object.hasOwn(draft.moods.moods, next)) return
+                  const fault = voiceOnly ? nameFault('mood', next, Object.hasOwn(draft.moods.moods, next)) : ''
+                  say('rename', fault)
+                  if (fault || !next || next === activeMood || Object.hasOwn(draft.moods.moods, next)) return
                   setDraft((d) => {
                     const moods = { ...d.moods.moods }
                     moods[next] = moods[activeMood]!
@@ -461,38 +497,47 @@ export function MoodsSection({
           </div>
           <fieldset className="studio-beats">
             <legend>Beats for this mood</legend>
-            {(draft.moods.beats ?? []).map((beat) => (
-              <Field key={beat.name} label={`${beat.name} odds (0–1, blank for off)`}>
+            {beatNames.map((name) => (
+              <Field key={name} label={`${name} odds (0–1, blank for off)`}>
                 <input
                   type="number"
                   min={0}
                   max={1}
                   step={0.05}
-                  value={mood.beats?.[beat.name] ?? ''}
+                  value={mood.beats?.[name] ?? ''}
                   onChange={(e) => {
                     const beats = { ...(mood.beats ?? {}) }
-                    if (e.target.value === '') delete beats[beat.name]
-                    else beats[beat.name] = Number(e.target.value)
+                    if (e.target.value === '') delete beats[name]
+                    else beats[name] = Number(e.target.value)
                     updateMood(activeMood, { ...mood, beats })
                   }}
                 />
               </Field>
             ))}
-            {!draft.moods.beats?.length && <p className="studio-hint">No beats defined yet. Add one below.</p>}
+            {!beatNames.length && <p className="studio-hint">No beats defined yet. Add one below.</p>}
           </fieldset>
         </>
       ) : (
         <p>No moods yet. Add one below.</p>
       )}
-      <Field label="New mood key">
+      <Field label="New mood key" error={faults.mood ?? ''}>
         <span className="studio-row">
-          <input value={newMoodKey} placeholder="calm" onChange={(e) => setNewMoodKey(e.target.value)} />
+          <input
+            value={newMoodKey}
+            placeholder="calm"
+            onChange={(e) => {
+              setNewMoodKey(e.target.value)
+              say('mood', '')
+            }}
+          />
           <button
             type="button"
             className="studio-button"
             onClick={() => {
               const key = newMoodKey.trim()
-              if (!key || moodKeys.includes(key)) return
+              const fault = voiceOnly ? nameFault('mood', key, moodKeys.includes(key)) : ''
+              say('mood', fault)
+              if (fault || !key || moodKeys.includes(key)) return
               setDraft((d) => ({
                 ...d,
                 moods: { ...d.moods, moods: { ...d.moods.moods, [key]: emptyMood() } }
@@ -537,6 +582,16 @@ export function MoodsSection({
           </span>
         ))}
         <BeatAdder
+          check={
+            voiceOnly
+              ? (name, line) =>
+                  nameFault(
+                    'beat',
+                    name,
+                    (draft.moods.beats ?? []).some((b) => b.name === name)
+                  ) || (!line || line.length > 300 ? 'Write the beat line: 1 to 300 characters.' : '')
+              : undefined
+          }
           onAdd={(name, line) =>
             setDraft((d) => ({
               ...d,
@@ -582,13 +637,23 @@ export function MoodsSection({
           </div>
         ))}
         <span className="studio-row">
-          <input value={newGroup} placeholder="group name" onChange={(e) => setNewGroup(e.target.value)} />
+          <input
+            value={newGroup}
+            placeholder="group name"
+            onChange={(e) => {
+              setNewGroup(e.target.value)
+              say('group', '')
+            }}
+          />
           <button
             type="button"
             className="studio-button"
             onClick={() => {
               const group = newGroup.trim()
-              if (!group) return
+              const taken = Object.hasOwn(draft.moods.faceGroups ?? {}, group)
+              const fault = voiceOnly ? nameFault('face group', group, taken) : ''
+              say('group', fault)
+              if (fault || !group || taken) return
               setDraft((d) => ({
                 ...d,
                 moods: { ...d.moods, faceGroups: { ...(d.moods.faceGroups ?? {}), [group]: [''] } }
@@ -599,6 +664,7 @@ export function MoodsSection({
             Add group
           </button>
         </span>
+        <Fault text={faults.group} />
       </fieldset>
     </section>
   )
@@ -681,7 +747,7 @@ export function useConflict<D extends Versioned>({
   dash?: string
 }) {
   const [conflict, setConflict] = useState<D | null>(null)
-  const [overlap, setOverlap] = useState<{ path: string; mine: unknown; theirs: unknown }[]>([])
+  const [overlap, setOverlap] = useState<(Clash & { mineDoc: StudioDraft; theirsDoc: StudioDraft })[]>([])
   const sets = pristine && conflict ? compareDrafts(documents(pristine), draft, documents(conflict)) : null
 
   function clear() {
@@ -705,13 +771,7 @@ export function useConflict<D extends Versioned>({
       clear()
       setStatus(`Now on the latest revision. Your edits are re-applied${dash} review and save.`)
     } else {
-      setOverlap(
-        found.overlapping.map((path) => ({
-          path,
-          mine: found.local.find((leaf) => leaf.path === path)?.after,
-          theirs: found.remote.find((leaf) => leaf.path === path)?.after
-        }))
-      )
+      setOverlap(found.clashes.map((clash) => ({ ...clash, mineDoc: draft, theirsDoc: latest })))
       setStatus(
         `${found.localOnly.length} of your edits moved onto the latest revision. ` +
           `${found.overlapping.length} need your call below.`
@@ -722,7 +782,7 @@ export function useConflict<D extends Versioned>({
   function resolve(path: string, keepMine: boolean) {
     const row = overlap.find((entry) => entry.path === path)
     const rest = overlap.filter((entry) => entry.path !== path)
-    if (keepMine && row) setDraft((d) => rebaseLeaves(d, [{ path, before: row.theirs, after: row.mine }]))
+    if (row) setDraft((d) => takeSide(d, keepMine ? row.mineDoc : row.theirsDoc, row.keys))
     setOverlap(rest)
     if (!rest.length) {
       setConflict(null)
@@ -745,9 +805,12 @@ export function useConflict<D extends Versioned>({
 export function ConflictPanel({
   base,
   state,
-  revisionLength
+  revisionLength,
+  whole = false
 }: {
   base: string
+  /** Names a removed value "Removed" and shows both sides of a choice uncut. */
+  whole?: boolean
   /** Shows only the start of each revision. */
   revisionLength?: number
   state: Pick<ReturnType<typeof useConflict>, 'sets' | 'overlap' | 'dash' | 'rebase' | 'resolve' | 'discard'> & {
@@ -756,6 +819,9 @@ export function ConflictPanel({
 }) {
   const { conflict, sets: conflictSets, overlap, dash, rebase, resolve, discard } = state
   if (!conflict || !conflictSets) return null
+  const removed = whole ? 'Removed' : undefined
+  const both = (keys: string[]) =>
+    conflictSets.clashes.some((clash) => clash.keys.every((key, index) => keys[index] === key))
   return (
     <div className="studio-banner" role="alert">
       <p>
@@ -772,8 +838,8 @@ export function ConflictPanel({
             <ul>
               {conflictSets.local.map((leaf) => (
                 <li key={'yours-' + leaf.path}>
-                  <code>{leaf.path}</code>: {formatLeafValue(leaf.before)} → {formatLeafValue(leaf.after)}{' '}
-                  {conflictSets.overlapping.includes(leaf.path) && <strong>(also changed by them)</strong>}
+                  <code>{leaf.path}</code>: {formatLeafValue(leaf.before, removed)} →{' '}
+                  {formatLeafValue(leaf.after, removed)} {both(leaf.keys) && <strong>(also changed by them)</strong>}
                 </li>
               ))}
             </ul>
@@ -782,8 +848,8 @@ export function ConflictPanel({
             <ul>
               {conflictSets.remote.map((leaf) => (
                 <li key={'theirs-' + leaf.path}>
-                  <code>{leaf.path}</code>: {formatLeafValue(leaf.before)} → {formatLeafValue(leaf.after)}{' '}
-                  {conflictSets.overlapping.includes(leaf.path) && <strong>(also changed by you)</strong>}
+                  <code>{leaf.path}</code>: {formatLeafValue(leaf.before, removed)} →{' '}
+                  {formatLeafValue(leaf.after, removed)} {both(leaf.keys) && <strong>(also changed by you)</strong>}
                 </li>
               ))}
             </ul>
@@ -797,9 +863,10 @@ export function ConflictPanel({
             {overlap.map((row) => (
               <li key={row.path}>
                 <code>{row.path}</code>
-                {dash} theirs: {formatLeafValue(row.theirs)} · yours: {formatLeafValue(row.mine)}{' '}
+                {dash} theirs: {formatLeafValue(row.theirs, removed, whole)} · yours:{' '}
+                {formatLeafValue(row.mine, removed, whole)}{' '}
                 <span className="studio-row">
-                  <button type="button" className="studio-button" onClick={() => resolve(row.path, true)}>
+                  <button type="button" className="studio-button" data-choice onClick={() => resolve(row.path, true)}>
                     Use mine
                   </button>
                   <button type="button" className="studio-button" onClick={() => resolve(row.path, false)}>
@@ -1363,7 +1430,14 @@ export default function StudioEditor({ id, mode }: StudioEditorProps) {
   )
 }
 
-function BeatAdder({ onAdd }: { onAdd: (name: string, line: string) => void }) {
+function BeatAdder({
+  onAdd,
+  check
+}: {
+  onAdd: (name: string, line: string) => void
+  check?: ((name: string, line: string) => string) | undefined
+}) {
+  const [fault, setFault] = useState('')
   const [name, setName] = useState('')
   const [line, setLine] = useState('')
   return (
@@ -1372,19 +1446,27 @@ function BeatAdder({ onAdd }: { onAdd: (name: string, line: string) => void }) {
         aria-label="New beat name"
         value={name}
         placeholder="beat name"
-        onChange={(e) => setName(e.target.value)}
+        onChange={(e) => {
+          setName(e.target.value)
+          setFault('')
+        }}
       />
       <input
         aria-label="New beat line"
         value={line}
         placeholder="one line of guidance"
-        onChange={(e) => setLine(e.target.value)}
+        onChange={(e) => {
+          setLine(e.target.value)
+          setFault('')
+        }}
       />
       <button
         type="button"
         className="studio-button"
         onClick={() => {
-          if (!name.trim() || !line.trim()) return
+          const why = check?.(name.trim(), line.trim()) ?? ''
+          setFault(why)
+          if (why || !name.trim() || !line.trim()) return
           onAdd(name.trim(), line.trim())
           setName('')
           setLine('')
@@ -1392,6 +1474,7 @@ function BeatAdder({ onAdd }: { onAdd: (name: string, line: string) => void }) {
       >
         Add beat
       </button>
+      <Fault text={fault} />
     </span>
   )
 }

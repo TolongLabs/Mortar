@@ -227,8 +227,16 @@
 .agent-card .studio-field > .studio-hint {
   display: none;
 }
-.agent-card :is(.studio-banner, code, li) {
+/* A long unbroken name or mood key wraps, and none widens the page. */
+.agent-card {
   overflow-wrap: anywhere;
+}
+.agent-card :is(.studio-head > *, .studio-form > *, .studio-section, .studio-section *) {
+  min-width: 0;
+  max-width: 100%;
+}
+.agent-card :is(.studio-mood-tabs button, .dashboard-select, .dashboard-select span) {
+  white-space: normal;
 }
 .agent-card-state {
   display: grid;

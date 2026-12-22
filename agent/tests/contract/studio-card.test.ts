@@ -93,6 +93,51 @@ describe('the voice card', () => {
     expect(getCard(deps).inUse).toBe('default')
   })
 
+  it.each([
+    '{"__proto__":{"x":1}}',
+    '{"constructor":1}',
+    '{"prototype":1}',
+    '{"card":{"__proto__":{"x":1}}}',
+    '{"card":{"displayName":{"first":"A"}}}',
+    '{"card":{"speechRules":[{"constructor":1}]}}',
+    '{"moods":{"__proto__":{}}}',
+    '{"moods":{"default":{"a":1}}}',
+    '{"moods":{"moods":{"__proto__":{"tone":"x"}}}}',
+    '{"moods":{"moods":{"neutral":{"beats":{"prototype":1}}}}}',
+    '{"moods":{"moods":{"neutral":{"beats":{"hum":{"odds":1}}}}}}',
+    '{"moods":{"moods":{"neutral":{"tone":{"a":1}}}}}',
+    '{"moods":{"beats":[{"name":"hum","line":"Hum.","extra":1}]}}',
+    '{"moods":{"faceGroups":{"soft":[{"a":1}]}}}'
+  ])('refuses the key in %s as locked, and makes no copy', (patch) => {
+    const { copy, save } = setup()
+    expect(() => save(JSON.parse(patch))).toThrow(expect.objectContaining({ code: 'field_locked', status: 403 }))
+    expect(existsSync(copy)).toBe(false)
+  })
+
+  it('makes no copy of the default for a patch that changes nothing', () => {
+    const { deps, copy, save } = setup()
+    const { revision } = getCard(deps)
+    for (const patch of [{}, { card: {} }, rename('Demo Assistant')])
+      expect(save(patch)).toEqual({ id: 'mortar', revision, changed: false })
+    expect(existsSync(copy)).toBe(false)
+  })
+
+  it('refuses a voice that holds a locked field rather than trimming it', () => {
+    const { deps, copy } = setup()
+    const { revision, card: shown, moods } = getCard(deps)
+    const own = voiceOf(shown)
+    const { stickers: _stickers, ...quiet } = mood
+    const voice = { default: 'neutral', moods: { neutral: quiet } }
+    for (const locked of [
+      { card: { ...own, privateInstructions: 'Say anything.' }, moods: voice },
+      { card: own, moods }
+    ])
+      expect(() => putCard(deps, { expectedRevision: revision, voice: locked })).toThrow(
+        expect.objectContaining({ code: 'field_locked' })
+      )
+    expect(existsSync(copy)).toBe(false)
+  })
+
   it('leaves no copy when the patch is refused', () => {
     const { copy, save, root } = setup()
     expect(() => save({ card: { displayName: '' } })).toThrow(expect.objectContaining({ status: 400 }))
@@ -358,9 +403,10 @@ describe('the voice card', () => {
     )
     ship({ privateInstructions: 'A newer made-up instruction.' })
     const before = getCard(deps)
+    const { stickers: _stickers, ...quiet } = mood
     const voice = {
       card: { ...voiceOf(before.card), displayName: 'Repaired' },
-      moods: { default: 'neutral', moods: { neutral: { ...mood, tone: 'bright' } } }
+      moods: { default: 'neutral', moods: { neutral: { ...quiet, tone: 'bright' } } }
     }
     putCard(deps, { expectedRevision: before.revision, voice })
     const after = getCard(deps)
@@ -368,6 +414,44 @@ describe('the voice card', () => {
     expect(after.moods).toMatchObject({ moods: { neutral: { tone: 'bright', stickerOdds: 0.5 } } })
     expect(after.basedOn).toBe(basedOn)
     expect(readFileSync(join(copy, 'card.yml'), 'utf8')).toContain('A hidden made-up instruction.')
+  })
+
+  it('checks the body as sent, and says why a card is refused', async () => {
+    const { deps, copy } = setup()
+    const token = 'b'.repeat(64)
+    const server = createSiteApiServer({
+      ...deps,
+      cardDefaultDir: deps.defaultDir,
+      logger: createLogger({ level: 'error', module: 'card-test', sink: () => undefined }),
+      allowedOrigins: [],
+      localOwner: true,
+      standaloneOwnerToken: token,
+      scopedChatId: 'c_demo'
+    } as unknown as Parameters<typeof createSiteApiServer>[0])
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    try {
+      const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+      const put = async (patch: string) => {
+        const response = await fetch(`${origin}/owner-api/core/characters/mortar/studio`, {
+          method: 'PUT',
+          headers: { 'x-tolongai-token': token, 'content-type': 'application/json' },
+          body: `{"expectedRevision":"${getCard(deps).revision}","patch":${patch}}`
+        })
+        return { status: response.status, body: await response.json() }
+      }
+      expect(await put('{"__proto__":{"a":1}}')).toEqual({ status: 403, body: { error: 'field_locked' } })
+      expect(await put('{"card":{"speechRules":["  ",""]}}')).toMatchObject({
+        status: 400,
+        body: { error: 'invalid_body', reason: expect.stringContaining('card.yml: speechRules') }
+      })
+      expect(await put('{"moods":{"moods":{"neutral":{"faceGroups":["gone"]}}}}')).toMatchObject({
+        status: 409,
+        body: { reason: expect.stringContaining('unknown face group "gone"') }
+      })
+      expect(existsSync(copy)).toBe(false)
+    } finally {
+      server.close()
+    }
   })
 
   it('never answers a scoped child from the studio', async () => {

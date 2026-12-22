@@ -146,39 +146,53 @@ removal touches it: both answer 409 `{ "error": "unknown_files" }`. To get out, 
 
 The owner may change the voice only: `displayName`, `languages`, `coreIdentity`, `speechRules` and
 `defaultReplyLength` of the card, and in the moods `default`, `faceGroups`, `beats` and each mood's `patterns`, `tone`,
-`openers`, `endings`, `faces`, `faceGroups` and `beats`. Anything else answers 403 `{ "error": "field_locked" }` and
-writes nothing. A saved card is used from the next message.
+`openers`, `endings`, `faces`, `faceGroups` and `beats`. Anything else, an unknown key at any depth, or a key named
+`__proto__`, `constructor` or `prototype` answers 403 `{ "error": "field_locked" }` and writes nothing. Both the child
+and the gateway check the body as parsed, before a schema can drop such a key. A saved card is used from the next
+message.
 
 On the child, under `/api/characters/mortar/studio`:
 
 - `GET` adds `inUse` (`default` or `edited`), `defaultRevision`, `basedOn`, `defaultChanged`, `broken` and `rules`
   (the text of the rules the child runs with) and `unknown` (the copy holds a file the studio does not know) to the
   studio's answer. `lines` is empty and `privateInstructions` is left out. A scoped child answers no other studio route.
-- `PUT { expectedRevision, patch }` saves. On the default it makes the copy and applies the patch in one publish.
+- `PUT { expectedRevision, patch }` saves. On the default it makes the copy and applies the patch in one publish. A
+  patch that changes nothing on the default makes no copy and answers `changed: false`.
 - `DELETE { expectedRevision }` removes the copy. On the default it answers `changed: false`.
 - The gateway also sends `PUT` with `voice` (a whole card and moods, to repair two cards that differ) and with
   `undo: true` (to put back what the last write replaced, kept until the child restarts). `voice` changes the voice of
-  the copy in use and keeps its locked fields and base. Only a child on the default copies the default.
+  the copy in use and keeps its locked fields and base. A `voice` that holds a locked field is refused. Only a child on
+  the default copies the default.
+- A 400, and a 409 `pack_unparseable`, carry `reason`: the field that is refused and why.
 
 On the gateway:
 
-- `GET /api/card` answers `{ inUse, revision, defaultChanged, broken, unknown, stuck, same, card, moods, rules }` with the
-  buyer's child's card. `same` is false when the two children differ in `inUse` or voice. Locked fields do not count. `rules` is `{ external, internal }`, which no
-  route changes. A silent child answers 502.
+- `GET /api/card` answers
+  `{ inUse, revision, defaultChanged, broken, unknown, stuck, same, otherEdited, card, moods, rules }` with the buyer's
+  child's card. `same` is false when the two children differ in `inUse` or voice. Locked fields do not count.
+  `otherEdited` is true when the staff child's card is an edited one. `rules` is `{ external, internal }`, which no route
+  changes. A silent child answers 502.
 - `PUT /api/card { expectedRevision, patch }` and `DELETE /api/card { expectedRevision }` write the buyer's child, then
   the staff one, one save at a time, with a 64 KB body. A stale revision answers 409 `{ "error": "stale_revision" }`.
-  When the second write fails the first is put back and the answer is 502; when that fails too it is 502
-  `{ "error": "cards_differ" }`. While the cards differ, a save or a removal makes them the same. While either child
-  is `unknown`, both routes answer 409 `{ "error": "unknown_files" }` and write nothing. After both writes the gateway
-  reads both cards: the answer's `same` is false when they differ, and null when one cannot be read, which is still a
-  saved card.
+  When the second write fails the first is put back and the answer is 502, or the second child's own 400 with its
+  `reason`; when putting back fails too it is 502 `{ "error": "cards_differ" }`. While the cards differ, a save or a
+  removal makes them the same: a save that leaves the buyer's child on the default returns the staff child to it. While
+  either child is `unknown`, both routes answer 409 `{ "error": "unknown_files" }` and write nothing. After both writes
+  the gateway reads both cards: the answer's `same` is false when they differ, and null when one cannot be read, which
+  is still a saved card.
 
 On the Characters page:
 
 - A save sends only the changed fields, with the revision the draft was read at. It sends no mood's `stickers`.
-- **Save Again** shows while the cards differ. With the default shown it sends `DELETE`. With an edited card shown it
-  sends `PUT` with an empty patch, so the staff child takes the buyer's child's voice.
-- **Back To Default** shows while a card is edited or broken, or the two differ, and asks first.
+- Blank lines in a one-per-line field are left out of the save and stay on the page as typed. A draft that differs only
+  by them sends nothing.
+- The page makes the server's checks before it sends. A refusal shows the server's `reason`.
+- **Save Again** shows only while the cards differ and an edited card is shown. It sends `PUT` with an empty patch, so
+  the staff child takes the buyer's child's voice.
+- **Back To Default** shows while a card is edited or broken, or the two differ, and asks first. With the default shown
+  and the staff child's card edited, the page says that one group uses an edited card.
+- A conflict is a path both sides changed, or a change inside what the other side removed or replaced. It shows once, at
+  the outer path, with each side's whole value there, and a choice applies that whole value.
 - While an edit of a conflict is left to choose, nothing saves and leaving the page asks first.
 
 ## Gateway to Child
