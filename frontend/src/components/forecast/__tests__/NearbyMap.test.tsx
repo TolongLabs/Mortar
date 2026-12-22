@@ -60,6 +60,15 @@ describe('the map', () => {
     }
   })
 
+  it('marks our project in coral and the others in purple', () => {
+    const { marker } = open()
+    for (const { name, ours } of rows) {
+      const dot = marker(name).firstElementChild!
+      expect(dot.classList.contains('bg-v2-data-coral')).toBe(!!ours)
+      expect(dot.classList.contains('bg-v2-data-purple')).toBe(!ours)
+    }
+  })
+
   it('is drawn in the page and claims no direction', () => {
     const { map } = open()
     expect(map.querySelectorAll('img, image, iframe, [href], [src]')).toHaveLength(0)
