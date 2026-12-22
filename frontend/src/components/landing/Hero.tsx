@@ -40,9 +40,6 @@ export function Hero() {
               </p>
             </div>
           </div>
-          <p className="l-sample" data-open="sample">
-            Sample data
-          </p>
         </div>
       </section>
       <section className="l-statement" aria-label="The Problem">
