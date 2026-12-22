@@ -6,6 +6,8 @@ import {
   DEMO_PROFILES,
   REFERENCE_DATE,
   STORIES,
+  cohortResult,
+  defaultCohortWindow,
   forecastInsights,
   generate,
   weeklySummary,
@@ -213,6 +215,40 @@ describe('ForecastPage', () => {
     fireEvent.click(reports)
     expect(screen.queryByRole('region', { name: 'Conversion And Turnaround' })).toBeNull()
     expect(screen.getByRole('note').textContent).toBe('?report=conversion')
+  })
+
+  it('says what became of the bookings that did not sign by day 30', () => {
+    current = snapshot(DEMO)
+    renderPage('manager')
+    const { from, to } = defaultCohortWindow(REFERENCE_DATE)
+    const { signedLater, exited, unsigned } = cohortResult(DEMO, from, to, REFERENCE_DATE)
+    const rateCard = screen.getByRole('region', { name: '30-Day SPA Rate' })
+    fireEvent.click(within(rateCard).getByRole('button', { name: 'How This Is Counted' }))
+    expect(
+      within(rateCard).getByText(
+        `Of the rest, ${signedLater} signed later, ${exited} cancelled or lapsed, and ${unsigned} have not signed.`
+      )
+    ).toBeTruthy()
+  })
+
+  it('says there were no bookings to rate, with the dates, instead of 0 of 0', () => {
+    current = snapshot({ bookings: [booking('BK-NEW', { bookingDate: '2026-09-17' })], events: [] })
+    renderPage('manager')
+    const rateCard = screen.getByRole('region', { name: '30-Day SPA Rate' })
+    expect(within(rateCard).getByText('No Data')).toBeTruthy()
+    expect(within(rateCard).getByText('No bookings were made from 23 Jul 2026 to 19 Aug 2026.')).toBeTruthy()
+    expect(rateCard.textContent).not.toContain('0 of 0')
+  })
+
+  it('keeps the second-bank figures inside What To Change and Detailed Reports after it', () => {
+    current = snapshot(DEMO)
+    renderPage('manager')
+    const change = screen.getByRole('region', { name: 'What To Change' })
+    expect(within(change).getByRole('table', { name: 'Eligible Now' })).toBeTruthy()
+    expect(within(change).getByText('Went To A Second Bank').parentElement?.textContent).toContain('11')
+    const reports = screen.getByRole('button', { name: 'Detailed Reports' })
+    expect(change.contains(reports)).toBe(false)
+    expect(change.compareDocumentPosition(reports) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('shows the sum of the listed outlook prices as the Manager booked value', async () => {
