@@ -371,7 +371,11 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
       // Past midnight Today starts again, under the same id so the composer stays. The old day moves to Earlier.
       const day = todayInMalaysia()
       if (saved && !chat.bookingId && chat.day !== day) {
-        const old = { ...chat, id: crypto.randomUUID() }
+        const old: Chat = {
+          ...chat,
+          id: crypto.randomUUID(),
+          history: chat.history === 'retrying' ? 'failed' : chat.history
+        }
         const next: Chat = { ...newChatEntry(saved), id: chat.id, history: 'loaded' }
         setStore((s) => ({
           ...s,
