@@ -27,7 +27,7 @@ The move, S0 to S5, is done when all of these hold. The dashboard has [its own p
 
 1.  `agent/` on `main` equals the private repository's `main` except for the files S2 lists, by a manifest of hashes, and its full test suite passes in this repository's CI.
 1.  A wording change to one file in `agent/prompts/`, merged to `main`, runs on the host within 20 minutes of the merge, with nobody touching the host. The proof is the commit in the image tag and the hash of the prompt file inside both running children.
-1.  Three planted failures each leave the previous version running, on a test copy of the host setup and never on the live groups: a commit whose agent tests fail; that same commit followed by one that does not touch `agent/`; and a commit that passes its tests and starts unhealthy.
+1.  Four planted failures each leave the previous version running, on a test copy of the host setup and never on the live groups: a commit whose agent tests fail; that same commit followed by one that does not touch `agent/`; that same commit followed by a wording edit; and a commit that passes its tests and starts unhealthy.
 1.  A merge that touches only `agent/` leaves the commit in the live site's `/api/health` as it was. A merge that does not touch `agent/` leaves the children's start times as they were.
 1.  The bridge has the same process and start time before and after the whole move, and its health still answers `connected`.
 
@@ -99,7 +99,7 @@ Write [Editing Without Code](#editing-without-code) as the first section of `age
 ## The Agent Check
 
 - **Its own workflow,** `.github/workflows/agent.yml`, on pull requests and on pushes to `main`, with no path filter: a filtered workflow would leave a required check waiting for ever. Its concurrency group holds the commit, so a later merge never cancels the run of an earlier one.
-- **Three lanes,** picked by what changed. _Nothing of the agent:_ report success. _Only the files a teammate edits:_ the prompt, persona, scope, guard and gateway tests and the image, in about 10 minutes. _Anything else:_ the old CI's typecheck, lint, format, full suite, dashboard browser tests, Python tests and an amd64 image that starts.
+- **Three lanes,** picked by what changed. _Nothing of the agent:_ report success. _Only the files a teammate edits,_ and on `main` only when the agent commit before it passed: the prompt, persona, scope, guard and gateway tests and the image, in about 10 minutes. _Anything else:_ the old CI's typecheck, lint, format, full suite, dashboard browser tests, Python tests and an amd64 image that starts.
 - **One final job, `Agent`,** always runs. It succeeds only when the jobs of the picked lane succeeded, or when the detector succeeded and found nothing. A cancelled or skipped job is a failure.
 - Render waits for every check on `main`, so a flaky agent test would hold the site back. Raise the tests' time limits for shared runners.
 
