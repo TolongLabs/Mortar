@@ -34,9 +34,15 @@ export const inAWord = (token: string, before: string) =>
 export const replaceTokens = (text: string, replace: (token: string) => string, before = '') =>
   text.replace(WRITTEN_TOKEN, (token, at: number) => (inAWord(token, text[at - 1] ?? before) ? token : replace(token)))
 /** A phone number however its digits are parted: from a leading 0 or 60, nine digits or more. */
-const PHONE_SHAPED = /(?<!\d)(?:0|6[\s().-]*0)(?:[\s().-]*\d){8}/
+const PHONE_SHAPED = /(?<!\d)(?:0|6[\s().\u2010-\u2015\u2212-]*0)(?:[\s().\u2010-\u2015\u2212-]*\d){8}/
 /** A booking id in its valid form (guardrails.ts), with any hyphen: its digits are no one's private number. */
-const BOOKING_REF = /BK[-\u2010-\u2013]\d{3,6}(?!\d)/gi
+const BOOKING_REF = /BK[-\u2010-\u2013]\d{3,6}(?!-?\d)/gi
+/** A booking id the masker would read as a reference number: it needs five digits to see one. */
+const LONG_BOOKING_REF = /BK[-\u2010-\u2013]\d{5,6}(?!-?\d)/gi
+/** A masker token for anything but a name or an amount. */
+const PRIVATE_KIND = /\[(?!NAME_|AMOUNT_)[A-Z]+_\d+\]/
+/** The masker reads "lot" and all after it as an address. It is one only with a street or a long number in it. */
+const PRIVATE_ADDRESS = /\d{5}|\b(?:Jalan|Jln|Lorong|Lrg|Taman|Tmn|Persiaran|Lebuh)\b/i
 /** Never readable, even when a project, bank or law firm field holds one. */
 const ALWAYS_HIDDEN = new Set(['IC', 'PHONE', 'EMAIL', 'ACCOUNT'])
 /** The arguments that name a record. They are matched against the scoped snapshot, never shown as written. */
@@ -89,7 +95,8 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
 
   /**
    * The value a person may see for a token, or null. Only a name comes back (an amount never gets a token), and not
-   * one that holds a number, or could itself join into a token: a sender or banker field can hold anything.
+   * one that holds a number or another private detail, or could itself join into a token: a sender or banker field
+   * can hold anything.
    */
   const restore = (written: string): string | null => {
     const token = written
@@ -98,7 +105,7 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
       .replace(' ', '_')
     const real = token.startsWith('NAME_') ? toReal.get(`[${token}]`) : undefined
     if (real === undefined || /[[\]_]|(?:\d\D*){5}/.test(real)) return null
-    return maskForAi(real).masked.includes('[EMAIL_') ? null : real
+    return PRIVATE_KIND.test(maskForAi(real).masked) ? null : real
   }
 
   /**
@@ -108,9 +115,10 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
   const mask = (text: string, caseNamesOnly = false): string => {
     return pieces(text)
       .map((piece) => {
-        // A token already issued stands aside, or this call's own [NAME_1] would be read as it.
+        // A token already issued stands aside, or this call's own [NAME_1] would be read as it. So does a long booking id.
         const issued: string[] = []
-        const held = piece.replace(TOKEN, (t) => (toReal.has(t) ? String.fromCharCode(HELD + issued.push(t) - 1) : t))
+        const hold = (t: string) => String.fromCharCode(HELD + issued.push(t) - 1)
+        const held = piece.replace(TOKEN, (t) => (toReal.has(t) ? hold(t) : t)).replace(LONG_BOOKING_REF, hold)
         const { masked, placeholders } = maskForAi(held, known, Infinity)
         const fresh = masked.replace(TOKEN, (t, kind: string) => {
           const real = placeholders[t]
@@ -143,7 +151,12 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
     const found = Object.entries(maskForAi(text, known, Infinity).placeholders)
     return (
       PHONE_SHAPED.test(text) ||
-      found.some(([token, real]) => !/^\[(?:NAME|AMOUNT)_/.test(token) && !safe.has(real.toLowerCase()))
+      found.some(
+        ([token, real]) =>
+          PRIVATE_KIND.test(token) &&
+          !safe.has(real.toLowerCase()) &&
+          (!token.startsWith('[ADDR_') || PRIVATE_ADDRESS.test(real) || PRIVATE_KIND.test(real))
+      )
     )
   }
 

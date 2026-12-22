@@ -142,7 +142,12 @@ describe('createTurnMask', () => {
     'Call (012) 000-0000',
     'Call +60.00.000.9001',
     'Call 60-00-000-9001',
-    'Call 21 03.0000.0000'
+    'Call 21 03.0000.0000',
+    'Call 012\u2011000\u20110000',
+    'Call 012\u2013000\u20130000',
+    'Send the keys to 12 Jalan Contoh',
+    'Check lot refund to 5000000001',
+    'Check lot status with a@example.test'
   ])('a proposal title typing out "%s" is refused', (title) => {
     expect(createTurnMask().restoreProposal({ title })).toBeNull()
   })
@@ -150,9 +155,24 @@ describe('createTurnMask', () => {
   test.each([
     'Confirm BK-12345',
     'Confirm BK\u2011123456 and BK-0042 2026-09-21',
-    'Meet 05-01-2027 about RM 1,250,000'
+    'Meet 05-01-2027 about RM 1,250,000',
+    'Check Bumi lot status',
+    'Confirm lot A-09-06 by 2026-09-21'
   ])('a proposal title saying "%s" is kept', (title) => {
     expect(createTurnMask().restoreProposal({ title })).toEqual({ title })
+  })
+
+  test.each(['12 Jalan Contoh', 'Farid <a@example.test>'])('a name field holding "%s" is not restored', (name) => {
+    const m = createTurnMask()
+    m.learnName(name)
+    const token = /\[NAME_\d+\]/.exec(m.mask(`From ${name}`))?.[0] ?? '[NAME_1]'
+    expect(m.restore(token)).toBeNull()
+  })
+
+  test('a long booking id reaches the model whole, and an IC behind the same letters does not', () => {
+    const m = createTurnMask()
+    expect(m.mask('BK-12345 and BK-123456 are live')).toBe('BK-12345 and BK-123456 are live')
+    expect(m.mask('BK-000000-00-9001')).not.toContain('9001')
   })
 
   test('a title cannot issue the token it asks for', () => {
