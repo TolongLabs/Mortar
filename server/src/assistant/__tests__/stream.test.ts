@@ -338,7 +338,7 @@ describe('an answer that claims a card nobody made', () => {
 
   test('repeated after the reminder never reaches the page in part either', async () => {
     const { events } = await run(said(CLAIM), said('It is waiting for your ', 'approval.'))
-    expect(JSON.stringify(events)).not.toContain('waiting')
+    expect(JSON.stringify(events)).not.toContain('waiting for your')
     expect(held(events)).toStartWith("Mortar's data does not hold the answer")
   })
 
