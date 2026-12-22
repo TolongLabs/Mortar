@@ -164,65 +164,61 @@ export function useChatSessions() {
         ...c,
         pending: { ...asked, answer: { text: '', citations: [] }, live: true, tools: [], followUps: [] }
       }))
-      let turn: Turn
-      try {
-        const handleEvent = (event: AssistantStreamEvent) => {
-          if (controller.signal.aborted) return
-          if (event.type === 'action') actions.push(event.action)
-          if (event.type === 'tool_call') {
-            tools.push(event.label)
-            write({})
-          }
-          if (event.type === 'delta') write({ text: shown + event.text, fresh: event.text.length })
-          if (event.type === 'reset') write({ text: '', fresh: 0 })
-          if (event.type === 'answer') {
-            answer = event.answer
-            // The same words keep their last piece as it is, so nothing is drawn again.
-            if (event.answer.answer !== shown) write({ text: event.answer.answer, fresh: 0 })
-          }
-          if (event.type === 'follow_ups') followUps = event.questions
+      const handleEvent = (event: AssistantStreamEvent) => {
+        if (controller.signal.aborted) return
+        if (event.type === 'action') actions.push(event.action)
+        if (event.type === 'tool_call') {
+          tools.push(event.label)
+          write({})
         }
-        await askAssistantStream(
-          {
-            conversation: chat.id,
-            question,
-            persona: input.persona,
-            ...(input.bookingId ? { bookingId: input.bookingId } : {}),
-            ...(input.page ? { page: input.page } : {}),
-            history,
-            ...(input.image ? { image: input.image } : {})
-          },
-          handleEvent,
-          controller.signal
-        )
-        if (controller.signal.aborted) return stopped
-        const result = answer as { answer: string; citations: string[] } | null
-        if (!result) throw new Error('The assistant stream ended without an answer')
-        turn = {
-          ...asked,
-          answer: { text: result.answer, citations: result.citations },
-          fresh,
-          actions,
-          tools,
-          followUps: followUps.slice(0, FOLLOW_UP_LIMIT)
+        if (event.type === 'delta') write({ text: shown + event.text, fresh: event.text.length })
+        if (event.type === 'reset') write({ text: '', fresh: 0 })
+        if (event.type === 'answer') {
+          answer = event.answer
+          // The same words keep their last piece as it is, so nothing is drawn again.
+          if (event.answer.answer !== shown) write({ text: event.answer.answer, fresh: 0 })
         }
-      } catch {
-        // Stopped, signed out or gone elsewhere: nothing more is added here.
-        if (controller.signal.aborted) return stopped
-        // No model key, a model that could not answer, or a dropped request.
-        // The scripted answers count the same snapshot, so the panel still
-        // says something true.
-        turn = {
-          ...asked,
-          answer: null,
-          reply: askBrain(question, input.context),
-          source: 'scripted',
-          actions,
-          tools: [],
-          followUps: input.fallbackFollowUps
-        }
+        if (event.type === 'follow_ups') followUps = event.questions
       }
-      add(turn)
+      // What arrived decides the turn, so a connection that drops after the final answer cannot take it back.
+      await askAssistantStream(
+        {
+          conversation: chat.id,
+          question,
+          persona: input.persona,
+          ...(input.bookingId ? { bookingId: input.bookingId } : {}),
+          ...(input.page ? { page: input.page } : {}),
+          history,
+          ...(input.image ? { image: input.image } : {})
+        },
+        handleEvent,
+        controller.signal
+      ).catch(() => undefined)
+      // Stopped, signed out or gone elsewhere: nothing more is added here.
+      if (controller.signal.aborted) return stopped
+      const result = answer as { answer: string; citations: string[] } | null
+      add(
+        result
+          ? {
+              ...asked,
+              answer: { text: result.answer, citations: result.citations },
+              fresh,
+              actions,
+              tools,
+              followUps: followUps.slice(0, FOLLOW_UP_LIMIT)
+            }
+          : // No model key, a model that could not answer, or a dropped request. The scripted answers count the same
+            // snapshot, so the panel still says something true.
+            {
+              ...asked,
+              answer: null,
+              reply: askBrain(question, input.context),
+              source: 'scripted',
+              actions,
+              tools: [],
+              followUps: input.fallbackFollowUps
+            }
+      )
       return true
     },
     [update]

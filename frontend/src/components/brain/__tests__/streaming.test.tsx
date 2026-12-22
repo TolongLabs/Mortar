@@ -137,6 +137,40 @@ describe('Stop', () => {
     expect(button('Ask')).toBeTruthy()
   })
 
+  it('keeps the final answer when the connection drops before the stream closes', async () => {
+    panel()
+    const call = await send('What is stuck?')
+    await call.emit(delta('All of it.'), answer('All of it.'))
+    await stop()
+    await call.fail()
+    expect(words()).toBe('All of it.')
+    expect(turns()).toHaveLength(1)
+    expect(button('Ask')).toBeTruthy()
+  })
+
+  it.each(['a double click on Stop', 'a Stop that lands just after the answer'])(
+    'does not send the waiting draft on %s',
+    async (how) => {
+      const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+      panel()
+      const call = await send('First')
+      fireEvent.change(field(), { target: { value: 'Half a thou' } })
+      if (how.startsWith('a double')) await stop()
+      else {
+        await call.emit(answer('Done.'))
+        await call.end()
+      }
+      now.mockReturnValue(1400)
+      await act(async () => void fireEvent.click(button('Ask')!, { detail: 1 }))
+      expect(calls).toHaveLength(1)
+      expect(field().value).toBe('Half a thou')
+      now.mockReturnValue(1600)
+      await act(async () => void fireEvent.click(button('Ask')!, { detail: 1 }))
+      expect(calls).toHaveLength(2)
+      now.mockRestore()
+    }
+  )
+
   it('takes the next question at once, with the stopped one in its history', async () => {
     panel()
     await (await send('First')).emit(delta('Half'))
