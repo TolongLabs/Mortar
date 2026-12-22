@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
-import { chmodSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, linkSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { z } from 'zod'
 
 // One-use sign-in link for the agent dashboard (docs/trd/agent.md#gateway).
@@ -23,14 +23,6 @@ function writeJsonAtomic(file: string, value: unknown): void {
   renameSync(next, file)
 }
 
-function removeQuietly(file: string): void {
-  try {
-    unlinkSync(file)
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-  }
-}
-
 export function loginLink(port: number, code: string): string {
   return `http://127.0.0.1:${port}/#code=${code}`
 }
@@ -43,47 +35,31 @@ export function createLoginCode(file: string, now = Date.now()): string {
 }
 
 /**
- * Checks and consumes a sign-in code synchronously so two concurrent requests cannot both succeed.
- * The file is removed before returning true. Wrong, used, expired and over-limit codes all return false.
+ * Checks and consumes a sign-in code. The file is taken away first, so no code works twice, and a link that `--login`
+ * prints meanwhile is another file that nothing here touches. A crash in between voids the code.
  */
 export function consumeLoginCode(file: string, code: unknown, now = Date.now()): boolean {
   if (typeof code !== 'string' || code.length === 0 || code.length > 128) return false
-  let text: string
+  const taken = `${file}.taken`
   try {
-    text = readFileSync(file, 'utf8')
+    renameSync(file, taken)
   } catch {
     return false
   }
-  let stored: z.infer<typeof loginSchema>
   try {
-    stored = loginSchema.parse(JSON.parse(text))
-  } catch {
-    return false
-  }
-  if (stored.tries >= MAX_TRIES || now > stored.expiresAt) {
-    try {
-      removeQuietly(file)
-    } catch {
-      /* still refused */
+    const stored = loginSchema.parse(JSON.parse(readFileSync(taken, 'utf8')))
+    if (now > stored.expiresAt) return false
+    if (timingSafeEqual(Buffer.from(stored.hash, 'hex'), Buffer.from(hashCode(code), 'hex'))) return true
+    const tries = stored.tries + 1
+    if (tries < MAX_TRIES) {
+      writeFileSync(taken, JSON.stringify({ ...stored, tries }))
+      // Back in its place, unless a newer one is there.
+      linkSync(taken, file)
     }
     return false
-  }
-  const expected = Buffer.from(stored.hash, 'hex')
-  const actual = Buffer.from(hashCode(code), 'hex')
-  if (expected.length === actual.length && timingSafeEqual(expected, actual)) {
-    try {
-      unlinkSync(file)
-      return true
-    } catch {
-      return false
-    }
-  }
-  const nextTries = stored.tries + 1
-  try {
-    if (nextTries >= MAX_TRIES) removeQuietly(file)
-    else writeJsonAtomic(file, { ...stored, tries: nextTries })
   } catch {
-    /* still refused */
+    return false
+  } finally {
+    unlinkSync(taken)
   }
-  return false
 }

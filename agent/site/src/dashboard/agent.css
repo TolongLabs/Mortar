@@ -487,7 +487,6 @@
   align-items: start;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: 10px 12px;
-  align-items: end;
   min-width: 0;
 }
 .agent-member-field {

@@ -10,7 +10,9 @@ const chatState = z.strictObject({
   /** `[NAME_1]` to the real value. */
   tokens: z.record(z.string(), z.string()),
   muted: z.boolean(),
-  off: z.array(z.enum(['help', 'forget', 'mute', 'unmute']))
+  off: z.array(z.enum(['help', 'forget', 'mute', 'unmute'])),
+  /** Seconds. What was written before the setup was complete is never answered or filed, also after a restart. */
+  since: z.number().optional()
 })
 const fileSchema = z.strictObject({ chats: z.record(z.string(), chatState) })
 type ChatState = z.infer<typeof chatState>
@@ -118,6 +120,13 @@ export function createGroupState(file: string) {
         data.chats[toId] = { tokens: {}, muted: false, off: [] }
       })
     },
+    /** The setup is complete from now on. A message has whole seconds, so the current one counts as before. */
+    openAll(ids: readonly string[]): void {
+      change(() => {
+        for (const id of ids) chat(id).since = Math.floor(Date.now() / 1000) + 1
+      })
+    },
+    since: (id: string) => data.chats[id]?.since ?? 0,
     drop(id: string): void {
       change(() => {
         delete data.chats[id]
