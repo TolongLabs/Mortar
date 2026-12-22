@@ -144,7 +144,7 @@ beforeEach(() => {
   mocks.refresh.mockReset().mockResolvedValue(undefined)
   mocks.signOut.mockReset().mockResolvedValue(undefined)
   mocks.deleteDemoData.mockReset().mockResolvedValue({ ok: true })
-  mocks.brief.mockReset().mockResolvedValue({ first: false, rows: [] })
+  mocks.brief.mockReset().mockResolvedValue({ ready: [], first: false, rows: [] })
 })
 
 describe('Mortar AI route', () => {
@@ -988,7 +988,7 @@ describe('Mortar AI brief', () => {
   })
 
   it('heads a first visit Since Yesterday, above Needs You Today, each row linked to its booking', async () => {
-    mocks.brief.mockResolvedValue({ first: true, rows: rows.slice(0, 1) })
+    mocks.brief.mockResolvedValue({ ready: [], first: true, rows: rows.slice(0, 1) })
     open()
     const region = await screen.findByRole('region', { name: 'Since Yesterday' })
     expect(before(region, queue())).toBe(true)
@@ -999,7 +999,7 @@ describe('Mortar AI brief', () => {
   })
 
   it('shows three rows, then opens the rest in place and moves focus to the first of them', async () => {
-    mocks.brief.mockResolvedValue({ first: false, rows })
+    mocks.brief.mockResolvedValue({ ready: [], first: false, rows })
     open()
     await screen.findByRole('region', { name: 'Since You Last Looked' })
     expect(links()).toHaveLength(3)
@@ -1011,7 +1011,7 @@ describe('Mortar AI brief', () => {
   })
 
   it('leaves focus where the person is typing when the open brief changes', async () => {
-    mocks.brief.mockResolvedValue({ first: false, rows })
+    mocks.brief.mockResolvedValue({ ready: [], first: false, rows })
     open()
     await screen.findByRole('region', { name: 'Since You Last Looked' })
     fireEvent.click(within(brief()!).getByRole('button', { name: 'Show All' }))
@@ -1020,7 +1020,7 @@ describe('Mortar AI brief', () => {
     const last = listed()[3]!
     const other = base.bookings.filter((booking) => booking.salesOwner === 'Nurul Aina')[4]!
     const kept = rows.filter((row) => `/bookings/${row.bookingId}` !== last)
-    mocks.brief.mockResolvedValue({ first: false, rows: [...kept, { ...rows[0]!, bookingId: other.id }] })
+    mocks.brief.mockResolvedValue({ ready: [], first: false, rows: [...kept, { ...rows[0]!, bookingId: other.id }] })
     mocks.snapshot.current = { ...base }
     fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
     await waitFor(() => expect(mocks.brief).toHaveBeenLastCalledWith(true))
@@ -1050,13 +1050,13 @@ describe('Mortar AI brief', () => {
   })
 
   it('counts one visit for the page, and reads again without one when the records change', async () => {
-    mocks.brief.mockResolvedValue({ first: false, rows: rows.slice(0, 1) })
+    mocks.brief.mockResolvedValue({ ready: [], first: false, rows: rows.slice(0, 1) })
     const view = open()
     await screen.findByRole('region', { name: 'Since You Last Looked' })
     send('What is stuck?')
     await answered('Here it is.')
     expect(mocks.brief.mock.calls).toEqual([[false]])
-    mocks.brief.mockResolvedValue({ first: false, rows: rows.slice(1, 2) })
+    mocks.brief.mockResolvedValue({ ready: [], first: false, rows: rows.slice(1, 2) })
     mocks.snapshot.current = { ...base }
     // The page renders once more over the mocked snapshot.
     fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
@@ -1066,7 +1066,7 @@ describe('Mortar AI brief', () => {
   })
 
   it('leaves it out of a booking thread', async () => {
-    mocks.brief.mockResolvedValue({ first: false, rows: rows.slice(0, 1) })
+    mocks.brief.mockResolvedValue({ ready: [], first: false, rows: rows.slice(0, 1) })
     open()
     await screen.findByRole('region', { name: 'Since You Last Looked' })
     fireEvent.click(screen.getByRole('button', { name: 'New booking thread' }))
@@ -1079,7 +1079,7 @@ describe('Mortar AI brief', () => {
 
   it('says so and offers another try when the brief does not load', async () => {
     mocks.brief.mockRejectedValueOnce(new Error('offline'))
-    mocks.brief.mockResolvedValue({ first: false, rows: rows.slice(0, 1) })
+    mocks.brief.mockResolvedValue({ ready: [], first: false, rows: rows.slice(0, 1) })
     open()
     await screen.findByText('Could not load what changed.')
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
@@ -1088,7 +1088,7 @@ describe('Mortar AI brief', () => {
   })
 
   it('keeps the brief already shown when a later read fails', async () => {
-    mocks.brief.mockResolvedValue({ first: false, rows: rows.slice(0, 1) })
+    mocks.brief.mockResolvedValue({ ready: [], first: false, rows: rows.slice(0, 1) })
     open()
     await screen.findByRole('region', { name: 'Since You Last Looked' })
     mocks.brief.mockRejectedValue(new Error('offline'))
@@ -1098,5 +1098,84 @@ describe('Mortar AI brief', () => {
     await act(async () => {})
     expect(listed()).toEqual([`/bookings/${a!.id}`])
     expect(screen.queryByText('Could not load what changed.')).toBeNull()
+  })
+})
+
+describe('Mortar AI ready emails', () => {
+  const mine = base.bookings.filter((booking) => booking.salesOwner === 'Nurul Aina').slice(0, 4)
+  const rows = mine.map((booking, i) => ({
+    bookingId: booking.id,
+    sentence: 'All papers are in. Submit to the banks?',
+    bank: 'Apex Bank',
+    banks: 1,
+    email: {
+      to: 'banker@apex.example',
+      subject: `Subject ${i + 1}`,
+      body: `Body ${i + 1}`,
+      attachments: ['Payslip', 'IC Copy']
+    },
+    notAttached: [] as string[]
+  }))
+  const region = () => screen.queryByRole('region', { name: 'Ready To Send' })
+  const toggles = () => within(region()!).getAllByRole('button', { expanded: false })
+  const opened = () => within(region()!).getByRole('button', { expanded: true })
+  const show = async (ready: unknown[], changed: unknown[] = []) => {
+    mocks.brief.mockResolvedValue({ ready, first: false, rows: changed })
+    open()
+    await screen.findByRole('region', { name: 'Ready To Send' })
+  }
+
+  it('shows nothing at all with no ready email', async () => {
+    open()
+    await act(async () => {})
+    expect(screen.queryByRole('heading', { name: 'Ready To Send' })).toBeNull()
+  })
+
+  it('stands alone when nothing else changed, the first email open', async () => {
+    await show(rows.slice(0, 2))
+    expect(screen.queryByRole('heading', { name: /^Since/ })).toBeNull()
+    expect(opened().textContent).toBe(`${mine[0]!.buyer.name} · ${mine[0]!.unit}To Apex Bank`)
+    const email = within(region()!)
+    expect(email.getByText('banker@apex.example')).toBeTruthy()
+    expect(email.getByText('Subject 1')).toBeTruthy()
+    expect(email.getByText('Body 1')).toBeTruthy()
+    expect(email.queryByText('Body 2')).toBeNull()
+    const papers = within(email.getByRole('list', { name: 'Attachments' })).getAllByRole('listitem')
+    expect(papers.map((item) => item.textContent)).toEqual(['Payslip', 'IC Copy'])
+    const send = email.getByRole('link', { name: 'Check And Send' })
+    expect(send.getAttribute('href')).toBe(`/bookings/${mine[0]!.id}/flow?email=1`)
+    expect(send.getAttribute('data-variant') ?? send.className).not.toContain('accent')
+  })
+
+  it('sits above what changed', async () => {
+    await show(rows.slice(0, 1), [{ bookingId: mine[1]!.id, line: 'Change.', at: '2026-09-18T10:00:00+08:00' }])
+    expect(before(region()!, screen.getByRole('region', { name: 'Since You Last Looked' }))).toBe(true)
+  })
+
+  it('opens the pressed row instead', async () => {
+    await show(rows.slice(0, 2))
+    fireEvent.click(toggles()[0]!)
+    expect(within(region()!).getByText('Body 2')).toBeTruthy()
+    expect(within(region()!).queryByText('Body 1')).toBeNull()
+  })
+
+  it('shows three rows, then opens the rest and moves focus to the first of them', async () => {
+    await show(rows)
+    expect(within(region()!).getAllByRole('button', { expanded: false })).toHaveLength(2)
+    fireEvent.click(within(region()!).getByRole('button', { name: 'Show All' }))
+    expect(toggles()).toHaveLength(3)
+    expect(document.activeElement).toBe(toggles()[2])
+  })
+
+  it('says how many banks, or what the flow says with no bank', async () => {
+    await show([
+      { ...rows[0]!, banks: 3 },
+      { ...rows[1]!, bank: null, banks: 0, email: null }
+    ])
+    expect(opened().textContent).toContain('Goes to 3 banks')
+    fireEvent.click(toggles()[0]!)
+    expect(opened().textContent).toContain('All papers are in. Submit to the banks?')
+    expect(within(region()!).queryByText('Subject')).toBeNull()
+    expect(within(region()!).getByRole('link', { name: 'Check And Send' })).toBeTruthy()
   })
 })

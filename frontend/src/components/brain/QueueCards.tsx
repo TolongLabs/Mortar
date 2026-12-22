@@ -1,34 +1,123 @@
 /** What needs the person today, as cards. */
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
-import type { Booking } from '@mortar/core'
+import type { Booking, ReadyEmail } from '@mortar/core'
 import { useSnapshot } from '@/lib/data'
 import { formatDate } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { EmailFrame } from '@/components/flow/EmailFrame'
+import { cn } from '@/lib/utils'
 import type { useBrief } from './useBrief'
 import { useQueue } from './useQueue'
 
 /** Rows of each kind before View All takes over. */
 const LIMIT = 4
-/** Rows of the brief before Show All opens the rest. */
+/** Rows of the brief and of Ready To Send before Show All opens the rest. */
 const BRIEF_LIMIT = 3
 
-/** One booking and its line, linked to the case. */
-function Row({ id, booking, line }: { id: string; booking?: Booking; line: string }) {
+const ROW =
+  'flex min-w-0 flex-col gap-0.5 border-t border-v2-hairline px-1 py-3 text-v2-text no-underline outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-v2-focus sm:flex-row sm:items-center sm:justify-between sm:gap-4'
+
+/** The booking and its line, inside a row. */
+function RowText({ id, booking, line }: { id: string; booking?: Booking; line: string }) {
   return (
-    <Link
-      to={`/bookings/${id}`}
-      className="flex min-w-0 flex-col gap-0.5 border-t border-v2-hairline px-1 py-3 text-v2-text no-underline outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-v2-focus sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-    >
+    <>
       <span className="break-words text-[14px] font-medium leading-5 sm:shrink-0">
         {booking ? `${booking.buyer.name} · ${booking.unit}` : id}
       </span>
       <span className="min-w-0 break-words text-[13px] leading-[18px] text-v2-text-secondary sm:text-right">
         {line}
       </span>
+    </>
+  )
+}
+
+/** One booking and its line, linked to the case. */
+function Row(props: { id: string; booking?: Booking; line: string }) {
+  return (
+    <Link data-row="" to={`/bookings/${props.id}`} className={ROW}>
+      <RowText {...props} />
     </Link>
+  )
+}
+
+/** A headed list that shows its first rows, then the rest in place. Each row marks its control `data-row`. */
+function CappedRows<T>({
+  id,
+  heading,
+  items,
+  row
+}: {
+  id: string
+  heading: string
+  items: T[]
+  row: (item: T) => ReactNode
+}) {
+  const [all, setAll] = useState(false)
+  const section = useRef<HTMLElement>(null)
+  // Show All goes away when pressed, so focus moves to the first row it opened.
+  const showAll = () => {
+    flushSync(() => setAll(true))
+    section.current?.querySelectorAll<HTMLElement>('[data-row]')[BRIEF_LIMIT]?.focus()
+  }
+  return (
+    <section ref={section} aria-labelledby={id} className="flex flex-col">
+      <h2 id={id} className="px-1 pb-2 text-[14px] font-medium leading-5 text-v2-text-secondary">
+        {heading}
+      </h2>
+      {items.slice(0, all ? items.length : BRIEF_LIMIT).map(row)}
+      {!all && items.length > BRIEF_LIMIT && (
+        <Button type="button" size="sm" variant="outline" className="mt-1 self-start" onClick={showAll}>
+          Show All
+        </Button>
+      )}
+    </section>
+  )
+}
+
+/** The finished bank emails of bookings whose papers are all in. Nothing is sent or recorded from here. */
+function ReadyRows({ ready, bookings }: { ready: ReadyEmail[]; bookings: Map<string, Booking> }) {
+  // Untouched, the first row is open; `null` once the person closed it.
+  const [picked, setPicked] = useState<string | null>()
+  if (ready.length === 0) return null
+  const gone = picked !== null && !ready.some((r) => r.bookingId === picked)
+  const open = gone ? ready[0]!.bookingId : picked
+  return (
+    <CappedRows
+      id="mortar-ai-ready"
+      heading="Ready To Send"
+      items={ready}
+      row={({ bookingId, sentence, bank, banks, email, notAttached }) => {
+        const shown = bookingId === open
+        return (
+          <div key={bookingId} className="flex flex-col">
+            <button
+              data-row=""
+              type="button"
+              aria-expanded={shown}
+              onClick={() => setPicked(shown ? null : bookingId)}
+              className={cn(ROW, 'text-left')}
+            >
+              <RowText
+                id={bookingId}
+                booking={bookings.get(bookingId)}
+                line={!email ? sentence : banks > 1 ? `Goes to ${banks} banks` : `To ${bank}`}
+              />
+            </button>
+            {shown && (
+              <div className="flex flex-col items-start gap-3 pb-3">
+                {email && <EmailFrame draft={email} notAttached={notAttached} className="self-stretch" />}
+                <Button asChild size="sm" variant="outline">
+                  <Link to={`/bookings/${bookingId}/flow?email=1`}>Check And Send</Link>
+                </Button>
+              </div>
+            )}
+          </div>
+        )
+      }}
+    />
   )
 }
 
@@ -40,8 +129,6 @@ function BriefRows({
   brief: ReturnType<typeof useBrief>
   queue: NonNullable<ReturnType<typeof useQueue>>
 }) {
-  const [all, setAll] = useState(false)
-  const section = useRef<HTMLElement>(null)
   // A later read that failed keeps the brief already here; the next change reads it again.
   if (failed && !brief)
     return (
@@ -57,25 +144,15 @@ function BriefRows({
   const place = (id: string) => urgency.get(id) ?? urgency.size
   // The server sends newest first, and the sort keeps that order outside the queue.
   const rows = [...brief.rows].sort((a, b) => place(a.bookingId) - place(b.bookingId))
-  // Show All goes away when pressed, so focus moves to the first row it opened.
-  const showAll = () => {
-    flushSync(() => setAll(true))
-    section.current?.querySelectorAll('a')[BRIEF_LIMIT]?.focus()
-  }
   return (
-    <section ref={section} aria-labelledby="mortar-ai-brief" className="flex flex-col">
-      <h2 id="mortar-ai-brief" className="px-1 pb-2 text-[14px] font-medium leading-5 text-v2-text-secondary">
-        {brief.first ? 'Since Yesterday' : 'Since You Last Looked'}
-      </h2>
-      {rows.slice(0, all ? rows.length : BRIEF_LIMIT).map((row) => (
+    <CappedRows
+      id="mortar-ai-brief"
+      heading={brief.first ? 'Since Yesterday' : 'Since You Last Looked'}
+      items={rows}
+      row={(row) => (
         <Row key={row.bookingId} id={row.bookingId} booking={queue.bookings.get(row.bookingId)} line={row.line} />
-      ))}
-      {!all && rows.length > BRIEF_LIMIT && (
-        <Button type="button" size="sm" variant="outline" className="mt-1 self-start" onClick={showAll}>
-          Show All
-        </Button>
       )}
-    </section>
+    />
   )
 }
 
@@ -104,6 +181,7 @@ export function QueueCards({ brief }: { brief: ReturnType<typeof useBrief> }) {
   ]
   return (
     <>
+      <ReadyRows ready={brief.brief?.ready ?? []} bookings={bookings} />
       <BriefRows brief={brief} queue={queue} />
       <section aria-labelledby="mortar-ai-queue" className="flex flex-col">
         <div className="flex items-baseline justify-between gap-3 px-1 pb-2">

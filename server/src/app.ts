@@ -1026,24 +1026,25 @@ export function createApp(options: AppOptions): App {
     key: options.whatsappIntakeKey,
     bookings: options.whatsappBookings
   })
+  const flow = flowRoutes({
+    db,
+    today,
+    stamp,
+    maxName: MAX_NAME,
+    canAccess,
+    summaryFor,
+    caseRuleProblem,
+    occurredAtFor,
+    recordApplication,
+    useWaitingPapers
+  })
   const routes: [string, string, Handler][] = [
     ...connections.routes,
     ...intake.routes,
     ['GET', '/api/snapshot/version', async () => json({ version: db.snapshotVersion?.() })],
     // Page loads ask for the say line, so these routes keep their own limit and never use up Ask Mortar AI's.
     ...assistRoutes({ db, assistant: options.assistant, today, canAccess, summaryFor }),
-    ...flowRoutes({
-      db,
-      today,
-      stamp,
-      maxName: MAX_NAME,
-      canAccess,
-      summaryFor,
-      caseRuleProblem,
-      occurredAtFor,
-      recordApplication,
-      useWaitingPapers
-    }),
+    ...flow.routes,
     ...documentRoutes({
       db,
       now,
@@ -1122,7 +1123,8 @@ export function createApp(options: AppOptions): App {
         const visit = url.searchParams.has('peek')
           ? ((await db.briefVisits.read(profile.id)) ?? { since: firstSince, first: true })
           : await db.briefVisits.open(profile.id, at, firstSince)
-        return json({ first: visit.first, rows: briefRows(snapshot, visit.since, at) })
+        const ready = await flow.readyEmails(snapshot, profile)
+        return json({ first: visit.first, rows: briefRows(snapshot, visit.since, at), ready })
       }
     ],
     [
