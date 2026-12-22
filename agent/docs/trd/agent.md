@@ -26,8 +26,9 @@ Contents:
 - `src/agent/scope.ts` holds the list. Neither `config.yml` nor the dashboard can widen it. Mortar's scoped key
   enforces the same list on its side.
 - Besides these, a child has `recall`, `note` and `history_search`. No other core tool is registered.
-- A child creates and switches on its one chat at start, and writes that chat's settings again. Any other chat stays
-  pending and gets no answer.
+- A child creates and switches on its one chat at start. Locked settings are written again at every start; owner
+  settings are filled with defaults only when unset, so changes outlive a restart. Any other chat stays pending and
+  gets no answer.
 - The persona is `characters/mortar`. The rules are `prompts/mortar.md` followed by `prompts/mortar-<scope>.md`, in
   place of `prompts/harness.md`.
 
@@ -47,6 +48,9 @@ Both children mount the same `config.yml`, which holds no `agent` block: an olde
 | `OWNER_TOKEN`      | The dashboard credential, the same in the gateway and both children                                                            |
 
 The tools reach Mortar through the MCP client over Streamable HTTP ([Tools](tools.md#external-tool-servers)).
+
+The host's own `config.yml` sets `llm.main.lightEffort` to `'low'`. Without it, the `light` effort route equals `normal`
+([Models](models.md)).
 
 ## Gateway
 
@@ -104,7 +108,19 @@ It is the owner site ([Site](site.md)) in agent mode: the same shell, theme and 
 | System   | Service health, the child's running settings, read-only, and Appearance                           |
 
 - A switch in the header picks the scope. `/api/external/` and `/api/internal/` pass a fixed list of reads to that
-  child's owner API. No write reaches a child, except Forget, which the gateway runs as `/forget confirm` does.
+  child's owner API.
+- `GET /api/<scope>/bookings` answers `{ total, bookings }` with id, unit and stage, read with the child's own Mortar
+  key, so it is what the bot can really read. `?stage=` narrows it and `?id=` adds one booking's missing papers. No name
+  or raw answer is passed on. Mortar allows a key 8 calls a minute and lists 12 bookings at a time, so each question is
+  one call, kept for 5 minutes. When Mortar does not answer: 502 `mortar_unavailable`.
+- `GET /api/<scope>/options` returns `{ revision, open, locked }` for that scope's one chat.
+  `PUT /api/<scope>/options` takes `{ key, value, expectedRevision }` and forwards it to the child's settings route at
+  `level: "chat"` for that chat only. Keys outside `OWNER_SETTINGS` (`replyLength`, `effort`, `features.memory`,
+  `features.context`, `context.maxMessages`, `language`, `tools.maxPerMessage` up to 3) answer 403
+  `{ "error": "locked_setting" }` at both the gateway and the child. Stale revisions answer 409
+  `{ "error": "stale_revision" }`. Extra keys such as `level`, `scope` or `chat` are refused with 400. Every other
+  child write stays closed, except Forget, which the gateway runs as `/forget confirm` does.
+- `POST /api/gateway/mute` takes `{ chat, on }` and updates the group's own muted flag, as `/mute` does.
 - Every `/api/` request needs `OWNER_TOKEN`, 64 hex characters, which the gateway and both children share. A request
   from another site or under another host name is refused.
 - WhatsApp ids show their last 4 digits only. Memory shows tokens, as the child stores them.

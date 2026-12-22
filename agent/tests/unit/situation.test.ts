@@ -387,6 +387,39 @@ describe('decideDepth effort: priority', () => {
     expect(decision.effortSource).toBe('default')
     expect(decision.situation).toBe('chat')
   })
+
+  it.each(['light', 'normal', 'deep'] as const)(
+    'lets fixed effort %s win over autoEffort, explicit request words, judge and media',
+    (effort) => {
+      const decision = decide({
+        effort,
+        autoEffort: false,
+        hasMedia: true,
+        request: request({ depth: 'comprehensive', careful: true }),
+        answers: { reasoning: reasoning('demanding', 0.99) }
+      })
+      expect(decision.effortRoute).toBe(effort)
+      expect(decision.effortSource).toBe('override')
+    }
+  )
+
+  it('keeps auto effort behavior when effort is auto, including autoEffort off', () => {
+    const off = decide({
+      effort: 'auto',
+      autoEffort: false,
+      request: request({ careful: true }),
+      answers: { reasoning: reasoning('demanding', 0.99) }
+    })
+    expect(off.effortRoute).toBe('normal')
+    expect(off.effortSource).toBe('default')
+    const light = decide({
+      effort: 'auto',
+      autoEffort: true,
+      answers: { coverage: judged('reaction', 0.9), reasoning: reasoning('routine', 0.9) }
+    })
+    expect(light.effortRoute).toBe('light')
+    expect(light.effortSource).toBe('judge')
+  })
 })
 
 describe('decideDepth effort: light is for confident routine reactions only', () => {

@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
+import { z } from 'zod'
 import { type Config, configSchema } from '../config/schema.js'
 import { ensureChat, setChatStatus } from '../settings/chats.js'
+import { SETTING_KEYS, type SettingDefinition } from '../settings/keys.js'
 import { setSetting } from '../settings/settings.js'
 import type { Storage } from '../storage/database.js'
 import type { McpServerConfig } from '../tools/mcp-client.js'
@@ -16,12 +18,21 @@ export const SCOPE_TOOLS: Record<AgentScope, readonly string[]> = {
   internal: ['find_bookings', 'get_case', 'get_my_queue']
 }
 
-/** What a chat may use, written again at every start. */
-const SCOPE_SETTINGS: Record<string, unknown> = {
+/** Settings the owner may change for a child's one chat. */
+export const OWNER_SETTINGS: Record<string, SettingDefinition> = {
+  replyLength: { ...SETTING_KEYS['replyLength']!, default: 'auto' },
+  effort: { ...SETTING_KEYS['effort']!, default: 'auto' },
+  'features.memory': SETTING_KEYS['features.memory']!,
+  'features.context': { ...SETTING_KEYS['features.context']!, default: true },
+  'context.maxMessages': SETTING_KEYS['context.maxMessages']!,
+  language: SETTING_KEYS['language']!,
+  'tools.maxPerMessage': { schema: z.number().int().min(1).max(3), default: 3 }
+}
+
+/** Settings fixed in code, written again at every start. */
+export const LOCKED_SETTINGS: Record<string, unknown> = {
   character: 'mortar',
   'mcp.mortar': true,
-  replyLength: 'auto',
-  'features.context': true,
   expressions: false,
   freeResponse: false,
   'features.proactive': false,
@@ -93,8 +104,18 @@ export function scopeRules(scope: AgentScope): string {
 export function prepareScopeChat(storage: Storage, config: Config): string {
   const chat = ensureChat(storage, { waId: config.agent.chat, type: 'group' })
   setChatStatus(storage, { chatId: chat.chatId, status: 'active', actor: 'scope' })
-  for (const [key, value] of Object.entries(SCOPE_SETTINGS)) {
+  for (const [key, value] of Object.entries(LOCKED_SETTINGS)) {
     setSetting(storage, { level: 'chat', scope: chat.chatId, key, value, actor: 'scope' })
+  }
+  const existing = storage.read(
+    (db) =>
+      new Set(
+        db.prepare("SELECT key FROM setting WHERE level = 'chat' AND scope = ?").pluck().all(chat.chatId) as string[]
+      )
+  )
+  for (const [key, def] of Object.entries(OWNER_SETTINGS)) {
+    if (existing.has(key) || def.default === undefined) continue
+    setSetting(storage, { level: 'chat', scope: chat.chatId, key, value: def.default, actor: 'scope' })
   }
   return chat.chatId
 }

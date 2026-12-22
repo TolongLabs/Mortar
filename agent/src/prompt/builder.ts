@@ -434,6 +434,9 @@ export function createPromptBuilder(options: PromptBuilderOptions): PromptBuilde
           : 'default'
       const replyLength = rawReplyLength === 'short' || rawReplyLength === 'long' ? rawReplyLength : 'default'
 
+      const rawEffort = input.context.settings['effort']?.value
+      const effort = rawEffort === 'light' || rawEffort === 'normal' || rawEffort === 'deep' ? rawEffort : 'auto'
+
       const formatRequest = parseFormatRequest(newestContent)
       const compactRequest = compactFormatRequest(formatRequest)
       const decision = decideDepth({
@@ -443,6 +446,7 @@ export function createPromptBuilder(options: PromptBuilderOptions): PromptBuilde
         chatType: input.context.chat.type === 'group' ? 'group' : 'private',
         newestText: speakerWords(newestContent),
         replyLength: decisionReplyLength,
+        effort,
         autoEffort: input.context.settings['features.autoEffort']?.value === true,
         ownShape: input.ownShape ?? false,
         hasMedia: (input.context.intakeKinds?.length ?? 0) > 0,

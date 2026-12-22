@@ -704,7 +704,14 @@ describe('site API settings write', () => {
   it('sets, repeats and clears one key at one level, with change records by the site', async () => {
     const { app, siteUrl } = await startWithSite()
     const set = await writeSetting(siteUrl, { level: 'type', scope: 'dm', key: 'language', value: 'ms' })
-    expect(await set.json()).toEqual({ level: 'type', scope: 'dm', key: 'language', value: 'ms', changed: true })
+    expect(await set.json()).toEqual({
+      level: 'type',
+      scope: 'dm',
+      key: 'language',
+      value: 'ms',
+      changed: true,
+      revision: expect.any(String)
+    })
     const repeat = await writeSetting(siteUrl, { level: 'type', scope: 'dm', key: 'language', value: 'ms' })
     expect(await repeat.json()).toMatchObject({ changed: false })
     const cleared = await writeSetting(siteUrl, { level: 'type', scope: 'dm', key: 'language', value: null })
@@ -784,7 +791,8 @@ describe('site API settings write', () => {
       scope: activeChat.chatId,
       key: 'character',
       value: null,
-      changed: true
+      changed: true,
+      revision: expect.any(String)
     })
 
     // Loaded global-level character with no type override -> clearing chat character succeeds.
@@ -802,7 +810,8 @@ describe('site API settings write', () => {
       scope: activeChat.chatId,
       key: 'character',
       value: null,
-      changed: true
+      changed: true,
+      revision: expect.any(String)
     })
 
     // Pending chat can clear chat character even with no inherited character.
@@ -827,7 +836,8 @@ describe('site API settings write', () => {
       scope: pendingChat.chatId,
       key: 'character',
       value: null,
-      changed: true
+      changed: true,
+      revision: expect.any(String)
     })
   })
 

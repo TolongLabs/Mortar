@@ -95,7 +95,7 @@ jobs:
     needs: lane
     if: needs.lane.outputs.lane == 'full'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: agent
@@ -124,7 +124,8 @@ jobs:
     needs: lane
     if: needs.lane.outputs.lane == 'full'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # The package and browser downloads alone have taken 19 minutes.
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: agent

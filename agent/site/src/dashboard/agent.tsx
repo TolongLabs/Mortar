@@ -1,6 +1,8 @@
 import {
   ArrowUpRight,
   BookOpen,
+  ChevronDown,
+  ChevronRight,
   CircleCheck,
   CirclePause,
   LayoutDashboard,
@@ -8,12 +10,14 @@ import {
   Radio,
   Settings
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
-import { ConfirmAction, Segmented, Toggle } from '@/components/ui'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { Button, ConfirmAction, Input, Segmented, Toggle } from '@/components/ui'
 import { authHeaders, requestToken } from '@/lib/api'
 import { core, type CoreConfigStatus, type CoreHealth } from '@/lib/core'
 import { toast, Toaster } from '@/lib/hooks'
+import { cn } from '@/lib/utils'
 import { ConfigGroups, ModelCard } from './deployment-settings'
+import { FormSelect } from './form-select'
 import { Loading } from './loading'
 import { dashboardHref } from './navigation'
 import { ActivityCalendar } from './overview-activity'
@@ -27,6 +31,16 @@ import './agent.css'
 
 type Scope = 'external' | 'internal'
 const scopeKey = 'mortar-agent-scope'
+/** Every change on its way, and whether all of them were saved, so a switch of scope drops none and hides no failure. */
+let saves: Promise<boolean> = Promise.resolve(true)
+let saving = 0
+function track(save: Promise<boolean>) {
+  saves = Promise.all([saving > 0 ? saves : true, save]).then((all) => all.every(Boolean))
+  saving += 1
+  void save.finally(() => {
+    saving -= 1
+  })
+}
 
 export function agentScope(): Scope {
   try {
@@ -55,7 +69,9 @@ export function ScopeSwitch() {
         value={agentScope()}
         options={['external', 'internal']}
         labels={{ external: 'External', internal: 'Internal' }}
-        onChange={(scope) => {
+        onChange={async (scope) => {
+          // A change that failed keeps the page, and its message, where they are.
+          if (saving > 0 && !(await saves)) return
           try {
             localStorage.setItem(scopeKey, scope)
           } catch {
@@ -82,10 +98,40 @@ interface Memory {
   messages: { role: 'user' | 'assistant'; content: string; at: string }[]
 }
 
-async function call<T>(path: string, body?: unknown): Promise<T> {
+interface OptionEntry {
+  key: string
+  value: unknown
+}
+interface OptionsResponse {
+  revision: string
+  open: OptionEntry[]
+  locked: OptionEntry[]
+}
+interface BookingSummary {
+  id: string
+  unit?: string
+  stage?: string
+  missing?: string[]
+}
+interface BookingsResponse {
+  total: number
+  bookings: BookingSummary[]
+}
+
+class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string
+  ) {
+    super(code)
+  }
+}
+
+async function call<T>(path: string, body?: unknown, method?: 'GET' | 'POST' | 'PUT'): Promise<T> {
+  const verb = method ?? (body === undefined ? 'GET' : 'POST')
   const load = () =>
     fetch('/api/' + path, {
-      method: body === undefined ? 'GET' : 'POST',
+      method: verb,
       headers: authHeaders(body === undefined ? {} : { 'content-type': 'application/json' }),
       ...(body === undefined ? {} : { body: JSON.stringify(body) })
     })
@@ -94,8 +140,41 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
     await requestToken()
     result = await load()
   }
-  if (!result.ok) throw new Error('http_' + result.status)
+  if (!result.ok) {
+    const payload = (await result.json().catch(() => ({}))) as { error?: unknown }
+    const code = typeof payload.error === 'string' ? payload.error : 'http_' + result.status
+    throw new ApiError(result.status, code)
+  }
   return (await result.json()) as T
+}
+
+function useRestoreFocus(busy: Record<string, boolean>) {
+  const pending = useRef<Map<string, HTMLElement>>(new Map())
+  const prevBusy = useRef<Record<string, boolean>>({})
+  const capture = useCallback((key: string, el: Element | null) => {
+    if (el instanceof HTMLElement && el !== document.body && el !== document.documentElement) {
+      pending.current.set(key, el)
+    }
+  }, [])
+  useEffect(() => {
+    const prev = prevBusy.current
+    for (const [key, was] of Object.entries(prev)) {
+      if (was && !busy[key]) {
+        const el = pending.current.get(key)
+        pending.current.delete(key)
+        if (
+          el &&
+          el.isConnected &&
+          !el.hasAttribute('disabled') &&
+          (document.activeElement === document.body || !document.activeElement)
+        ) {
+          el.focus()
+        }
+      }
+    }
+    prevBusy.current = busy
+  }, [busy])
+  return capture
 }
 
 function useLoad<T>(load: () => Promise<T>) {
@@ -216,70 +295,738 @@ function AgentOverview() {
   )
 }
 
-function AgentChats() {
-  const groups = useLoad(loadGroups)
-  if (groups.failed) return <p role="alert">Chats unavailable.</p>
-  if (!groups.data) return <Loading>Loading…</Loading>
+const STALE_MESSAGE = 'Changed elsewhere. Check the value and try again.'
+
+const LANGUAGE_CHOICES = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'en', label: 'English' },
+  { value: 'ms', label: 'Malay' },
+  { value: 'zh', label: 'Chinese' }
+] as const
+
+const STAGE_OPTIONS = [
+  { value: 'all', label: 'All Stages' },
+  { value: 'booked', label: 'Booked' },
+  { value: 'loan_applied', label: 'Loan Applied' },
+  { value: 'lo_issued', label: 'LO Issued' },
+  { value: 'spa_signed', label: 'SPA Signed' },
+  { value: 'loan_agreement', label: 'Loan Agreement' },
+  { value: 'disbursed', label: 'Disbursed' },
+  { value: 'cancelled', label: 'Cancelled' },
+  { value: 'lapsed', label: 'Lapsed' }
+] as const
+
+const STAGE_LABELS: Record<string, string> = {
+  booked: 'Booked',
+  'loan applied': 'Loan Applied',
+  loan_applied: 'Loan Applied',
+  'lo issued': 'LO Issued',
+  lo_issued: 'LO Issued',
+  'spa signed': 'SPA Signed',
+  spa_signed: 'SPA Signed',
+  'loan agreement': 'Loan Agreement',
+  loan_agreement: 'Loan Agreement',
+  disbursed: 'Disbursed',
+  cancelled: 'Cancelled',
+  lapsed: 'Lapsed'
+}
+
+function formatStage(stage: string | undefined): string {
+  if (!stage) return 'Unknown'
   return (
-    <div className="agent-chats">
+    STAGE_LABELS[stage.toLowerCase()] ?? stage.replaceAll('_', ' ').split(/\s+/).filter(Boolean).map(words).join(' ')
+  )
+}
+
+function formatLockedValue(value: unknown): string {
+  if (typeof value === 'boolean') return value ? 'On' : 'Off'
+  if (value === null || value === undefined) return 'None'
+  return String(value)
+}
+
+function optionErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 403 || error.code === 'locked_setting') return 'Locked setting. Cannot change here.'
+    if (error.status === 400 || error.code === 'invalid_setting' || error.code === 'invalid_body') {
+      return 'Invalid value. Old value restored.'
+    }
+    if (error.status === 502 || error.code === 'child_unavailable') return 'Child did not answer. Old value restored.'
+  }
+  return 'Not saved. Old value restored.'
+}
+
+function entriesToMap(entries: OptionEntry[]): Record<string, unknown> {
+  return Object.fromEntries(entries.map((entry) => [entry.key, entry.value]))
+}
+
+function RecentMessagesField({
+  value,
+  disabled,
+  onSave
+}: {
+  value: number
+  disabled: boolean
+  onSave: (next: number) => void
+}) {
+  const [draft, setDraft] = useState(String(value))
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setDraft(String(value))
+    setError(null)
+  }, [value])
+
+  function commit() {
+    const trimmed = draft.trim()
+    if (!/^-?\d+$/.test(trimmed)) {
+      setError('Enter a whole number from 0 to 100.')
+      return
+    }
+    const parsed = Number(trimmed)
+    if (!Number.isInteger(parsed) || parsed < 0 || parsed > 100) {
+      setError('Enter a whole number from 0 to 100.')
+      return
+    }
+    setError(null)
+    if (parsed !== value) onSave(parsed)
+  }
+
+  return (
+    <div className="agent-option-control">
+      <div className="agent-number-row">
+        <Input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={100}
+          step={1}
+          value={draft}
+          disabled={disabled}
+          aria-label="Recent Messages"
+          aria-invalid={error ? true : undefined}
+          className="tnum agent-number-input font-mono text-[0.9rem]"
+          onChange={(event) => {
+            setDraft(event.target.value)
+            if (error) setError(null)
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault()
+              commit()
+            }
+          }}
+        />
+        <span className="agent-inline-note">messages</span>
+        <Button size="sm" disabled={disabled || draft.trim() === ''} aria-label="Save Recent Messages" onClick={commit}>
+          Save
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="m-0 mt-1 text-[0.8rem] text-down">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function AgentReplies({
+  loading,
+  loadFailed,
+  values,
+  saving: savingKeys,
+  busy,
+  conflictMessage,
+  onReload,
+  onChange
+}: {
+  loading: boolean
+  loadFailed: boolean
+  values: Record<string, unknown>
+  saving: Record<string, boolean>
+  /** Reading the options again after a clash: nothing may change meanwhile. */
+  busy: boolean
+  conflictMessage: string | null
+  onReload: () => void
+  onChange: (key: string, value: unknown, label: string, focusEl?: Element | null) => void
+}) {
+  const replyLength = (typeof values['replyLength'] === 'string' ? values['replyLength'] : 'auto') as
+    'auto' | 'short' | 'default' | 'long'
+  const effort = (typeof values['effort'] === 'string' ? values['effort'] : 'auto') as
+    'auto' | 'light' | 'normal' | 'deep'
+  const language = typeof values['language'] === 'string' && values['language'] ? values['language'] : 'auto'
+  const languageOptions = LANGUAGE_CHOICES.some((entry) => entry.value === language)
+    ? LANGUAGE_CHOICES
+    : [...LANGUAGE_CHOICES, { value: language, label: language }]
+  const memoryOn = typeof values['features.memory'] === 'boolean' ? values['features.memory'] : true
+  const contextOn = typeof values['features.context'] === 'boolean' ? values['features.context'] : true
+  const maxMessages = typeof values['context.maxMessages'] === 'number' ? values['context.maxMessages'] : 40
+  const maxTools = String(typeof values['tools.maxPerMessage'] === 'number' ? values['tools.maxPerMessage'] : 3) as
+    '1' | '2' | '3'
+
+  return (
+    <section className="dashboard-pane" aria-label="Replies">
+      <h2 className="dashboard-pane-title">Replies</h2>
+      {conflictMessage && (
+        <div className="agent-inline-alert" role="alert">
+          <p>{conflictMessage}</p>
+        </div>
+      )}
+      {loading ? (
+        <Loading>Loading…</Loading>
+      ) : loadFailed ? (
+        <div className="agent-inline-alert" role="alert">
+          <p>Options unavailable.</p>
+          <Button size="sm" onClick={onReload}>
+            Try Again
+          </Button>
+        </div>
+      ) : (
+        <div>
+          <div className="agent-option-row">
+            <span className="agent-option-label">Reply Length</span>
+            <div className="agent-option-control" role="group" aria-label="Reply Length">
+              <Segmented<'auto' | 'short' | 'default' | 'long'>
+                options={['auto', 'short', 'default', 'long'] as const}
+                labels={{ auto: 'Auto', short: 'Short', default: 'Default', long: 'Long' }}
+                value={replyLength}
+                disabled={busy || Boolean(savingKeys['replyLength'])}
+                onChange={(next) => onChange('replyLength', next, 'Reply Length')}
+              />
+            </div>
+          </div>
+
+          <div className="agent-option-row">
+            <span className="agent-option-label">Effort</span>
+            <div className="agent-option-control" role="group" aria-label="Effort">
+              <Segmented<'auto' | 'light' | 'normal' | 'deep'>
+                options={['auto', 'light', 'normal', 'deep'] as const}
+                labels={{ auto: 'Auto', light: 'Light', normal: 'Normal', deep: 'Deep' }}
+                value={effort}
+                disabled={busy || Boolean(savingKeys['effort'])}
+                onChange={(next) => onChange('effort', next, 'Effort')}
+              />
+            </div>
+          </div>
+
+          <div className="agent-option-row">
+            <span className="agent-option-label">Language</span>
+            <div className="agent-option-select">
+              <FormSelect<string>
+                id="agent-language"
+                label="Language"
+                value={language}
+                options={languageOptions}
+                disabled={busy || Boolean(savingKeys['language'])}
+                onChange={(next) => {
+                  if (next !== language)
+                    onChange('language', next, 'Language', document.getElementById('agent-language'))
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="agent-option-row">
+            <Toggle
+              label="Memory"
+              checked={memoryOn}
+              disabled={busy || Boolean(savingKeys['features.memory'])}
+              onChange={(next) => onChange('features.memory', next, 'Memory')}
+            />
+          </div>
+
+          <div className="agent-option-row">
+            <Toggle
+              label="Recent Chat"
+              checked={contextOn}
+              disabled={busy || Boolean(savingKeys['features.context'])}
+              onChange={(next) => onChange('features.context', next, 'Recent Chat')}
+            />
+          </div>
+
+          {contextOn && (
+            <div className="agent-option-row">
+              <span className="agent-option-label">Recent Messages</span>
+              <RecentMessagesField
+                value={maxMessages}
+                disabled={busy || Boolean(savingKeys['context.maxMessages'])}
+                onSave={(next) => onChange('context.maxMessages', next, 'Recent Messages')}
+              />
+            </div>
+          )}
+
+          <div className="agent-option-row">
+            <span className="agent-option-label">Tools Per Message</span>
+            <div className="agent-option-control" role="group" aria-label="Tools Per Message">
+              <Segmented<'1' | '2' | '3'>
+                options={['1', '2', '3'] as const}
+                value={maxTools}
+                disabled={busy || Boolean(savingKeys['tools.maxPerMessage'])}
+                onChange={(next) => onChange('tools.maxPerMessage', Number(next), 'Tools Per Message')}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+type PaperState = { status: 'loading' } | { status: 'ready'; missing: string[] } | { status: 'error' }
+
+function MissingPapers({ missing }: { missing: string[] }) {
+  if (!missing.length) return <p className="m-0">No papers missing</p>
+  return (
+    <div>
+      <p className="m-0 font-medium">Missing Papers</p>
+      <ul className="agent-papers-list">
+        {missing.map((paper) => (
+          <li key={paper}>{paper}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function AgentBookings({ scope }: { scope: Scope }) {
+  const [stage, setStage] = useState<string>('all')
+  const [data, setData] = useState<BookingsResponse | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [papers, setPapers] = useState<Record<string, PaperState>>({})
+  const requestedRef = useRef<Set<string>>(new Set())
+  const requestSeqRef = useRef(0)
+
+  const loadList = useCallback(
+    async (selectedStage: string) => {
+      const seq = ++requestSeqRef.current
+      setLoading(true)
+      setFailed(false)
+      const query = scope === 'internal' && selectedStage !== 'all' ? `?stage=${encodeURIComponent(selectedStage)}` : ''
+      try {
+        const result = await call<BookingsResponse>(`${scope}/bookings${query}`)
+        if (seq !== requestSeqRef.current) return
+        setData(result)
+        setLoading(false)
+      } catch {
+        if (seq !== requestSeqRef.current) return
+        setFailed(true)
+        setLoading(false)
+      }
+    },
+    [scope]
+  )
+
+  useEffect(() => {
+    void loadList(stage)
+  }, [loadList, stage])
+
+  const fetchPapers = useCallback(
+    async (id: string) => {
+      requestedRef.current.add(id)
+      setPapers((prev) => ({ ...prev, [id]: { status: 'loading' } }))
+      try {
+        const result = await call<BookingsResponse>(`${scope}/bookings?id=${encodeURIComponent(id)}`)
+        const missing = result.bookings.find((item) => item.id === id)?.missing
+        if (!missing) throw new Error('not_found')
+        setPapers((prev) => ({ ...prev, [id]: { status: 'ready', missing } }))
+      } catch {
+        requestedRef.current.delete(id)
+        setPapers((prev) => ({ ...prev, [id]: { status: 'error' } }))
+      }
+    },
+    [scope]
+  )
+
+  function toggleRow(id: string) {
+    if (openId === id) {
+      setOpenId(null)
+      return
+    }
+    setOpenId(id)
+    if (!requestedRef.current.has(id)) {
+      void fetchPapers(id)
+    }
+  }
+
+  return (
+    <section className="dashboard-pane" aria-label="Bookings This Group Can See">
+      <div className="agent-bookings-head">
+        <h2 className="dashboard-pane-title">Bookings This Group Can See</h2>
+        {scope === 'internal' && (
+          <div className="agent-bookings-meta">
+            {data && !loading && !failed && (
+              <span className="agent-inline-note tnum">
+                {data.bookings.length} of {data.total}
+              </span>
+            )}
+            <div className="agent-bookings-filter">
+              <FormSelect<string>
+                label="Stage"
+                value={stage}
+                options={STAGE_OPTIONS}
+                disabled={loading}
+                onChange={(next) => {
+                  setOpenId(null)
+                  setStage(next)
+                }}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {loading ? (
+        <Loading>Loading…</Loading>
+      ) : failed ? (
+        <div className="agent-inline-alert" role="alert">
+          <p>Mortar did not answer</p>
+          <Button size="sm" onClick={() => void loadList(stage)}>
+            Try Again
+          </Button>
+        </div>
+      ) : !data || data.bookings.length === 0 ? (
+        <p className="m-0">No bookings found.</p>
+      ) : scope === 'external' ? (
+        <div className="agent-external-booking">
+          <p className="m-0 font-medium">{data.bookings[0]!.id}</p>
+          {data.bookings[0]!.missing && <MissingPapers missing={data.bookings[0]!.missing} />}
+        </div>
+      ) : (
+        <table className="agent-table">
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Unit</th>
+              <th scope="col">Stage</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.bookings.map((booking) => {
+              const isOpen = openId === booking.id
+              const detailId = `agent-booking-${booking.id}`
+              const state = papers[booking.id]
+              return (
+                <Fragment key={booking.id}>
+                  <tr>
+                    <td>
+                      <button
+                        type="button"
+                        className="agent-booking-toggle"
+                        aria-expanded={isOpen}
+                        aria-controls={detailId}
+                        aria-label={`${isOpen ? 'Hide' : 'Show'} missing papers for ${booking.id}`}
+                        onClick={() => toggleRow(booking.id)}
+                      >
+                        <ChevronRight
+                          aria-hidden="true"
+                          className={cn(
+                            'size-4 shrink-0 text-faint transition-transform duration-150',
+                            isOpen && 'rotate-90 text-accent'
+                          )}
+                        />
+                        <span>{booking.id}</span>
+                      </button>
+                    </td>
+                    <td>{booking.unit ?? 'Unknown'}</td>
+                    <td>{formatStage(booking.stage)}</td>
+                  </tr>
+                  {isOpen && (
+                    <tr id={detailId} className="agent-booking-detail">
+                      <td colSpan={3}>
+                        {!state || state.status === 'loading' ? (
+                          <Loading>Loading…</Loading>
+                        ) : state.status === 'error' ? (
+                          <div className="agent-inline-alert" role="alert">
+                            <p>Mortar did not answer</p>
+                            <Button size="sm" onClick={() => void fetchPapers(booking.id)}>
+                              Try Again
+                            </Button>
+                          </div>
+                        ) : (
+                          <MissingPapers missing={state.missing} />
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
+    </section>
+  )
+}
+
+function AgentLocked({
+  locked,
+  loading,
+  loadFailed
+}: {
+  locked: OptionEntry[]
+  loading: boolean
+  loadFailed: boolean
+}) {
+  return (
+    <section aria-label="Locked settings">
+      <div className="agent-locked core-groups">
+        <details className="dashboard-pane">
+          <summary>
+            <span>Locked</span>
+            <ChevronDown size={16} aria-hidden="true" />
+          </summary>
+          <p className="agent-locked-note">Fixed in code. No one can change these here.</p>
+          {loading ? (
+            <Loading>Loading…</Loading>
+          ) : loadFailed ? (
+            <p className="agent-locked-note">Options unavailable.</p>
+          ) : (
+            <dl>
+              {locked.map((item) => (
+                <div key={item.key}>
+                  <dt>{item.key}</dt>
+                  <dd>{formatLockedValue(item.value)}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </details>
+      </div>
+    </section>
+  )
+}
+
+function AgentChats() {
+  const scope = agentScope()
+  const groups = useLoad(loadGroups)
+  const [groupList, setGroupList] = useState<AgentGroup[] | null>(null)
+  const [muting, setMuting] = useState<Record<string, boolean>>({})
+  const captureMuteFocus = useRestoreFocus(muting)
+
+  useEffect(() => {
+    if (groups.data) setGroupList(groups.data)
+  }, [groups.data])
+
+  const [optionsData, setOptionsData] = useState<OptionsResponse | null>(null)
+  const [optionsLoading, setOptionsLoading] = useState(true)
+  const [optionsFailed, setOptionsFailed] = useState(false)
+  const [optionValues, setOptionValues] = useState<Record<string, unknown>>({})
+  const [savingOptions, setSavingOptions] = useState<Record<string, boolean>>({})
+  const [conflictMessage, setConflictMessage] = useState<string | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const captureOptionFocus = useRestoreFocus(savingOptions)
+
+  const revisionRef = useRef('')
+  const confirmedRef = useRef<Record<string, unknown>>({})
+  const queueRef = useRef<{ key: string; value: unknown; label: string; revertTo: unknown; epoch: number }[]>([])
+  const processingRef = useRef(false)
+  const epochRef = useRef(0)
+
+  const loadOptions = useCallback(async () => {
+    setOptionsLoading(true)
+    setOptionsFailed(false)
+    try {
+      const next = await call<OptionsResponse>(`${scope}/options`)
+      const map = entriesToMap(next.open)
+      revisionRef.current = next.revision
+      confirmedRef.current = map
+      setOptionsData(next)
+      setOptionValues(map)
+      setOptionsLoading(false)
+    } catch {
+      setOptionsFailed(true)
+      setOptionsLoading(false)
+    }
+  }, [scope])
+
+  useEffect(() => {
+    void loadOptions()
+  }, [loadOptions])
+
+  /** True when every change it took was saved. */
+  const drainQueue = useCallback(async () => {
+    if (processingRef.current) return true
+    processingRef.current = true
+    let ok = true
+    try {
+      while (queueRef.current.length > 0) {
+        const item = queueRef.current.shift()!
+        if (item.epoch !== epochRef.current) continue
+        try {
+          const result = await call<{ revision: string; changed: boolean }>(
+            `${scope}/options`,
+            { key: item.key, value: item.value, expectedRevision: revisionRef.current },
+            'PUT'
+          )
+          if (item.epoch !== epochRef.current) continue
+          revisionRef.current = result.revision
+          confirmedRef.current[item.key] = item.value
+          setOptionValues((prev) => ({ ...prev, [item.key]: item.value }))
+          setConflictMessage(null)
+          setSavingOptions((prev) => ({ ...prev, [item.key]: false }))
+          toast(result.changed ? `Saved ${item.label}.` : 'No change.')
+        } catch (error) {
+          ok = false
+          if (item.epoch !== epochRef.current) continue
+          if (error instanceof ApiError && error.status === 409) {
+            epochRef.current += 1
+            const dropped = queueRef.current.splice(0)
+            setRefreshing(true)
+            setConflictMessage(STALE_MESSAGE)
+            toast(STALE_MESSAGE, false)
+            try {
+              const fresh = await call<OptionsResponse>(`${scope}/options`)
+              const map = entriesToMap(fresh.open)
+              revisionRef.current = fresh.revision
+              confirmedRef.current = map
+              setOptionsData(fresh)
+              setOptionValues(map)
+              setOptionsFailed(false)
+            } catch {
+              setOptionValues({ ...confirmedRef.current })
+              setOptionsFailed(true)
+            }
+            setRefreshing(false)
+            setSavingOptions((prev) => {
+              const next = { ...prev, [item.key]: false }
+              for (const entry of dropped) next[entry.key] = false
+              return next
+            })
+          } else {
+            setOptionValues((prev) => ({ ...prev, [item.key]: item.revertTo }))
+            setSavingOptions((prev) => ({ ...prev, [item.key]: false }))
+            toast(optionErrorMessage(error), false)
+          }
+        }
+      }
+    } finally {
+      processingRef.current = false
+    }
+    return ok
+  }, [scope])
+
+  function changeOption(key: string, value: unknown, label: string, focusEl?: Element | null) {
+    captureOptionFocus(key, focusEl ?? document.activeElement)
+    const revertTo = confirmedRef.current[key]
+    setOptionValues((prev) => ({ ...prev, [key]: value }))
+    setSavingOptions((prev) => ({ ...prev, [key]: true }))
+    queueRef.current.push({ key, value, label, revertTo, epoch: epochRef.current })
+    track(drainQueue())
+  }
+
+  async function toggleMute(group: AgentGroup, on: boolean) {
+    captureMuteFocus(group.chat, document.activeElement)
+    setMuting((prev) => ({ ...prev, [group.chat]: true }))
+    try {
+      const result = await call<{ muted: boolean }>('gateway/mute', { chat: group.chat, on })
+      setGroupList((prev) =>
+        prev ? prev.map((item) => (item.chat === group.chat ? { ...item, muted: result.muted } : item)) : prev
+      )
+      toast(result.muted ? 'Group muted.' : 'Group unmuted.')
+      return true
+    } catch {
+      toast('Not saved. Try again.', false)
+      return false
+    } finally {
+      setMuting((prev) => ({ ...prev, [group.chat]: false }))
+    }
+  }
+
+  if (groups.failed) return <p role="alert">Chats unavailable.</p>
+  if (!groupList) return <Loading>Loading…</Loading>
+  return (
+    <div className="agent-chats-page">
       <Toaster />
-      {groups.data.map((group) => (
-        <section className="dashboard-pane" key={group.chat} aria-label={words(group.scope) + ' group'}>
-          <h2 className="dashboard-pane-title">{words(group.scope)}</h2>
-          <dl className="system-facts">
-            <dt>{group.scope === 'external' ? 'Booking' : 'Staff profile'}</dt>
-            <dd>{group.about}</dd>
-            <dt>Replies</dt>
-            <dd>{group.muted ? 'Muted' : 'On'}</dd>
-          </dl>
-          <table className="agent-table">
-            <caption>Members</caption>
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Role</th>
-                <th scope="col">WhatsApp</th>
-              </tr>
-            </thead>
-            <tbody>
-              {group.members.map((member, index) => (
-                <tr key={index}>
-                  <td>{member.name ?? '—'}</td>
-                  <td>{words(member.role)}</td>
-                  <td>{member.ids.join(', ')}</td>
+      <div className="agent-chats">
+        {groupList.map((group) => (
+          <section className="dashboard-pane" key={group.chat} aria-label={words(group.scope) + ' group'}>
+            <div className="agent-group-heading">
+              <h2 className="dashboard-pane-title">{words(group.scope)}</h2>
+              <Toggle
+                label="Mute"
+                checked={group.muted}
+                disabled={Boolean(muting[group.chat])}
+                onChange={(on) => track(toggleMute(group, on))}
+              />
+            </div>
+            <dl className="system-facts">
+              <dt>{group.scope === 'external' ? 'Booking' : 'Staff profile'}</dt>
+              <dd>{group.about}</dd>
+              <dt>Replies</dt>
+              <dd>{group.muted ? 'Muted' : 'On'}</dd>
+            </dl>
+            <table className="agent-table">
+              <caption>Members</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">WhatsApp</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <table className="agent-table">
-            <caption>Commands</caption>
-            <thead>
-              <tr>
-                <th scope="col">Command</th>
-                <th scope="col">Who</th>
-              </tr>
-            </thead>
-            <tbody>
-              {group.commands.map((command) => (
-                <tr key={command.name}>
-                  <td>
-                    <Toggle
-                      label={'/' + command.name}
-                      checked={command.on}
-                      onChange={(on) => {
-                        void call('gateway/command', { chat: group.chat, command: command.name, on })
-                          .catch(() => toast('Not saved. Try again.', false))
-                          .then(groups.reload)
-                      }}
-                    />
-                  </td>
-                  <td>{command.staffOnly ? 'Staff' : 'Everyone'}</td>
+              </thead>
+              <tbody>
+                {group.members.map((member, index) => (
+                  <tr key={index}>
+                    <td>{member.name ?? '—'}</td>
+                    <td>{words(member.role)}</td>
+                    <td>{member.ids.join(', ')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <table className="agent-table">
+              <caption>Commands</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Command</th>
+                  <th scope="col">Who</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      ))}
+              </thead>
+              <tbody>
+                {group.commands.map((command) => (
+                  <tr key={command.name}>
+                    <td>
+                      <Toggle
+                        label={'/' + command.name}
+                        checked={command.on}
+                        onChange={(on) => {
+                          const save = call('gateway/command', { chat: group.chat, command: command.name, on }).then(
+                            () => true,
+                            () => {
+                              toast('Not saved. Try again.', false)
+                              return false
+                            }
+                          )
+                          track(save)
+                          void save.then(groups.reload)
+                        }}
+                      />
+                    </td>
+                    <td>{command.staffOnly ? 'Staff' : 'Everyone'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        ))}
+      </div>
+      <AgentReplies
+        loading={optionsLoading}
+        loadFailed={optionsFailed}
+        values={optionValues}
+        saving={savingOptions}
+        busy={refreshing}
+        conflictMessage={conflictMessage}
+        onReload={() => {
+          setConflictMessage(null)
+          void loadOptions()
+        }}
+        onChange={changeOption}
+      />
+      <AgentBookings scope={scope} />
+      <AgentLocked locked={optionsData?.locked ?? []} loading={optionsLoading} loadFailed={optionsFailed} />
     </div>
   )
 }

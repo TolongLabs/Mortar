@@ -82,6 +82,10 @@ export const SETTING_KEYS: Record<string, SettingDefinition> = {
     schema: z.enum(['auto', 'short', 'default', 'long']),
     default: 'auto'
   },
+  effort: {
+    schema: z.enum(['auto', 'light', 'normal', 'deep']),
+    default: 'auto'
+  },
   expressions: {
     schema: z.boolean(),
     default: true

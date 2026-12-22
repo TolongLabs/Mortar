@@ -208,9 +208,10 @@ A turn with a read post, a read page or a watched video never goes below `answer
 - `off`: no new questions. Coverage and route come from the explicit request and the overrides only. A chat behaves
   as before unless its `replyLength` is `auto`.
 - `on`: the questions are asked and every decision is recorded. Coverage is applied in chats whose `replyLength` is
-  `auto`, and the effort route in chats whose `features.autoEffort` is on. In other chats the decision is recorded
-  and not applied (`situational_applied = 0`). The mood question shares the request, whose state also names the chat
-  type and what was shared.
+  `auto`, and the effort route in chats whose `features.autoEffort` is on when `effort` is `auto`. When `effort` is
+  `light`, `normal` or `deep`, that fixed choice wins over the judge and over words in the message (source
+  `override`). In other chats the decision is recorded and not applied (`situational_applied = 0`). The mood question
+  shares the request, whose state also names the chat type and what was shared.
 
 There is no shadow mode ([ADR-0223](../decisions/0223-drop-the-situational-shadow-mode.md)): a deployment is `off` or
 `on`, and the per-chat settings decide where it applies.
@@ -544,4 +545,5 @@ The core decides the bubbles. The gateway only delivers them.
 | `format.leakCheck`             | `on`                | Step 7 of the cleaning chain                                                                                                                                  |
 | `format.timeZone`              | `Asia/Kuala_Lumpur` | The time zone code uses when it writes a time in a reply, such as a due time in `/reminders`, and the local time with its offset that block 4 gives the model |
 
-Per-chat switches for expressions and length are settings, not configuration. See [Data](data.md).
+Per-chat switches for expressions, length and `effort` (`auto`, `light`, `normal`, `deep`; default `auto`) are
+settings, not configuration. See [Data](data.md).
