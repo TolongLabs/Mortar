@@ -415,7 +415,6 @@ export type AssistantBlock = BuyerMessageBlock
 
 export interface AssistantAnswer {
   actions?: AssistantAction[]
-  blocks?: AssistantBlock[]
   answer: string
   /** The booking ids the answer named, which the panel renders as links. */
   citations: string[]

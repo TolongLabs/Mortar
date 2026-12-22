@@ -71,7 +71,6 @@ export interface AssistantOptions extends AiSettings {
 export interface AssistantAnswer {
   answer: string
   actions?: AssistantAction[]
-  blocks?: AssistantBlock[]
   /** The booking ids the answer names, for the panel to link. */
   citations: string[]
 }
@@ -133,12 +132,10 @@ export function createAssistant(options: AssistantOptions) {
         ? { actor: profile, channel: 'web' as const, conversation: input.conversation }
         : undefined)
     let turn: ActionTurn | undefined
-    const blocks: AssistantBlock[] = []
     const blockKeys = new Set<string>()
     const withExtras = (answer: AssistantAnswer): AssistantAnswer => ({
       ...answer,
-      ...(turn?.actions.length ? { actions: turn.actions } : {}),
-      ...(blocks.length ? { blocks } : {})
+      ...(turn?.actions.length ? { actions: turn.actions } : {})
     })
     /** The text the page holds: every delta since the last reset. */
     let shown = ''
@@ -154,7 +151,7 @@ export function createAssistant(options: AssistantOptions) {
     /** Sends what the page still lacks of the answer, then the answer itself. */
     const conclude = (answer: AssistantAnswer) => {
       say(answer.answer.slice(shown.length))
-      emit?.({ type: 'answer', answer: blocks.length ? { ...answer, blocks } : answer })
+      emit?.({ type: 'answer', answer })
     }
     try {
       if (context?.actor) turn = await options.actions?.begin(context, caller)
@@ -318,7 +315,6 @@ export function createAssistant(options: AssistantOptions) {
               const key = `${result.block.kind}:${result.block.bookingId}`
               if (!blockKeys.has(key)) {
                 blockKeys.add(key)
-                blocks.push(result.block)
                 emit({ type: 'block', block: result.block })
               }
             }

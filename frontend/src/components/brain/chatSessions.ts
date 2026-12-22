@@ -162,7 +162,7 @@ export function useChatSessions() {
       }
       let shown = ''
       let fresh = 0
-      let answer: { answer: string; citations: string[]; blocks?: AssistantBlock[] } | null = null
+      let answer: { answer: string; citations: string[] } | null = null
       let stopped = false
       const actions: AssistantAction[] = []
       const blocks: AssistantBlock[] = []
@@ -222,7 +222,6 @@ export function useChatSessions() {
         if (event.type === 'reset') write({ text: '', fresh: 0 })
         if (event.type === 'answer') {
           answer = event.answer
-          for (const block of event.answer.blocks ?? []) pushBlock(block)
           // The same words keep their last piece as it is, so nothing is drawn again.
           if (event.answer.answer !== shown) write({ text: event.answer.answer, fresh: 0 })
         }
@@ -252,7 +251,7 @@ export function useChatSessions() {
         setStore((s) => ({ ...s, lost: [...s.lost, chat.bookingId!] }))
         return true
       }
-      const result = answer as { answer: string; citations: string[]; blocks?: AssistantBlock[] } | null
+      const result = answer as { answer: string; citations: string[] } | null
       add(
         result
           ? {

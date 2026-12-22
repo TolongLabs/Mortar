@@ -71,7 +71,7 @@ export function BuyerMessageBlock({ block }: { block: BuyerMessageBlockData }) {
       className="flex flex-col gap-3 rounded-v2-lg border border-v2-hairline bg-v2-surface px-5 py-[18px] text-v2-text"
     >
       {allIn ? (
-        <p ref={doneRef} role="status" tabIndex={-1} className="text-[14px] font-medium leading-5 outline-none">
+        <p ref={doneRef} tabIndex={-1} className="text-[14px] font-medium leading-5 outline-none">
           All Papers Are In
         </p>
       ) : (

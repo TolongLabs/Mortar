@@ -167,9 +167,9 @@ const proposalEvent = {
     expiresAt: new Date(Date.now() + 600_000).toISOString()
   }
 }
-const answerEvent = (text: string, blocks?: unknown[]) => ({
+const answerEvent = (text: string) => ({
   type: 'answer' as const,
-  answer: { answer: text, citations: ['BK-9009'], ...(blocks ? { blocks } : {}) }
+  answer: { answer: text, citations: ['BK-9009'] }
 })
 
 async function send(question: string) {
@@ -183,12 +183,7 @@ describe('BuyerMessageBlock', () => {
     panel()
     const call = await send('Which papers does BK-9009 still need?')
     const b = blockEvent()
-    await call.emit(
-      b,
-      proposalEvent,
-      { type: 'delta', text: 'Message ready.' },
-      answerEvent('Message ready.', [b.block])
-    )
+    await call.emit(b, proposalEvent, { type: 'delta', text: 'Message ready.' }, answerEvent('Message ready.'))
     await call.end()
 
     const region = screen.getByRole('region', { name: 'Message To Buyer' })
@@ -216,7 +211,7 @@ describe('BuyerMessageBlock', () => {
     panel()
     const call = await send('Message for BK-9009')
     const b = blockEvent(INITIAL_SNAP)
-    await call.emit(b, answerEvent('Ready.', [b.block]))
+    await call.emit(b, answerEvent('Ready.'))
     await call.end()
 
     const copyBtn = within(screen.getByRole('region', { name: 'Message To Buyer' })).getByRole('button', {
@@ -236,7 +231,7 @@ describe('BuyerMessageBlock', () => {
     panel()
     const call = await send('Message for BK-9009')
     const b = blockEvent(INITIAL_SNAP)
-    await call.emit(b, answerEvent('Ready.', [b.block]))
+    await call.emit(b, answerEvent('Ready.'))
     await call.end()
 
     const region = screen.getByRole('region', { name: 'Message To Buyer' })
@@ -251,7 +246,7 @@ describe('BuyerMessageBlock', () => {
     panel()
     const call = await send('Message for BK-9009')
     const b = blockEvent(INITIAL_SNAP)
-    await call.emit(b, answerEvent('Ready.', [b.block]))
+    await call.emit(b, answerEvent('Ready.'))
     await call.end()
 
     const region = screen.getByRole('region', { name: 'Message To Buyer' })
@@ -266,7 +261,7 @@ describe('BuyerMessageBlock', () => {
     const call = await send('Message for BK-9009')
     const b = blockEvent(INITIAL_SNAP)
     await call.emit(b, b, { type: 'delta', text: 'First draft' }, { type: 'reset' }, { type: 'delta', text: 'Final.' })
-    await call.emit(answerEvent('Final.', [b.block]))
+    await call.emit(answerEvent('Final.'))
     await call.end()
 
     expect(screen.getAllByRole('region', { name: 'Message To Buyer' })).toHaveLength(1)

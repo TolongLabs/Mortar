@@ -241,9 +241,8 @@ describe('show_buyer_message web-only block tool', () => {
       { type: 'block', block: { kind: 'buyer_message', bookingId: 'BK-9009', en: expected.en, ms: expected.ms } }
     ])
     const answerEvent = events.find((e) => e.type === 'answer')
-    expect(answerEvent?.type === 'answer' ? answerEvent.answer.blocks : undefined).toEqual([
-      { kind: 'buyer_message', bookingId: 'BK-9009', en: expected.en, ms: expected.ms }
-    ])
+    // The block has its own event; the answer does not carry it a second time.
+    expect(answerEvent?.type === 'answer' && 'blocks' in answerEvent.answer).toBe(false)
 
     const toolText = toolResponseText(model.bodies[1]!, 'show_buyer_message')!
     expect(toolText).toContain('BK-9009')
@@ -273,7 +272,7 @@ describe('show_buyer_message web-only block tool', () => {
     const events = await readStream(res)
     expect(events.filter((e) => e.type === 'block')).toEqual([])
     const answerEvent = events.find((e) => e.type === 'answer')
-    expect(answerEvent?.type === 'answer' ? answerEvent.answer.blocks : undefined).toBeUndefined()
+    expect(answerEvent?.type).toBe('answer')
 
     const lastContent = model.bodies[1]!.contents[model.bodies[1]!.contents.length - 1] as {
       parts: { functionResponse: { response: { result: string } } }[]
@@ -333,10 +332,7 @@ describe('show_buyer_message web-only block tool', () => {
     const blocks = events.filter((e) => e.type === 'block').map((e) => (e.type === 'block' ? e.block.bookingId : ''))
     expect(blocks).toEqual(['BK-9009', 'BK-9010'])
     const answerEvent = events.find((e) => e.type === 'answer')
-    expect(answerEvent?.type === 'answer' ? answerEvent.answer.blocks?.map((b) => b.bookingId) : []).toEqual([
-      'BK-9009',
-      'BK-9010'
-    ])
+    expect(answerEvent?.type === 'answer' ? answerEvent.answer.answer : '').toBe('Both messages are ready.')
   })
 
   test('emits no block when aborted during the block lookup', async () => {

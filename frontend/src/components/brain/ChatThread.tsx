@@ -70,7 +70,9 @@ export function ChatThread({
   const spoken = readableAnswer(last?.answer?.text ?? last?.reply?.text ?? '', last?.stopped)
   // The log is not live, so a new proposal card is heard here too. A stopped turn has none.
   const waiting = (last?.actions ?? []).map((a) => `${a.summary.replace(/\.$/, '')}. Waiting For Your Approval`)
-  const ready = (last?.blocks ?? []).map(() => 'Message to buyer ready to copy.')
+  const ready = (last?.blocks ?? []).flatMap((b) =>
+    b.kind === 'buyer_message' ? ['Message to buyer ready to copy.'] : []
+  )
   const announced = !last
     ? ''
     : last.stopped
