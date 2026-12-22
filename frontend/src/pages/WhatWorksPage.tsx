@@ -1,39 +1,38 @@
 /**
- * What Works: runs one of two simulated samples, shows whether Mortar kept or
- * dropped the step it tested, and explains how it decided. Nothing here reaches
- * the server: the result lives in this browser (`lib/whatWorks.ts`).
+ * What Works: runs one of two scenarios and shows, on four cards, what looked
+ * good, how Mortar tested it, whether it kept the step and what was hidden in
+ * the scenario. Nothing here reaches the server: the result lives in this
+ * browser (`lib/whatWorks.ts`).
  */
 import { useEffect, useState } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import type { WhatWorksSample } from '@mortar/core'
-import { HowMortarLearned } from '@/components/what-works/HowMortarLearned'
-import { RUN_STEPS, ResultCard } from '@/components/what-works/ResultCard'
-import { SampleChoices } from '@/components/what-works/SampleChoices'
+import { ScenarioButtons } from '@/components/what-works/ScenarioButtons'
+import { CARDS, WhatWorksCards } from '@/components/what-works/WhatWorksCards'
 import { HeroCard } from '@/components/v2/HeroCard'
 import { usePageNumeral } from '@/lib/persona'
 import { runSample, undoWhatWorks, useWhatWorks } from '@/lib/whatWorks'
 
-/** Three steps in about 3 seconds. */
-const STEP_MS = 700
+/** Four cards in about 3 seconds. */
+const CARD_MS = 700
 
 export function WhatWorksPage() {
   const numeral = usePageNumeral('/what-works')
   const last = useWhatWorks()
-  const result = last?.result ?? null
   const reduce = useReducedMotion()
-  // An object, so a second click on a sample restarts the timer even when no step has ticked yet.
-  const [progress, setProgress] = useState<{ ticked: number } | null>(null)
+  // An object, so a second click on a scenario restarts the timer even when no card has filled yet.
+  const [progress, setProgress] = useState<{ filled: number } | null>(null)
 
   useEffect(() => {
     if (!progress) return
-    const { ticked } = progress
-    const timer = setTimeout(() => setProgress(ticked < RUN_STEPS.length ? { ticked: ticked + 1 } : null), STEP_MS)
+    const filled = progress.filled + 1
+    const timer = setTimeout(() => setProgress(filled < CARDS ? { filled } : null), CARD_MS)
     return () => clearTimeout(timer)
   }, [progress])
 
   const run = (sample: WhatWorksSample, number: number) => {
     runSample(sample, number)
-    setProgress(reduce ? null : { ticked: 0 })
+    setProgress(reduce ? null : { filled: 0 })
   }
 
   return (
@@ -42,23 +41,17 @@ export function WhatWorksPage() {
         image="what-works"
         numeral={numeral}
         title="What Works"
-        meta="Mortar tests which next steps get more SPAs signed."
+        meta="Mortar tests which steps get SPAs signed."
+        className="max-sm:[&_p]:self-start max-sm:[&_p]:text-right max-sm:[&_p]:whitespace-normal"
       />
       <div className="flex flex-col gap-4 px-2 pb-6 lg:px-6">
-        <SampleChoices chosen={result?.sample ?? null} onRun={(sample) => run(sample, 1)} />
-        <ResultCard
-          result={result}
-          ticked={progress?.ticked ?? null}
-          onRunAgain={() => result && run(result.sample, result.run + 1)}
-          onUndo={undoWhatWorks}
+        <ScenarioButtons
+          chosen={last?.result.sample ?? null}
+          running={progress !== null}
+          onRun={(sample) => run(sample, 1)}
+          onRunAgain={() => last && run(last.result.sample, last.result.run + 1)}
         />
-        {last && !progress && (
-          <HowMortarLearned
-            key={`${last.result.sample}-${last.result.run}`}
-            result={last.result}
-            before={last.before}
-          />
-        )}
+        <WhatWorksCards last={last} filled={last ? (progress?.filled ?? CARDS) : 0} onUndo={undoWhatWorks} />
       </div>
     </div>
   )

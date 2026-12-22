@@ -134,11 +134,11 @@ Who can open it: every persona (`/forecast` in `frontend/src/App.tsx`).
 
 Who can open it: every persona (`/what-works` in `frontend/src/App.tsx`).
 
-1. Choose `Sample 1` or `Sample 2`. Each is 3,000 simulated bookings where the buyer said another project is cheaper. Mortar studies the past ones, tries the best step on new ones, then keeps or drops it, in about 3 seconds.
-2. Read the result: `Kept` or `Dropped`, and how many buyers signed when staff were asked to take the step against when they carried on as usual.
-3. Open `How Mortar Learned This` for what changed, why, how it was checked, what else was tried and what was hidden in the sample. It opens over the page and, on a desktop screen, shows every part for both samples without scrolling.
-4. After `Kept`, follow a buyer's name to a booking the step now leads. The list holds only bookings you may open. The card says “Demo only”, and `Undo` clears the result.
-5. `Run Again` tests the same sample on newly made bookings, so the figures change.
+1. Press `Run Scenario A`, then `Run Scenario B`. In each, buyers have found a cheaper project, and four cards fill from left to right in about 3 seconds.
+2. `The Hunch` names the step that looked best in past bookings. `The Fair Test` shows how many buyers signed when staff were asked to take that step, against when they carried on as usual.
+3. `The Verdict` says `Kept` or `Dropped` and what changes. After `Kept`, the count of open bookings links to `All Actions`, and `Undo` clears the result.
+4. `What Was Hidden` says what was built into the scenario, and whether Mortar got it right.
+5. `Run Again` tests the same scenario on newly made bookings, so the figures change.
 
 **Notes:** While a comparison is `Kept`, the bookings it helps lead with `Compare Nearby Projects` on every screen, in place of `Call The Buyer`, and the case marks it `Learned By Mortar`. A drop or `Undo` puts `Call The Buyer` back. Ask Mortar AI, Slack and connected agents still say Call The Buyer. The result stays in this browser and changes the suggested next step only. It never changes a booking. See [ADR 0043](/docs/decisions/0043-what-works-fair-test.md).
 
