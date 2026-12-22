@@ -198,15 +198,18 @@ export function loadPacks(roots: {
   repositoryDir?: string
   dataDir?: string
   excluded?: ReadonlySet<string>
+  /** A data pack that does not load gives way to the repository pack of its id, and is still reported. */
+  fallback?: boolean
 }): PackSet {
-  const candidates = new Map<string, { dir: string; source: 'repository' | 'data' }>()
+  const candidates = new Map<string, { dir: string; source: 'repository' | 'data' }[]>()
 
   const scan = (rootDir: string | undefined, source: 'repository' | 'data') => {
     if (!rootDir || !existsSync(rootDir) || !statSync(rootDir).isDirectory()) return
     for (const entry of readdirSync(rootDir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue
-      if (candidates.has(entry.name)) continue
-      candidates.set(entry.name, { dir: join(rootDir, entry.name), source })
+      const found = candidates.get(entry.name) ?? []
+      if (found.length > 0 && !roots.fallback) continue
+      candidates.set(entry.name, [...found, { dir: join(rootDir, entry.name), source }])
     }
   }
 
@@ -216,27 +219,31 @@ export function loadPacks(roots: {
   const packs = new Map<string, Pack>()
   const faults: PackFault[] = []
 
-  for (const [id, { dir, source }] of candidates) {
-    if (roots.excluded?.has(id)) {
-      faults.push({ id, dir, message: 'Recovery requires inspection' })
-      continue
-    }
-    if (!PACK_ID.test(id)) {
-      faults.push({
-        id,
-        dir,
-        message: `character pack ${id} is invalid:\n  id: directory name does not match PACK_ID`
-      })
-      continue
-    }
-    try {
-      packs.set(id, loadPack(dir, source))
-    } catch (cause) {
-      faults.push({
-        id,
-        dir,
-        message: cause instanceof Error ? cause.message : String(cause)
-      })
+  for (const [id, found] of candidates) {
+    for (const { dir, source } of found) {
+      // Only the data copy is ever half published.
+      if (roots.excluded?.has(id) && (!roots.fallback || source === 'data')) {
+        faults.push({ id, dir, message: 'Recovery requires inspection' })
+        continue
+      }
+      if (!PACK_ID.test(id)) {
+        faults.push({
+          id,
+          dir,
+          message: `character pack ${id} is invalid:\n  id: directory name does not match PACK_ID`
+        })
+        continue
+      }
+      try {
+        packs.set(id, loadPack(dir, source))
+        break
+      } catch (cause) {
+        faults.push({
+          id,
+          dir,
+          message: cause instanceof Error ? cause.message : String(cause)
+        })
+      }
     }
   }
 

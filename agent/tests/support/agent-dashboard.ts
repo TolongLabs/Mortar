@@ -95,7 +95,8 @@ export async function startAgentBookingsStub() {
 export async function startAgentDashboard(options: { siteDir?: string; childToken?: string; mortarUrl?: string } = {}) {
   const mortarUrl = options.mortarUrl ?? (await startMortarStub()).url
   const start = async (scope: 'external' | 'internal', said: string, answer: string) => {
-    const child = await startApp(queueModel([{ text: answer }]), {
+    const model = queueModel([{ text: answer }])
+    const child = await startApp(model, {
       env: {
         MORTAR_KEY: scope === 'external' ? EXTERNAL_KEY : INTERNAL_KEY,
         OWNER_TOKEN: options.childToken ?? OWNER_TOKEN
@@ -105,13 +106,21 @@ export async function startAgentDashboard(options: { siteDir?: string; childToke
       }
     })
     const site = (await child.app.listenSite(0, '127.0.0.1')) as AddressInfo
-    await new FakeGateway({ baseUrl: child.baseUrl }).send({
-      chat: { waId: scope, kind: 'group' },
-      sender: 'member-1',
-      mid: `m-${scope}`,
-      text: said
-    })
-    return { child: child.baseUrl, childApi: `http://127.0.0.1:${site.port}` }
+    let seq = 0
+    const say = (text: string) =>
+      new FakeGateway({ baseUrl: child.baseUrl }).send({
+        chat: { waId: scope, kind: 'group' },
+        sender: 'member-1',
+        mid: `m-${scope}-${++seq}`,
+        text
+      })
+    await say(said)
+    return {
+      group: { child: child.baseUrl, childApi: `http://127.0.0.1:${site.port}` },
+      say,
+      model,
+      dataDir: child.dataDir
+    }
   }
   const external = await start('external', '[NAME_1] asks which papers are missing', 'The Payslip is still needed.')
   const internal = await start('internal', 'What needs me today?', 'BK-9009 needs a payslip.')
@@ -127,7 +136,7 @@ export async function startAgentDashboard(options: { siteDir?: string; childToke
         scope: 'external',
         bookingId: 'BK-9009',
         chat: 'external',
-        ...external,
+        ...external.group,
         members: [
           { role: 'buyer', ids: ['1234567890@s.whatsapp.net', '12345678901234@lid'], names: ['Gin Tan Jia Yi'] },
           { role: 'agent', ids: ['12345678901@s.whatsapp.net'], names: ['Nurul Aina'] },
@@ -139,7 +148,7 @@ export async function startAgentDashboard(options: { siteDir?: string; childToke
         scope: 'internal',
         profileId: 'sales-nurul-aina',
         chat: 'internal',
-        ...internal,
+        ...internal.group,
         members: [{ role: 'agent', ids: ['12345678901@s.whatsapp.net'], names: ['Nurul Aina'] }]
       }
     ]
@@ -160,5 +169,10 @@ export async function startAgentDashboard(options: { siteDir?: string; childToke
     server.closeAllConnections()
     server.close()
   })
-  return { origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, state, config }
+  return {
+    origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    state,
+    config,
+    children: { external, internal }
+  }
 }

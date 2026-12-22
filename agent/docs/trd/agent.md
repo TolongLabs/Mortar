@@ -10,6 +10,7 @@ Contents:
 - [Configuration](#configuration)
 - [Gateway](#gateway)
 - [Dashboard](#dashboard)
+- [Card](#card)
 - [Gateway to Child](#gateway-to-child)
 - [Checks](#checks)
 - [Tokens](#tokens)
@@ -107,6 +108,8 @@ It is the owner site ([Site](site.md)) in agent mode: the same shell, theme and 
 | Memory   | What the scope's child remembers of its chat, and Forget                                          |
 | System   | Service health, the child's running settings, read-only, and Appearance                           |
 
+The dashboard may change each command switch, mute, the owner settings below, the [card](#card), and Forget.
+
 - A switch in the header picks the scope. `/api/external/` and `/api/internal/` pass a fixed list of reads to that
   child's owner API.
 - `GET /api/<scope>/bookings` answers `{ total, bookings }` with id, unit and stage, read with the child's own Mortar
@@ -119,11 +122,40 @@ It is the owner site ([Site](site.md)) in agent mode: the same shell, theme and 
   `features.context`, `context.maxMessages`, `language`, `tools.maxPerMessage` up to 3) answer 403
   `{ "error": "locked_setting" }` at both the gateway and the child. Stale revisions answer 409
   `{ "error": "stale_revision" }`. Extra keys such as `level`, `scope` or `chat` are refused with 400. Every other
-  child write stays closed, except Forget, which the gateway runs as `/forget confirm` does.
+  child write stays closed, except the [card](#card) and Forget, which the gateway runs as `/forget confirm` does.
 - `POST /api/gateway/mute` takes `{ chat, on }` and updates the group's own muted flag, as `/mute` does.
 - Every `/api/` request needs `OWNER_TOKEN`, 64 hex characters, which the gateway and both children share. A request
   from another site or under another host name is refused.
 - WhatsApp ids show their last 4 digits only. Memory shows tokens, as the child stores them.
+
+## Card
+
+Each child uses the default card, `characters/mortar` in the image, or one edited copy of it under the same id on its
+data volume. A copy that does not load gives way to the default and is reported as a fault. The revision of the default
+a copy was made from is kept in `characters/mortar.base` on that volume.
+
+The owner may change the voice only: `displayName`, `languages`, `coreIdentity`, `speechRules` and
+`defaultReplyLength` of the card, and in the moods `default`, `faceGroups`, `beats` and each mood's `patterns`, `tone`,
+`openers`, `endings`, `faces`, `faceGroups` and `beats`. Anything else answers 403 `{ "error": "field_locked" }` and
+writes nothing. A saved card is used from the next message.
+
+On the child, under `/api/characters/mortar/studio`:
+
+- `GET` adds `inUse` (`default` or `edited`), `defaultRevision`, `basedOn`, `defaultChanged` and `broken` to the
+  studio's answer. `lines` is empty and `privateInstructions` is left out.
+- `PUT { expectedRevision, patch }` saves. On the default it makes the copy and applies the patch in one publish.
+- `DELETE { expectedRevision }` removes the copy. On the default it answers `changed: false`.
+- The gateway also sends `PUT` with `voice` (a whole card and moods, to repair two cards that differ) and with
+  `undo: true` (to put back what the last write replaced, kept until the child restarts).
+
+On the gateway:
+
+- `GET /api/card` answers `{ inUse, revision, defaultChanged, broken, same, card, moods }` with the buyer's child's
+  card. `same` is false when the two children's cards differ. A silent child answers 502.
+- `PUT /api/card { expectedRevision, patch }` and `DELETE /api/card { expectedRevision }` write the buyer's child, then
+  the staff one, one save at a time, with a 64 KB body. A stale revision answers 409 `{ "error": "stale_revision" }`.
+  When the second write fails the first is put back and the answer is 502; when that fails too it is 502
+  `{ "error": "cards_differ" }`. While the cards differ, a save or a removal makes them the same.
 
 ## Gateway to Child
 

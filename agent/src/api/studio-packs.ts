@@ -100,6 +100,7 @@ export class StudioPackError extends Error {
       | 'conflict'
       | 'stale_revision'
       | 'revision_required'
+      | 'field_locked'
       | 'invalid_body'
       | 'invalid_footer'
       | 'unknown_footer_kind'
@@ -551,13 +552,16 @@ interface StudioJournal {
   newRevision: string
   phase: JournalPhase
   at: string
+  /** The default's revision a copy of it was made from. Recovery writes it with the copy. */
+  base?: string
 }
 
 function writeJournalAtomic(paths: StudioDeps['paths'] | RecoverDeps['paths'], journal: StudioJournal): void {
   assertPackId(journal.id)
   assertOpIdFormat(journal.opId)
   if (journal.oldRevision !== '') assertRevisionFormat(journal.oldRevision)
-  assertRevisionFormat(journal.newRevision)
+  if (journal.newRevision !== '') assertRevisionFormat(journal.newRevision)
+  if (journal.base !== undefined) assertRevisionFormat(journal.base)
   assertPhaseFormat(journal.phase)
   const root = paths.root
   const stageRoot = stageRootOf(paths)
@@ -606,7 +610,9 @@ function readJournalValidated(paths: StudioDeps['paths'] | RecoverDeps['paths'],
   }
   assertOpIdFormat(parsed['opId'] as string)
   if ((parsed['oldRevision'] as string) !== '') assertRevisionFormat(parsed['oldRevision'] as string)
-  assertRevisionFormat(parsed['newRevision'] as string)
+  if ((parsed['newRevision'] as string) !== '') assertRevisionFormat(parsed['newRevision'] as string)
+  const base = parsed['base']
+  if (base !== undefined) assertRevisionFormat(String(base))
   assertPhaseFormat(parsed['phase'])
   return {
     version: JOURNAL_VERSION,
@@ -615,7 +621,8 @@ function readJournalValidated(paths: StudioDeps['paths'] | RecoverDeps['paths'],
     oldRevision: parsed['oldRevision'] as string,
     newRevision: parsed['newRevision'] as string,
     phase: parsed['phase'] as JournalPhase,
-    at: parsed['at'] as string
+    at: parsed['at'] as string,
+    ...(base !== undefined ? { base: String(base) } : {})
   }
 }
 
@@ -661,6 +668,23 @@ function reconcileOnePack(deps: RecoverDeps, id: string): boolean {
   assertPathSafe(root, stagingDir, 'staging')
   assertPathSafe(root, backupDir, 'backup')
   assertPathSafe(root, journalPath, 'journal')
+  if (journal.newRevision === '') {
+    cleanStageDir(backupParent)
+    if (existsSync(targetDir)) {
+      ensureDirectory(backupParent)
+      renamePack(targetDir, backupDir)
+    }
+    rmSync(baseFileFor(deps.paths, id), { force: true })
+    ensureAuditRow(deps.storage, id, journal.opId, journal.oldRevision, '', () => new Date(journal.at))
+    // Staging stays: a publish may be waiting in it for this removal.
+    cleanStageDir(backupParent)
+    removeJournal(journalPath)
+    return true
+  }
+  if (journal.base !== undefined) {
+    ensureDirectory(charactersDirOf(deps.paths))
+    writeFileAtomic(baseFileFor(deps.paths, id), journal.base)
+  }
   const targetExists = existsSync(targetDir)
   const currentRevision = targetExists ? tryReadRevision(targetDir, id) : undefined
   const stagingComplete =
@@ -1376,6 +1400,129 @@ export function recoverStudioPacks(deps: RecoverDeps, onConflict?: (id: string) 
   return { recovered }
 }
 
+// A copy of a shipped pack under the same id (src/api/studio-card.ts). It publishes through the journal and the
+// recovery above, so a crash at any step ends the way an interrupted studio save does.
+
+export interface PackTree {
+  files: Record<StudioFile, Buffer>
+  stickers: StickerEntry[]
+  revision: string
+  card: StudioCard
+  moods: StudioMoods
+}
+
+export function readPackTree(dir: string, id: string, repository = false): PackTree {
+  const tree = readTreeBytes(dir, repository)
+  const stickers = readStickerEntries(dir)
+  const { card, moods } = parseTree(id, tree)
+  return { files: tree, stickers, revision: revisionOf(id, tree, stickers), card, moods }
+}
+
+function baseFileFor(paths: RecoverDeps['paths'], id: string): string {
+  return join(paths.root, 'characters', `${id}.base`)
+}
+
+export function packCopy(
+  paths: RecoverDeps['paths'],
+  id: string
+): { dir: string; exists: boolean; base: string | null } {
+  const dir = dataDirFor(paths, id)
+  const file = baseFileFor(paths, id)
+  return { dir, exists: existsSync(dir), base: existsSync(file) ? readFileSync(file, 'utf8') : null }
+}
+
+/** Finishes an interrupted publish. One that cannot be finished stays pending, so the copy does not load. */
+export function settlePack(deps: RecoverDeps, id: string): void {
+  try {
+    maybeReconcile(deps, id)
+  } catch (error) {
+    if (!(error instanceof StudioPackError)) throw error
+  }
+}
+
+function journalled(deps: RecoverDeps, id: string, oldRevision: string, newRevision: string, base?: string): void {
+  writeJournalAtomic(deps.paths, {
+    version: JOURNAL_VERSION,
+    id,
+    opId: randomBytes(16).toString('hex'),
+    oldRevision,
+    newRevision,
+    phase: 'staged',
+    at: (deps.now ?? (() => new Date()))().toISOString(),
+    ...(base !== undefined ? { base } : {})
+  })
+  reconcileOnePack(deps, id)
+}
+
+/** Removes the copy, one that no longer reads too. */
+export function removePackCopy(deps: RecoverDeps, id: string): void {
+  let revision = ''
+  try {
+    revision = readPackTree(packCopy(deps.paths, id).dir, id).revision
+  } catch {
+    // A broken copy has no revision, and going back to the default must still work.
+  }
+  journalled(deps, id, revision, '')
+}
+
+/** Puts a whole tree in place as the copy, or replaces the copy with it, in one publish. */
+export function publishPackCopy(
+  deps: StudioDeps,
+  id: string,
+  next: Pick<PackTree, 'files' | 'stickers'>,
+  base: string | null
+): { revision: string; changed: boolean } {
+  const stagingDir = stagingDirFor(deps.paths, id)
+  assertPathSafe(deps.paths.root, stagingDir, 'staging')
+  cleanStageDir(stagingDir)
+  ensureDirectory(stagingDir)
+  try {
+    for (const name of STUDIO_FILES) writeFileAtomic(join(stagingDir, name), next.files[name])
+    stageStickers(next.stickers, stagingDir)
+    validateStagedTree(stagingDir, id, deps.packValidation)
+  } catch (error) {
+    cleanStageDir(stagingDir)
+    throw error
+  }
+  const revision = readPackTree(stagingDir, id).revision
+  const copy = packCopy(deps.paths, id)
+  let old = ''
+  if (copy.exists) {
+    try {
+      old = readPackTree(copy.dir, id).revision
+    } catch {
+      // Nothing to keep: the default is in use already, so a crash after this loses nothing.
+      removePackCopy(deps, id)
+    }
+  }
+  if (old === revision) {
+    cleanStageDir(stagingDir)
+    return { revision, changed: false }
+  }
+  journalled(deps, id, old, revision, base ?? undefined)
+  return { revision, changed: true }
+}
+
+/** The documents with a merge patch applied: null removes a key, and unchanged files keep their bytes. */
+export function patchPackFiles(
+  files: PackTree['files'],
+  patch: { card?: Record<string, unknown>; moods?: Record<string, unknown> }
+): PackTree['files'] {
+  const next = { ...files }
+  for (const [name, changes, schema] of [
+    ['card.yml', patch.card, cardSchema],
+    ['moods.yml', patch.moods, moodsSchema]
+  ] as const) {
+    if (!changes) continue
+    const doc = parseYamlDocument(files[name])
+    if (!applyPatchToDoc(doc, changes)) continue
+    const checked = schema.safeParse(doc.toJS())
+    if (!checked.success) throw new StudioPackError('invalid_body', sanitizedIssues(name, checked.error), 400)
+    next[name] = Buffer.from(doc.toString())
+  }
+  return next
+}
+
 // YAML helpers localised here so Document editing preserves comments and unknown fields.
 function parseYamlDocument(bytes: Buffer): ReturnType<typeof parseDocument> {
   const doc = parseDocument(bytes.toString('utf8'))
@@ -1392,7 +1539,8 @@ export function studioExpressionStore(deps: StudioDeps): StudioExpressionStore {
         if (
           error.code === 'invalid_footer' ||
           error.code === 'unknown_footer_kind' ||
-          error.code === 'revision_required'
+          error.code === 'revision_required' ||
+          error.code === 'field_locked'
         ) {
           throw new StudioExpressionStoreError('invalid_body', error.status)
         }

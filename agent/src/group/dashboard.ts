@@ -1,8 +1,10 @@
 import { timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { LOCKED_SETTINGS, OWNER_SETTINGS } from '../agent/scope.js'
 import { siteFile } from '../api/server.js'
+import { CARD_ID, voiceOf } from '../api/studio-card.js'
 import { hostAllowed, originAllowed } from '../api/writes.js'
 import { COMMANDS, type CommandName } from './commands.js'
 import { type Group, type GroupGatewayConfig, idKey } from './config.js'
@@ -23,6 +25,7 @@ const CHILD_READS = new Set([
   'bookings'
 ])
 const MAX_BODY = 4 * 1024
+const MAX_CARD_BODY = 64 * 1024
 
 const names = Object.keys(COMMANDS) as [CommandName, ...CommandName[]]
 const forgetBody = z.strictObject({ chat: z.string() })
@@ -41,6 +44,22 @@ export interface DashboardOptions {
   ownerToken: string
   siteDir: string
 }
+
+const revision = z.string().regex(/^[0-9a-f]{64}$/)
+const cardPatch = z.strictObject({ expectedRevision: revision, patch: z.record(z.string(), z.unknown()) })
+const cardRemoval = z.strictObject({ expectedRevision: revision })
+
+interface ChildCard {
+  inUse: 'default' | 'edited'
+  revision: string
+  defaultChanged: boolean
+  broken: boolean
+  card: Record<string, unknown>
+  moods: Record<string, unknown>
+}
+
+const sameCards = (a: ChildCard, b: ChildCard) =>
+  isDeepStrictEqual([a.inUse, voiceOf(a.card), a.moods], [b.inUse, voiceOf(b.card), b.moods])
 
 const lastFour = (id: string) => `…${idKey(id).slice(-4)}`
 
@@ -142,6 +161,93 @@ export function createDashboard(options: DashboardOptions): Server {
     return { chatId: chat.chatId, revision: chat.settingsRevision, effective: chat.settings }
   }
 
+  const childCard = async (group: Group): Promise<ChildCard | undefined> => {
+    const res = await childJson(group, `characters/${CARD_ID}/studio`)
+    return res?.status === 200 ? (res.body as ChildCard) : undefined
+  }
+
+  const writeCard = (group: Group, method: 'PUT' | 'DELETE', body: unknown) =>
+    childJson(group, `characters/${CARD_ID}/studio`, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body)
+    })
+
+  /** Writes the buyer's child, then the staff one. A failed second write puts the first back. */
+  async function saveCard(
+    groups: [Group, Group],
+    expectedRevision: string,
+    patch: Record<string, unknown> | undefined
+  ): Promise<{ status: number; body: unknown }> {
+    const unavailable = { status: 502, body: { error: 'child_unavailable' } }
+    const [first, second] = groups
+    const [a, b] = await Promise.all(groups.map(childCard))
+    if (!a || !b) return unavailable
+    if (a.revision !== expectedRevision) return { status: 409, body: { error: 'stale_revision' } }
+    const method = patch ? 'PUT' : 'DELETE'
+    const written = await writeCard(first, method, { expectedRevision, ...(patch ? { patch } : {}) })
+    if (!written) return unavailable
+    if (written.status !== 200) return written
+    const saved = written.body as { revision: string; changed: boolean }
+
+    const writeSecond = async () => {
+      if (!patch) return writeCard(second, method, { expectedRevision: b.revision })
+      if (sameCards(a, b)) return writeCard(second, method, { expectedRevision: b.revision, patch })
+      // The two differ, and one patch on each would keep them apart: the second takes the first's whole voice.
+      const now = await childCard(first)
+      if (!now) return undefined
+      const voice = { card: voiceOf(now.card), moods: now.moods }
+      return writeCard(second, method, { expectedRevision: b.revision, voice })
+    }
+    const other = await writeSecond()
+    if (other?.status === 200) {
+      const changed = saved.changed || (other.body as { changed: boolean }).changed
+      return { status: 200, body: { revision: saved.revision, changed } }
+    }
+    // An unchanged first write has nothing to put back.
+    if (saved.changed) {
+      const back = await writeCard(first, 'PUT', { expectedRevision: saved.revision, undo: true })
+      if (back?.status !== 200) return { status: 502, body: { error: 'cards_differ' } }
+    }
+    return unavailable
+  }
+
+  // One save at a time: two could leave each child with a different card.
+  let saving: Promise<unknown> = Promise.resolve()
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const next = saving.then(work, work)
+    saving = next
+    return next
+  }
+
+  async function card(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const reply = (status: number, body: unknown) => json(response, status, body)
+    const external = config.groups.find((item) => item.scope === 'external')
+    const internal = config.groups.find((item) => item.scope === 'internal')
+    if (!external || !internal) return reply(502, { error: 'child_unavailable' })
+    if (request.method === 'GET') {
+      const [a, b] = await Promise.all([external, internal].map(childCard))
+      if (!a || !b) return reply(502, { error: 'child_unavailable' })
+      return reply(200, {
+        inUse: a.inUse,
+        revision: a.revision,
+        defaultChanged: a.defaultChanged || b.defaultChanged,
+        broken: a.broken || b.broken,
+        same: sameCards(a, b),
+        card: a.card,
+        moods: a.moods
+      })
+    }
+    if (request.method !== 'PUT' && request.method !== 'DELETE') return reply(405, { error: 'method_not_allowed' })
+    const schema = request.method === 'PUT' ? cardPatch : cardRemoval
+    const parsed = schema.safeParse(await readBody(request, MAX_CARD_BODY))
+    if (!parsed.success) return reply(400, { error: 'invalid_body' })
+    const { expectedRevision } = parsed.data
+    const patch = 'patch' in parsed.data ? (parsed.data.patch as Record<string, unknown>) : undefined
+    const result = await inTurn(() => saveCard([external, internal], expectedRevision, patch))
+    return reply(result.status, result.body)
+  }
+
   async function api(request: IncomingMessage, response: ServerResponse, url: URL): Promise<void> {
     const reply = (status: number, body: unknown) => json(response, status, body)
     if (
@@ -154,6 +260,7 @@ export function createDashboard(options: DashboardOptions): Server {
 
     const [, , target = '', route = '', ...rest] = url.pathname.split('/')
     if (rest.length > 0) return reply(404, { error: 'not_found' })
+    if (target === 'card' && route === '') return card(request, response)
 
     if (target === 'gateway') {
       if (request.method === 'GET' && route === 'groups') return reply(200, { groups: groups() })
@@ -269,13 +376,13 @@ function json(response: ServerResponse, status: number, body: unknown): void {
 }
 
 /** The JSON body, or undefined. A form cannot send this content type from another site. */
-async function readBody(request: IncomingMessage): Promise<unknown> {
+async function readBody(request: IncomingMessage, limit = MAX_BODY): Promise<unknown> {
   if (!/^application\/json(\s*;|$)/i.test(request.headers['content-type'] ?? '')) return undefined
   const chunks: Buffer[] = []
   let size = 0
   for await (const chunk of request) {
     size += (chunk as Buffer).length
-    if (size > MAX_BODY) return undefined
+    if (size > limit) return undefined
     chunks.push(chunk as Buffer)
   }
   try {

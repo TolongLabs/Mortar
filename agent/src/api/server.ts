@@ -24,6 +24,7 @@ import { handleOwnerMessageGet, handleOwnerMessagePost, isOwnerMessagePost, owne
 import { proxyOwnerApi } from './owner-proxy.js'
 import { handlePack, type PackRoutes } from './pack-routes.js'
 import { dispatchGet, isKnownRoute, type SiteApiDeps } from './routes.js'
+import { CARD_ID, deleteCard, getCard, putCard } from './studio-card.js'
 import { handleStudioExpressions } from './studio-expression-routes.js'
 import {
   createStudioPack,
@@ -52,6 +53,8 @@ export interface SiteApiServerOptions extends SiteApiDeps, PackRoutes {
   installationMode?: InstallationMode
   /** A Mortar child: the owner secret is checked here, as in standalone, and no host service exists. */
   localOwner?: boolean
+  /** A Mortar child's shipped card, which the owner may copy and edit. */
+  cardDefaultDir?: string
   /** A Mortar child's cached read of bookings from its scoped Mortar key. */
   bookings?: (query: BookingsQuery) => Promise<BookingsResult>
   /** The local owner secret, loaded once at start-up. Required in standalone. */
@@ -164,6 +167,47 @@ const studioChange = z.strictObject({
   expectedRevision: z.string().regex(/^[0-9a-f]{64}$/),
   patch: studioDocuments.partial()
 })
+
+const revision = z.string().regex(/^[0-9a-f]{64}$/)
+const cardChange = z.union([
+  z.strictObject({ expectedRevision: revision, patch: studioDocument }),
+  z.strictObject({
+    expectedRevision: revision,
+    voice: z.strictObject({ card: studioDocument, moods: studioDocument })
+  }),
+  z.strictObject({ expectedRevision: revision, undo: z.literal(true) })
+])
+const cardRemoval = z.strictObject({ expectedRevision: revision })
+
+async function serveCard(
+  options: SiteApiServerOptions & { cardDefaultDir: string },
+  request: IncomingMessage,
+  response: ServerResponse
+) {
+  const deps = { ...options, defaultDir: options.cardDefaultDir }
+  try {
+    if (request.method === 'GET') return json(response, 200, getCard(deps))
+    if (request.method !== 'PUT' && request.method !== 'DELETE')
+      return json(response, 405, { error: 'method_not_allowed' })
+    const data = await readJson(request, 768 * 1024)
+    if ('error' in data) return json(response, data.status, { error: data.error })
+    let saved: ReturnType<typeof putCard>
+    if (request.method === 'DELETE') {
+      const result = cardRemoval.safeParse(data.body)
+      if (!result.success) return json(response, 400, { error: 'invalid_body' })
+      saved = deleteCard(deps, result.data.expectedRevision)
+    } else {
+      const result = cardChange.safeParse(data.body)
+      if (!result.success) return json(response, 400, { error: 'invalid_body' })
+      saved = putCard(deps, result.data)
+    }
+    if (saved.changed) options.onWrite?.()
+    return json(response, 200, saved)
+  } catch (error) {
+    if (error instanceof StudioPackError) return json(response, error.status, { error: error.code })
+    throw error
+  }
+}
 
 async function serveStudio(
   options: SiteApiServerOptions,
@@ -294,13 +338,15 @@ export function createSiteApiServer(options: SiteApiServerOptions): Server {
       if (dashboard) target = '/api/' + target.slice('/owner-api/core/'.length)
     }
     const path = target.split('?')[0] ?? '/'
-    // A scoped child takes one write, a setting. Checked before any route, so none can answer first.
+    // A scoped child takes a setting and its card's two writes. Checked before any route, so none can answer first.
+    const cardPath = `/api/characters/${CARD_ID}/studio`
     if (
       options.scopedChatId !== undefined &&
       request.method !== 'GET' &&
       request.method !== 'HEAD' &&
       path.startsWith('/api/') &&
-      path !== '/api/settings'
+      path !== '/api/settings' &&
+      !(path === cardPath && (request.method === 'PUT' || request.method === 'DELETE'))
     )
       return json(response, 403, { error: 'setting_locked' })
     if (dashboard) {
@@ -406,6 +452,9 @@ export function createSiteApiServer(options: SiteApiServerOptions): Server {
           id: expression[1],
           name: expression[2]
         })
+      const { scopedChatId, cardDefaultDir } = options
+      if (scopedChatId !== undefined && cardDefaultDir && path === cardPath)
+        return serveCard({ ...options, cardDefaultDir }, request, response)
       const match = /^\/api\/characters\/([a-z0-9_-]+)\/studio$/.exec(path)
       if (match || (path === '/api/characters' && request.method === 'POST'))
         return serveStudio(options, request, response, match?.[1])

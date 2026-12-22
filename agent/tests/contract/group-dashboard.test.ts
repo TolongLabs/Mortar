@@ -381,11 +381,215 @@ describe('the agent dashboard', () => {
     ]) {
       expect(await write(path)).toBe(403)
     }
-    expect(await write('characters/mortar/studio')).toBe(403)
+    // The card's two writes pass the lock and meet their own checks. No other pack or method does.
+    expect(await write('characters/mortar/studio')).toBe(400)
+    expect(await write('characters/mortar/studio', 'DELETE')).toBe(400)
+    expect(await write('characters/mortar/studio', 'POST')).toBe(403)
+    expect(await write('characters/example/studio')).toBe(403)
     expect(await write('characters', 'POST')).toBe(403)
     expect(await write(`chats/${chats[0]!.chatId}/status`, 'PUT', '/api/')).toBe(403)
     expect(await write('characters', 'POST', '/api/')).toBe(403)
     // A setting passes the lock and meets its own check: no revision was sent.
     expect(await write('settings')).toBe(428)
+  })
+})
+
+describe('the card on the dashboard', () => {
+  type Dashboard = Awaited<ReturnType<typeof startAgentDashboard>>
+  interface Card {
+    inUse: string
+    revision: string
+    same: boolean
+    broken: boolean
+    card: { displayName: string; speechRules: string[] }
+  }
+  const studio = 'owner-api/core/characters/mortar/studio'
+  const read = async (origin: string) => (await (await fetch(`${origin}/api/card`, { headers: auth })).json()) as Card
+  const send = async (origin: string, method: string, body: unknown) => {
+    const response = await fetch(`${origin}/api/card`, { method, headers: json, body: JSON.stringify(body) })
+    return { status: response.status, body: await response.json() }
+  }
+  const rename = async (origin: string, displayName: string) =>
+    send(origin, 'PUT', { expectedRevision: (await read(origin)).revision, patch: { card: { displayName } } })
+  const childCard = async (dashboard: Dashboard, index: 0 | 1) =>
+    (await (await fetch(new URL(studio, dashboard.config.groups[index]!.childApi), { headers: auth })).json()) as Card
+  /** Changes one child behind the gateway's back. */
+  const editChild = async (dashboard: Dashboard, index: 0 | 1, displayName: string) => {
+    const { revision } = await childCard(dashboard, index)
+    const body = JSON.stringify({ expectedRevision: revision, patch: { card: { displayName } } })
+    const url = new URL(studio, dashboard.config.groups[index]!.childApi)
+    expect((await fetch(url, { method: 'PUT', headers: json, body })).status).toBe(200)
+  }
+  /** A child that reads as usual and fails the writes `fails` picks, counted from 1. */
+  const failWrites = async (
+    dashboard: Dashboard,
+    index: 0 | 1,
+    fails: (write: number) => boolean,
+    hold: () => Promise<void> = async () => {}
+  ) => {
+    const real = dashboard.config.groups[index]!.childApi
+    let writes = 0
+    const server = createServer(async (req, res) => {
+      if (req.method !== 'GET' && fails(++writes)) {
+        res.writeHead(500, { 'content-type': 'application/json' }).end('{}')
+        return
+      }
+      const chunks: Buffer[] = []
+      for await (const chunk of req) chunks.push(chunk as Buffer)
+      if (req.method !== 'GET') await hold()
+      const upstream = await fetch(new URL(req.url!, real), {
+        method: req.method!,
+        headers: json,
+        ...(chunks.length ? { body: Buffer.concat(chunks) } : {})
+      })
+      res.writeHead(upstream.status, { 'content-type': 'application/json' }).end(await upstream.text())
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    closers.push(() => {
+      server.closeAllConnections()
+      server.close()
+    })
+    dashboard.config.groups[index]!.childApi = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  }
+
+  it('needs the owner token and a child that answers', async () => {
+    const dashboard = await startAgentDashboard()
+    for (const method of ['GET', 'PUT', 'DELETE']) {
+      expect((await fetch(`${dashboard.origin}/api/card`, { method })).status).toBe(401)
+    }
+    dashboard.config.groups[1]!.childApi = 'http://127.0.0.1:9'
+    expect((await fetch(`${dashboard.origin}/api/card`, { headers: auth })).status).toBe(502)
+    const body = { expectedRevision: '0'.repeat(64) }
+    expect((await send(dashboard.origin, 'DELETE', body)).status).toBe(502)
+  })
+
+  it('saves to both children, is used from the next message, and goes back', async () => {
+    const dashboard = await startAgentDashboard()
+    const { origin, children } = dashboard
+    const before = await read(origin)
+    expect(before).toMatchObject({ inUse: 'default', same: true, broken: false, defaultChanged: false })
+    const rule = 'End every reply with the word pineapple.'
+    const patch = { card: { speechRules: [rule] } }
+    const saved = await send(origin, 'PUT', { expectedRevision: before.revision, patch })
+    expect(saved).toMatchObject({ status: 200, body: { changed: true } })
+    expect(await read(origin)).toMatchObject({ inUse: 'edited', same: true, card: { speechRules: [rule] } })
+    for (const child of [children.external, children.internal]) {
+      expect(JSON.stringify(child.model.requests)).not.toContain(rule)
+      await child.say('What is still needed?')
+      expect(JSON.stringify(child.model.requests.at(-1))).toContain(rule)
+    }
+    const stale = await send(origin, 'DELETE', { expectedRevision: before.revision })
+    expect(stale).toEqual({ status: 409, body: { error: 'stale_revision' } })
+    const removed = await send(origin, 'DELETE', { expectedRevision: (await read(origin)).revision })
+    expect(removed).toMatchObject({ status: 200, body: { changed: true } })
+    await children.external.say('And now?')
+    expect(JSON.stringify(children.external.model.requests.at(-1)!.system)).not.toContain(rule)
+  })
+
+  it('passes on a refusal and takes 64 KB, for this route only', async () => {
+    const { origin } = await startAgentDashboard()
+    const { revision } = await read(origin)
+    const put = (patch: unknown) => send(origin, 'PUT', { expectedRevision: revision, patch })
+    expect(await put({ lines: {} })).toEqual({ status: 403, body: { error: 'field_locked' } })
+    expect((await put({ card: { coreIdentity: 'a'.repeat(66_000) } })).status).toBe(400)
+    // Over the other routes' 4 KB.
+    expect((await put({ card: { coreIdentity: 'word '.repeat(1_200) } })).status).toBe(200)
+    const mute = JSON.stringify({ chat: 'external', on: true, pad: 'a'.repeat(5_000) })
+    const muted = await fetch(`${origin}/api/gateway/mute`, { method: 'POST', headers: json, body: mute })
+    expect(muted.status).toBe(400)
+  })
+
+  it.each(['no copy', 'an edited card'])('puts the first child back when the second fails: %s', async (earlier) => {
+    const dashboard = await startAgentDashboard()
+    const { origin } = dashboard
+    if (earlier === 'an edited card') await rename(origin, 'Earlier Name')
+    const before = await childCard(dashboard, 0)
+    await failWrites(dashboard, 1, () => true)
+    expect(await rename(origin, 'New Name')).toEqual({ status: 502, body: { error: 'child_unavailable' } })
+    expect(await childCard(dashboard, 0)).toEqual(before)
+    if (earlier === 'an edited card') {
+      const removal = await send(origin, 'DELETE', { expectedRevision: before.revision })
+      expect(removal.status).toBe(502)
+      expect(await childCard(dashboard, 0)).toEqual(before)
+    }
+  })
+
+  it('says the cards differ when putting back fails, and a save makes them the same', async () => {
+    const dashboard = await startAgentDashboard()
+    const { origin } = dashboard
+    const real = dashboard.config.groups[1]!.childApi
+    await failWrites(dashboard, 0, (write) => write === 2)
+    await failWrites(dashboard, 1, () => true)
+    expect(await rename(origin, 'Only One')).toEqual({ status: 502, body: { error: 'cards_differ' } })
+    expect((await read(origin)).same).toBe(false)
+    dashboard.config.groups[1]!.childApi = real
+    expect((await rename(origin, 'Both Again')).status).toBe(200)
+    expect(await read(origin)).toMatchObject({ same: true, card: { displayName: 'Both Again' } })
+    expect((await childCard(dashboard, 1)).card.displayName).toBe('Both Again')
+  })
+
+  it('brings two edited cards together, whole, or removes both', async () => {
+    const dashboard = await startAgentDashboard()
+    const { origin } = dashboard
+    await editChild(dashboard, 0, 'Buyer Side')
+    const staff = await childCard(dashboard, 1)
+    const url = new URL(studio, dashboard.config.groups[1]!.childApi)
+    const patch = { card: { speechRules: ['Only the staff child has this.'] } }
+    const body = JSON.stringify({ expectedRevision: staff.revision, patch })
+    await fetch(url, { method: 'PUT', headers: json, body })
+    expect((await read(origin)).same).toBe(false)
+    const save = await send(origin, 'PUT', { expectedRevision: (await read(origin)).revision, patch: {} })
+    expect(save.status).toBe(200)
+    expect((await read(origin)).same).toBe(true)
+    expect((await childCard(dashboard, 1)).card).toEqual((await childCard(dashboard, 0)).card)
+
+    await editChild(dashboard, 1, 'Staff Side')
+    const removed = await send(origin, 'DELETE', { expectedRevision: (await read(origin)).revision })
+    expect(removed.status).toBe(200)
+    expect(await read(origin)).toMatchObject({ inUse: 'default', same: true })
+    expect((await childCard(dashboard, 1)).inUse).toBe('default')
+  })
+
+  it('never interleaves two saves', async () => {
+    const dashboard = await startAgentDashboard()
+    const { origin } = dashboard
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let waiting = false
+    await failWrites(
+      dashboard,
+      1,
+      () => false,
+      async () => {
+        waiting = true
+        await held
+      }
+    )
+    const first = rename(origin, 'First')
+    await expect.poll(() => waiting).toBe(true)
+    // The first save is between its two writes, and the second is sent with what the page reads now.
+    const second = rename(origin, 'Second')
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect((await childCard(dashboard, 0)).card.displayName).toBe('First')
+    release()
+    expect((await first).status).toBe(200)
+    expect((await second).status).toBe(200)
+    expect(await read(origin)).toMatchObject({ same: true, card: { displayName: 'Second' } })
+  })
+
+  it('reports a broken copy in either child, keeps answering, and removes it', async () => {
+    const dashboard = await startAgentDashboard()
+    const { origin, children } = dashboard
+    await rename(origin, 'Edited')
+    writeFileSync(join(children.internal.dataDir, 'characters', 'mortar', 'card.yml'), 'displayName: [\n')
+    expect(await read(origin)).toMatchObject({ broken: true, same: false })
+    const asked = children.internal.model.requests.length
+    await children.internal.say('What needs me?')
+    expect(children.internal.model.requests.length).toBe(asked + 1)
+    const removed = await send(origin, 'DELETE', { expectedRevision: (await read(origin)).revision })
+    expect(removed.status).toBe(200)
+    expect(await read(origin)).toMatchObject({ broken: false, same: true, inUse: 'default' })
   })
 })
