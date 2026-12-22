@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { type AgentScope, memberWords, withAgentEnv } from '../../src/agent/scope.js'
 import { FakeGateway } from '../harness/gateway.js'
@@ -52,6 +53,21 @@ describe('a Mortar child', () => {
     expect((await names('internal'))?.sort()).toEqual(
       [...memory, '"name":"mortar__find_bookings"', '"name":"mortar__get_case"', '"name":"mortar__get_my_queue"'].sort()
     )
+  })
+
+  it('loads the rules of its own scope and never the other one', async () => {
+    const mortar = await startMortarStub()
+    const rules = (scope: AgentScope) => readFileSync(`prompts/mortar-${scope}.md`, 'utf8').trim()
+    for (const [scope, other] of [
+      ['external', 'internal'],
+      ['internal', 'external']
+    ] as const) {
+      const child = await startChild(scope, mortar.url, [{ text: 'Noted.' }])
+      await child.say('What is still needed?')
+      const sent = JSON.stringify(child.model.requests[0])
+      expect(sent).toContain(JSON.stringify(rules(scope)).slice(1, -1))
+      expect(sent).not.toContain(JSON.stringify(rules(other)).slice(1, -1))
+    }
   })
 
   it('answers from a fresh tool call under its own key', async () => {
