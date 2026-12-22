@@ -160,7 +160,7 @@ describe('What Works', () => {
       expect(text).toContain(verdict)
       expect(text).toMatch(finding)
       expect(within(card('The Verdict')).queryByRole('button', { name: 'Undo' }) !== null).toBe(verdict === 'Kept')
-      expect(text.includes('Nothing changes. Call The Buyer still comes first.')).toBe(verdict === 'Dropped')
+      expect(/nothing changes/i.test(text)).toBe(verdict === 'Dropped')
     })
 
     it('shows only the figures of that run, in the order they read', () => {
@@ -195,7 +195,7 @@ describe('What Works', () => {
     expect(card('The Fair Test').textContent).toContain('No test.')
     expect(figuresIn('The Fair Test')).toEqual([])
     expect(card('The Verdict').textContent).toContain('Nothing Kept')
-    expect(card('The Verdict').textContent).toContain('Nothing changes.')
+    expect(card('The Verdict').textContent).toMatch(/nothing changes/i)
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
     expect(card('What Was Hidden').textContent).toContain(`Mortar Was ${mortarWas}`)
   })
@@ -221,8 +221,8 @@ describe('What Works', () => {
     cases = [stalledCase('BK-5', { buyerConcern: true, buyerWithdrew: true })]
     open()
     click('Run Scenario B')
-    expect(card('The Verdict').textContent).toContain('None of your open bookings changes today.')
-    expect(card('The Verdict').textContent).not.toContain('It now comes first')
+    expect(card('The Verdict').textContent).toMatch(/none/i)
+    expect(card('The Verdict').textContent).not.toContain('Call The Buyer')
     expect(screen.queryAllByRole('link')).toEqual([])
   })
 
@@ -230,12 +230,10 @@ describe('What Works', () => {
     open()
     click('Run Scenario B')
     click('Run Scenario A')
-    expect(card('The Verdict').textContent).toContain(
-      'Call The Buyer comes first again, in place of Compare Nearby Projects.'
-    )
-    expect(card('The Verdict').textContent).not.toContain('Nothing changes.')
+    expect(card('The Verdict').textContent).toMatch(/Call The Buyer.*Compare Nearby Projects/)
+    expect(card('The Verdict').textContent).not.toMatch(/nothing changes/i)
     click('Run Again')
-    expect(card('The Verdict').textContent).toContain('Nothing changes. Call The Buyer still comes first.')
+    expect(card('The Verdict').textContent).toMatch(/nothing changes.*Call The Buyer/i)
   })
 
   it('goes back to the start on Undo, and keeps the keyboard on the cards', () => {

@@ -289,7 +289,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     stage: [{ click: `${tour('what-works-samples')} button:nth-of-type(1)` }],
     target: `${tour('what-works-result')}[data-outcome="dropped"]`,
     title: 'Does Comparing Homes Really Help?',
-    body: 'Comparing seemed to work for Lim. Was it luck? Mortar tries a step on some buyers, leaves others as they were, and counts who signs. In this scenario it made no difference, so Mortar drops it.'
+    body: 'Comparing seemed to work for Lim. Was it luck? Mortar tries a step on some buyers, leaves others as they were, and counts who signs. In this scenario it made no clear difference, so Mortar drops it.'
   },
   {
     chapter: 'Manager',
