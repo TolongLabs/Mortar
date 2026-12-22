@@ -18,6 +18,7 @@ import { authHeaders, requestToken } from '@/lib/api'
 import { core, type CoreConfigStatus, type CoreHealth } from '@/lib/core'
 import { toast, Toaster } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
+import { AgentMembers } from './agent-members'
 import { ConfigGroups, ModelCard } from './deployment-settings'
 import { FormSelect } from './form-select'
 import { Loading } from './loading'
@@ -36,7 +37,7 @@ const scopeKey = 'mortar-agent-scope'
 /** Every change on its way, and whether all of them were saved, so a switch of scope drops none and hides no failure. */
 let saves: Promise<boolean> = Promise.resolve(true)
 let saving = 0
-function track(save: Promise<boolean>) {
+export function track(save: Promise<boolean>) {
   saves = Promise.all([saving > 0 ? saves : true, save]).then((all) => all.every(Boolean))
   saving += 1
   void save.finally(() => {
@@ -985,6 +986,11 @@ function AgentChats() {
 
   if (groupsFailed && !groupList) return <p role="alert">Chats unavailable.</p>
   if (!groupList) return <Loading>Loading…</Loading>
+  const scopeGroup = groupList.find((item) => item.scope === scope)
+  const scrollScopeMuteIntoView = () => {
+    const el = document.querySelector(`[aria-label="${words(scope)} group"]`)
+    el?.scrollIntoView({ behavior: 'auto', block: 'nearest' })
+  }
   return (
     <div className="agent-chats-page">
       <Toaster />
@@ -1068,6 +1074,19 @@ function AgentChats() {
           </section>
         ))}
       </div>
+      {scopeGroup && (
+        <AgentMembers
+          key={scopeGroup.chat}
+          chat={scopeGroup.chat}
+          scope={scope}
+          fallbackMembers={scopeGroup.members}
+          onRefreshGroups={readGroups}
+          onGroupChanged={async () => {
+            await readGroups()
+            scrollScopeMuteIntoView()
+          }}
+        />
+      )}
       <AgentReplies
         loading={optionsLoading}
         loadFailed={optionsFailed}

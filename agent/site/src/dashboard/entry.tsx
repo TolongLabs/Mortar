@@ -194,7 +194,7 @@ function Dashboard() {
     const url = new URL(link.href)
     const next = url.pathname.slice(previewMount.length + 1)
     const isEditor = (route: string) =>
-      (agentMode && route === 'characters') ||
+      (agentMode && (route === 'characters' || route === 'chats')) ||
       route === 'system/settings' ||
       /^characters\/(new|import|simulator|[^/]+\/(edit|footer))$/.test(route)
     if (

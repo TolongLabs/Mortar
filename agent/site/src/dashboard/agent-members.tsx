@@ -1,0 +1,1291 @@
+import * as Dialog from '@radix-ui/react-dialog'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { Button, Input, Textarea } from '@/components/ui'
+import { ApiError, call, track } from './agent'
+import { FormSelect } from './form-select'
+import { Loading } from './loading'
+
+type Scope = 'external' | 'internal'
+type Role = 'buyer' | 'banker' | 'solicitor' | 'agent'
+
+const EXTERNAL_ROLES: readonly { value: Role; label: string }[] = [
+  { value: 'buyer', label: 'Buyer' },
+  { value: 'banker', label: 'Banker' },
+  { value: 'solicitor', label: 'Solicitor' },
+  { value: 'agent', label: 'Agent' }
+]
+
+const ROLE_LABELS: Record<string, string> = {
+  buyer: 'Buyer',
+  banker: 'Banker',
+  solicitor: 'Solicitor',
+  agent: 'Agent'
+}
+
+const NOT_EXACT_MESSAGE = 'The bot stays silent until everyone in the group is added and everyone here is in the group.'
+const SAVED_MESSAGE = 'Saved. It counts from the next message.'
+const STALE_LIST_MESSAGE = 'This list was changed elsewhere. Check it, then save again.'
+const NOT_SAVED_MESSAGE = 'Not saved. Try again.'
+const UNSUPPORTED_MESSAGE = 'Members can be changed here after the move to the new setup.'
+const SWITCH_WARNING = "The bot forgets this group's chat and starts muted in the new one."
+const NOT_CLEARED_MESSAGE = 'Nothing was changed. Try again.'
+const SWITCH_NOT_SAVED_MESSAGE = 'Not saved. The bot is muted and has forgotten this chat. Try again.'
+const GROUP_IN_USE_MESSAGE = 'Used by the other group. Pick another group.'
+
+export interface FallbackMember {
+  role: string
+  name: string | null
+  ids: string[]
+}
+
+interface FoundGroup {
+  handle: string
+  name: string
+  people: number
+  scope: Scope | null
+}
+
+type FoundResponse = { state: 'unsupported' } | { groups: FoundGroup[] }
+
+interface RosterPerson {
+  handle: string
+  lastFour: string
+  name: string | null
+  bot: boolean
+  memberKey: string | null
+}
+
+interface RosterMember {
+  key: string
+  role: Role
+  name: string | null
+  otherNames: string[]
+  address: string | null
+  present: boolean
+}
+
+interface RosterData {
+  revision: string
+  group: { handle: string; name: string | null }
+  people: RosterPerson[]
+  members: RosterMember[]
+  exact: boolean
+}
+
+type RosterResponse = { state: 'unsupported' } | RosterData
+
+interface DraftRow {
+  localId: string
+  key?: string
+  handle?: string
+  lastFour?: string
+  waName?: string | null
+  present?: boolean
+  /** Empty until the owner chooses: a buyer's words and files go to the booking, so nobody becomes one by default. */
+  role: Role | ''
+  name: string
+  otherNames: string
+  address: string
+  removed: boolean
+}
+
+interface RowErrors {
+  role?: string
+  name?: string
+  otherNames?: string
+  address?: string
+}
+
+interface DraftErrors {
+  form?: string
+  rows: Record<string, RowErrors>
+}
+
+interface MemberPayloadRow {
+  key?: string
+  handle?: string
+  role: Role
+  names: string[]
+  address?: string
+}
+
+const roleLabel = (role: string) => ROLE_LABELS[role] ?? role.charAt(0).toUpperCase() + role.slice(1)
+
+const splitOtherNames = (text: string) =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+
+function rowToDraft(member: RosterMember, index: number, people: RosterPerson[]): DraftRow {
+  const person = people.find((entry) => entry.memberKey === member.key)
+  return {
+    localId: `m-${index}-${member.key}`,
+    key: member.key,
+    lastFour: person?.lastFour,
+    waName: person?.name ?? null,
+    present: member.present,
+    role: member.role,
+    name: member.name ?? '',
+    otherNames: member.otherNames.join('\n'),
+    address: member.address ?? '',
+    removed: false
+  }
+}
+
+function personToDraft(person: RosterPerson, scope: Scope, index: number): DraftRow {
+  return {
+    localId: `p-${index}-${person.handle.slice(0, 8)}`,
+    handle: person.handle,
+    lastFour: person.lastFour,
+    waName: person.name,
+    present: true,
+    role: scope === 'internal' ? 'agent' : '',
+    // What WhatsApp shows is often a nickname. It is hidden from the model too, and the real name is asked for.
+    name: '',
+    otherNames: person.name && person.name.trim().length >= 2 ? person.name.trim().slice(0, 80) : '',
+    address: '',
+    removed: false
+  }
+}
+
+function buildEditDraft(roster: RosterData): DraftRow[] {
+  return roster.members.map((member, index) => rowToDraft(member, index, roster.people))
+}
+
+function buildSwitchDraft(targetRoster: RosterData, scope: Scope): DraftRow[] {
+  const rows: DraftRow[] = []
+  let index = 0
+  for (const person of targetRoster.people) {
+    if (person.bot || person.memberKey === null) continue
+    const existing = targetRoster.members.find((member) => member.key === person.memberKey)
+    if (!existing) continue
+    rows.push({
+      localId: `s-${index++}-${existing.key}`,
+      key: existing.key,
+      lastFour: person.lastFour,
+      waName: person.name,
+      present: true,
+      role: scope === 'internal' ? 'agent' : existing.role,
+      name: existing.name ?? '',
+      otherNames: existing.otherNames.join('\n'),
+      address: existing.address ?? '',
+      removed: false
+    })
+  }
+  return rows
+}
+
+function serializeDraft(rows: DraftRow[], scope: Scope): MemberPayloadRow[] {
+  return rows
+    .filter((row) => !row.removed)
+    .map((row) => {
+      const names = [row.name.trim(), ...splitOtherNames(row.otherNames)]
+      const address = row.address.trim()
+      return {
+        ...(row.key !== undefined ? { key: row.key } : { handle: row.handle }),
+        role: scope === 'internal' ? 'agent' : (row.role as Role),
+        names,
+        ...(address ? { address } : {})
+      }
+    })
+}
+
+function validateDraft(rows: DraftRow[]): DraftErrors {
+  const active = rows.filter((row) => !row.removed)
+  const errors: DraftErrors = { rows: {} }
+  if (active.length === 0) {
+    errors.form = 'Keep at least one member.'
+    return errors
+  }
+  for (const row of active) {
+    const rowErr: RowErrors = {}
+    if (!row.role) rowErr.role = 'Choose a role.'
+    const name = row.name.trim()
+    if (!name) rowErr.name = 'Enter a name.'
+    else if (name.length < 2 || name.length > 80) rowErr.name = 'Use 2 to 80 characters.'
+
+    const others = splitOtherNames(row.otherNames)
+    if (others.some((line) => line.length < 2 || line.length > 80)) {
+      rowErr.otherNames = 'Use 2 to 80 characters on each line.'
+    }
+
+    const address = row.address.trim()
+    if (address && (address.length < 2 || address.length > 40)) {
+      rowErr.address = 'Use 2 to 40 characters.'
+    }
+
+    if (Object.keys(rowErr).length > 0) {
+      errors.rows[row.localId] = rowErr
+    }
+  }
+  return errors
+}
+
+function hasErrors(errors: DraftErrors): boolean {
+  return Boolean(errors.form) || Object.keys(errors.rows).length > 0
+}
+
+function draftKey(rows: DraftRow[], scope: Scope): string {
+  return JSON.stringify(
+    rows.map((row) => ({
+      key: row.key ?? null,
+      handle: row.handle ?? null,
+      role: scope === 'internal' ? 'agent' : row.role,
+      name: row.name,
+      otherNames: row.otherNames,
+      address: row.address,
+      removed: row.removed
+    }))
+  )
+}
+
+function useUnsavedWarning(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return
+    const guard = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+    }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [dirty])
+}
+
+function isUnsupported(value: unknown): value is { state: 'unsupported' } {
+  return typeof value === 'object' && value !== null && (value as { state?: unknown }).state === 'unsupported'
+}
+
+function personDisplayName(person: { name: string | null; lastFour: string }): string {
+  return person.name && person.name.trim() ? person.name.trim() : person.lastFour
+}
+
+function MemberRowEditor({
+  row,
+  scope,
+  disabled,
+  errors,
+  prefix,
+  onChange,
+  onRemove,
+  onUndo,
+  registerRef
+}: {
+  row: DraftRow
+  scope: Scope
+  disabled: boolean
+  errors?: RowErrors
+  prefix: string
+  onChange: (localId: string, patch: Partial<DraftRow>) => void
+  onRemove: (localId: string) => void
+  onUndo: (localId: string) => void
+  registerRef: (id: string, el: HTMLElement | null) => void
+}) {
+  const roleId = `${prefix}-role-${row.localId}`
+  const roleErrId = `${prefix}-role-err-${row.localId}`
+  const nameId = `${prefix}-name-${row.localId}`
+  const nameErrId = `${prefix}-name-err-${row.localId}`
+  const otherId = `${prefix}-other-${row.localId}`
+  const otherErrId = `${prefix}-other-err-${row.localId}`
+  const addrId = `${prefix}-addr-${row.localId}`
+  const addrErrId = `${prefix}-addr-err-${row.localId}`
+
+  if (row.removed) {
+    return (
+      <li className="agent-member-edit-row" data-removed="true">
+        <div className="agent-member-removed-bar">
+          <div className="agent-member-summary">
+            <span className="agent-member-name">{row.name.trim() || row.waName || row.lastFour || 'Member'}</span>
+            <span className="agent-member-meta">
+              <span className="agent-member-badge">Removed</span>
+              {row.lastFour && <span className="tnum">{row.lastFour}</span>}
+            </span>
+          </div>
+          <Button
+            ref={(el) => registerRef(`undo:${row.localId}`, el)}
+            size="sm"
+            disabled={disabled}
+            onClick={() => onUndo(row.localId)}
+          >
+            Undo
+          </Button>
+        </div>
+      </li>
+    )
+  }
+
+  return (
+    <li className="agent-member-edit-row">
+      <div className="agent-member-edit-head">
+        <div className="agent-member-meta">
+          {row.waName && <span className="agent-inline-note">{row.waName}</span>}
+          {row.lastFour && <span className="agent-inline-note tnum">{row.lastFour}</span>}
+          {row.present === false && (
+            <span className="agent-member-badge" data-tone="warn">
+              Not In The Group
+            </span>
+          )}
+        </div>
+        <Button
+          ref={(el) => registerRef(`remove:${row.localId}`, el)}
+          size="sm"
+          variant="danger"
+          disabled={disabled}
+          onClick={() => onRemove(row.localId)}
+        >
+          Remove
+        </Button>
+      </div>
+      <div className="agent-member-fields">
+        <div className="agent-member-field">
+          {scope === 'external' ? (
+            <>
+              <label htmlFor={roleId} className="agent-option-label">
+                Role
+              </label>
+              <FormSelect<Role>
+                id={roleId}
+                label="Role"
+                value={row.role}
+                options={EXTERNAL_ROLES}
+                placeholder="Choose"
+                errorId={errors?.role ? roleErrId : undefined}
+                disabled={disabled}
+                onChange={(next) => onChange(row.localId, { role: next })}
+              />
+              {errors?.role && (
+                <p id={roleErrId} role="alert" className="agent-field-error">
+                  {errors.role}
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <span className="agent-option-label">Role</span>
+              <p className="agent-member-static-role">Agent</p>
+            </>
+          )}
+        </div>
+        <div className="agent-member-field">
+          <label htmlFor={nameId} className="agent-option-label">
+            Name
+          </label>
+          <Input
+            ref={(el) => registerRef(`name:${row.localId}`, el)}
+            id={nameId}
+            value={row.name}
+            disabled={disabled}
+            aria-invalid={errors?.name ? true : undefined}
+            aria-describedby={errors?.name ? nameErrId : undefined}
+            onChange={(event) => onChange(row.localId, { name: event.target.value })}
+          />
+          {errors?.name && (
+            <p id={nameErrId} role="alert" className="agent-field-error">
+              {errors.name}
+            </p>
+          )}
+        </div>
+        <div className="agent-member-field agent-member-field-address">
+          <label htmlFor={addrId} className="agent-option-label">
+            What The Bot Calls Them
+          </label>
+          <Input
+            ref={(el) => registerRef(`address:${row.localId}`, el)}
+            id={addrId}
+            value={row.address}
+            disabled={disabled}
+            aria-invalid={errors?.address ? true : undefined}
+            aria-describedby={errors?.address ? addrErrId : undefined}
+            onChange={(event) => onChange(row.localId, { address: event.target.value })}
+          />
+          {errors?.address && (
+            <p id={addrErrId} role="alert" className="agent-field-error">
+              {errors.address}
+            </p>
+          )}
+        </div>
+        <div className="agent-member-field agent-member-field-wide">
+          <label htmlFor={otherId} className="agent-option-label">
+            Other Names
+          </label>
+          <Textarea
+            ref={(el) => registerRef(`otherNames:${row.localId}`, el)}
+            id={otherId}
+            value={row.otherNames}
+            disabled={disabled}
+            rows={2}
+            aria-invalid={errors?.otherNames ? true : undefined}
+            aria-describedby={errors?.otherNames ? otherErrId : undefined}
+            onChange={(event) => onChange(row.localId, { otherNames: event.target.value })}
+          />
+          {errors?.otherNames && (
+            <p id={otherErrId} role="alert" className="agent-field-error">
+              {errors.otherNames}
+            </p>
+          )}
+        </div>
+      </div>
+    </li>
+  )
+}
+
+function unaddedPeople(people: RosterPerson[], draft: DraftRow[]): RosterPerson[] {
+  const activeOrKeptHandles = new Set(draft.map((row) => row.handle).filter((value): value is string => Boolean(value)))
+  const activeOrKeptKeys = new Set(draft.map((row) => row.key).filter((value): value is string => Boolean(value)))
+  return people.filter((person) => {
+    if (person.bot) return false
+    if (person.memberKey && activeOrKeptKeys.has(person.memberKey)) return false
+    if (activeOrKeptHandles.has(person.handle)) return false
+    return true
+  })
+}
+
+function focusFirstError(errors: DraftErrors, rows: DraftRow[], refs: Map<string, HTMLElement>) {
+  if (errors.form) return
+  for (const row of rows) {
+    if (row.removed) continue
+    const err = errors.rows[row.localId]
+    if (!err) continue
+    const field = err.role ? 'role' : err.name ? 'name' : err.address ? 'address' : 'otherNames'
+    const el =
+      field === 'role'
+        ? refs.get(`name:${row.localId}`)?.closest('li')?.querySelector<HTMLElement>('[role=combobox]')
+        : refs.get(`${field}:${row.localId}`)
+    if (el) {
+      el.focus()
+      return
+    }
+  }
+}
+
+export function AgentMembers({
+  chat,
+  scope,
+  fallbackMembers,
+  onRefreshGroups,
+  onGroupChanged
+}: {
+  chat: string
+  scope: Scope
+  fallbackMembers: FallbackMember[]
+  onRefreshGroups: () => Promise<void>
+  onGroupChanged: () => Promise<void>
+}) {
+  const idPrefix = useId()
+  const [roster, setRoster] = useState<RosterData | null>(null)
+  const [unsupported, setUnsupported] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState<DraftRow[]>([])
+  const [draftRevision, setDraftRevision] = useState('')
+  const [initialDraft, setInitialDraft] = useState('')
+  const [errors, setErrors] = useState<DraftErrors>({ rows: {} })
+  const [status, setStatus] = useState<{ text: string; tone: 'ok' | 'error' } | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [staleSnapshot, setStaleSnapshot] = useState<RosterData | null>(null)
+
+  const savingRef = useRef(false)
+  const readSeqRef = useRef(0)
+  const controlRefs = useRef<Map<string, HTMLElement>>(new Map())
+  const editButtonRef = useRef<HTMLButtonElement>(null)
+  const saveButtonRef = useRef<HTMLButtonElement>(null)
+  const pendingFocusRef = useRef<string | null>(null)
+
+  // Dialog state for Change Group.
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [step, setStep] = useState<1 | 2>(1)
+  const [foundLoading, setFoundLoading] = useState(false)
+  const [foundFailed, setFoundFailed] = useState(false)
+  const [foundGroups, setFoundGroups] = useState<FoundGroup[]>([])
+  const [targetHandle, setTargetHandle] = useState<string | null>(null)
+  const [targetRoster, setTargetRoster] = useState<RosterData | null>(null)
+  const [targetLoading, setTargetLoading] = useState(false)
+  const [targetFailed, setTargetFailed] = useState(false)
+  const [switchDraft, setSwitchDraft] = useState<DraftRow[]>([])
+  const [switchRevision, setSwitchRevision] = useState('')
+  const [switchErrors, setSwitchErrors] = useState<DraftErrors>({ rows: {} })
+  const [switchStatus, setSwitchStatus] = useState<string | null>(null)
+  const [switching, setSwitching] = useState(false)
+  const switchingRef = useRef(false)
+  const switchRefs = useRef<Map<string, HTMLElement>>(new Map())
+  const switchPendingFocusRef = useRef<string | null>(null)
+
+  const registerRef = useCallback((key: string, el: HTMLElement | null) => {
+    if (el) controlRefs.current.set(key, el)
+    else controlRefs.current.delete(key)
+  }, [])
+
+  const registerSwitchRef = useCallback((key: string, el: HTMLElement | null) => {
+    if (el) switchRefs.current.set(key, el)
+    else switchRefs.current.delete(key)
+  }, [])
+
+  useEffect(() => {
+    const key = pendingFocusRef.current
+    if (!key) return
+    const el =
+      key === '__edit__'
+        ? editButtonRef.current
+        : key === '__save__'
+          ? saveButtonRef.current
+          : controlRefs.current.get(key)
+    if (el && !el.hasAttribute('disabled')) {
+      pendingFocusRef.current = null
+      el.focus()
+    }
+  })
+
+  useEffect(() => {
+    const key = switchPendingFocusRef.current
+    if (!key) return
+    const el = switchRefs.current.get(key)
+    if (el && !el.hasAttribute('disabled')) {
+      switchPendingFocusRef.current = null
+      el.focus()
+    }
+  })
+
+  const dirty = editing && draftKey(draft, scope) !== initialDraft
+  useUnsavedWarning(dirty)
+
+  const loadRoster = useCallback(
+    async (silent = false): Promise<RosterData | 'unsupported' | null> => {
+      const seq = ++readSeqRef.current
+      if (!silent) setLoading(true)
+      setLoadFailed(false)
+      try {
+        const result = await call<RosterResponse>(`gateway/roster?chat=${encodeURIComponent(chat)}`)
+        if (seq !== readSeqRef.current) return null
+        if (isUnsupported(result)) {
+          setUnsupported(true)
+          setRoster(null)
+          setLoading(false)
+          return 'unsupported'
+        }
+        setUnsupported(false)
+        setRoster(result)
+        setLoading(false)
+        return result
+      } catch {
+        if (seq !== readSeqRef.current) return null
+        setLoadFailed(true)
+        setLoading(false)
+        return null
+      }
+    },
+    [chat]
+  )
+
+  useEffect(() => {
+    void loadRoster()
+  }, [loadRoster])
+
+  function startEdit(initialPerson?: RosterPerson) {
+    if (!roster) return
+    const next = buildEditDraft(roster)
+    setInitialDraft(draftKey(next, scope))
+    if (initialPerson) {
+      const added = personToDraft(initialPerson, scope, next.length)
+      next.push(added)
+      pendingFocusRef.current = `name:${added.localId}`
+    } else if (next.length > 0) {
+      pendingFocusRef.current = `name:${next[0]!.localId}`
+    }
+    setDraft(next)
+    setDraftRevision(roster.revision)
+    setErrors({ rows: {} })
+    setStatus(null)
+    setStaleSnapshot(null)
+    setEditing(true)
+  }
+
+  function addPersonToDraft(person: RosterPerson) {
+    if (!editing) {
+      startEdit(person)
+      return
+    }
+    const added = personToDraft(person, scope, draft.length)
+    setDraft((prev) => [...prev, added])
+    setErrors((prev) => ({ ...prev, form: undefined }))
+    pendingFocusRef.current = `name:${added.localId}`
+  }
+
+  function updateDraftRow(localId: string, patch: Partial<DraftRow>) {
+    setDraft((prev) => prev.map((row) => (row.localId === localId ? { ...row, ...patch } : row)))
+    setErrors((prev) => {
+      if (!prev.rows[localId]) return prev
+      const nextRows = { ...prev.rows }
+      const nextRowErr = { ...nextRows[localId] }
+      if ('role' in patch) delete nextRowErr.role
+      if ('name' in patch) delete nextRowErr.name
+      if ('otherNames' in patch) delete nextRowErr.otherNames
+      if ('address' in patch) delete nextRowErr.address
+      if (Object.keys(nextRowErr).length === 0) delete nextRows[localId]
+      else nextRows[localId] = nextRowErr
+      return { ...prev, rows: nextRows }
+    })
+  }
+
+  function removeDraftRow(localId: string) {
+    setDraft((prev) => prev.map((row) => (row.localId === localId ? { ...row, removed: true } : row)))
+    setErrors((prev) => {
+      const nextRows = { ...prev.rows }
+      delete nextRows[localId]
+      return { ...prev, rows: nextRows }
+    })
+    pendingFocusRef.current = `undo:${localId}`
+  }
+
+  function undoDraftRow(localId: string) {
+    setDraft((prev) => prev.map((row) => (row.localId === localId ? { ...row, removed: false } : row)))
+    setErrors((prev) => ({ ...prev, form: undefined }))
+    pendingFocusRef.current = `remove:${localId}`
+  }
+
+  function cancelEdit() {
+    setEditing(false)
+    setDraft([])
+    setDraftRevision('')
+    setInitialDraft('')
+    setErrors({ rows: {} })
+    setStaleSnapshot(null)
+    pendingFocusRef.current = '__edit__'
+  }
+
+  function startSaveMembers() {
+    if (savingRef.current || !roster) return
+    const nextErrors = validateDraft(draft)
+    setErrors(nextErrors)
+    if (hasErrors(nextErrors)) {
+      focusFirstError(nextErrors, draft, controlRefs.current)
+      return
+    }
+    track(saveMembers())
+  }
+
+  async function saveMembers(): Promise<boolean> {
+    if (savingRef.current || !roster) return false
+    savingRef.current = true
+    setSaving(true)
+    setStatus(null)
+    let ok = false
+    const payload = {
+      chat,
+      expectedRevision: draftRevision,
+      members: serializeDraft(draft, scope)
+    }
+
+    try {
+      const answer = await call<{ revision: string } | { state: 'unsupported' }>('gateway/members', payload, 'PUT')
+      if (isUnsupported(answer)) {
+        setUnsupported(true)
+        setEditing(false)
+        setStatus(null)
+        return false
+      }
+      ok = true
+      setEditing(false)
+      setDraft([])
+      setInitialDraft('')
+      setErrors({ rows: {} })
+      setStaleSnapshot(null)
+      setStatus({ text: SAVED_MESSAGE, tone: 'ok' })
+      setRoster((prev) => (prev ? { ...prev, revision: answer.revision } : prev))
+      pendingFocusRef.current = '__edit__'
+      await Promise.all([loadRoster(true), onRefreshGroups()])
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409 && error.code === 'stale_revision') {
+        setStatus({ text: STALE_LIST_MESSAGE, tone: 'error' })
+        try {
+          const fresh = await call<RosterResponse>(`gateway/roster?chat=${encodeURIComponent(chat)}`)
+          if (isUnsupported(fresh)) {
+            setUnsupported(true)
+            setEditing(false)
+          } else {
+            setRoster(fresh)
+            setStaleSnapshot(fresh)
+            setDraftRevision(fresh.revision)
+          }
+        } catch {
+          setLoadFailed(true)
+        }
+        pendingFocusRef.current = '__save__'
+      } else {
+        setStatus({ text: NOT_SAVED_MESSAGE, tone: 'error' })
+        pendingFocusRef.current = '__save__'
+      }
+    } finally {
+      savingRef.current = false
+      setSaving(false)
+    }
+    return ok
+  }
+
+  // Change Group dialog helpers.
+  const loadFoundGroups = useCallback(async () => {
+    setFoundLoading(true)
+    setFoundFailed(false)
+    try {
+      const result = await call<FoundResponse>('gateway/found')
+      if (isUnsupported(result)) {
+        setUnsupported(true)
+        setDialogOpen(false)
+        setFoundLoading(false)
+        return
+      }
+      setFoundGroups(result.groups)
+      setFoundLoading(false)
+    } catch {
+      setFoundFailed(true)
+      setFoundLoading(false)
+    }
+  }, [])
+
+  const loadTargetRoster = useCallback(
+    async (handle: string, preserveDraft: boolean) => {
+      setTargetLoading(true)
+      setTargetFailed(false)
+      try {
+        const result = await call<RosterResponse>(
+          `gateway/roster?chat=${encodeURIComponent(chat)}&group=${encodeURIComponent(handle)}`
+        )
+        if (isUnsupported(result)) {
+          setUnsupported(true)
+          setDialogOpen(false)
+          setTargetLoading(false)
+          return
+        }
+        setTargetRoster(result)
+        setSwitchRevision(result.revision)
+        if (!preserveDraft) {
+          setSwitchDraft(buildSwitchDraft(result, scope))
+          setSwitchErrors({ rows: {} })
+          setSwitchStatus(null)
+        }
+        setTargetLoading(false)
+      } catch {
+        setTargetFailed(true)
+        setTargetLoading(false)
+      }
+    },
+    [chat, scope]
+  )
+
+  function openDialog() {
+    setStep(1)
+    setTargetHandle(null)
+    setTargetRoster(null)
+    setSwitchDraft([])
+    setSwitchRevision('')
+    setSwitchErrors({ rows: {} })
+    setSwitchStatus(null)
+    setDialogOpen(true)
+    void loadFoundGroups()
+  }
+
+  function pickGroup(group: FoundGroup) {
+    setTargetHandle(group.handle)
+    setStep(2)
+    void loadTargetRoster(group.handle, false)
+  }
+
+  function addSwitchPerson(person: RosterPerson) {
+    const added = personToDraft(person, scope, switchDraft.length)
+    setSwitchDraft((prev) => [...prev, added])
+    setSwitchErrors((prev) => ({ ...prev, form: undefined }))
+    switchPendingFocusRef.current = `name:${added.localId}`
+  }
+
+  function updateSwitchRow(localId: string, patch: Partial<DraftRow>) {
+    setSwitchDraft((prev) => prev.map((row) => (row.localId === localId ? { ...row, ...patch } : row)))
+    setSwitchErrors((prev) => {
+      if (!prev.rows[localId]) return prev
+      const nextRows = { ...prev.rows }
+      const nextRowErr = { ...nextRows[localId] }
+      if ('role' in patch) delete nextRowErr.role
+      if ('name' in patch) delete nextRowErr.name
+      if ('otherNames' in patch) delete nextRowErr.otherNames
+      if ('address' in patch) delete nextRowErr.address
+      if (Object.keys(nextRowErr).length === 0) delete nextRows[localId]
+      else nextRows[localId] = nextRowErr
+      return { ...prev, rows: nextRows }
+    })
+  }
+
+  function removeSwitchRow(localId: string) {
+    setSwitchDraft((prev) => prev.map((row) => (row.localId === localId ? { ...row, removed: true } : row)))
+    setSwitchErrors((prev) => {
+      const nextRows = { ...prev.rows }
+      delete nextRows[localId]
+      return { ...prev, rows: nextRows }
+    })
+    switchPendingFocusRef.current = `undo:${localId}`
+  }
+
+  function undoSwitchRow(localId: string) {
+    setSwitchDraft((prev) => prev.map((row) => (row.localId === localId ? { ...row, removed: false } : row)))
+    setSwitchErrors((prev) => ({ ...prev, form: undefined }))
+    switchPendingFocusRef.current = `remove:${localId}`
+  }
+
+  function startSwitchGroup() {
+    if (switchingRef.current || !targetHandle || !targetRoster) return
+    const nextErrors = validateDraft(switchDraft)
+    setSwitchErrors(nextErrors)
+    if (hasErrors(nextErrors)) {
+      focusFirstError(nextErrors, switchDraft, switchRefs.current)
+      return
+    }
+    track(confirmSwitchGroup())
+  }
+
+  async function confirmSwitchGroup(): Promise<boolean> {
+    if (switchingRef.current || !targetHandle || !targetRoster) return false
+    switchingRef.current = true
+    setSwitching(true)
+    setSwitchStatus(null)
+    let ok = false
+    const payload = {
+      chat,
+      expectedRevision: switchRevision,
+      group: targetHandle,
+      members: serializeDraft(switchDraft, scope)
+    }
+
+    try {
+      const answer = await call<{ revision: string } | { state: 'unsupported' }>('gateway/group', payload, 'PUT')
+      if (isUnsupported(answer)) {
+        setUnsupported(true)
+        setDialogOpen(false)
+        return false
+      }
+      ok = true
+      setDialogOpen(false)
+      setEditing(false)
+      setDraft([])
+      setInitialDraft('')
+      setErrors({ rows: {} })
+      setStaleSnapshot(null)
+      setStatus(null)
+      await Promise.all([loadRoster(true), onGroupChanged()])
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'not_cleared') {
+        setSwitchStatus(NOT_CLEARED_MESSAGE)
+      } else if (error instanceof ApiError && error.code === 'not_saved') {
+        setSwitchStatus(SWITCH_NOT_SAVED_MESSAGE)
+        await onRefreshGroups()
+      } else if (error instanceof ApiError && error.code === 'group_in_use') {
+        setSwitchStatus(GROUP_IN_USE_MESSAGE)
+      } else if (error instanceof ApiError && error.status === 409 && error.code === 'stale_revision') {
+        setSwitchStatus(STALE_LIST_MESSAGE)
+        await loadTargetRoster(targetHandle, true)
+      } else {
+        setSwitchStatus(NOT_SAVED_MESSAGE)
+      }
+    } finally {
+      switchingRef.current = false
+      setSwitching(false)
+    }
+    return ok
+  }
+
+  const editUnadded = roster ? unaddedPeople(roster.people, draft) : []
+  const switchUnadded = targetRoster ? unaddedPeople(targetRoster.people, switchDraft) : []
+  const readUnadded = roster ? roster.people.filter((person) => !person.bot && person.memberKey === null) : []
+  const bots = roster ? roster.people.filter((person) => person.bot) : []
+  const switchBots = targetRoster ? targetRoster.people.filter((person) => person.bot) : []
+
+  return (
+    <section className="dashboard-pane agent-members" aria-label="Members">
+      <div className="agent-members-head">
+        <div>
+          <h2 className="dashboard-pane-title">Members</h2>
+          {!unsupported && roster?.group.name && <p className="agent-members-group-name">{roster.group.name}</p>}
+        </div>
+        {!loading && !loadFailed && !unsupported && roster && !editing && (
+          <div className="agent-members-actions">
+            <Button ref={editButtonRef} size="sm" onClick={() => startEdit()}>
+              Edit Members
+            </Button>
+            <Dialog.Root
+              open={dialogOpen}
+              onOpenChange={(open) => {
+                if (!switching) setDialogOpen(open)
+              }}
+            >
+              <Dialog.Trigger asChild>
+                <Button size="sm" onClick={openDialog}>
+                  Change Group
+                </Button>
+              </Dialog.Trigger>
+              {/* Inside the shell, whose theme colours the fields. */}
+              <Dialog.Portal container={document.querySelector<HTMLElement>('.dashboard-shell')}>
+                <Dialog.Overlay className="dashboard-modal-scrim" />
+                <Dialog.Content className="dashboard-modal agent-group-dialog">
+                  <Dialog.Title>Change Group</Dialog.Title>
+                  {step === 1 ? (
+                    <>
+                      <Dialog.Description>Pick a group the bot is in.</Dialog.Description>
+                      {foundLoading ? (
+                        <Loading>Loading…</Loading>
+                      ) : foundFailed ? (
+                        <div className="agent-inline-alert" role="alert">
+                          <p>Groups unavailable.</p>
+                          <Button size="sm" onClick={() => void loadFoundGroups()}>
+                            Try Again
+                          </Button>
+                        </div>
+                      ) : foundGroups.length === 0 ? (
+                        <p className="m-0">No groups found.</p>
+                      ) : (
+                        <ul className="agent-found-list">
+                          {foundGroups.map((group) => {
+                            const isCurrent = group.scope === scope
+                            const usedByOther = group.scope !== null && group.scope !== scope
+                            const countText = `${group.people} ${group.people === 1 ? 'person' : 'people'}`
+                            const note = isCurrent
+                              ? 'In Use'
+                              : usedByOther
+                                ? `Used By ${group.scope === 'external' ? 'External' : 'Internal'}`
+                                : null
+                            return (
+                              <li key={group.handle}>
+                                <button
+                                  type="button"
+                                  className="agent-found-item"
+                                  disabled={isCurrent || usedByOther}
+                                  onClick={() => pickGroup(group)}
+                                >
+                                  <span className="agent-found-name">{group.name}</span>
+                                  <span className="agent-found-meta">
+                                    <span className="tnum">{countText}</span>
+                                    {note && <span className="agent-member-badge">{note}</span>}
+                                  </span>
+                                </button>
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      )}
+                      <div className="dashboard-modal-actions">
+                        <Dialog.Close asChild>
+                          <button type="button">Cancel</button>
+                        </Dialog.Close>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <Dialog.Description>{targetRoster?.group.name ?? 'Group members'}</Dialog.Description>
+                      {switchStatus && (
+                        <div className="agent-inline-alert" role="alert">
+                          <p>{switchStatus}</p>
+                        </div>
+                      )}
+                      {targetLoading ? (
+                        <Loading>Loading…</Loading>
+                      ) : targetFailed ? (
+                        <div className="agent-inline-alert" role="alert">
+                          <p>Members unavailable.</p>
+                          <Button size="sm" onClick={() => targetHandle && void loadTargetRoster(targetHandle, true)}>
+                            Try Again
+                          </Button>
+                        </div>
+                      ) : (
+                        targetRoster && (
+                          <div className="agent-members-dialog-body">
+                            {switchDraft.length > 0 && (
+                              <ul className="agent-member-edit-list">
+                                {switchDraft.map((row) => (
+                                  <MemberRowEditor
+                                    key={row.localId}
+                                    row={row}
+                                    scope={scope}
+                                    disabled={switching}
+                                    errors={switchErrors.rows[row.localId]}
+                                    prefix={`${idPrefix}-sw`}
+                                    onChange={updateSwitchRow}
+                                    onRemove={removeSwitchRow}
+                                    onUndo={undoSwitchRow}
+                                    registerRef={registerSwitchRef}
+                                  />
+                                ))}
+                              </ul>
+                            )}
+                            {switchUnadded.length > 0 && (
+                              <div className="agent-members-subgroup">
+                                <h3 className="agent-members-subtitle">Not Added</h3>
+                                <ul className="agent-member-list">
+                                  {switchUnadded.map((person) => (
+                                    <li key={person.handle} className="agent-member-row">
+                                      <div className="agent-member-summary">
+                                        <span className="agent-member-name">{personDisplayName(person)}</span>
+                                        <span className="agent-member-meta">
+                                          <span className="agent-member-badge">Not Added</span>
+                                          {person.name && <span className="tnum">{person.lastFour}</span>}
+                                        </span>
+                                      </div>
+                                      <Button size="sm" disabled={switching} onClick={() => addSwitchPerson(person)}>
+                                        Add
+                                      </Button>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                            {switchBots.map((bot) => (
+                              <div key={bot.handle} className="agent-member-row">
+                                <div className="agent-member-summary">
+                                  <span className="agent-member-name">This Bot</span>
+                                  <span className="agent-member-meta tnum">{bot.lastFour}</span>
+                                </div>
+                              </div>
+                            ))}
+                            {switchErrors.form && (
+                              <p role="alert" className="agent-field-error">
+                                {switchErrors.form}
+                              </p>
+                            )}
+                            <p className="agent-inline-note">{SWITCH_WARNING}</p>
+                          </div>
+                        )
+                      )}
+                      <div className="dashboard-modal-actions">
+                        <Button
+                          size="sm"
+                          disabled={switching}
+                          onClick={() => {
+                            setStep(1)
+                            setSwitchStatus(null)
+                            setSwitchErrors({ rows: {} })
+                          }}
+                        >
+                          Back
+                        </Button>
+                        <Dialog.Close asChild>
+                          <button type="button" disabled={switching}>
+                            Cancel
+                          </button>
+                        </Dialog.Close>
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          disabled={switching || targetLoading || targetFailed || !targetRoster}
+                          onClick={startSwitchGroup}
+                        >
+                          {switching ? 'Saving…' : 'Change Group'}
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </Dialog.Content>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </div>
+        )}
+      </div>
+
+      {status && (
+        <div
+          className={status.tone === 'error' ? 'agent-inline-alert' : 'agent-inline-status'}
+          role={status.tone === 'error' ? 'alert' : 'status'}
+        >
+          <p>{status.text}</p>
+        </div>
+      )}
+
+      {loading ? (
+        <Loading>Loading…</Loading>
+      ) : loadFailed && !roster && !unsupported ? (
+        <div className="agent-inline-alert" role="alert">
+          <p>Members unavailable.</p>
+          <Button size="sm" onClick={() => void loadRoster()}>
+            Try Again
+          </Button>
+        </div>
+      ) : unsupported ? (
+        <div>
+          <p className="agent-inline-note">{UNSUPPORTED_MESSAGE}</p>
+          <ul className="agent-member-list">
+            {fallbackMembers.map((member, index) => (
+              <li key={index} className="agent-member-row">
+                <div className="agent-member-summary">
+                  <span className="agent-member-name">{member.name ?? 'Unnamed'}</span>
+                  <span className="agent-member-meta">
+                    <span>{roleLabel(member.role)}</span>
+                    <span className="tnum">{member.ids.join(', ')}</span>
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        roster && (
+          <div>
+            {!roster.exact && (
+              <div className="agent-inline-alert" role="status">
+                <p>{NOT_EXACT_MESSAGE}</p>
+              </div>
+            )}
+
+            {loadFailed && (
+              <div className="agent-inline-alert" role="alert">
+                <p>Members unavailable.</p>
+                <Button size="sm" onClick={() => void loadRoster()}>
+                  Try Again
+                </Button>
+              </div>
+            )}
+
+            {staleSnapshot && editing && (
+              <div className="agent-members-stale" role="region" aria-label="Latest members">
+                <p className="agent-option-label">Latest On Server</p>
+                <ul className="agent-member-list">
+                  {staleSnapshot.members.map((member) => (
+                    <li key={member.key} className="agent-member-row">
+                      <div className="agent-member-summary">
+                        <span className="agent-member-name">{member.name ?? 'Unnamed'}</span>
+                        <span className="agent-member-meta">
+                          <span>{roleLabel(member.role)}</span>
+                          {member.address && <span>{member.address}</span>}
+                          {!member.present && (
+                            <span className="agent-member-badge" data-tone="warn">
+                              Not In The Group
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {!editing ? (
+              <div className="agent-members-body">
+                <ul className="agent-member-list">
+                  {roster.members.map((member) => {
+                    const person = roster.people.find((entry) => entry.memberKey === member.key)
+                    return (
+                      <li key={member.key} className="agent-member-row">
+                        <div className="agent-member-summary">
+                          <span className="agent-member-name">{member.name ?? 'Unnamed'}</span>
+                          <span className="agent-member-meta">
+                            <span>{roleLabel(member.role)}</span>
+                            {member.address && <span>{member.address}</span>}
+                            {person?.lastFour && <span className="tnum">{person.lastFour}</span>}
+                            {!member.present && (
+                              <span className="agent-member-badge" data-tone="warn">
+                                Not In The Group
+                              </span>
+                            )}
+                          </span>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+
+                {readUnadded.length > 0 && (
+                  <div className="agent-members-subgroup">
+                    <h3 className="agent-members-subtitle">Not Added</h3>
+                    <ul className="agent-member-list">
+                      {readUnadded.map((person) => (
+                        <li key={person.handle} className="agent-member-row">
+                          <div className="agent-member-summary">
+                            <span className="agent-member-name">{personDisplayName(person)}</span>
+                            <span className="agent-member-meta">
+                              <span className="agent-member-badge">Not Added</span>
+                              {person.name && <span className="tnum">{person.lastFour}</span>}
+                            </span>
+                          </div>
+                          <Button size="sm" onClick={() => addPersonToDraft(person)}>
+                            Add
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {bots.map((bot) => (
+                  <div key={bot.handle} className="agent-member-row">
+                    <div className="agent-member-summary">
+                      <span className="agent-member-name">This Bot</span>
+                      <span className="agent-member-meta tnum">{bot.lastFour}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="agent-members-body">
+                <ul className="agent-member-edit-list">
+                  {draft.map((row) => (
+                    <MemberRowEditor
+                      key={row.localId}
+                      row={row}
+                      scope={scope}
+                      disabled={saving}
+                      errors={errors.rows[row.localId]}
+                      prefix={idPrefix}
+                      onChange={updateDraftRow}
+                      onRemove={removeDraftRow}
+                      onUndo={undoDraftRow}
+                      registerRef={registerRef}
+                    />
+                  ))}
+                </ul>
+
+                {editUnadded.length > 0 && (
+                  <div className="agent-members-subgroup">
+                    <h3 className="agent-members-subtitle">Not Added</h3>
+                    <ul className="agent-member-list">
+                      {editUnadded.map((person) => (
+                        <li key={person.handle} className="agent-member-row">
+                          <div className="agent-member-summary">
+                            <span className="agent-member-name">{personDisplayName(person)}</span>
+                            <span className="agent-member-meta">
+                              <span className="agent-member-badge">Not Added</span>
+                              {person.name && <span className="tnum">{person.lastFour}</span>}
+                            </span>
+                          </div>
+                          <Button size="sm" disabled={saving} onClick={() => addPersonToDraft(person)}>
+                            Add
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {bots.map((bot) => (
+                  <div key={bot.handle} className="agent-member-row">
+                    <div className="agent-member-summary">
+                      <span className="agent-member-name">This Bot</span>
+                      <span className="agent-member-meta tnum">{bot.lastFour}</span>
+                    </div>
+                  </div>
+                ))}
+
+                {errors.form && (
+                  <p role="alert" className="agent-field-error">
+                    {errors.form}
+                  </p>
+                )}
+
+                <div className="agent-members-actions">
+                  <Button ref={saveButtonRef} size="sm" variant="primary" disabled={saving} onClick={startSaveMembers}>
+                    {saving ? 'Saving…' : 'Save'}
+                  </Button>
+                  <Button size="sm" disabled={saving} onClick={cancelEdit}>
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        )
+      )}
+    </section>
+  )
+}

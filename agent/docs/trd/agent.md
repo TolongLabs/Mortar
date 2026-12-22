@@ -159,14 +159,14 @@ A live host still runs the Hermes bridge, started by `scripts/bridge-once.mjs`.
 The gateway serves one dashboard for both children on `127.0.0.1`, port 9980 unless `DASHBOARD_PORT` says otherwise.
 It is the owner site ([Site](site.md)) in agent mode: the same shell, theme and components, with six destinations.
 
-| Page       | Shows                                                                                              |
-| ---------- | -------------------------------------------------------------------------------------------------- |
-| Overview   | Which services answer, the groups, and the inbound activity of the scope                           |
-| Phone      | The bot's [WhatsApp link](#phone-page): its state, the QR code to scan, Link, Stop and Try Again   |
-| Chats      | Each group's scope, booking or staff profile, members with roles, and the switch for each command  |
-| Characters | The one [card](#card) both groups share, in the studio's editor, and each scope's rules, read only |
-| Memory     | What the scope's child remembers of its chat, and Forget                                           |
-| System     | Service health, the child's running settings, read-only, and Appearance                            |
+| Page       | Shows                                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Overview   | Which services answer, the groups, and the inbound activity of the scope                                                 |
+| Phone      | The bot's [WhatsApp link](#phone-page): its state, the QR code to scan, Link, Stop and Try Again                         |
+| Chats      | Each group's scope, booking or staff profile, members with roles, edit members, change group, mute, and command switches |
+| Characters | The one [card](#card) both groups share, in the studio's editor, and each scope's rules, read only                       |
+| Memory     | What the scope's child remembers of its chat, and Forget                                                                 |
+| System     | Service health, the child's running settings, read-only, and Appearance                                                  |
 
 The dashboard may change each command switch, mute, the owner settings below, the [card](#card), and Forget.
 
@@ -223,6 +223,26 @@ The dashboard may change each command switch, mute, the owner settings below, th
 - The QR text is held by the page component only and drawn as SVG modules. It is dropped on a scan, a cancel, a failed
   or refused read, leaving the page and at its expiry, counted against the host's clock from the answer's `Date`.
 - Overview links the bridge's health to this page.
+
+### Members And Change Group
+
+- On Chats, the Members card edits the scope selected by the header's Scope switch. It reads `GET /api/gateway/roster`
+  once on load, after a save or switch, on a conflict and on Try Again, with no polling timer.
+- It shows the group's name, each member's name, role, form of address, last four digits when present and `Not In The
+Group` when absent. Unadded people show as `Not Added` with their WhatsApp name if known or last four digits and
+  `Add`; the bot shows as `This Bot` with no control. When `exact` is false, the card warns that the bot stays silent.
+- `Edit Members` edits in place with Role (all four for External; plain text `Agent` for Internal), Name (2 to 80),
+  Other Names (one per line, blank lines dropped, 2 to 80 each), What The Bot Calls Them (optional, 2 to 40), and
+  undoable `Remove` / `Undo`. Leaving with unsaved changes warns with `beforeunload`.
+- `Save` sends `PUT /api/gateway/members` with the revision read with the draft. On `409 stale_revision` it keeps the
+  draft, reloads the server list and asks the owner to check before saving again. On `not_saved` or no answer it keeps
+  the draft. Scope switching waits for a running save and stays on the scope if the save fails.
+- `Change Group` opens a two-step dialog: pick a group from `GET /api/gateway/found` (current marked `In Use`, the
+  other scope's group disabled with its scope), then review and edit its people from `GET /api/gateway/roster?group=`
+  with overlapping existing members pre-filled. Confirming sends `PUT /api/gateway/group`, refreshes mute state and
+  brings the scope's mute switch into view. `not_cleared` reports nothing changed; `not_saved` reports the group is
+  muted and cleared.
+- On an unsupported bridge, the card lists members from `gateway/groups` read only with no buttons.
 
 ## Card
 
