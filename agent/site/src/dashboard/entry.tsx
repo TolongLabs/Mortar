@@ -1,4 +1,4 @@
-import { authHeaders, requestToken } from '@/lib/api'
+import { authHeaders, requestToken, signInPending } from '@/lib/api'
 import { useCoreTransport } from '@/lib/core'
 import { lazy, startTransition, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
@@ -36,6 +36,7 @@ import './shell.css'
 const agentMode = document.documentElement.dataset.airaInstallMode === 'agent'
 
 useCoreTransport(async (path, init) => {
+  await signInPending()
   const url = path.replace(/^\/api\//, agentMode ? `/api/${agentScope()}/` : '/owner-api/core/')
   const load = () =>
     fetch(url, { ...init, headers: authHeaders(Object.fromEntries(new Headers(init.headers).entries())) })

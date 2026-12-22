@@ -1,5 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { dirname, join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { LOCKED_SETTINGS, OWNER_SETTINGS } from '../agent/scope.js'
@@ -18,8 +19,10 @@ import {
   memberKey,
   memberKeySchema,
   nextMemberCounter,
+  type SetupEntry,
   validateGroupConfig
 } from './config.js'
+import { consumeLoginCode } from './login.js'
 import type { GroupState } from './state.js'
 
 // One dashboard for both children (docs/trd/agent.md#dashboard). It listens on 127.0.0.1 only.
@@ -85,12 +88,20 @@ export interface DashboardOptions {
   state: GroupState
   clear: (group: Group) => Promise<void>
   ownerToken: string
+  /** Optional per-child owner tokens; each falls back to ownerToken when unset. */
+  childTokens?: { external?: string; internal?: string }
+  /** Where `--login` stores the hashed sign-in code. Defaults to `login.json` beside stateFile. */
+  loginFile?: string
   siteDir: string
   logger?: Logger
   strangers?: (groupId: string) => { id: string; ids: string[]; name: string }[]
   applyMembers?: (group: Group, next: Pick<Group, 'members' | 'nextMember'>) => Promise<void>
   switchGroup?: (
     group: Group,
+    next: Pick<Group, 'id' | 'members' | 'nextMember'>
+  ) => Promise<{ error: 'not_cleared' | 'not_saved' } | undefined>
+  chooseGroup?: (
+    entry: SetupEntry,
     next: Pick<Group, 'id' | 'members' | 'nextMember'>
   ) => Promise<{ error: 'not_cleared' | 'not_saved' } | undefined>
 }
@@ -133,7 +144,11 @@ const canonicalPersonId = (ids: readonly string[]) =>
 export function createDashboard(options: DashboardOptions): Server {
   const { config, state } = options
   const bridge = createBridge(config.bridge)
+  const loginFile = options.loginFile ?? join(dirname(config.stateFile), 'login.json')
   const handleSecret = randomBytes(32)
+  const scopeEntries = (): (Group | SetupEntry)[] => [...config.groups, ...(config.setup ?? [])]
+  const entryByScope = (scope: string) => scopeEntries().find((item) => item.scope === scope)
+  const entryByChat = (chat: string) => scopeEntries().find((item) => item.chat === chat)
   const groupHandle = (id: string) => createHmac('sha256', handleSecret).update(`g:${id}`).digest('hex').slice(0, 32)
   const personHandle = (groupId: string, ids: readonly string[]) =>
     createHmac('sha256', handleSecret)
@@ -150,17 +165,21 @@ export function createDashboard(options: DashboardOptions): Server {
   }
 
   const resolveMembers = (
-    currentGroup: Group,
+    currentEntry: Group | SetupEntry,
     targetGroupId: string,
     targetPeople: readonly BridgePerson[],
     rows: z.infer<typeof memberRow>[]
   ):
     | { status: number; error: string }
     | { members: Member[]; nextMember: number; added: number; removed: number; changed: number } => {
-    if (rows.some((row) => !ALLOWED_ROLES[currentGroup.scope].includes(row.role))) {
+    if (rows.some((row) => !ALLOWED_ROLES[currentEntry.scope].includes(row.role))) {
       return { status: 400, error: 'role_not_allowed' }
     }
-    let nextCounter = nextMemberCounter(currentGroup)
+    const existingMembers = 'members' in currentEntry ? currentEntry.members : []
+    let nextCounter = nextMemberCounter({
+      members: existingMembers,
+      nextMember: 'nextMember' in currentEntry ? currentEntry.nextMember : undefined
+    })
     const members: Member[] = []
     const usedKeys = new Set<string>()
     const usedIds = new Set<string>()
@@ -173,9 +192,9 @@ export function createDashboard(options: DashboardOptions): Server {
       let ids: string[]
       let existing: Member | undefined
       if (row.key !== undefined) {
-        const index = currentGroup.members.findIndex((m, i) => memberKey(m, i) === row.key)
+        const index = existingMembers.findIndex((m, i) => memberKey(m, i) === row.key)
         if (index === -1) return { status: 400, error: 'unknown_member' }
-        existing = currentGroup.members[index]!
+        existing = existingMembers[index]!
         key = row.key
         // Whole ids: a phone number and a hidden id can share their digits and be two people.
         const own = new Set(existing.ids)
@@ -221,7 +240,7 @@ export function createDashboard(options: DashboardOptions): Server {
       members.push(nextMember)
     }
 
-    const removed = currentGroup.members.filter((m, i) => !keptExisting.has(memberKey(m, i))).length
+    const removed = existingMembers.filter((m, i) => !keptExisting.has(memberKey(m, i))).length
     return { members, nextMember: nextCounter, added, removed, changed }
   }
 
@@ -231,8 +250,8 @@ export function createDashboard(options: DashboardOptions): Server {
     return token.length === own.length && timingSafeEqual(token, own)
   }
 
-  const groups = () =>
-    config.groups.map((group) => ({
+  const groups = () => [
+    ...config.groups.map((group) => ({
       chat: group.chat,
       scope: group.scope,
       about: group.scope === 'external' ? group.bookingId : group.profileId,
@@ -247,7 +266,21 @@ export function createDashboard(options: DashboardOptions): Server {
         staffOnly: COMMANDS[name].staffOnly,
         on: state.enabled(group.id, name)
       }))
+    })),
+    ...(config.setup ?? []).map((entry) => ({
+      chat: entry.chat,
+      scope: entry.scope,
+      about: entry.scope === 'external' ? entry.bookingId : entry.profileId,
+      muted: true,
+      members: [],
+      commands: names.map((name) => ({
+        name,
+        staffOnly: COMMANDS[name].staffOnly,
+        on: true
+      })),
+      needsGroup: true as const
     }))
+  ]
 
   const answers = async (url: string, headers: Record<string, string> = {}): Promise<boolean> => {
     try {
@@ -262,7 +295,7 @@ export function createDashboard(options: DashboardOptions): Server {
   const services = async () => {
     const targets: [string, string][] = [
       ['WhatsApp bridge', new URL('/health', config.bridge).href],
-      ...config.groups.map((group): [string, string] => [`${group.chat} child`, new URL('/health', group.child).href])
+      ...scopeEntries().map((entry): [string, string] => [`${entry.chat} child`, new URL('/health', entry.child).href])
     ]
     const states = await Promise.all(targets.map(([, url]) => answers(url)))
     return {
@@ -272,15 +305,16 @@ export function createDashboard(options: DashboardOptions): Server {
   }
 
   const childJson = async (
-    group: Group,
+    entry: Group | SetupEntry,
     path: string,
     init: RequestInit = {}
   ): Promise<{ status: number; body: unknown } | undefined> => {
+    const token = options.childTokens?.[entry.scope] ?? options.ownerToken
     try {
-      const upstream = await fetch(new URL(`/owner-api/core/${path}`, group.childApi), {
+      const upstream = await fetch(new URL(`/owner-api/core/${path}`, entry.childApi), {
         ...init,
         headers: {
-          'x-tolongai-token': options.ownerToken,
+          'x-tolongai-token': token,
           ...(init.headers as Record<string, string> | undefined)
         },
         redirect: 'error',
@@ -294,9 +328,9 @@ export function createDashboard(options: DashboardOptions): Server {
   }
 
   const childChat = async (
-    group: Group
+    entry: Group | SetupEntry
   ): Promise<{ chatId: string; revision: string; effective: Record<string, { value?: unknown }> } | undefined> => {
-    const res = await childJson(group, 'chats')
+    const res = await childJson(entry, 'chats')
     if (res?.status !== 200 || typeof res.body !== 'object' || res.body === null) return undefined
     const chats = (
       res.body as {
@@ -308,7 +342,7 @@ export function createDashboard(options: DashboardOptions): Server {
         }[]
       }
     ).chats
-    const chat = chats?.find((item) => item.waId === group.chat)
+    const chat = chats?.find((item) => item.waId === entry.chat)
     if (
       !chat ||
       typeof chat.chatId !== 'string' ||
@@ -320,13 +354,13 @@ export function createDashboard(options: DashboardOptions): Server {
     return { chatId: chat.chatId, revision: chat.settingsRevision, effective: chat.settings }
   }
 
-  const childCard = async (group: Group): Promise<ChildCard | undefined> => {
-    const res = await childJson(group, `characters/${CARD_ID}/studio`)
+  const childCard = async (entry: Group | SetupEntry): Promise<ChildCard | undefined> => {
+    const res = await childJson(entry, `characters/${CARD_ID}/studio`)
     return res?.status === 200 ? (res.body as ChildCard) : undefined
   }
 
-  const writeCard = (group: Group, method: 'PUT' | 'DELETE', body: unknown) =>
-    childJson(group, `characters/${CARD_ID}/studio`, {
+  const writeCard = (entry: Group | SetupEntry, method: 'PUT' | 'DELETE', body: unknown) =>
+    childJson(entry, `characters/${CARD_ID}/studio`, {
       method,
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body)
@@ -334,13 +368,13 @@ export function createDashboard(options: DashboardOptions): Server {
 
   /** Writes the buyer's child, then the staff one. A failed second write puts the first back. */
   async function saveCard(
-    groups: [Group, Group],
+    entries: [Group | SetupEntry, Group | SetupEntry],
     expectedRevision: string,
     patch: Record<string, unknown> | undefined
   ): Promise<{ status: number; body: unknown }> {
     const unavailable = { status: 502, body: { error: 'child_unavailable' } }
-    const [first, second] = groups
-    const [a, b] = await Promise.all(groups.map(childCard))
+    const [first, second] = entries
+    const [a, b] = await Promise.all(entries.map(childCard))
     if (!a || !b) return unavailable
     if (a.stuck || b.stuck) return { status: 409, body: { error: 'needs_repair' } }
     if (a.unknown || b.unknown) return { status: 409, body: { error: 'unknown_files' } }
@@ -368,7 +402,7 @@ export function createDashboard(options: DashboardOptions): Server {
     if (other?.status === 200) {
       const changed = saved.changed || (other.body as { changed: boolean }).changed
       // Null when a child cannot be read back: the writes are good, and nothing is claimed about the pair.
-      const [x, y] = await Promise.all(groups.map(childCard))
+      const [x, y] = await Promise.all(entries.map(childCard))
       const same = x && y ? sameCards(x, y) : null
       return { status: 200, body: { revision: saved.revision, changed, same } }
     }
@@ -391,8 +425,8 @@ export function createDashboard(options: DashboardOptions): Server {
 
   async function card(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const reply = (status: number, body: unknown) => json(response, status, body)
-    const external = config.groups.find((item) => item.scope === 'external')
-    const internal = config.groups.find((item) => item.scope === 'internal')
+    const external = entryByScope('external')
+    const internal = entryByScope('internal')
     if (!external || !internal) return reply(502, { error: 'child_unavailable' })
     if (request.method === 'GET') {
       const [a, b] = await Promise.all([external, internal].map(childCard))
@@ -455,14 +489,33 @@ export function createDashboard(options: DashboardOptions): Server {
   async function api(request: IncomingMessage, response: ServerResponse, url: URL): Promise<void> {
     const reply = (status: number, body: unknown) => json(response, status, body)
     if (
-      !hostAllowed(request.headers.host) ||
+      !hostAllowed(request.headers.host, '') ||
       !originAllowed(request.headers.origin, [], request.headers.host) ||
       request.headers['sec-fetch-site'] === 'cross-site'
     )
       return reply(403, { error: 'origin_refused' })
-    if (!authorized(request)) return reply(401, { error: 'owner_token_required' })
 
     const [, , target = '', route = '', ...rest] = url.pathname.split('/')
+    if (target === 'login' && route === '' && rest.length === 0) {
+      if (request.method !== 'POST') return reply(405, { error: 'method_not_allowed' })
+      const raw = await readBody(request)
+      if (
+        !raw ||
+        typeof raw !== 'object' ||
+        holdsReservedKey(raw) ||
+        Object.keys(raw).length !== 1 ||
+        !('code' in raw)
+      ) {
+        return reply(401, { error: 'code_refused' })
+      }
+      if (!consumeLoginCode(loginFile, (raw as { code: unknown }).code)) {
+        return reply(401, { error: 'code_refused' })
+      }
+      options.logger?.info('gateway.login')
+      return reply(200, { token: options.ownerToken })
+    }
+    if (!authorized(request)) return reply(401, { error: 'owner_token_required' })
+
     if (rest.length > 0) return reply(404, { error: 'not_found' })
     if (target === 'card' && route === '') return card(request, response)
     if (target === 'phone') return phone(request, response, route)
@@ -508,8 +561,19 @@ export function createDashboard(options: DashboardOptions): Server {
         if (requestedHandle !== null && !handleSchema.safeParse(requestedHandle).success) {
           return reply(400, { error: 'invalid_body' })
         }
-        const currentGroup = config.groups.find((item) => item.chat === chatName)
-        if (!currentGroup) return reply(400, { error: 'invalid_body' })
+        const currentEntry = entryByChat(chatName)
+        if (!currentEntry) return reply(400, { error: 'invalid_body' })
+        const isSetup = !('members' in currentEntry)
+        if (isSetup && requestedHandle === null) {
+          return reply(200, {
+            revision: groupRevision(currentEntry),
+            group: { handle: null, name: null },
+            people: [],
+            members: [],
+            exact: false,
+            needsGroup: true
+          })
+        }
         let found: Awaited<ReturnType<typeof bridge.groups>>
         try {
           found = await bridge.groups()
@@ -520,27 +584,28 @@ export function createDashboard(options: DashboardOptions): Server {
         const targetGroup =
           requestedHandle !== null
             ? found.find((g) => groupHandle(g.id) === requestedHandle)
-            : found.find((g) => g.id === currentGroup.id)
+            : 'id' in currentEntry
+              ? found.find((g) => g.id === currentEntry.id)
+              : undefined
         if (requestedHandle !== null && !targetGroup) return reply(404, { error: 'group_not_found' })
+        const currentMembers = 'members' in currentEntry ? currentEntry.members : []
         const knownStrangers = targetGroup ? (options.strangers?.(targetGroup.id) ?? []) : []
         const people = (targetGroup?.people ?? []).map((person) => {
           const personIds = new Set(person.ids)
           const stranger = knownStrangers.find((entry) => entry.ids.some((id) => personIds.has(id)))
-          const memberIndex = person.bot
-            ? -1
-            : currentGroup.members.findIndex((m) => m.ids.some((id) => personIds.has(id)))
+          const memberIndex = person.bot ? -1 : currentMembers.findIndex((m) => m.ids.some((id) => personIds.has(id)))
           return {
             handle: personHandle(targetGroup!.id, person.ids),
             lastFour: lastFour(canonicalPersonId(person.ids)),
             // It is offered as another name to hide, and a cut number is no name.
             name: stranger?.name && withoutNumber(stranger.name) === stranger.name ? stranger.name : null,
             bot: person.bot,
-            memberKey: memberIndex === -1 ? null : memberKey(currentGroup.members[memberIndex]!, memberIndex)
+            memberKey: memberIndex === -1 ? null : memberKey(currentMembers[memberIndex]!, memberIndex)
           }
         })
         const nonBot = (targetGroup?.people ?? []).filter((person) => !person.bot)
         const presentIds = new Set(nonBot.flatMap((person) => person.ids))
-        const members = currentGroup.members.map((m, i) => ({
+        const members = currentMembers.map((m, i) => ({
           key: memberKey(m, i),
           role: m.role,
           name: m.names[0] ?? null,
@@ -550,18 +615,23 @@ export function createDashboard(options: DashboardOptions): Server {
         }))
         const hasBot = (targetGroup?.people ?? []).some((person) => person.bot)
         const everyPersonIsMember = nonBot.every((person) =>
-          currentGroup.members.some((m) => m.ids.some((id) => person.ids.includes(id)))
+          currentMembers.some((m) => m.ids.some((id) => person.ids.includes(id)))
         )
         const everyMemberIsPresent = members.every((m) => m.present)
         return reply(200, {
-          revision: groupRevision(currentGroup),
+          revision: groupRevision(currentEntry),
           group: {
-            handle: groupHandle(targetGroup?.id ?? currentGroup.id),
+            handle: targetGroup
+              ? groupHandle(targetGroup.id)
+              : 'id' in currentEntry
+                ? groupHandle(currentEntry.id)
+                : null,
             name: targetGroup ? withoutNumber(targetGroup.name) : null
           },
           people,
           members,
-          exact: Boolean(targetGroup) && hasBot && everyPersonIsMember && everyMemberIsPresent
+          exact: !isSetup && Boolean(targetGroup) && hasBot && everyPersonIsMember && everyMemberIsPresent,
+          ...(isSetup ? { needsGroup: true } : {})
         })
       }
       if (route === 'members' || route === 'group') {
@@ -571,10 +641,11 @@ export function createDashboard(options: DashboardOptions): Server {
         const schema = route === 'members' ? membersBody : groupBody
         const parsed = schema.safeParse(raw)
         if (!parsed.success) return reply(400, { error: 'invalid_body' })
-        const currentGroup = config.groups.find((item) => item.chat === parsed.data.chat)
-        if (!currentGroup) return reply(400, { error: 'invalid_body' })
+        const currentEntry = entryByChat(parsed.data.chat)
+        if (!currentEntry) return reply(400, { error: 'invalid_body' })
+        if (route === 'members' && !('members' in currentEntry)) return reply(400, { error: 'invalid_body' })
         return inConfigTurn(async () => {
-          if (groupRevision(currentGroup) !== parsed.data.expectedRevision) {
+          if (groupRevision(currentEntry) !== parsed.data.expectedRevision) {
             return reply(409, { error: 'stale_revision' })
           }
           let found: Awaited<ReturnType<typeof bridge.groups>>
@@ -586,6 +657,7 @@ export function createDashboard(options: DashboardOptions): Server {
           if (!Array.isArray(found)) return reply(200, found)
 
           if (route === 'members') {
+            const currentGroup = currentEntry as Group
             const bridgeGroup = found.find((g) => g.id === currentGroup.id)
             const resolved = resolveMembers(
               currentGroup,
@@ -627,6 +699,54 @@ export function createDashboard(options: DashboardOptions): Server {
           const targetHandle = (parsed.data as z.infer<typeof groupBody>).group
           const targetGroup = found.find((g) => groupHandle(g.id) === targetHandle)
           if (!targetGroup) return reply(404, { error: 'group_not_found' })
+          // First pick for a scope still in setup.
+          if (!('members' in currentEntry)) {
+            const setupTarget = currentEntry
+            if (config.groups.some((item) => item.id === targetGroup.id)) {
+              return reply(409, { error: 'group_in_use' })
+            }
+            const resolved = resolveMembers(setupTarget, targetGroup.id, targetGroup.people, parsed.data.members)
+            if ('error' in resolved) return reply(resolved.status, { error: resolved.error })
+            const next = {
+              id: targetGroup.id,
+              members: resolved.members as Group['members'],
+              nextMember: resolved.nextMember
+            }
+            const remainingSetup = (config.setup ?? []).filter((item) => item !== setupTarget)
+            const created = { ...setupTarget, ...next } as Group
+            const nextConfig: GroupGatewayConfig = { ...config, groups: [...config.groups, created] }
+            if (remainingSetup.length > 0) nextConfig.setup = remainingSetup
+            else delete nextConfig.setup
+            try {
+              validateGroupConfig(nextConfig)
+            } catch {
+              return reply(400, { error: 'invalid_body' })
+            }
+            if (!options.chooseGroup) {
+              options.logger?.error('gateway.group_failed', { chat: setupTarget.chat, error: 'not_saved' })
+              return reply(502, { error: 'not_saved' })
+            }
+            const failure = await options.chooseGroup(setupTarget, next)
+            if (failure) {
+              options.logger?.error('gateway.group_failed', { chat: setupTarget.chat, error: failure.error })
+              return reply(502, { error: failure.error })
+            }
+            options.logger?.info('gateway.group', {
+              chat: setupTarget.chat,
+              first: true,
+              added: resolved.added,
+              removed: 0,
+              changed: 0
+            })
+            const saved = config.groups.find((item) => item.chat === setupTarget.chat) ?? created
+            return reply(200, {
+              revision: groupRevision(saved),
+              added: resolved.added,
+              removed: 0,
+              changed: 0
+            })
+          }
+          const currentGroup = currentEntry
           // A press sent twice: clearing the old group would now clear this one.
           if (targetGroup.id === currentGroup.id) return reply(409, { error: 'same_group' })
           if (config.groups.some((item) => item.chat !== currentGroup.chat && item.id === targetGroup.id)) {
@@ -701,7 +821,7 @@ export function createDashboard(options: DashboardOptions): Server {
       return reply(200, { on: state.enabled(group.id, parsed.data.command) })
     }
 
-    const group = config.groups.find((item) => item.scope === target)
+    const group = entryByScope(target)
     if (!group) return reply(404, { error: 'not_found' })
     if (route === 'options') {
       if (request.method === 'GET') {

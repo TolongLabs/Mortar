@@ -2,7 +2,7 @@ import { Ban, CircleCheck, CircleStop, Info, LoaderCircle, QrCode, Unlink, Unplu
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { encode } from 'uqr'
 import { Button, ConfirmAction } from '@/components/ui'
-import { authHeaders, requestToken } from '@/lib/api'
+import { authHeaders, requestToken, signInPending } from '@/lib/api'
 import { Loading } from './loading'
 
 // The bot's WhatsApp link (docs/trd/agent.md#dashboard). Nothing here presses start by itself. The QR code's text is a
@@ -64,6 +64,7 @@ async function ask(
   action?: 'start' | 'stop',
   since?: string
 ): Promise<{ answer: LinkState; serverNow: number } | 'changed' | null> {
+  await signInPending()
   const asked = Date.now()
   const response = await fetch('/api/phone' + (action ? '/' + action : ''), {
     method: action ? 'POST' : 'GET',

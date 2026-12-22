@@ -20,6 +20,7 @@ import {
   idKey,
   type Member,
   memberKey,
+  type SetupEntry,
   withoutFormer,
   writeGroupConfig
 } from './config.js'
@@ -104,7 +105,15 @@ export function createGroupGateway(options: GatewayOptions) {
   const oldest = Date.now() / 1000 - STALE_SECONDS
   const seen = new Set<string>()
   const botKeys = new Map<string, Set<string>>()
-  const mediaRoots = config.mediaDirs.map((dir) => realpathSync(dir) + sep)
+  const pendingSetup = () => (config.setup?.length ?? 0) > 0
+  const mediaRoots = () =>
+    config.mediaDirs.flatMap((dir) => {
+      try {
+        return [realpathSync(dir) + sep]
+      } catch {
+        return []
+      }
+    })
   /** Per group, senderId to known ids and display name, newest last. In memory only. */
   const strangers = new Map<string, Map<string, { id: string; ids: string[]; name: string }>>()
   const meet = ({ chatId, senderId, senderName, ids }: UnknownSender) => {
@@ -161,7 +170,7 @@ export function createGroupGateway(options: GatewayOptions) {
   const mediaFile = (path: string): string | undefined => {
     try {
       const real = realpathSync(path)
-      return mediaRoots.some((root) => real.startsWith(root)) ? real : undefined
+      return mediaRoots().some((root) => real.startsWith(root)) ? real : undefined
     } catch {
       return undefined
     }
@@ -365,9 +374,15 @@ export function createGroupGateway(options: GatewayOptions) {
   })
 
   const receive = async (message: BridgeMessage): Promise<void> => {
+    // While any scope has no group yet, answer nothing, file nothing and touch no child.
+    if (pendingSetup()) {
+      await removeFiles([message])
+      return
+    }
     const group = message.isGroup ? groupById(message.chatId) : undefined
     const member = group && memberOf(group, message.senderId)
-    if (!group || !member || !(message.timestamp >= oldest) || seen.has(message.messageId)) {
+    const from = Math.max(oldest, group ? state.since(group.id) : 0)
+    if (!group || !member || !(message.timestamp >= from) || seen.has(message.messageId)) {
       await removeFiles([message])
       return
     }
@@ -462,6 +477,10 @@ export function createGroupGateway(options: GatewayOptions) {
   }
 
   const flushDue = () => {
+    if (pendingSetup()) {
+      for (const id of [...waiting.keys()]) void dropWaiting(id)
+      return
+    }
     for (const [id, batch] of waiting) {
       const group = groupById(id)
       if (!group) {
@@ -567,6 +586,50 @@ export function createGroupGateway(options: GatewayOptions) {
           }
         })
       }),
+    /** First group for a scope in setup. Its child's memory is cleared first. */
+    chooseGroup: async (
+      entry: SetupEntry,
+      next: Pick<Group, 'id' | 'members' | 'nextMember'>
+    ): Promise<{ error: 'not_cleared' | 'not_saved' } | undefined> => {
+      try {
+        if (!options.allowedFile || !options.configFile) throw new Error('nowhere to save')
+        if (!config.setup?.includes(entry)) throw new Error('not in setup')
+        try {
+          await clearChild(entry.child)
+        } catch {
+          return { error: 'not_cleared' }
+        }
+        const remainingSetup = (config.setup ?? []).filter((item) => item !== entry)
+        const createdGroup = { ...entry, ...next } as Group
+        const nextGroups = [...config.groups, createdGroup]
+        const nextConfig: GroupGatewayConfig = { ...config, groups: nextGroups }
+        if (remainingSetup.length > 0) nextConfig.setup = remainingSetup
+        else delete nextConfig.setup
+        // Nothing is answered while a scope has no group, so no mute is needed, and none is left to undo.
+        state.openFresh(next.id)
+        // Before the config, so that no crash leaves a complete setup without it.
+        if (remainingSetup.length === 0) state.openAll(nextGroups.map((group) => group.id))
+        try {
+          writeAllowed(options.allowedFile, nextGroups)
+        } catch (error) {
+          state.drop(next.id)
+          throw error
+        }
+        try {
+          writeGroupConfig(options.configFile, nextConfig)
+        } catch (error) {
+          writeAllowed(options.allowedFile, config.groups)
+          state.drop(next.id)
+          throw error
+        }
+        config.groups.push(createdGroup)
+        if (remainingSetup.length > 0) config.setup = remainingSetup
+        else delete config.setup
+        return undefined
+      } catch {
+        return { error: 'not_saved' }
+      }
+    },
     /** Stops polling and finishes what was received. */
     async stop(): Promise<void> {
       stopped = true

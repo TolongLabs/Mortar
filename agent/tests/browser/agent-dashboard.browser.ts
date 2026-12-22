@@ -5,6 +5,7 @@ import { chromium, expect, type Locator, type Page } from 'playwright/test'
 import { it } from 'vitest'
 // The page's own drawing library, installed only for the site.
 import { loadGroupConfig } from '../../src/group/config.js'
+import { createLoginCode } from '../../src/group/login.js'
 import {
   OWNER_TOKEN,
   type StubBridgeGroup,
@@ -2505,6 +2506,154 @@ it('handles unsupported bridge, 502 load failure, scope switch race, and 12 peop
     expect(sentChats).toEqual(['external'])
     expect(loadGroupConfig(bigDash.configFile).groups[0]!.members[0]!.names[0]).toBe('Short Name')
     expect(loadGroupConfig(bigDash.configFile).groups[1]!.members[0]!.names[0]).toBe('Nurul Aina')
+  } finally {
+    await browser.close()
+  }
+})
+
+it('setup: signs in with a one-use link, shows empty state, picks both groups and passes axe at 1440 and 390 px', async () => {
+  const bridgeGroups: StubBridgeGroup[] = [
+    {
+      id: '1234567890123456@g.us',
+      name: 'Buyers Room',
+      people: [
+        { ids: ['1234567890@s.whatsapp.net'], bot: false },
+        { ids: ['12345678901@s.whatsapp.net'], bot: false },
+        { ids: ['123456789@s.whatsapp.net'], bot: true }
+      ]
+    },
+    {
+      id: '12345678901234567@g.us',
+      name: 'Staff Room',
+      people: [
+        { ids: ['12345678901@s.whatsapp.net'], bot: false },
+        { ids: ['123456789@s.whatsapp.net'], bot: true }
+      ]
+    }
+  ]
+  const bridge = await startStubBridge({ groups: bridgeGroups })
+  bridge.set({ state: 'not_linked' })
+  const dash = await startAgentDashboard({
+    bridgeUrl: bridge.url,
+    withGateway: true,
+    setup: [
+      {
+        scope: 'external',
+        bookingId: 'BK-9009',
+        chat: 'external',
+        child: 'http://127.0.0.1:9',
+        childApi: 'http://127.0.0.1:9'
+      },
+      {
+        scope: 'internal',
+        profileId: 'sales-nurul-aina',
+        chat: 'internal',
+        child: 'http://127.0.0.1:9',
+        childApi: 'http://127.0.0.1:9'
+      }
+    ]
+  })
+  const axeTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+  const checkAxe = async (page: Page, selector: string) => {
+    const audit = await new AxeBuilder({ page }).include(selector).withTags(axeTags).analyze()
+    expect(audit.violations.map((row) => `${row.id}: ${row.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual(
+      []
+    )
+  }
+
+  const browser = await chromium.launch()
+  try {
+    // 1. One-use sign-in link: hash stripped at once, token stored, opens Overview.
+    const validCode = createLoginCode(dash.loginFile)
+    const context = await browser.newContext({ viewport: { width: 1440, height: 810 } })
+    const page = await context.newPage()
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+
+    await page.goto(`${dash.origin}/#code=${validCode}`)
+    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
+    expect(page.url()).toBe(`${dash.origin}/overview`)
+    expect(await page.evaluate(() => localStorage.getItem('tolongai-token'))).toBe(OWNER_TOKEN)
+    expect(await page.evaluate('location.hash')).toBe('')
+
+    // Overview empty state: shows all three missing items at 1440 and 390 px.
+    const missingCard = page.getByRole('region', { name: 'Still Missing' })
+    await expect(missingCard.getByRole('link', { name: 'Link Phone' })).toBeVisible()
+    await expect(missingCard.getByRole('link', { name: 'Choose External Group' })).toBeVisible()
+    await expect(missingCard.getByRole('link', { name: 'Choose Internal Group' })).toBeVisible()
+    await checkAxe(page, '.agent-board')
+    await shot(page, 'setup-overview-1440')
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(missingCard).toBeVisible()
+    expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390)
+    await checkAxe(page, '.agent-board')
+    await page.setViewportSize({ width: 1440, height: 810 })
+
+    // Chats empty state: Members card says "No group yet." with Choose Group button only.
+    await missingCard.getByRole('link', { name: 'Choose External Group' }).click()
+    const members = page.getByRole('region', { name: 'Members' })
+    await expect(members).toContainText('No group yet.')
+    await expect(members.getByRole('button', { name: 'Choose Group' })).toBeVisible()
+    await expect(members.getByRole('button', { name: 'Edit Members' })).toBeHidden()
+    const extCard = page.getByRole('region', { name: 'External group' })
+    await expect(extCard.getByRole('switch', { name: 'Mute' })).toBeHidden()
+    await checkAxe(page, '.agent-chats-page')
+    await shot(page, 'setup-chats-1440')
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390)
+    await checkAxe(page, '.agent-chats-page')
+    await page.setViewportSize({ width: 1440, height: 810 })
+
+    // First pick for External group.
+    bridge.set({ state: 'connected' })
+    await members.getByRole('button', { name: 'Choose Group' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: 'Choose Group' })).toBeVisible()
+    await dialog.getByRole('button', { name: /Buyers Room/ }).click()
+    await dialog.getByRole('button', { name: 'Add' }).first().click()
+    await dialog.getByRole('combobox', { name: 'Role' }).click()
+    await page.getByRole('option', { name: 'Buyer' }).click()
+    await dialog.getByLabel('Name', { exact: true }).fill('Gin Tan')
+    await dialog.getByRole('button', { name: 'Choose Group' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(members).toContainText('Buyers Room')
+    await expect(extCard.getByRole('switch', { name: 'Mute', exact: true })).toHaveAttribute('aria-checked', 'false')
+
+    // Overview now lists only Internal group.
+    await page.goto(`${dash.origin}/overview`)
+    await expect(missingCard.getByRole('link', { name: 'Choose Internal Group' })).toBeVisible()
+    await expect(missingCard.getByRole('link', { name: 'Choose External Group' })).toBeHidden()
+    await expect(missingCard.getByRole('link', { name: 'Link Phone' })).toBeHidden()
+
+    // First pick for Internal group: completes setup, card disappears from Overview.
+    await missingCard.getByRole('link', { name: 'Choose Internal Group' }).click()
+    await expect(members).toContainText('No group yet.')
+    await members.getByRole('button', { name: 'Choose Group' }).click()
+    await dialog.getByRole('button', { name: /Staff Room/ }).click()
+    await dialog.getByRole('button', { name: 'Add' }).first().click()
+    await dialog.getByLabel('Name', { exact: true }).fill('Nurul Aina')
+    await dialog.getByRole('button', { name: 'Choose Group' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(
+      page.getByRole('region', { name: 'Internal group' }).getByRole('switch', { name: 'Mute', exact: true })
+    ).toHaveAttribute('aria-checked', 'false')
+
+    await page.goto(`${dash.origin}/overview`)
+    await expect(page.getByText('Healthy', { exact: false })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Still Missing' })).toBeHidden()
+
+    // 2. Refused (already-used) sign-in link shows normal sign-in with short message.
+    const freshCtx = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    const freshPage = await freshCtx.newPage()
+    await freshPage.goto(`${dash.origin}/#code=${validCode}`)
+    await expect(freshPage.getByText('Sign-in link refused.')).toBeVisible()
+    expect(freshPage.url()).toBe(`${dash.origin}/overview`)
+    expect(await freshPage.evaluate('location.hash')).toBe('')
+    await checkAxe(freshPage, 'body')
+    await shot(freshPage, 'setup-refused-390')
+    expect(errors).toEqual([])
   } finally {
     await browser.close()
   }
