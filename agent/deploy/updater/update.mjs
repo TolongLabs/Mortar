@@ -188,11 +188,12 @@ function remove(name) {
     sh('docker', ['rm', '--force', '--volumes', name])
 }
 
-/** Compose falls back to another image when this line is missing, so its absence is an error. */
+/** Only a plain `name:tag`: Compose drops quotes and spaces, and picks another image when the value is empty. */
 function liveImage() {
-  const lines = fs.readFileSync(ENV, 'utf8').match(/^AGENT_IMAGE=.*$/gm) ?? []
-  if (lines.length !== 1 || lines[0] === 'AGENT_IMAGE=') throw new Error('run/.env needs exactly one AGENT_IMAGE line')
-  return lines[0].slice('AGENT_IMAGE='.length)
+  const lines = fs.readFileSync(ENV, 'utf8').match(/^\s*AGENT_IMAGE\b.*$/gm) ?? []
+  const image = /^AGENT_IMAGE=([\w./-]+:[\w.-]+)$/.exec(lines[0] ?? '')?.[1]
+  if (lines.length !== 1 || !image) throw new Error('run/.env needs one line AGENT_IMAGE=name:tag, without quotes')
+  return image
 }
 const compose = (...args) =>
   sh('docker', ['compose', '--project-name', settings.project, '--file', join(RUN, 'compose.yml'), ...args], {

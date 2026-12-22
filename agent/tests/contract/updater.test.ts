@@ -373,7 +373,9 @@ it('never starts the refused gateway when going back fails halfway, and tries ag
 it.each([
   ['missing', ''],
   ['there twice', 'AGENT_IMAGE=a\nAGENT_IMAGE=b\n'],
-  ['there twice, once empty', 'AGENT_IMAGE=\nAGENT_IMAGE=b\n']
+  ['there twice, once empty', 'AGENT_IMAGE=\nAGENT_IMAGE=b\n'],
+  ['in quotes', 'AGENT_IMAGE="mortar-agent:local"\n'],
+  ['blank', 'AGENT_IMAGE= \n']
 ])('changes nothing when the image line is %s, so Compose cannot pick another image', async (_name, lines) => {
   commit({ 'agent/prompts/mortar.md': 'Be warm.' })
   writeFileSync(join(home, 'run/.env'), `${lines}AGENT_BOOKING=BK-9009\n`)
