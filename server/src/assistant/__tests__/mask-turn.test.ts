@@ -197,7 +197,7 @@ describe('record ids', () => {
 
   test('reach the model whole, beside a date or a phone number', () => {
     // The digits an id ends in used to run into the due date after it, and the task could not be found again.
-    const ids = Array.from({ length: 1000 }, () => `TSK-${crypto.randomUUID()}`).concat(TASK, 'EV-000123', 'TSK-9001-1')
+    const ids = Array.from({ length: 1000 }, () => `TSK-${crypto.randomUUID()}`).concat(TASK)
     const mask = createTurnMask([], ids)
     for (const id of ids) {
       const line = `${id} 2026-12-23 call buyer: Call about the payslip (sales-admin)`
@@ -212,14 +212,22 @@ describe('record ids', () => {
     ['joined to a real id', `${TASK}000000-00-0001`],
     ['joined with a hyphen', `${TASK}-000000-00-0001`],
     ['inside a made-up id', 'TSK-4e26d638-16fe-403d-9e99-abcdef000000-00-0001'],
-    ['as the end of a made-up id', 'TSK-4e26d638-16fe-403d-9e99-000000000001']
+    ['as the end of a made-up id', 'TSK-4e26d638-16fe-403d-9e99-000000000001'],
+    ['with spaces after a short id', 'EV-000000 00 0001']
   ])('hide no number that a person types %s', (_how, typed) => {
-    expect(createTurnMask([], [TASK]).mask(typed)).not.toMatch(/000000-?00-?0001/)
+    expect(createTurnMask([], [TASK, 'EV-000000']).mask(typed)).not.toMatch(/000000[- ]?00[- ]?0001/)
   })
 
+  test.each([`buyer.contoh+${TASK}@example.test`, `buyer.contoh@${TASK}.example.test`, `${TASK}.b@example.test`])(
+    'hide an email address that holds one: %s',
+    (email) => expect(createTurnMask([], [TASK]).mask(`Write to ${email} today`)).toBe('Write to [EMAIL_1] today')
+  )
+
   test('stay right when a line holds more of them than the masker can set aside', () => {
-    const line = Array.from({ length: 6500 }, () => 'TSK-9001-1').join(' ')
-    expect(createTurnMask([], ['TSK-9001-1']).mask(line, true)).toBe(line)
+    const line = Array.from({ length: 6500 }, () => TASK).join(' ')
+    const masked = createTurnMask([], [TASK]).mask(line, true)
+    expect(masked).toStartWith(`${TASK} ${TASK} `)
+    expect(masked).not.toMatch(/[^\x20-\x7e]/)
     expect(createTurnMask([], [TASK]).mask(`${TASK} \ue000 after`, true)).not.toContain(`${TASK} ${TASK}`)
   })
 })

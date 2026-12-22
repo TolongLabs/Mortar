@@ -37,8 +37,12 @@ export const replaceTokens = (text: string, replace: (token: string) => string, 
 const PHONE_SHAPED = /(?<!\d)(?:0|6[\s().\u2010-\u2015\u2212-]*0)(?:[\s().\u2010-\u2015\u2212-]*\d){8}/
 /** A booking id in its valid form (guardrails.ts), with any hyphen: its digits are no one's private number. */
 const BOOKING_REF = /BK[-\u2010-\u2013]\d{3,6}(?!-?\d)/gi
-/** Anything shaped like a record id, with all that is joined to it: only a whole match can be a record. */
-const RECORD_SHAPED = /(?<![\p{L}\p{N}_-])[A-Z]{2,4}-[\p{L}\p{N}_-]+/gu
+/**
+ * A record id as Mortar makes one (util.ts), standing alone: not run into other text, and no part of an email address.
+ * The demo data's short ids are left out, because their digits could be the start of an IC.
+ */
+const RECORD_ID =
+  /(?<![\p{L}\p{N}_.+@-])[A-Z]{2,4}-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?![\p{L}\p{N}_-]|[\w.+-]*@)/gu
 /** A masker token for anything but a name or an amount. */
 const PRIVATE_KIND = /\[(?!NAME_|AMOUNT_)[A-Z]+_\d+\]/
 /** Never readable, even when a project, bank or law firm field holds one. */
@@ -125,7 +129,7 @@ export function createTurnMask(safeTerms: Iterable<string> = [], recordIds: Iter
         const held = piece
           .replace(/[\ue000-\uf8ff]/g, '')
           .replace(TOKEN, (t) => (toReal.has(t) ? hold(t) : t))
-          .replace(RECORD_SHAPED, (t) => (records.has(t) ? hold(t) : t))
+          .replace(RECORD_ID, (t) => (records.has(t) ? hold(t) : t))
         const { masked, placeholders } = maskForAi(held, known, Infinity)
         const fresh = masked.replace(TOKEN, (t, kind: string) => {
           const real = placeholders[t]
