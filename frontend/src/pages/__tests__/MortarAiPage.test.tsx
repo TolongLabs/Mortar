@@ -339,6 +339,74 @@ describe('Mortar AI sidebar', () => {
   })
 })
 
+describe('Mortar AI search', () => {
+  const search = () => screen.getByRole('button', { name: 'Search bookings' })
+  const dialog = () => screen.queryByRole('dialog', { name: 'Find A Booking' })
+  const slash = (target: Element) => fireEvent.keyDown(target, { key: '/' })
+
+  it('sits between the switch and Today, and opens the picked booking', async () => {
+    await open()
+    expect(before(screen.getByRole('navigation', { name: 'Switch view' }), search())).toBe(true)
+    expect(before(search(), screen.getByRole('link', { name: 'Today' }))).toBe(true)
+    fireEvent.click(search())
+    fireEvent.click(within(dialog()!).getByRole('button', { name: /BK-9001/ }))
+    expect(at()).toBe('/bookings/BK-9001')
+  })
+
+  it('finds only bookings the person may open', async () => {
+    mocks.snapshot.current = { ...base, bookings: base.bookings.filter((b) => b.id !== 'BK-9002') }
+    await open()
+    fireEvent.click(search())
+    const query = screen.getByLabelText('Unit, booking ID or buyer')
+    fireEvent.change(query, { target: { value: 'BK-9001' } })
+    expect(within(dialog()!).getByRole('button', { name: /BK-9001/ })).toBeTruthy()
+    fireEvent.change(query, { target: { value: 'BK-9002' } })
+    expect(within(dialog()!).getByText('No Booking Matches')).toBeTruthy()
+  })
+
+  it('leaves the tab order with the collapsed rail, where the slash key still opens it and hands focus back', async () => {
+    localStorage.setItem('mortar.sidebar.collapsed', '1')
+    await open()
+    const button = screen.getByRole('button', { name: 'Search bookings', hidden: true })
+    expect(button.closest('[inert]')).toBeTruthy()
+    const today = screen.getByRole('link', { name: 'Today' })
+    today.focus()
+    slash(today)
+    fireEvent.keyDown(within(dialog()!).getByRole('textbox'), { key: 'Escape' })
+    await waitFor(() => expect(dialog()).toBeNull())
+    expect(document.activeElement).toBe(today)
+  })
+
+  it('opens on the slash key, but not while typing', async () => {
+    await open()
+    slash(field())
+    expect(dialog()).toBeNull()
+    slash(document.body)
+    expect(dialog()).toBeTruthy()
+  })
+
+  it('does not open over another dialog, even once focus has left it', async () => {
+    await open('/ai', <div role="dialog" aria-label="Delete This Thread?" />)
+    slash(document.body)
+    expect(dialog()).toBeNull()
+  })
+
+  it('is in the drawer on a phone', async () => {
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    }) as unknown as typeof window.matchMedia
+    await open()
+    expect(screen.queryByRole('button', { name: 'Search bookings' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
+    const drawer = await screen.findByRole('dialog', { name: 'Menu' })
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Search bookings' }))
+    fireEvent.click(within(dialog()!).getByRole('button', { name: /BK-9001/ }))
+    expect(at()).toBe('/bookings/BK-9001')
+  })
+})
+
 describe('Mortar AI composer and thread', () => {
   it('sends on Enter, not on Shift+Enter, and keeps focus in the field', async () => {
     await open()

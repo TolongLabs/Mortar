@@ -17,9 +17,9 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useMatch } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { PanelLeft, Plus, Search, Sparkles, X } from 'lucide-react'
+import { PanelLeft, Plus, Sparkles, X } from 'lucide-react'
 import { MortarMark } from '@/components/brand/MortarMark'
 import { AskTrigger } from '@/components/brain/AskTrigger'
 import { NotificationPopover } from '@/components/ui/NotificationPopover'
@@ -32,10 +32,10 @@ import { useCases, useSnapshot } from '@/lib/data'
 import { sidebarGroupsFor, usePersona, type PersonaPage } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 import { AddMenu } from './AddMenu'
-import { FindBooking } from './FindBooking'
 import { ModeSwitch } from './ModeSwitch'
 import { ProfileMenu } from './ProfileMenu'
 import { SidebarGroup } from './SidebarGroup'
+import { SidebarSearch } from './SidebarSearch'
 import { ThemeToggle } from './ThemeToggle'
 
 export const SIDEBAR_EXPANDED = 232
@@ -152,7 +152,7 @@ export function Reveal({
 }
 
 /** A row that closes to no height when the rail collapses: search, and Add with Ask. */
-function Collapsible({ show, children }: { show: boolean; children: ReactNode }) {
+export function Collapsible({ show, children }: { show: boolean; children: ReactNode }) {
   return (
     <motion.div
       initial={false}
@@ -365,35 +365,15 @@ function SidebarBody({
   onNavigate?: () => void
 }) {
   const { pathname } = useLocation()
-  const navigate = useNavigate()
   const { persona } = usePersona()
   const caseMatch = useMatch('/bookings/:id')
   const counts = useNavCounts()
-  const [finding, setFinding] = useState(false)
-  const searchButton = useRef<HTMLButtonElement>(null)
   const groups = useMemo(() => sidebarGroupsFor(persona), [persona])
   const isActive = (page: PersonaPage) =>
     pathname === page.to ||
     pathname.startsWith(`${page.to}/`) ||
     // A case keeps Bookings highlighted.
     (page.to === '/bookings' && !!caseMatch)
-
-  // `/` opens search from anywhere but a text field.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
-      const target = e.target
-      if (
-        target instanceof Element &&
-        target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]')
-      )
-        return
-      e.preventDefault()
-      setFinding(true)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
 
   return (
     <div className="flex h-full flex-col gap-1 p-3 font-v2-sans">
@@ -407,24 +387,7 @@ function SidebarBody({
 
       <Collapsible show={expanded}>
         <div className="flex flex-col gap-1 pt-2.5">
-          <button
-            ref={searchButton}
-            type="button"
-            data-tour="header-search"
-            onClick={() => setFinding(true)}
-            aria-label="Search bookings"
-            aria-keyshortcuts="/"
-            className="flex h-9 w-full items-center gap-2 rounded-v2-sm bg-v2-hover px-3 text-left outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-surface-muted focus-visible:ring-2 focus-visible:ring-v2-focus"
-          >
-            <Search aria-hidden="true" className="size-3.5 text-v2-text-muted" />
-            <span className="flex-1 text-[13px] leading-[18px] text-v2-text-muted">Search</span>
-            <span
-              aria-hidden="true"
-              className="rounded-v2-xs bg-v2-surface px-1.5 py-0.5 font-v2-mono text-[12px] leading-4 text-v2-text-muted"
-            >
-              /
-            </span>
-          </button>
+          <SidebarSearch onNavigate={onNavigate} />
           <div className="flex gap-2">
             <AddMenu persona={persona} bookingId={caseMatch?.params.id}>
               <button type="button" data-tour="add-menu" className={QUICK}>
@@ -475,17 +438,6 @@ function SidebarBody({
       <div className="mt-1 flex w-full shrink-0 justify-center">
         <ThemeToggle compact={!expanded} />
       </div>
-
-      <FindBooking
-        open={finding}
-        onOpenChange={setFinding}
-        title="Find A Booking"
-        returnFocusTo={() => searchButton.current}
-        onPick={(id) => {
-          onNavigate?.()
-          navigate(`/bookings/${encodeURIComponent(id)}`)
-        }}
-      />
     </div>
   )
 }

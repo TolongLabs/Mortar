@@ -24,9 +24,10 @@ import { useChatStore } from '@/components/brain/chatStore'
 import { useAsk } from '@/components/brain/useAsk'
 import { useBrief } from '@/components/brain/useBrief'
 import { dayName } from '@/components/brain/dayName'
-import { BrandRow, SidebarShell, useIsDesktop, useSidebarCollapsed } from '@/components/layout/AppSidebar'
+import { BrandRow, Collapsible, SidebarShell, useIsDesktop, useSidebarCollapsed } from '@/components/layout/AppSidebar'
 import { ModeSwitch } from '@/components/layout/ModeSwitch'
 import { ProfileMenu } from '@/components/layout/ProfileMenu'
+import { SidebarSearch } from '@/components/layout/SidebarSearch'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { useWorkspaceSync } from '@/components/layout/useWorkspaceSync'
 import { Button } from '@/components/ui/button'
@@ -260,11 +261,15 @@ export function MortarAiPage() {
   const rail = (expanded: boolean) => (
     <div className="flex h-full flex-col gap-1 p-3">
       <BrandRow expanded={expanded} onToggle={desktop ? toggle : undefined} bell={desktop} />
-      {desktop && (
-        <div className="flex shrink-0 flex-col">
-          <ModeSwitch compact={!expanded} />
-        </div>
-      )}
+      <div className="flex shrink-0 flex-col">
+        {desktop && <ModeSwitch compact={!expanded} />}
+        <Collapsible show={expanded}>
+          {/* As far down as the dashboard's, so it stays put when the view changes. */}
+          <div className="pt-2.5 lg:pt-3.5">
+            <SidebarSearch onNavigate={() => setRailOpen(false)} />
+          </div>
+        </Collapsible>
+      </div>
       <ThreadRail
         expanded={expanded}
         threads={threads}
