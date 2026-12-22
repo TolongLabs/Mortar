@@ -1010,6 +1010,24 @@ describe('Mortar AI brief', () => {
     expect(at()).toBe('/ai')
   })
 
+  it('leaves focus where the person is typing when the open brief changes', async () => {
+    mocks.brief.mockResolvedValue({ first: false, rows })
+    open()
+    await screen.findByRole('region', { name: 'Since You Last Looked' })
+    fireEvent.click(within(brief()!).getByRole('button', { name: 'Show All' }))
+    const typing = field()
+    typing.focus()
+    const last = listed()[3]!
+    const other = base.bookings.filter((booking) => booking.salesOwner === 'Nurul Aina')[4]!
+    const kept = rows.filter((row) => `/bookings/${row.bookingId}` !== last)
+    mocks.brief.mockResolvedValue({ first: false, rows: [...kept, { ...rows[0]!, bookingId: other.id }] })
+    mocks.snapshot.current = { ...base }
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    await waitFor(() => expect(mocks.brief).toHaveBeenLastCalledWith(true))
+    await waitFor(() => expect(listed()[3]).not.toBe(last))
+    expect(document.activeElement).toBe(typing)
+  })
+
   it('puts the queue order first, then the newest as sent', async () => {
     const task = (id: string, bookingId: string) => ({ bookingId, line: id, at: '2026-09-18T10:00:00+08:00' })
     open()
@@ -1067,5 +1085,18 @@ describe('Mortar AI brief', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
     await screen.findByRole('region', { name: 'Since You Last Looked' })
     expect(mocks.brief.mock.calls).toEqual([[false], [false]])
+  })
+
+  it('keeps the brief already shown when a later read fails', async () => {
+    mocks.brief.mockResolvedValue({ first: false, rows: rows.slice(0, 1) })
+    open()
+    await screen.findByRole('region', { name: 'Since You Last Looked' })
+    mocks.brief.mockRejectedValue(new Error('offline'))
+    mocks.snapshot.current = { ...base }
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    await waitFor(() => expect(mocks.brief).toHaveBeenLastCalledWith(true))
+    await act(async () => {})
+    expect(listed()).toEqual([`/bookings/${a!.id}`])
+    expect(screen.queryByText('Could not load what changed.')).toBeNull()
   })
 })

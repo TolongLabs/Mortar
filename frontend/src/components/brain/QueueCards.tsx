@@ -1,5 +1,6 @@
 /** What needs the person today, as cards. */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
 import type { Booking } from '@mortar/core'
 import { useSnapshot } from '@/lib/data'
@@ -14,14 +15,11 @@ const LIMIT = 4
 /** Rows of the brief before Show All opens the rest. */
 const BRIEF_LIMIT = 3
 
-const focusOnMount = (link: HTMLAnchorElement | null) => link?.focus()
-
 /** One booking and its line, linked to the case. */
-function Row({ id, booking, line, focus }: { id: string; booking?: Booking; line: string; focus?: boolean }) {
+function Row({ id, booking, line }: { id: string; booking?: Booking; line: string }) {
   return (
     <Link
       to={`/bookings/${id}`}
-      ref={focus ? focusOnMount : undefined}
       className="flex min-w-0 flex-col gap-0.5 border-t border-v2-hairline px-1 py-3 text-v2-text no-underline outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-v2-focus sm:flex-row sm:items-center sm:justify-between sm:gap-4"
     >
       <span className="break-words text-[14px] font-medium leading-5 sm:shrink-0">
@@ -43,7 +41,9 @@ function BriefRows({
   queue: NonNullable<ReturnType<typeof useQueue>>
 }) {
   const [all, setAll] = useState(false)
-  if (failed)
+  const section = useRef<HTMLElement>(null)
+  // A later read that failed keeps the brief already here; the next change reads it again.
+  if (failed && !brief)
     return (
       <div className="flex flex-wrap items-center gap-3 text-[14px]">
         <p className="text-v2-danger-fg">Could not load what changed.</p>
@@ -57,23 +57,21 @@ function BriefRows({
   const place = (id: string) => urgency.get(id) ?? urgency.size
   // The server sends newest first, and the sort keeps that order outside the queue.
   const rows = [...brief.rows].sort((a, b) => place(a.bookingId) - place(b.bookingId))
+  // Show All goes away when pressed, so focus moves to the first row it opened.
+  const showAll = () => {
+    flushSync(() => setAll(true))
+    section.current?.querySelectorAll('a')[BRIEF_LIMIT]?.focus()
+  }
   return (
-    <section aria-labelledby="mortar-ai-brief" className="flex flex-col">
+    <section ref={section} aria-labelledby="mortar-ai-brief" className="flex flex-col">
       <h2 id="mortar-ai-brief" className="px-1 pb-2 text-[14px] font-medium leading-5 text-v2-text-secondary">
         {brief.first ? 'Since Yesterday' : 'Since You Last Looked'}
       </h2>
-      {rows.slice(0, all ? rows.length : BRIEF_LIMIT).map((row, i) => (
-        <Row
-          key={row.bookingId}
-          id={row.bookingId}
-          booking={queue.bookings.get(row.bookingId)}
-          line={row.line}
-          // Show All goes away when pressed, so focus moves to the first row it opened.
-          focus={all && i === BRIEF_LIMIT}
-        />
+      {rows.slice(0, all ? rows.length : BRIEF_LIMIT).map((row) => (
+        <Row key={row.bookingId} id={row.bookingId} booking={queue.bookings.get(row.bookingId)} line={row.line} />
       ))}
       {!all && rows.length > BRIEF_LIMIT && (
-        <Button type="button" size="sm" variant="outline" className="mt-1 self-start" onClick={() => setAll(true)}>
+        <Button type="button" size="sm" variant="outline" className="mt-1 self-start" onClick={showAll}>
           Show All
         </Button>
       )}
