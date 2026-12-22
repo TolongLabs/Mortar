@@ -19,6 +19,7 @@ import {
   decideFlow,
   documentFileUrl,
   editFlowOffer,
+  everyBankerNamed,
   flowPapersZipUrl,
   markFlowSent,
   reviewEvent,
@@ -91,7 +92,7 @@ export function FlowCardView({
   const [copied, setCopied] = useState(false)
   const [reading, setReading] = useState(false)
   // The banks the email screen was opened with: a reload of the view must not change them under the person.
-  const [mailing, setMailing] = useState<FlowView['banks']>([])
+  const [mailing, setMailing] = useState<FlowView['banks']>(() => (emails ? view.banks : []))
 
   const cardOffers = offers.filter((offer) => card.offerIds.includes(offer.id))
   const picked = cardOffers.find((offer) => offer.id === offerId)
@@ -209,7 +210,7 @@ export function FlowCardView({
     if (reading) return true
     if (pickAgain && ON_THE_OFFER.has(entry.id)) return true
     if (entry.id === 'decide_offer' || entry.id === 'pick_bank') return !offerIsComplete(chosen)
-    if (entry.id === 'review_drafts') return banks.length === 0 || banks.some((bank) => bank.banker.trim() === '')
+    if (entry.id === 'review_drafts') return !everyBankerNamed(banks)
     if (entry.id === 'wait') return waitNeedsDate && pickerShown && date === ''
     if (entry.id === 'pick_wait_date' || entry.id === 'pick_signing_date') return pickerShown && date === ''
     if (entry.id === 'send_back') return asking === 'note' && note.trim() === ''

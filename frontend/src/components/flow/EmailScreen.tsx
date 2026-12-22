@@ -9,6 +9,7 @@ import { bankDraft, type Booking } from '@mortar/core'
 import { Button } from '@/components/ui/button'
 import { flowDraftEmlUrl, flowPapersZipUrl, saveFlowDrafts, type FlowDraft, type FlowView } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { EmailFrame } from './EmailFrame'
 
 export function EmailScreen({
   booking,
@@ -169,37 +170,12 @@ export function EmailScreen({
           >
             {showMail ? 'Hide The Email' : 'See The Email'}
           </Button>
-          <div
-            className={cn(
-              'rounded-v2-md border border-v2-hairline bg-v2-surface-muted p-4',
-              !showMail && 'max-sm:hidden'
-            )}
-          >
-            <p className="text-[12px] text-v2-text-secondary">Email Preview</p>
-            <p className="mt-2 break-words text-[14px]">
-              <span className="mr-2 text-v2-text-secondary">To</span>
-              {current.to || 'No email address yet. Add it in your mail app.'}
-            </p>
-            <p className="break-words text-[14px]">
-              <span className="mr-2 text-v2-text-secondary">Subject</span>
-              <strong className="font-medium">{current.subject}</strong>
-            </p>
-            <pre className="mt-3 whitespace-pre-wrap break-words font-v2-sans text-[14px] leading-6">
-              {current.body}
-            </pre>
-            <ul aria-label="Attachments" className="mt-3 flex flex-wrap gap-2 text-[13px] text-v2-text-secondary">
-              {current.attachments.map((name) => (
-                <li key={name} className="rounded-full bg-v2-surface px-2 py-0.5">
-                  {name}
-                </li>
-              ))}
-            </ul>
-            {notAttached.length > 0 && (
-              <p className="mt-2 text-[13px] text-v2-text-secondary">
-                Not Attached: {notAttached.join(', ')}. Attach them yourself.
-              </p>
-            )}
-          </div>
+          <EmailFrame
+            draft={current}
+            notAttached={notAttached}
+            label={<p className="text-[12px] text-v2-text-secondary">Email Preview</p>}
+            className={cn(!showMail && 'max-sm:hidden')}
+          />
           <div className="flex flex-wrap gap-2">
             {isSaved(current.bank, banks[selected]?.status) ? (
               <Button asChild variant="secondary" size="sm">

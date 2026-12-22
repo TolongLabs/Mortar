@@ -182,6 +182,8 @@ Mortar AI has two places: the **Mortar AI** page, where you land after sign-in, 
 
 The page opens on **Today**, your one thread: a question box, suggested questions and `Needs You Today`, your queue. After your first question the box moves to the bottom, and the queue is one scroll up. An approved task joins the queue.
 
+When a booking's last usual paper is filed, `Ready To Send` shows its finished bank email on Today, for Sales Admin, Loan Admin and the Manager: To, Subject, the message and the papers attached. `Check And Send` opens the booking's flow page on its email screen, where you check, send and record it. Nothing is sent or recorded from Today. The email goes away once a paper is undone or removed, drafts are saved or the booking is submitted to a bank.
+
 Above the queue, `Since You Last Looked` (`Since Yesterday` on your first visit) lists what changed on your bookings, one row each, the most urgent first. It shows three rows, and `Show All` opens the rest. A Manager's covers every booking. Opening the page again within 30 minutes shows the same brief. With no change, nothing shows.
 
 The bookings an answer names are listed under it, each opening its case. Threads are cleared when you sign out or switch profile, and by Delete Demo Data. A refresh also clears them.

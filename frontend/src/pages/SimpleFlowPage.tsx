@@ -5,7 +5,7 @@
  * snapshot shows a change on this booking.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { formatRm } from '@/components/case/format'
 import { PapersStatusBar } from '@/components/case-v2/PapersStatusBar'
 import { paperItems } from '@/components/case-v2/UsualPapersCard'
@@ -20,7 +20,7 @@ import { HeroCard } from '@/components/v2/HeroCard'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { Skeleton } from '@/components/ui/skeleton'
-import { fetchFlowView, type FlowView } from '@/lib/api'
+import { everyBankerNamed, fetchFlowView, type FlowView } from '@/lib/api'
 import { useCases, useSnapshot } from '@/lib/data'
 import { PERSONA_STAFF, usualPapers, type UsualPaper } from '@mortar/core'
 import { usePersona } from '@/lib/persona'
@@ -50,6 +50,14 @@ function FlowPage({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [emails, setEmails] = useState(false)
+  // `?email=1` is Today's Check And Send: the first load opens the email screen, if the card's button would.
+  const [params, setParams] = useSearchParams()
+  const wantsEmails = useRef(params.has('email'))
+  useEffect(() => {
+    if (!params.has('email')) return
+    params.delete('email')
+    setParams(params, { replace: true })
+  }, [params, setParams])
 
   // Requests are numbered so that an answer older than the one on screen is dropped.
   const asked = useRef(0)
@@ -67,6 +75,9 @@ function FlowPage({ id }: { id: string }) {
           setView(next)
           setLoaded(true)
           setFailures(0)
+          if (!wantsEmails.current) return
+          wantsEmails.current = false
+          setEmails(next.actions.some((a) => a.id === 'review_drafts') && everyBankerNamed(next.banks))
         },
         (caught) => {
           if (mine < shown.current) return

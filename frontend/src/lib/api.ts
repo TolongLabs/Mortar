@@ -674,6 +674,9 @@ export interface FlowDraft {
 const flowPath = (bookingId: string, rest = '') => `/api/bookings/${encodeURIComponent(bookingId)}/flow${rest}`
 const put = <T>(path: string, body: unknown) => request<T>(path, { method: 'PUT', body: JSON.stringify(body) })
 
+/** Drafts can be written only when there is a bank and each one has its banker. */
+export const everyBankerNamed = (banks: { banker: string }[]) =>
+  banks.length > 0 && banks.every((bank) => bank.banker.trim() !== '')
 export const fetchFlowView = (bookingId: string) => request<FlowView>(flowPath(bookingId))
 export const saveFlowDrafts = (bookingId: string, banks: { bank: string; banker: string; bankerEmail?: string }[]) =>
   put<{ drafts: FlowDraft[] }>(flowPath(bookingId, '/drafts'), { banks })
