@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { LOCKED_SETTINGS, OWNER_SETTINGS } from '../agent/scope.js'
 import { siteFile } from '../api/server.js'
-import { CARD_ID, voiceOf } from '../api/studio-card.js'
+import { CARD_ID, moodsVoiceOf, voiceOf } from '../api/studio-card.js'
 import { hostAllowed, originAllowed } from '../api/writes.js'
 import { COMMANDS, type CommandName } from './commands.js'
 import { type Group, type GroupGatewayConfig, idKey } from './config.js'
@@ -54,13 +54,17 @@ interface ChildCard {
   revision: string
   defaultChanged: boolean
   broken: boolean
+  unknown: boolean
   card: Record<string, unknown>
   moods: Record<string, unknown>
   rules: string
 }
 
 const sameCards = (a: ChildCard, b: ChildCard) =>
-  isDeepStrictEqual([a.inUse, voiceOf(a.card), a.moods], [b.inUse, voiceOf(b.card), b.moods])
+  isDeepStrictEqual(
+    [a.inUse, voiceOf(a.card), moodsVoiceOf(a.moods)],
+    [b.inUse, voiceOf(b.card), moodsVoiceOf(b.moods)]
+  )
 
 const lastFour = (id: string) => `…${idKey(id).slice(-4)}`
 
@@ -184,6 +188,7 @@ export function createDashboard(options: DashboardOptions): Server {
     const [first, second] = groups
     const [a, b] = await Promise.all(groups.map(childCard))
     if (!a || !b) return unavailable
+    if (a.unknown || b.unknown) return { status: 409, body: { error: 'unknown_files' } }
     if (a.revision !== expectedRevision) return { status: 409, body: { error: 'stale_revision' } }
     const method = patch ? 'PUT' : 'DELETE'
     const written = await writeCard(first, method, { expectedRevision, ...(patch ? { patch } : {}) })
@@ -203,7 +208,10 @@ export function createDashboard(options: DashboardOptions): Server {
     const other = await writeSecond()
     if (other?.status === 200) {
       const changed = saved.changed || (other.body as { changed: boolean }).changed
-      return { status: 200, body: { revision: saved.revision, changed } }
+      // Null when a child cannot be read back: the writes are good, and nothing is claimed about the pair.
+      const [x, y] = await Promise.all(groups.map(childCard))
+      const same = x && y ? sameCards(x, y) : null
+      return { status: 200, body: { revision: saved.revision, changed, same } }
     }
     // An unchanged first write has nothing to put back.
     if (saved.changed) {
@@ -234,6 +242,7 @@ export function createDashboard(options: DashboardOptions): Server {
         revision: a.revision,
         defaultChanged: a.defaultChanged || b.defaultChanged,
         broken: a.broken || b.broken,
+        unknown: a.unknown || b.unknown,
         same: sameCards(a, b),
         card: a.card,
         moods: a.moods,

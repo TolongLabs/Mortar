@@ -612,6 +612,73 @@ describe('the card on the dashboard', () => {
     expect(await read(origin)).toMatchObject({ same: true, card: { displayName: 'Second' } })
   })
 
+  /** A child that says a write was good and does nothing, and reads only until then when `gone`. */
+  const ignoreWrites = async (dashboard: Dashboard, index: 0 | 1, gone = false) => {
+    const real = dashboard.config.groups[index]!.childApi
+    let written = false
+    const server = createServer(async (req, res) => {
+      const answer = (status: number, body: string) =>
+        res.writeHead(status, { 'content-type': 'application/json' }).end(body)
+      if (req.method !== 'GET') {
+        written = true
+        return answer(200, JSON.stringify({ changed: true }))
+      }
+      if (gone && written) return answer(500, '{}')
+      const upstream = await fetch(new URL(req.url!, real), { headers: auth })
+      return answer(upstream.status, await upstream.text())
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    closers.push(() => {
+      server.closeAllConnections()
+      server.close()
+    })
+    dashboard.config.groups[index]!.childApi = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  }
+
+  it.each([
+    ['differ', false, false],
+    ['cannot be read back', true, null]
+  ] as const)('claims nothing about two cards that %s after a good save', async (_case, gone, same) => {
+    const dashboard = await startAgentDashboard()
+    await ignoreWrites(dashboard, 1, gone)
+    expect(await rename(dashboard.origin, 'One Only')).toMatchObject({ status: 200, body: { same } })
+  })
+
+  it('says both hold the card after a save that reaches both', async () => {
+    const { origin } = await startAgentDashboard()
+    expect(await rename(origin, 'Both')).toMatchObject({ status: 200, body: { same: true } })
+  })
+
+  it('compares and repairs the voice alone, so a locked field never keeps two cards apart', async () => {
+    const dashboard = await startAgentDashboard()
+    const { origin, children } = dashboard
+    await rename(origin, 'Edited')
+    const moods = join(children.internal.dataDir, 'characters', 'mortar', 'moods.yml')
+    const text = readFileSync(moods, 'utf8')
+    writeFileSync(moods, text.replace(/^(\s+)stickers:/m, '$1stickerOdds: 0.5\n$1stickers:'))
+    expect(readFileSync(moods, 'utf8')).not.toBe(text)
+    expect((await read(origin)).same).toBe(true)
+    await editChild(dashboard, 1, 'Staff Side')
+    const saved = await send(origin, 'PUT', { expectedRevision: (await read(origin)).revision, patch: {} })
+    expect(saved).toMatchObject({ status: 200, body: { same: true } })
+    expect(readFileSync(moods, 'utf8')).toContain('stickerOdds: 0.5')
+  })
+
+  it.each([0, 1] as const)('writes neither child while child %i holds an unknown file', async (index) => {
+    const dashboard = await startAgentDashboard()
+    const { origin, children } = dashboard
+    await rename(origin, 'Edited')
+    const data = index === 0 ? children.external.dataDir : children.internal.dataDir
+    writeFileSync(join(data, 'characters', 'mortar', 'notes.txt'), 'made up')
+    expect(await read(origin)).toMatchObject({ unknown: true, inUse: 'edited' })
+    const refused = { status: 409, body: { error: 'unknown_files' } }
+    expect(await rename(origin, 'Two')).toEqual(refused)
+    expect(await send(origin, 'DELETE', { expectedRevision: (await read(origin)).revision })).toEqual(refused)
+    for (const child of [0, 1] as const) {
+      expect((await childCard(dashboard, child)).card.displayName).toBe('Edited')
+    }
+  })
+
   it('reports a broken copy in either child, keeps answering, and removes it', async () => {
     const dashboard = await startAgentDashboard()
     const { origin, children } = dashboard

@@ -135,6 +135,14 @@ Each child uses the default card, `characters/mortar` in the image, or one edite
 data volume. A copy that does not load gives way to the default and is reported as a fault. The revision of the default
 a copy was made from is kept in `characters/mortar.base` on that volume.
 
+A removal is journalled like a publish, with `removal` set and `oldRevision` naming the copy: its revision, or a hash
+of its files when it has none. Only the recovery of the card reads it. A copy or backup that the journal does not name
+is kept, the journal stays pending and is reported, and every write answers 409 until someone repairs the volume.
+
+A copy that holds a file the studio does not know is what the child runs with, when it loads, and is shown. No save or
+removal touches it: both answer 409 `{ "error": "unknown_files" }`. To get out, remove that file from
+`characters/mortar/` on the child's data volume.
+
 The owner may change the voice only: `displayName`, `languages`, `coreIdentity`, `speechRules` and
 `defaultReplyLength` of the card, and in the moods `default`, `faceGroups`, `beats` and each mood's `patterns`, `tone`,
 `openers`, `endings`, `faces`, `faceGroups` and `beats`. Anything else answers 403 `{ "error": "field_locked" }` and
@@ -143,21 +151,26 @@ writes nothing. A saved card is used from the next message.
 On the child, under `/api/characters/mortar/studio`:
 
 - `GET` adds `inUse` (`default` or `edited`), `defaultRevision`, `basedOn`, `defaultChanged`, `broken` and `rules`
-  (the text of the rules the child runs with) to the studio's answer. `lines` is empty and `privateInstructions` is left out.
+  (the text of the rules the child runs with) and `unknown` (the copy holds a file the studio does not know) to the
+  studio's answer. `lines` is empty and `privateInstructions` is left out. A scoped child answers no other studio route.
 - `PUT { expectedRevision, patch }` saves. On the default it makes the copy and applies the patch in one publish.
 - `DELETE { expectedRevision }` removes the copy. On the default it answers `changed: false`.
 - The gateway also sends `PUT` with `voice` (a whole card and moods, to repair two cards that differ) and with
-  `undo: true` (to put back what the last write replaced, kept until the child restarts).
+  `undo: true` (to put back what the last write replaced, kept until the child restarts). `voice` changes the voice of
+  the copy in use and keeps its locked fields and base. Only a child on the default copies the default.
 
 On the gateway:
 
-- `GET /api/card` answers `{ inUse, revision, defaultChanged, broken, same, card, moods, rules }` with the buyer's
-  child's card. `same` is false when the two children's cards differ. `rules` is `{ external, internal }`, which no
+- `GET /api/card` answers `{ inUse, revision, defaultChanged, broken, unknown, same, card, moods, rules }` with the
+  buyer's child's card. `same` is false when the two children differ in `inUse` or voice. Locked fields do not count. `rules` is `{ external, internal }`, which no
   route changes. A silent child answers 502.
 - `PUT /api/card { expectedRevision, patch }` and `DELETE /api/card { expectedRevision }` write the buyer's child, then
   the staff one, one save at a time, with a 64 KB body. A stale revision answers 409 `{ "error": "stale_revision" }`.
   When the second write fails the first is put back and the answer is 502; when that fails too it is 502
-  `{ "error": "cards_differ" }`. While the cards differ, a save or a removal makes them the same.
+  `{ "error": "cards_differ" }`. While the cards differ, a save or a removal makes them the same. While either child
+  is `unknown`, both routes answer 409 `{ "error": "unknown_files" }` and write nothing. After both writes the gateway
+  reads both cards: the answer's `same` is false when they differ, and null when one cannot be read, which is still a
+  saved card.
 
 On the Characters page:
 
@@ -165,6 +178,7 @@ On the Characters page:
 - **Save Again** shows while the cards differ. With the default shown it sends `DELETE`. With an edited card shown it
   sends `PUT` with an empty patch, so the staff child takes the buyer's child's voice.
 - **Back To Default** shows while a card is edited or broken, or the two differ, and asks first.
+- While an edit of a conflict is left to choose, nothing saves and leaving the page asks first.
 
 ## Gateway to Child
 

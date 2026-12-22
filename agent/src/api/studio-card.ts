@@ -1,10 +1,13 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { Storage } from '../storage/database.js'
 import {
+  finishPack,
+  holdsUnknownFiles,
   type PackTree,
   packCopy,
   patchPackFiles,
   publishPackCopy,
+  readPackDocuments,
   readPackTree,
   removePackCopy,
   StudioPackError,
@@ -31,32 +34,44 @@ const replaced = new WeakMap<Storage, { after: string; copy: { tree: PackTree; b
 
 const isDoc = (value: unknown): value is Doc => typeof value === 'object' && value !== null && !Array.isArray(value)
 
-export const voiceOf = (card: Doc): Doc =>
-  Object.fromEntries(CARD_FIELDS.filter((key) => Object.hasOwn(card, key)).map((key) => [key, card[key]]))
+export const voiceOf = (card: Doc): Doc => pick(card, CARD_FIELDS)
 
 function state(deps: CardDeps) {
   settlePack(deps, CARD_ID)
   const shipped = readPackTree(deps.defaultDir, CARD_ID, true)
   const copy = packCopy(deps.paths, CARD_ID)
   let edited: PackTree | undefined
+  let unknown = copy.exists && holdsUnknownFiles(copy.dir)
   if (copy.exists && deps.packs().packs.get(CARD_ID)?.source === 'data') {
     try {
       edited = readPackTree(copy.dir, CARD_ID)
     } catch (error) {
       if (!(error instanceof StudioPackError)) throw error
+      // The child runs this copy, so it is what is shown, whatever else it holds.
+      edited = readPackDocuments(copy.dir, CARD_ID)
+      unknown = true
     }
   }
-  return { shipped, copy, edited, current: edited ?? shipped }
+  return { shipped, copy, edited, current: edited ?? shipped, unknown }
+}
+
+/** The state to write over: nothing pending, and no file a save or a removal would lose. */
+function writable(deps: CardDeps) {
+  finishPack(deps, CARD_ID)
+  const found = state(deps)
+  if (found.unknown) throw new StudioPackError('unknown_files', 'the copy holds files the studio does not know', 409)
+  return found
 }
 
 export function getCard(deps: CardDeps) {
-  const { shipped, copy, edited, current } = state(deps)
+  const { shipped, copy, edited, current, unknown } = state(deps)
   const { privateInstructions: _private, ...card } = current.card
   const basedOn = edited ? copy.base : null
   return {
     id: CARD_ID,
     source: edited ? 'data' : 'repository',
-    writable: edited !== undefined,
+    writable: edited !== undefined && !unknown,
+    unknown,
     revision: current.revision,
     card,
     moods: current.moods,
@@ -111,28 +126,34 @@ function difference(from: Doc, to: Doc): Doc {
   return patch
 }
 
-/** The patch that gives the default another card's whole voice. */
-function voicePatch(shipped: PackTree, voice: { card: Doc; moods: Doc }): Doc {
-  const moods = difference(shipped.moods, voice.moods)
-  if (isDoc(moods['moods'])) {
-    for (const [key, mood] of Object.entries(moods['moods'])) {
-      if (Object.hasOwn(shipped.moods.moods, key) || !isDoc(mood)) continue
-      const { stickers, ...rest } = mood
-      if (Array.isArray(stickers) && stickers.length === 0) (moods['moods'] as Doc)[key] = rest
-    }
+const pick = (doc: Doc, keys: string[]): Doc =>
+  Object.fromEntries(keys.filter((key) => Object.hasOwn(doc, key)).map((key) => [key, doc[key]]))
+
+/** The moods without their locked fields. */
+export function moodsVoiceOf(moods: Doc): Doc {
+  const voice = pick(moods, MOODS_FIELDS)
+  if (!isDoc(voice['moods'])) return voice
+  const each = Object.entries(voice['moods']).map(([key, mood]) => [key, isDoc(mood) ? pick(mood, MOOD_FIELDS) : mood])
+  return { ...voice, moods: Object.fromEntries(each) }
+}
+
+/** The patch that gives a card another card's whole voice and leaves its locked fields. */
+function voicePatch(target: PackTree, voice: { card: Doc; moods: Doc }): Doc {
+  return {
+    card: difference(voiceOf(target.card), voiceOf(voice.card)),
+    moods: difference(moodsVoiceOf(target.moods), moodsVoiceOf(voice.moods))
   }
-  return { card: difference(voiceOf(shipped.card), voiceOf(voice.card)), moods }
 }
 
 export function putCard(deps: CardDeps, change: CardChange) {
-  const { shipped, copy, edited, current } = state(deps)
+  const { shipped, copy, edited, current } = writable(deps)
   if (change.expectedRevision !== current.revision)
     throw new StudioPackError('stale_revision', 'the card changed since it was read', 409)
   if ('undo' in change) return undo(deps, current.revision)
-  const patch = 'voice' in change ? voicePatch(shipped, change.voice) : change.patch
+  const patch = 'voice' in change ? voicePatch(current, change.voice) : change.patch
   assertVoiceOnly(patch)
-  const whole = 'voice' in change || !edited
-  const changes = withStickerLists(patch, (whole ? shipped : current).moods.moods)
+  const whole = !edited
+  const changes = withStickerLists(patch, current.moods.moods)
   const saved = whole
     ? publishPackCopy(
         deps,
@@ -149,7 +170,7 @@ export function putCard(deps: CardDeps, change: CardChange) {
 }
 
 export function deleteCard(deps: CardDeps, expectedRevision: string) {
-  const { shipped, copy, edited, current } = state(deps)
+  const { shipped, copy, edited, current } = writable(deps)
   if (expectedRevision !== current.revision)
     throw new StudioPackError('stale_revision', 'the card changed since it was read', 409)
   if (!copy.exists) return { id: CARD_ID, revision: shipped.revision, changed: false }

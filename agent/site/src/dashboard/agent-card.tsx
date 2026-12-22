@@ -33,6 +33,7 @@ interface CardAnswer {
   revision: string
   defaultChanged: boolean
   broken: boolean
+  unknown: boolean
   same: boolean
   card: StudioCard
   moods: StudioMoodsDoc
@@ -49,7 +50,16 @@ const sections = [
 ] as const
 
 const SAVED = 'Saved. Both groups use it from the next message.'
+const BACK = 'Back to the default. Both groups use it from the next message.'
 const FAILED = 'Not saved. Try again.'
+/** What a write answered: `same` is null when the two cards could not be read back. */
+type Written = { revision: string; same?: boolean | null }
+const outcome = (same: boolean | null | undefined, done: string) =>
+  same === false
+    ? 'Saved, but the two groups use different cards.'
+    : same === null
+      ? 'Saved. Could not check that both groups use it.'
+      : done
 
 const load = () => call<CardAnswer>('card').then((answer): CardView => ({ ...answer, lines: {} }))
 const documents = ({ card, moods, lines }: StudioDraft): StudioDraft => ({ card, moods, lines })
@@ -91,7 +101,10 @@ export default function AgentCard() {
     dash: ':'
   })
   const dirty = pristine !== null && JSON.stringify(documents(pristine)) !== JSON.stringify(draft)
-  useUnsavedWarning(dirty)
+  // An edit left to choose between is in neither the draft nor the card, and is still unsaved.
+  const unresolved = conflicts.overlap.length > 0
+  const unsaved = dirty || unresolved
+  useUnsavedWarning(unsaved)
 
   /** Takes a freshly read card as both the draft and what it is compared with. */
   function adopt(card: CardView) {
@@ -125,7 +138,7 @@ export default function AgentCard() {
   /** Someone saved first: the new card is read, and an unsaved draft stays to be compared. */
   async function clash(message: string) {
     const card = await load()
-    if (dirty) {
+    if (unsaved) {
       setLatest(card)
       conflicts.raise(card)
       location.hash = 'studio-review'
@@ -137,7 +150,12 @@ export default function AgentCard() {
     const code = error instanceof ApiError ? error.code : ''
     try {
       if (code === 'stale_revision') {
-        await clash(dirty ? 'Someone else saved first. Your draft is kept: compare below.' : STALE_MESSAGE)
+        await clash(unsaved ? 'Someone else saved first. Your draft is kept: compare below.' : STALE_MESSAGE)
+        return
+      }
+      if (code === 'unknown_files') {
+        setLatest({ ...latest!, unknown: true })
+        setStatus('Not saved.')
         return
       }
       if (code === 'cards_differ') {
@@ -154,7 +172,7 @@ export default function AgentCard() {
   }
 
   async function save() {
-    if (!pristine || busy || !dirty) return
+    if (!pristine || busy || !dirty || unresolved) return
     const faults = [...validateCard(draft.card), ...validateMoods(draft.moods)]
     setErrors(faults)
     setStatus('')
@@ -162,11 +180,13 @@ export default function AgentCard() {
     setBusy(true)
     try {
       const patch = withoutStickers(diffDocs(documents(pristine), draft).patch)
-      const answer = await call<{ revision: string }>('card', { expectedRevision: pristine.revision, patch }, 'PUT')
+      const answer = await call<Written>('card', { expectedRevision: pristine.revision, patch }, 'PUT')
       // What was sent stands in when the card cannot be read back.
       const sent: CardView = { ...pristine, ...draft, revision: answer.revision, inUse: 'edited', same: true }
-      adopt(await load().catch(() => sent))
-      setStatus(SAVED)
+      const card = await load().catch(() => sent)
+      const same = answer.same === false || !card.same ? false : answer.same
+      adopt({ ...card, same: same !== false })
+      setStatus(outcome(same, SAVED))
     } catch (error) {
       await refused(error)
     } finally {
@@ -184,9 +204,13 @@ export default function AgentCard() {
     setStatus('')
     try {
       const body = { expectedRevision: latest.revision, ...(method === 'PUT' ? { patch: {} } : {}) }
-      await call('card', body, method)
-      adopt(await load())
-      setStatus(done)
+      const answer = await call<Written>('card', body, method)
+      // The write was good. A card that cannot be read back is not a failed save.
+      const card = await load().catch(() => null)
+      const same = answer.same === false || card?.same === false ? false : card ? answer.same : null
+      if (card) adopt({ ...card, same: same !== false })
+      else setLatest({ ...latest, same: same !== false })
+      setStatus(outcome(same, done))
     } catch (error) {
       await refused(error)
     } finally {
@@ -225,6 +249,7 @@ export default function AgentCard() {
         </p>
         {latest.inUse === 'edited' && latest.defaultChanged && <p>The default has changed since.</p>}
         {latest.broken && <p>The edited card does not load, so the default is in use.</p>}
+        {latest.unknown && <p>The edited card holds files this page does not know.</p>}
         {!latest.same && <p>The two groups use different cards.</p>}
         {removable && (
           <div className="studio-row">
@@ -233,7 +258,7 @@ export default function AgentCard() {
                 type="button"
                 className="studio-button"
                 // A draft's own save makes the two the same, so this one is for the card as it stands.
-                disabled={busy || dirty}
+                disabled={busy || unsaved}
                 onClick={() => void replace(latest.inUse === 'edited' ? 'PUT' : 'DELETE', SAVED)}
               >
                 Save Again
@@ -242,11 +267,11 @@ export default function AgentCard() {
             <ConfirmAction
               label="Back To Default"
               question="Back To Default?"
-              warning={'The edited card will be removed.' + (dirty ? ' Unsaved changes will be lost.' : '')}
+              warning={'The edited card will be removed.' + (unsaved ? ' Unsaved changes will be lost.' : '')}
               size="md"
               className="studio-button"
               disabled={busy}
-              onConfirm={() => replace('DELETE', 'Back to the default. Both groups use it from the next message.')}
+              onConfirm={() => replace('DELETE', BACK)}
             />
           </div>
         )}
@@ -283,7 +308,13 @@ export default function AgentCard() {
           {section === 'studio-review' && (
             <section className="studio-section" data-section="studio-review" aria-label="Review and save">
               <h3>Review Changes</h3>
-              <p>{dirty ? `Changed: ${changed.join(', ') || 'formatting only'}.` : 'No unsaved changes.'}</p>
+              <p>
+                {dirty
+                  ? `Changed: ${changed.join(', ') || 'formatting only'}.`
+                  : unresolved
+                    ? 'Choose between the edits below before saving.'
+                    : 'No unsaved changes.'}
+              </p>
               <fieldset className="agent-card-fields" disabled={busy}>
                 <ConflictPanel base={pristine.revision} state={conflicts} revisionLength={12} />
               </fieldset>
@@ -292,7 +323,7 @@ export default function AgentCard() {
               <button
                 type="button"
                 className="studio-button studio-primary"
-                aria-disabled={busy || !dirty}
+                aria-disabled={busy || !dirty || unresolved}
                 onClick={() => void save()}
               >
                 {busy ? 'Saving…' : 'Save Changes'}

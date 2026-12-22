@@ -604,6 +604,76 @@ it('keeps the draft when someone saved first, and when a save fails', async () =
   })
 })
 
+it('saves nothing while an edit is left to choose, and names unknown files and cards left apart', async () => {
+  const dashboard = await startAgentDashboard()
+  await onCardPage(dashboard, async (page) => {
+    await page.getByLabel('Display name').fill('Mine')
+    for (const index of [0, 1] as const) await editChild(dashboard, index, { displayName: 'Theirs' })
+    await save(page)
+    await page.getByRole('button', { name: 'Rebase my edits onto latest' }).click()
+    // The one edit overlaps, so the draft equals the card: it is still unsaved.
+    await expect(saveButton(page)).toHaveAttribute('aria-disabled', 'true')
+    await expect(page.getByText('Choose between the edits below before saving.')).toBeVisible()
+    let asked = ''
+    page.once('dialog', (dialog) => {
+      asked = dialog.type()
+      void dialog.dismiss()
+    })
+    await page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .first()
+      .getByRole('link', { name: 'Memory' })
+      .click()
+    await expect.poll(() => asked).toBe('beforeunload')
+
+    // An edit beside the unresolved one does not open the save either.
+    await tab(page, 'Identity').click()
+    await page.getByLabel('Core identity').fill('More words.')
+    await tab(page, 'Review').click()
+    await expect(saveButton(page)).toHaveAttribute('aria-disabled', 'true')
+    let puts = 0
+    page.on('request', (request) => {
+      if (request.method() === 'PUT') puts++
+    })
+    await saveButton(page).click({ force: true })
+    await page.getByRole('button', { name: 'Use mine' }).click()
+    expect(puts).toBe(0)
+
+    // A save that leaves the two apart says so, and never that both use it.
+    await page.route('**/api/card', async (route) => {
+      const response = await route.fetch()
+      const body = (await response.json()) as object
+      await route.fulfill({ response, json: route.request().method() === 'PUT' ? { ...body, same: false } : body })
+    })
+    await saveButton(page).click()
+    await expect(page.getByText('Saved, but the two groups use different cards.')).toBeVisible()
+    await expect(inUse(page)).toContainText('The two groups use different cards.')
+    await expect(page.getByText(SAVED)).toHaveCount(0)
+    await page.unroute('**/api/card')
+
+    // A good write whose card cannot be read back is not a failed save.
+    await page.route('**/api/card', (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({ json: { revision: '0'.repeat(64), same: null } })
+        : route.fulfill({ status: 502, json: { error: 'child_unavailable' } })
+    )
+    await page.getByRole('button', { name: 'Save Again' }).click()
+    await expect(page.getByText('Saved. Could not check that both groups use it.')).toBeVisible()
+    await page.unroute('**/api/card')
+    await page.reload()
+    await tab(page, 'Identity').click()
+
+    const data = dashboard.children.internal.dataDir
+    writeFileSync(join(data, 'characters', 'mortar', 'notes.txt'), 'made up')
+    await tab(page, 'Identity').click()
+    await page.getByLabel('Display name').fill('Refused')
+    await save(page)
+    await expect(page.getByText('Not saved.', { exact: true })).toBeVisible()
+    await expect(inUse(page)).toContainText('The edited card holds files this page does not know.')
+    expect((await childCard(dashboard, 0)).card.displayName).toBe('Mine')
+  })
+})
+
 it('says when the two cards differ, do not load or have a newer default', async () => {
   const dashboard = await startAgentDashboard()
   const { external, internal } = dashboard.children

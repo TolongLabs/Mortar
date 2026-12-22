@@ -319,7 +319,9 @@ export async function createApp(options: AppOptions): Promise<App> {
 
     for (const turnId of started.recovery.interruptedTurns) alerter.raise('turn_interrupted', { turnId })
 
-    recoverStudioPacks({ paths, storage, now }, (id) => alerter.raise('pack_invalid', { pack: id }))
+    recoverStudioPacks({ paths, storage, now, ...(scope ? { cardId: CARD_ID } : {}) }, (id) =>
+      alerter.raise('pack_invalid', { pack: id })
+    )
 
     // A Mortar child serves one chat, which exists and is switched on before the first message.
     const scopeChatId = scope ? prepareScopeChat(storage, config) : undefined

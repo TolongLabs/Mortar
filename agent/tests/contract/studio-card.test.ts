@@ -1,10 +1,13 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { stringify } from 'yaml'
-import { type CardDeps, deleteCard, getCard, putCard } from '../../src/api/studio-card.js'
-import { pendingStudioPacks, recoverStudioPacks } from '../../src/api/studio-packs.js'
+import { createSiteApiServer } from '../../src/api/server.js'
+import { type CardDeps, deleteCard, getCard, putCard, voiceOf } from '../../src/api/studio-card.js'
+import { pendingStudioPacks, readPackTree, recoverStudioPacks } from '../../src/api/studio-packs.js'
 import { loadPacks } from '../../src/character/loader.js'
+import { createLogger } from '../../src/records/logger.js'
 import { dataPaths } from '../../src/storage/startup.js'
 import { tmpDir, tmpStorage } from '../support/tmp.js'
 
@@ -174,7 +177,11 @@ describe('the voice card', () => {
     }
     expect(existsSync(copy)).toBe(false)
     expect(packs().packs.get('mortar')?.card.displayName).toBe('Demo Assistant')
-    recoverStudioPacks({ storage, paths })
+    const shipped = readPackTree(deps.defaultDir, 'mortar', true).revision
+    expect(recoverStudioPacks({ storage, paths, cardId: 'mortar' })).toEqual({ recovered: ['mortar'] })
+    expect(pendingStudioPacks(paths).size).toBe(0)
+    expect(readFileSync(join(copy, 'card.yml'), 'utf8')).toContain('displayName: Edited')
+    expect(readFileSync(`${copy}.base`, 'utf8')).toBe(shipped)
     expect(getCard(deps)).toMatchObject({ inUse: 'edited', defaultChanged: false, broken: false })
     expect(readFileSync(`${copy}.base`, 'utf8')).toBe(getCard(deps).defaultRevision)
   })
@@ -190,8 +197,166 @@ describe('the voice card', () => {
     } finally {
       chmodSync(join(root, 'characters'), 0o700)
     }
-    recoverStudioPacks({ storage, paths })
+    expect(recoverStudioPacks({ storage, paths, cardId: 'mortar' })).toEqual({ recovered: ['mortar'] })
+    expect(pendingStudioPacks(paths).size).toBe(0)
     expect(existsSync(copy)).toBe(false)
+    expect(existsSync(`${copy}.base`)).toBe(false)
     expect(getCard(deps)).toMatchObject({ inUse: 'default', broken: false })
+  })
+
+  /** A removal, or a first save, that stopped before anything moved. */
+  function interrupted(root: string, write: () => unknown) {
+    chmodSync(join(root, 'characters'), 0o500)
+    try {
+      expect(write).toThrow()
+    } finally {
+      chmodSync(join(root, 'characters'), 0o700)
+    }
+  }
+
+  it('leaves a removal and a base to the recovery of the card alone', () => {
+    const removal = setup()
+    removal.save(rename('Edited'))
+    interrupted(removal.root, () => deleteCard(removal.deps, getCard(removal.deps).revision))
+    const { storage, paths } = removal
+    expect(() => recoverStudioPacks({ storage, paths })).toThrow(expect.objectContaining({ code: 'invalid_body' }))
+    expect(existsSync(removal.copy)).toBe(true)
+    expect(pendingStudioPacks(paths)).toEqual(new Set(['mortar']))
+
+    const first = setup()
+    mkdirSync(join(first.root, 'characters'))
+    interrupted(first.root, () => first.save(rename('Edited')))
+    recoverStudioPacks({ storage: first.storage, paths: first.paths })
+    expect(existsSync(first.copy)).toBe(true)
+    expect(existsSync(`${first.copy}.base`)).toBe(false)
+  })
+
+  it.each(['loads', 'is broken'])('keeps what a pending removal does not name, for a copy that %s', (kind) => {
+    const { deps, storage, paths, copy, root, save } = setup()
+    save(rename('Edited'))
+    if (kind === 'is broken') writeFileSync(join(copy, 'card.yml'), 'displayName: [\n')
+    interrupted(root, () => deleteCard(deps, getCard(deps).revision))
+    const backup = join(root, '.studio-stage', 'mortar.backup', 'mortar')
+    const held = readFileSync(join(copy, 'moods.yml'), 'utf8')
+    const conflicts: string[] = []
+    const recover = () => recoverStudioPacks({ storage, paths, cardId: 'mortar' }, (id) => conflicts.push(id))
+    const kept = () => {
+      expect(recover()).toEqual({ recovered: [] })
+      expect(pendingStudioPacks(paths)).toEqual(new Set(['mortar']))
+    }
+    // The copy is not the one the journal names.
+    writeFileSync(join(copy, 'moods.yml'), `${held}# changed\n`)
+    kept()
+    expect(readFileSync(join(copy, 'moods.yml'), 'utf8')).toBe(`${held}# changed\n`)
+    // No write goes over a pending one, which would name the changed copy and remove it.
+    const journal = join(root, '.studio-stage', 'mortar.journal.json')
+    const pending = readFileSync(journal, 'utf8')
+    for (const write of [() => save(rename('Over It')), () => deleteCard(deps, getCard(deps).revision)])
+      expect(write).toThrow(expect.objectContaining({ code: 'conflict' }))
+    expect(readFileSync(journal, 'utf8')).toBe(pending)
+    expect(existsSync(copy)).toBe(true)
+    // A backup is already there, beside the copy: neither is cleared.
+    writeFileSync(join(copy, 'moods.yml'), held)
+    mkdirSync(backup, { recursive: true })
+    writeFileSync(join(backup, 'note.txt'), 'made up')
+    kept()
+    expect(existsSync(copy)).toBe(true)
+    // Even a backup of the very tree named is unexpected beside the copy, and the card still reads.
+    cpSync(copy, `${copy}-twin`, { recursive: true })
+    renameSync(backup, `${copy}-note`)
+    renameSync(`${copy}-twin`, backup)
+    kept()
+    expect(getCard(deps).inUse).toBe('default')
+    expect(existsSync(copy)).toBe(true)
+    renameSync(backup, `${copy}-twin`)
+    renameSync(`${copy}-note`, backup)
+    // Nor is an unexpected backup on its own.
+    renameSync(copy, `${copy}-aside`)
+    kept()
+    expect(readFileSync(join(backup, 'note.txt'), 'utf8')).toBe('made up')
+    expect(conflicts).toEqual(['mortar', 'mortar', 'mortar', 'mortar'])
+  })
+
+  it('finishes a removal of a broken copy that had already moved it', () => {
+    const { deps, storage, paths, copy, root, save } = setup()
+    save(rename('Edited'))
+    writeFileSync(join(copy, 'card.yml'), 'displayName: [\n')
+    interrupted(root, () => deleteCard(deps, getCard(deps).revision))
+    const backup = join(root, '.studio-stage', 'mortar.backup', 'mortar')
+    cpSync(copy, backup, { recursive: true })
+    renameSync(copy, join(root, 'moved'))
+    expect(recoverStudioPacks({ storage, paths, cardId: 'mortar' })).toEqual({ recovered: ['mortar'] })
+    expect(existsSync(backup)).toBe(false)
+    expect(existsSync(`${copy}.base`)).toBe(false)
+    expect(pendingStudioPacks(paths).size).toBe(0)
+  })
+
+  it.each(['notes.txt', 'stickers/notes.txt'])('shows a copy that holds %s and writes nothing over it', (name) => {
+    const { deps, packs, copy, save } = setup()
+    save(rename('Edited'))
+    mkdirSync(join(copy, 'stickers'), { recursive: true })
+    writeFileSync(join(copy, name), 'made up')
+    expect(packs().packs.get('mortar')?.card.displayName).toBe('Edited')
+    const shown = getCard(deps)
+    expect(shown).toMatchObject({ inUse: 'edited', unknown: true, broken: false, card: { displayName: 'Edited' } })
+    const { revision } = shown
+    for (const write of [
+      () => putCard(deps, { expectedRevision: revision, patch: rename('Two') }),
+      () => putCard(deps, { expectedRevision: revision, undo: true }),
+      () => deleteCard(deps, revision)
+    ])
+      expect(write).toThrow(expect.objectContaining({ code: 'unknown_files', status: 409 }))
+    // Broken as well: the default is in use, and the file is still not removed.
+    writeFileSync(join(copy, 'card.yml'), 'displayName: [\n')
+    expect(getCard(deps)).toMatchObject({ inUse: 'default', unknown: true, broken: true })
+    expect(() => deleteCard(deps, getCard(deps).revision)).toThrow(expect.objectContaining({ code: 'unknown_files' }))
+    expect(readFileSync(join(copy, name), 'utf8')).toBe('made up')
+  })
+
+  it('gives an edited copy another voice and keeps its locked fields and its base', () => {
+    const { deps, copy, ship, save } = setup()
+    save(rename('Edited'))
+    const basedOn = getCard(deps).basedOn
+    const moodsFile = join(copy, 'moods.yml')
+    writeFileSync(
+      moodsFile,
+      readFileSync(moodsFile, 'utf8').replace('stickers: []', 'stickers: []\n    stickerOdds: 0.5')
+    )
+    ship({ privateInstructions: 'A newer made-up instruction.' })
+    const before = getCard(deps)
+    const voice = {
+      card: { ...voiceOf(before.card), displayName: 'Repaired' },
+      moods: { default: 'neutral', moods: { neutral: { ...mood, tone: 'bright' } } }
+    }
+    putCard(deps, { expectedRevision: before.revision, voice })
+    const after = getCard(deps)
+    expect(after.card.displayName).toBe('Repaired')
+    expect(after.moods).toMatchObject({ moods: { neutral: { tone: 'bright', stickerOdds: 0.5 } } })
+    expect(after.basedOn).toBe(basedOn)
+    expect(readFileSync(join(copy, 'card.yml'), 'utf8')).toContain('A hidden made-up instruction.')
+  })
+
+  it('never answers a scoped child from the studio', async () => {
+    const { deps } = setup()
+    const token = 'b'.repeat(64)
+    const server = createSiteApiServer({
+      ...deps,
+      logger: createLogger({ level: 'error', module: 'card-test', sink: () => undefined }),
+      allowedOrigins: [],
+      localOwner: true,
+      standaloneOwnerToken: token,
+      scopedChatId: 'c_demo'
+    } as unknown as Parameters<typeof createSiteApiServer>[0])
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    try {
+      const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+      const response = await fetch(`${origin}/owner-api/core/characters/mortar/studio`, {
+        headers: { 'x-tolongai-token': token }
+      })
+      expect(response.status).toBe(404)
+      expect(await response.text()).not.toMatch(/hidden made-up|Fixed /)
+    } finally {
+      server.close()
+    }
   })
 })

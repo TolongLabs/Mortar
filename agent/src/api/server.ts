@@ -458,8 +458,11 @@ export function createSiteApiServer(options: SiteApiServerOptions): Server {
       if (scopedChatId !== undefined && cardDefaultDir && path === cardPath)
         return serveCard({ ...options, cardDefaultDir }, request, response)
       const match = /^\/api\/characters\/([a-z0-9_-]+)\/studio$/.exec(path)
-      if (match || (path === '/api/characters' && request.method === 'POST'))
+      if (match || (path === '/api/characters' && request.method === 'POST')) {
+        // The studio answers with the hidden texts, so a scoped child has its card route or nothing.
+        if (scopedChatId !== undefined) return json(response, 404, { error: 'not_found' })
         return serveStudio(options, request, response, match?.[1])
+      }
     }
     if (path === '/owner-api/messages' || path.startsWith('/owner-api/messages/')) {
       response.setHeader('cache-control', 'no-store')
