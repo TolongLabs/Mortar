@@ -112,7 +112,7 @@ A user timer of the agent's own Linux user runs one script each minute. The repo
 1.  **Ask GitHub about that commit,** not about the tip of `main`. Continue only when the newest run of `agent.yml` for it, from a push to `main`, succeeded. A missing, running or cancelled run, or a rate limit, means wait. A failed run means refuse.
 1.  Refuse a commit that changes the config schemas, the token map's format or the database migrations, and say so in the log. A person installs that one by hand, because going back over it could give one person's name to another.
 1.  Build the image, tagged with the commit, and take the gateway's files out of it into a release folder of its own.
-1.  Before the switch, parse the live config, the group config and a copy of the token map with the new code. Start both scopes on spare ports with empty volumes and stubs, and check that each offers its own tools and holds the new prompt.
+1.  Before the switch, parse the live config, the group config, the live saved card if there is one, and a copy of the token map with the new code. Start both scopes on spare ports with empty volumes and stubs, and check that each offers its own tools and holds the new prompt.
 1.  Read `HOLD` and `main` again. Then stop the gateway, start the children on the new image, wait for their health, point the gateway at the new release and start it. It is healthy when it reports both groups ready, and the dashboard shows the bridge and both children active.
 1.  On a failure after the switch began, start the previous image and release and check their health. Mark the commit refused. **Never restore the token map or a memory volume:** the current ones are the right ones for both versions.
 1.  Keep the last three releases and images, and remove only what the updater itself made. Write one line for each attempt to a log.
@@ -144,8 +144,8 @@ It looks and behaves like AIRA's dashboard: the same layout, components, words a
 1.  A member added, renamed, given another role or removed on the dashboard counts from the next message. The bridge's process and start time do not change.
 1.  Every setting the owner changed is the same after a restart and after an update. A request to change a locked setting is refused, and nothing is stored.
 1.  A card edited on GitHub reaches both groups by itself. A card saved on the dashboard wins until the owner presses **Back To Default**, and an update never changes or removes it.
-1.  After WhatsApp refuses a login, the bridge makes no further attempt, through a restart of the container and of the machine, until a person presses **Try Again**.
-1.  No key, QR code, full phone number or WhatsApp id appears in a log, an error or a command's output. A key is never sent back to the browser.
+1.  After a refusal, five drops in a row, or a QR code that ran out, the bridge makes no further attempt until a person presses **Try Again**. The stop is written to the session volume before the bridge reports it, and holds through a restart of the container and of the machine. With no session, it opens no connection until the owner presses **Link**.
+1.  No key, QR code, full phone number or WhatsApp id appears in a log, an error or a command's output. A key is never sent back to the browser. The one exception is the sign-in link, printed only to a terminal. It holds a code that works once, for 10 minutes.
 
 ### What Each Page Does
 
@@ -159,14 +159,15 @@ It looks and behaves like AIRA's dashboard: the same layout, components, words a
 
 ### Decisions
 
-- **One card for both groups.** The default is `agent/characters/mortar/` in this repository. Nothing copies it at the first start, because a stored copy always wins and GitHub edits would then never show. The first save on the dashboard makes the copy, in both children or in neither.
+- **One card for both groups.** The default is `agent/characters/mortar/` in this repository. Nothing copies it at the first start, because a stored copy always wins and GitHub edits would then never show. D2 adds two operations to the studio: copy the default under the same id, and remove the copy. The first save makes the copy, which records the default's revision. The gateway writes one child, then the other, and undoes the first on a failure. At its start it compares both; if they differ, the page says so and offers Save Again or Back To Default. A saved card that no longer loads falls back to the default, and the page says so.
 - **The page always says which card is in use:** "Default, from GitHub" or "Edited here". While an edited card is in use and the default has changed since, it says so. **Back To Default** removes the copy, after a confirmation.
-- **What each group may do stays in `agent/prompts/`,** which the dashboard shows but does not edit. The card is the voice only.
+- **What each group may do stays in `agent/prompts/`,** which the dashboard shows but does not edit. The card is the voice only. The studio hides private instructions and fixed lines, and the server refuses changes to them: one card serves the buyer's group too.
 - **No live try-out of a card at first.** The core's preview runs without the guard. The page shows the assembled prompt, as AIRA's does.
 - **Members are picked, not typed.** The page lists who is in the group, by the last 4 digits and by the name WhatsApp shows once they have written. A real name is required, because it is what masking hides. The page refuses to save a list that does not match the group, or says that the bot will stay silent until it does.
-- **Each member gets a fixed key** in the config. Today the model's sender id is the position in the list, so removing one member would give the next one their history.
-- **The bridge reads its allowed senders from a file** that the gateway writes from the member list, and reads it again when it changes. Today it reads them once, at its start.
-- **Settings are split in code.** Open to the owner: `replyLength`, effort, `features.memory`, `features.context`, `context.maxMessages`, `language`, `tools.maxPerMessage` up to 3, and each command's switch. Effort is Auto, Light, Normal or Deep, and a turn still ends within the gateway's 20 seconds.
+- **Each member gets a fixed key** in the config. Today the model's sender id is the position in the list, so removing one member would give the next one their history. Former names stay on a hidden masking list for that group until its memory is cleared.
+- **Changing a scope's group** shows its members, asks for confirmation and mutes the scope. It clears the child's memory and then the old tokens before the new group is saved. If the clearing fails, nothing changes. A group with a buyer, banker or solicitor in either list cannot be the staff group.
+- **The bridge reads its allowed senders from a file** that the gateway writes from the member list, and reads it again when it changes. Today it reads them once, at its start. It also lists the bot's groups. For an unknown sender in a chosen group, it passes on only the id and the display name, never the words or files.
+- **Settings are split in code.** Open to the owner: `replyLength`, effort, `features.memory`, `features.context`, `context.maxMessages`, `language`, `tools.maxPerMessage` up to 3, and each command's switch. Effort is Auto, Light, Normal or Deep, and a turn still ends within the gateway's 20 seconds. Defaults are written only where the owner has set nothing. Locked settings are written at every start.
 - **Locked, and shown as locked:** the tools of each scope, the booking or staff profile a group is tied to, the checks on facts, masking, and every feature of the core that a business assistant does not use. Tying a group to another booking needs a new key on Mortar's side, so setup does it.
 - **Keys are entered in setup,** at a hidden prompt. The dashboard says "Present" or "Missing" and nothing more.
 - **The bridge's code moves into `agent/bridge/`** from its pinned commit, with its MIT licence and notice. It gains a state (`not_linked`, `waiting_for_scan`, `connected`, `disconnected`, `refused`), the QR code as data, the allowed senders file, and logs without numbers. How it presents itself to WhatsApp does not change.
@@ -179,47 +180,49 @@ It looks and behaves like AIRA's dashboard: the same layout, components, words a
 Four services, `bridge`, `gateway`, `external` and `internal`, from `agent/deploy/`, so Docker with Compose is the only thing a machine needs besides Git.
 
 - The gateway shares the bridge's network, so the bridge still listens on its own loopback only. The dashboard is published on the machine's `127.0.0.1` and nowhere else.
-- Each child has its own network with the gateway and no published port, so one child cannot reach the other. The config accepts those two service names besides loopback, and nothing else.
+- Each child has its own network with the gateway and no published port. The dashboard credential stays in the gateway, each child has a different key of its own, and the dashboard refuses connections from both child networks. A child's owner API accepts its own service name as `Host`, and nothing else new. A test runs from inside each child and fails to reach the other child, the bridge and the dashboard.
+- The bridge has its own image tag, which changes only by hand, and an update never recreates it.
 - The bridge and the gateway run as the same user and share one media volume at the same path. The session, the state and each child's memory have volumes of their own.
 - The gateway starts without a finished group config, and then serves only the dashboard. It answers no group until both groups are complete.
-- The bridge starts with the machine again. After a refusal it stays up, reports `refused` and does not log in.
+- The bridge container starts with the machine again. A stop that was written down still holds.
 
 ### The Setup Command
 
-`agent/setup.sh` for Linux and macOS and `agent/setup.ps1` for Windows are thin. They check Docker, build the images and run the questions in a container that has the config folder and nothing else, never Docker's socket. AIRA's command is Python for Linux only and refuses the rootless Docker our host uses, so its behaviour is kept, not its code.
+`agent/setup.sh` for Linux and macOS is thin, and `agent/setup.ps1` for Windows follows it. They check Docker, build the images and run the questions in a container that has the config folder and nothing else, never Docker's socket. AIRA's command is Python for Linux only and refuses the rootless Docker our host uses, so its behaviour is kept, not its code.
 
 | Command   | What it does                                                                                                                                                                                          |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setup`   | Checks the machine, asks for Mortar's address, the model key, the booking and the staff profile, makes the other keys, starts the services and prints the sign-in link. Running it again changes nothing that works |
+| `setup`   | Checks the machine, asks for Mortar's address, the model key, the judge key (without it, Auto effort is Normal and no notes are kept), the booking and the staff profile, makes the other keys, starts the services and prints the sign-in link. Running it again changes nothing that works |
 | `doctor`  | Checks Docker, disk, ports, services, keys present, Mortar's answer to each key, the model's answer, the phone's state and the groups. Each failure says what to do. It changes nothing                  |
 | `login`   | Prints the sign-in link, and the SSH tunnel for a remote machine. `--new` replaces the credential everywhere it is used                                                                               |
 | `update`  | Installs the tested commit of `main` once, with the same gate and way back as [the updater](#the-updater)                                                                                             |
-| `backup`, `restore` | Copies the config, session, state and both memories to one owner-only folder. Restore refuses to run over a live install                                                                     |
+| `backup`, `restore` | Copies the config, session, state and both memories to one owner-only folder. Restore refuses to run over a live install, and asks for confirmation that the old machine's bridge is stopped                                                                     |
 
 Mortar's side needs its six variables. Setup writes them to an owner-only file for the person to copy into Mortar's host, and `doctor` says when they work. **Still by hand on a new machine:** those variables, the model key, making the two groups on a phone, and the scan.
 
 ### Dashboard Steps
 
-One pull request each, in this order. Each works without the next.
+One pull request each, in this order. D3 to D6 collect on the branch `agent-setup`, because the updater refuses a change to the config's format and would then block every later edit, wording included.
 
-| Step | What                                                                                                    | Waits for |
-| ---- | ------------------------------------------------------------------------------------------------------- | --------- |
-| D1   | Settings split into open and locked, kept over a restart, effort choice, controls on Chats              | S5        |
-| D2   | The card: default, edited copy, Back To Default, the studio page                                        | D1        |
-| D3   | Members, roles and names on Chats, with fixed member keys and the allowed senders file                  | S5        |
-| D4   | The bridge in `agent/bridge/`, its states, the Phone page, no login after a refusal                     | D3        |
-| D5   | The Compose file, the not-set-up-yet mode, the setup command and `doctor`                               | D4        |
-| D6   | `login`, `update`, `backup` and `restore`; the empty-machine proof in CI; `agent/README.md`             | D5        |
-| D7   | The live host moves to the new bridge and Compose file                                                  | D6, the owner |
+| Step | What | Where | Waits for |
+| ---- | ---- | ----- | --------- |
+| D1 | Settings split into open and locked, a new effort setting, controls on Chats | `main` | S5 |
+| D2 | The card: default, edited copy, Back To Default, the studio page | `main` | D1 |
+| D3 | The bridge in `agent/bridge/`: states, allowed senders file, group list, written stop, the Phone page | `agent-setup` | D2 |
+| D4 | Groups, members, roles and names on Chats, with fixed member keys | `agent-setup` | D3 |
+| D5 | The Compose file, the not-set-up-yet mode, `setup.sh`, `doctor` and `login`, and the empty-machine proof in CI | `agent-setup` | D4 |
+| D6 | `setup.ps1`, `update`, `backup` and `restore`, and `agent/README.md` | `agent-setup` | D5 |
+| D7 | The live host moves to the new bridge and Compose file | `main` | D6, the owner |
 
 - **Tests plant the failure:** a locked key in a request, a stale revision, a save that fails in the second child, a removed member's history, a stranger in the group, a refused login followed by a restart, a QR code in a log.
 - **macOS and Windows** count as supported only after `setup` and `doctor` have run on a real one. Until then the README says "not tested".
 
 ### On The Live Host
 
-- D1 to D6 may be built overnight, after S5 has passed. **Set `HOLD` before D1 merges.** The owner tries D1 and D2 on a test copy, then removes `HOLD`, so nothing new reaches the live groups overnight. The updater refuses a change to the config's format, so D3 and D4 do not install by themselves.
-- **D7 happens only with the owner present.** It keeps the same session folder and needs one reconnect of the bot's number. It never links again. If WhatsApp refuses, everything stops and nobody retries.
-- **D7 is done by the evening of 26 December, or waits until after the interview.** Until D7, linking the phone and changing members stay as they are on the live host.
+- **D1 and D2 merge under `HOLD`.** The owner tries them on a test copy, then removes `HOLD`, so nothing new reaches the live groups overnight.
+- **D7 waits until after the interview,** unless the owner asks for it sooner. Until then, linking the phone and changing members stay as they are on the live host.
+- D7 merges `agent-setup`, with the owner present. It keeps the same session and needs one reconnect of the bot's number. It never links again. If WhatsApp refuses, everything stops and nobody retries.
+- D7 replaces the updater with one that switches only the gateway and the children.
 
 ## Overnight Rules
 
