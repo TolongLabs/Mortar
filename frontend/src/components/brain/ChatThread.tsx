@@ -2,6 +2,7 @@
 import { useCallback, useState, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import type { AskAction, AskContext, Booking, DocumentKind } from '@mortar/core'
+import { todayInMalaysia } from '@mortar/core'
 import { useSnapshot } from '@/lib/data'
 import { postTask } from '@/lib/api'
 import { addDays, ownerName, taskTitle } from '@/components/chase/chase'
@@ -72,6 +73,7 @@ export function ChatThread({
   const announced = !last ? '' : last.stopped ? `${spoken} Stopped`.trim() : [spoken || NO_ANSWER, ...waiting].join(' ')
 
   const bookings = new Map<string, Booking>((snapshot?.bookings ?? []).map((b) => [b.id, b]))
+  const today = snapshot?.meta.referenceDate ?? todayInMalaysia()
 
   const runAction = useCallback(
     async (turnId: number, action: AskAction) => {
@@ -180,9 +182,20 @@ export function ChatThread({
                     key={action.id}
                     action={action}
                     unit={bookings.get(action.bookingId)?.unit}
+                    today={today}
                     decision={chat.decisions[action.id]}
+                    due={chat.due[action.id]}
                     stale={thinking || turn.id !== turns.length - 1}
-                    onDecide={(decision) => void sessions.decide(chat.id, action.id, decision, refresh)}
+                    onChangeDue={(dueOn) => void sessions.changeDue(chat.id, action.id, dueOn)}
+                    onDecide={(decision) =>
+                      void sessions.decide(
+                        chat.id,
+                        action.id,
+                        decision,
+                        refresh,
+                        action.kind === 'propose_add_task' ? action.dueOn : undefined
+                      )
+                    }
                     onNavigate={onNavigate}
                   />
                 ))}
