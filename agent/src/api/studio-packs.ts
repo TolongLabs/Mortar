@@ -100,6 +100,8 @@ export class StudioPackError extends Error {
       | 'conflict'
       | 'stale_revision'
       | 'revision_required'
+      | 'field_locked'
+      | 'unknown_files'
       | 'invalid_body'
       | 'invalid_footer'
       | 'unknown_footer_kind'
@@ -117,7 +119,8 @@ type StudioDeps = Pick<SiteApiDeps, 'storage' | 'paths' | 'packs'> & {
   packValidation?: { ceiling: number; harnessRules: string }
 }
 type ReadDeps = Pick<SiteApiDeps, 'paths' | 'packs'>
-type RecoverDeps = Pick<SiteApiDeps, 'storage' | 'paths'> & { now?: () => Date }
+/** `cardId` names the voice card of a Mortar child, the one pack with a removal in its journal. */
+type RecoverDeps = Pick<SiteApiDeps, 'storage' | 'paths'> & { now?: () => Date; cardId?: string }
 
 let publishing = false
 
@@ -528,7 +531,9 @@ function validateStagedTree(stagingDir: string, id: string, validation?: StudioD
       throw new StudioPackError('invalid_body', 'prompt over the ceiling', 400)
   } catch (error) {
     if (error instanceof PackError) {
-      const first = error.message.split('\n')[0] ?? 'invalid pack'
+      // The first line only names the pack. The second is the first fault.
+      const [heading, fault] = error.message.split('\n')
+      const first = fault?.trim() ?? heading ?? 'invalid pack'
       throw new StudioPackError('pack_unparseable', first, 409)
     }
     throw error
@@ -551,13 +556,19 @@ interface StudioJournal {
   newRevision: string
   phase: JournalPhase
   at: string
+  /** The default's revision a copy of it was made from. Recovery writes it with the copy. */
+  base?: string
+  /** The voice card only: this journal removes the copy that `oldRevision` names. */
+  removal?: true
 }
 
 function writeJournalAtomic(paths: StudioDeps['paths'] | RecoverDeps['paths'], journal: StudioJournal): void {
   assertPackId(journal.id)
   assertOpIdFormat(journal.opId)
   if (journal.oldRevision !== '') assertRevisionFormat(journal.oldRevision)
-  assertRevisionFormat(journal.newRevision)
+  if (journal.removal) assertRevisionFormat(journal.oldRevision)
+  else assertRevisionFormat(journal.newRevision)
+  if (journal.base !== undefined) assertRevisionFormat(journal.base)
   assertPhaseFormat(journal.phase)
   const root = paths.root
   const stageRoot = stageRootOf(paths)
@@ -570,7 +581,12 @@ function writeJournalAtomic(paths: StudioDeps['paths'] | RecoverDeps['paths'], j
   writeFileAtomic(journalPath, JSON.stringify(journal))
 }
 
-function readJournalValidated(paths: StudioDeps['paths'] | RecoverDeps['paths'], id: string): StudioJournal {
+/** `card` is set by the recovery of the voice card, which alone reads `removal` and `base`. */
+function readJournalValidated(
+  paths: StudioDeps['paths'] | RecoverDeps['paths'],
+  id: string,
+  card: boolean
+): StudioJournal {
   assertPackId(id)
   const root = paths.root
   const journalPath = journalPathFor(paths, id)
@@ -606,7 +622,13 @@ function readJournalValidated(paths: StudioDeps['paths'] | RecoverDeps['paths'],
   }
   assertOpIdFormat(parsed['opId'] as string)
   if ((parsed['oldRevision'] as string) !== '') assertRevisionFormat(parsed['oldRevision'] as string)
-  assertRevisionFormat(parsed['newRevision'] as string)
+  const removal = card && parsed['removal'] === true
+  if (removal) {
+    assertRevisionFormat(parsed['oldRevision'] as string)
+    if (parsed['newRevision'] !== '') throw new StudioPackError('pack_unparseable', 'invalid journal', 409)
+  } else assertRevisionFormat(parsed['newRevision'] as string)
+  const base = card ? parsed['base'] : undefined
+  if (base !== undefined) assertRevisionFormat(String(base))
   assertPhaseFormat(parsed['phase'])
   return {
     version: JOURNAL_VERSION,
@@ -615,7 +637,9 @@ function readJournalValidated(paths: StudioDeps['paths'] | RecoverDeps['paths'],
     oldRevision: parsed['oldRevision'] as string,
     newRevision: parsed['newRevision'] as string,
     phase: parsed['phase'] as JournalPhase,
-    at: parsed['at'] as string
+    at: parsed['at'] as string,
+    ...(base !== undefined ? { base: String(base) } : {}),
+    ...(removal ? { removal } : {})
   }
 }
 
@@ -647,7 +671,7 @@ function reconcileOnePack(deps: RecoverDeps, id: string): boolean {
   const root = deps.paths.root
   const journalPath = journalPathFor(deps.paths, id)
   if (!existsSync(journalPath)) return false
-  const journal = readJournalValidated(deps.paths, id)
+  const journal = readJournalValidated(deps.paths, id, deps.cardId === id)
   const targetDir = dataDirFor(deps.paths, id)
   const stagingDir = stagingDirFor(deps.paths, id)
   const backupDir = backupDirFor(deps.paths, id)
@@ -661,6 +685,32 @@ function reconcileOnePack(deps: RecoverDeps, id: string): boolean {
   assertPathSafe(root, stagingDir, 'staging')
   assertPathSafe(root, backupDir, 'backup')
   assertPathSafe(root, journalPath, 'journal')
+  if (journal.removal) {
+    const named = (dir: string) => treeIdentity(dir, id) === journal.oldRevision
+    const target = existsSync(targetDir)
+    const backup = existsSync(backupDir)
+    // Only the tree the journal names is moved or deleted. Anything else is kept, and stays pending.
+    if ((target && (backup || !named(targetDir))) || (backup && !named(backupDir)))
+      throw new StudioPackError('conflict', 'pack changed during removal', 409)
+    if (target) {
+      ensureDirectory(backupParent)
+      assertSameFs(targetDir, backupParent)
+      renamePack(targetDir, backupDir)
+    }
+    rmSync(baseFileFor(deps.paths, id), { force: true })
+    ensureAuditRow(deps.storage, id, journal.opId, journal.oldRevision, '', () => new Date(journal.at))
+    // Renamed before it is deleted, so a crash halfway leaves nothing that has to match the journal.
+    const retired = join(backupParent, 'retired-' + journal.opId)
+    if (existsSync(backupDir)) renamePack(backupDir, retired)
+    // Staging stays: a publish may be waiting in it for this removal.
+    cleanStageDir(retired)
+    removeJournal(journalPath)
+    return true
+  }
+  if (journal.base !== undefined) {
+    ensureDirectory(charactersDirOf(deps.paths))
+    writeFileAtomic(baseFileFor(deps.paths, id), journal.base)
+  }
   const targetExists = existsSync(targetDir)
   const currentRevision = targetExists ? tryReadRevision(targetDir, id) : undefined
   const stagingComplete =
@@ -1376,6 +1426,187 @@ export function recoverStudioPacks(deps: RecoverDeps, onConflict?: (id: string) 
   return { recovered }
 }
 
+// A copy of a shipped pack under the same id (src/api/studio-card.ts). It publishes through the journal and the
+// recovery above, so a crash at any step ends the way an interrupted studio save does.
+
+export interface PackTree {
+  files: Record<StudioFile, Buffer>
+  stickers: StickerEntry[]
+  revision: string
+  card: StudioCard
+  moods: StudioMoods
+}
+
+export function readPackTree(dir: string, id: string, repository = false): PackTree {
+  const tree = readTreeBytes(dir, repository)
+  const stickers = readStickerEntries(dir)
+  const { card, moods } = parseTree(id, tree)
+  return { files: tree, stickers, revision: revisionOf(id, tree, stickers), card, moods }
+}
+
+function baseFileFor(paths: RecoverDeps['paths'], id: string): string {
+  return join(paths.root, 'characters', `${id}.base`)
+}
+
+export function packCopy(
+  paths: RecoverDeps['paths'],
+  id: string
+): { dir: string; exists: boolean; base: string | null } {
+  const dir = dataDirFor(paths, id)
+  const file = baseFileFor(paths, id)
+  return { dir, exists: existsSync(dir), base: existsSync(file) ? readFileSync(file, 'utf8') : null }
+}
+
+/** Every file under a folder, hashed: what names a copy that has no revision. */
+function filesHash(dir: string): string | undefined {
+  const hash = createHash('sha256')
+  const walk = (at: string, prefix: string) => {
+    for (const name of readdirSync(at).sort()) {
+      const full = join(at, name)
+      const stat = lstatSync(full)
+      if (stat.isDirectory()) {
+        hash.update(`dir:${prefix}${name}\0`)
+        walk(full, `${prefix}${name}/`)
+      } else if (stat.isFile()) {
+        hash.update(`file:${prefix}${name}:${stat.size}\0`).update(readFileSync(full))
+      } else throw new Error('not a file')
+    }
+  }
+  try {
+    walk(dir, '')
+    return hash.digest('hex')
+  } catch {
+    return undefined
+  }
+}
+
+const treeIdentity = (dir: string, id: string) => tryReadRevision(dir, id) ?? filesHash(dir)
+
+/** Whether a copy holds anything the studio would not write itself. A save or a removal would lose it. */
+export function holdsUnknownFiles(dir: string): boolean {
+  try {
+    return readdirSync(dir, { withFileTypes: true }).some((entry) => {
+      if (entry.name === 'stickers' && entry.isDirectory())
+        return readdirSync(join(dir, entry.name), { withFileTypes: true }).some(
+          (sticker) => !sticker.isFile() || !STICKER_FILE.test(sticker.name)
+        )
+      const known = (STUDIO_FILES as readonly string[]).includes(entry.name) || DOCUMENT_BACKUP.test(entry.name)
+      return !entry.isFile() || !known
+    })
+  } catch {
+    return true
+  }
+}
+
+/** The documents of a copy the studio cannot take whole, to show what the child runs with. */
+export function readPackDocuments(dir: string, id: string): PackTree {
+  const tree = readDocumentBytes(dir)
+  const { card, moods } = parseTree(id, tree)
+  return { files: tree, stickers: [], revision: revisionOf(id, tree, []), card, moods }
+}
+
+/** Finishes an interrupted publish or removal of the card, and throws while one stays pending. */
+export function finishPack(deps: RecoverDeps, id: string): void {
+  maybeReconcile({ ...deps, cardId: id }, id)
+}
+
+/** As finishPack, for a read: false when one cannot be finished. It stays pending, and the copy does not load. */
+export function settlePack(deps: RecoverDeps, id: string): boolean {
+  try {
+    finishPack(deps, id)
+    return true
+  } catch (error) {
+    // A volume that refuses a write needs the same person as a copy that nobody expected.
+    if (!(error instanceof StudioPackError) && !(error instanceof Error && 'syscall' in error)) throw error
+    return false
+  }
+}
+
+function journalled(
+  deps: RecoverDeps,
+  id: string,
+  oldRevision: string,
+  newRevision: string,
+  extra: Pick<StudioJournal, 'base' | 'removal'> = {}
+): void {
+  writeJournalAtomic(deps.paths, {
+    version: JOURNAL_VERSION,
+    id,
+    opId: randomBytes(16).toString('hex'),
+    oldRevision,
+    newRevision,
+    phase: 'staged',
+    at: (deps.now ?? (() => new Date()))().toISOString(),
+    ...extra
+  })
+  reconcileOnePack({ ...deps, cardId: id }, id)
+}
+
+/** Removes the copy, one that no longer reads too. */
+export function removePackCopy(deps: RecoverDeps, id: string): void {
+  const named = treeIdentity(packCopy(deps.paths, id).dir, id)
+  if (!named) throw new StudioPackError('conflict', 'the copy cannot be read', 409)
+  journalled(deps, id, named, '', { removal: true })
+}
+
+/** Puts a whole tree in place as the copy, or replaces the copy with it, in one publish. */
+export function publishPackCopy(
+  deps: StudioDeps,
+  id: string,
+  next: Pick<PackTree, 'files' | 'stickers'>,
+  base: string | null
+): { revision: string; changed: boolean } {
+  const stagingDir = stagingDirFor(deps.paths, id)
+  assertPathSafe(deps.paths.root, stagingDir, 'staging')
+  cleanStageDir(stagingDir)
+  ensureDirectory(stagingDir)
+  try {
+    for (const name of STUDIO_FILES) writeFileAtomic(join(stagingDir, name), next.files[name])
+    stageStickers(next.stickers, stagingDir)
+    validateStagedTree(stagingDir, id, deps.packValidation)
+  } catch (error) {
+    cleanStageDir(stagingDir)
+    throw error
+  }
+  const revision = readPackTree(stagingDir, id).revision
+  const copy = packCopy(deps.paths, id)
+  let old = ''
+  if (copy.exists) {
+    try {
+      old = readPackTree(copy.dir, id).revision
+    } catch {
+      // Nothing to keep: the default is in use already, so a crash after this loses nothing.
+      removePackCopy(deps, id)
+    }
+  }
+  if (old === revision) {
+    cleanStageDir(stagingDir)
+    return { revision, changed: false }
+  }
+  journalled(deps, id, old, revision, base === null ? {} : { base })
+  return { revision, changed: true }
+}
+
+/** The documents with a merge patch applied: null removes a key, and unchanged files keep their bytes. */
+export function patchPackFiles(
+  files: PackTree['files'],
+  patch: { card?: Record<string, unknown>; moods?: Record<string, unknown> }
+): PackTree['files'] {
+  const next = { ...files }
+  for (const [name, changes, schema] of [
+    ['card.yml', patch.card, cardSchema],
+    ['moods.yml', patch.moods, moodsSchema]
+  ] as const) {
+    if (!changes) continue
+    const doc = parseYamlDocument(files[name])
+    if (!applyPatchToDoc(doc, changes)) continue
+    const checked = schema.safeParse(doc.toJS())
+    if (!checked.success) throw new StudioPackError('invalid_body', sanitizedIssues(name, checked.error), 400)
+    next[name] = Buffer.from(doc.toString())
+  }
+  return next
+}
+
 // YAML helpers localised here so Document editing preserves comments and unknown fields.
 function parseYamlDocument(bytes: Buffer): ReturnType<typeof parseDocument> {
   const doc = parseDocument(bytes.toString('utf8'))
@@ -1392,7 +1623,9 @@ export function studioExpressionStore(deps: StudioDeps): StudioExpressionStore {
         if (
           error.code === 'invalid_footer' ||
           error.code === 'unknown_footer_kind' ||
-          error.code === 'revision_required'
+          error.code === 'revision_required' ||
+          error.code === 'field_locked' ||
+          error.code === 'unknown_files'
         ) {
           throw new StudioExpressionStoreError('invalid_body', error.status)
         }

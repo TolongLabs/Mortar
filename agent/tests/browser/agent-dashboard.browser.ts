@@ -1,4 +1,5 @@
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { AxeBuilder } from '@axe-core/playwright'
 import { chromium, expect, type Page } from 'playwright/test'
 import { it } from 'vitest'
@@ -32,7 +33,7 @@ it('walks the agent dashboard, switches scope and forgets a chat', async () => {
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page.getByText('Needs Attention')).toBeVisible()
     const nav = page.getByRole('navigation', { name: 'Main navigation' }).first()
-    await expect(nav.getByRole('link')).toHaveText(['Overview', 'Chats', 'Memory', 'System'])
+    await expect(nav.getByRole('link')).toHaveText(['Overview', 'Chats', 'Characters', 'Memory', 'System'])
     await expect(page.locator('body')).not.toContainText('AIRA')
     await shot(page, 'overview')
 
@@ -366,6 +367,10 @@ it('reaches both groups on a phone, and keeps true values and focus', async () =
       await expect(page.getByRole('region', { name: 'Replies' }).getByRole('alert')).toBeVisible()
       await expect(recent).toHaveValue('40')
     }
+    // A phone's number pad may have no Enter key.
+    await recent.fill('')
+    await recent.blur()
+    await expect(recent).toHaveValue('40')
 
     // A failed refresh after a clash offers to try again.
     const options = '**/api/external/options'
@@ -408,6 +413,438 @@ it('reaches both groups on a phone, and keeps true values and focus', async () =
   } finally {
     await browser.close()
   }
+})
+
+type Dashboard = Awaited<ReturnType<typeof startAgentDashboard>>
+interface ChildCard {
+  inUse: string
+  revision: string
+  card: { displayName: string; coreIdentity: string }
+  moods: { moods: Record<string, { tone: string }> }
+}
+
+const studio = 'owner-api/core/characters/mortar/studio'
+const ownerJson = { 'x-tolongai-token': OWNER_TOKEN, 'content-type': 'application/json' }
+const childCard = async (dashboard: Dashboard, index: 0 | 1) => {
+  const url = new URL(studio, dashboard.config.groups[index]!.childApi)
+  return (await (await fetch(url, { headers: ownerJson })).json()) as ChildCard
+}
+/** Saves to one child, behind the gateway's back. */
+async function editChild(dashboard: Dashboard, index: 0 | 1, card: Record<string, unknown>) {
+  const { revision } = await childCard(dashboard, index)
+  const url = new URL(studio, dashboard.config.groups[index]!.childApi)
+  const body = JSON.stringify({ expectedRevision: revision, patch: { card } })
+  expect((await fetch(url, { method: 'PUT', headers: ownerJson, body })).status).toBe(200)
+}
+
+const tab = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Editor sections' }).getByRole('link', { name })
+const inUse = (page: Page) => page.getByRole('region', { name: 'Card in use' })
+const saveButton = (page: Page) => page.getByRole('button', { name: 'Save Changes' })
+const SAVED = 'Saved. Both groups use it from the next message.'
+async function save(page: Page) {
+  await tab(page, 'Review').click()
+  await saveButton(page).click()
+}
+
+async function audit(page: Page) {
+  const found = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze()
+  expect(found.violations.map((row) => `${row.id}: ${row.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+}
+
+async function onCardPage(dashboard: Dashboard, run: (page: Page) => Promise<void>) {
+  const browser = await chromium.launch()
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage()
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await signIn(page, dashboard.origin, '/characters')
+    await expect(inUse(page)).toBeVisible()
+    await run(page)
+    expect(errors).toEqual([])
+  } finally {
+    await browser.close()
+  }
+}
+
+it('edits the one card by keyboard, gives it to both children and goes back to the default', async () => {
+  const dashboard = await startAgentDashboard()
+  const before = await childCard(dashboard, 0)
+  await onCardPage(dashboard, async (page) => {
+    await expect(inUse(page)).toContainText('Default, from GitHub')
+    await expect(page.getByRole('button', { name: 'Back To Default' })).toHaveCount(0)
+    await expect(page.getByRole('group', { name: 'Scope' })).toHaveCount(0)
+    for (const hidden of ['Aliases', 'Private instructions (optional)', 'Pack ID']) {
+      await expect(page.getByLabel(hidden)).toHaveCount(0)
+    }
+    await page.getByLabel('Display name').fill('Mortar Helper')
+    await tab(page, 'Moods').click()
+    await expect(page.getByLabel('Stickers')).toHaveCount(0)
+    await page.getByLabel('Tone guidance').fill('Calm and brief.')
+    await page.getByLabel('New mood key').fill('cheerful')
+    await page.getByRole('button', { name: 'Add mood' }).click()
+    await page.getByLabel('Tone guidance').fill('Bright.')
+
+    // Leaving with a draft asks first, and staying keeps it.
+    let asked = ''
+    page.once('dialog', (dialog) => {
+      asked = dialog.type()
+      void dialog.dismiss()
+    })
+    const nav = page.getByRole('navigation', { name: 'Main navigation' }).first()
+    await nav.getByRole('link', { name: 'Memory' }).click()
+    await expect.poll(() => asked).toBe('beforeunload')
+    await expect(page.getByLabel('Tone guidance')).toHaveValue('Bright.')
+
+    const sent: unknown[] = []
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route('**/api/card', async (route) => {
+      if (route.request().method() !== 'PUT') return route.continue()
+      sent.push(route.request().postDataJSON())
+      await held
+      return route.continue()
+    })
+    await tab(page, 'Review').focus()
+    await page.keyboard.press('Enter')
+    await saveButton(page).focus()
+    await page.keyboard.press('Enter')
+    // While it saves, nothing can be changed.
+    await expect(page.getByRole('button', { name: 'Saving…' })).toHaveAttribute('aria-disabled', 'true')
+    await tab(page, 'Identity').click()
+    await expect(page.getByLabel('Display name')).toBeDisabled()
+    await tab(page, 'Review').click()
+    await page.getByRole('button', { name: 'Saving…' }).focus()
+    release()
+    await expect(page.getByText(SAVED)).toBeVisible()
+    await expect(saveButton(page)).toBeFocused()
+    expect(sent).toEqual([
+      {
+        expectedRevision: before.revision,
+        patch: {
+          card: { displayName: 'Mortar Helper' },
+          moods: {
+            moods: {
+              neutral: { tone: 'Calm and brief.' },
+              cheerful: { patterns: [], tone: 'Bright.', openers: [], endings: [], faces: [] }
+            }
+          }
+        }
+      }
+    ])
+    await expect(inUse(page)).toContainText('Edited here')
+
+    await page.reload()
+    await tab(page, 'Identity').click()
+    await expect(page.getByLabel('Display name')).toHaveValue('Mortar Helper')
+    for (const index of [0, 1] as const) {
+      const card = await childCard(dashboard, index)
+      expect(card.card.displayName).toBe('Mortar Helper')
+      expect(card.moods.moods['cheerful']?.tone).toBe('Bright.')
+    }
+
+    // The dialog is the page's own. Cancel returns to its button.
+    const back = page.getByRole('button', { name: 'Back To Default' })
+    await back.focus()
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText('The edited card will be removed.')
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    await shot(page, 'card-back-dialog-1440')
+    await page.keyboard.press('Enter')
+    await expect(back).toBeFocused()
+    await back.press('Enter')
+    await dialog.getByRole('button', { name: 'Back To Default' }).click()
+    await expect(inUse(page)).toContainText('Default, from GitHub')
+    await expect(inUse(page).locator('p:focus')).toHaveText('Default, from GitHub')
+    await expect(page.getByLabel('Display name')).toHaveValue(before.card.displayName)
+    for (const index of [0, 1] as const) expect((await childCard(dashboard, index)).inUse).toBe('default')
+  })
+})
+
+it('keeps the draft when someone saved first, and when a save fails', async () => {
+  const dashboard = await startAgentDashboard()
+  await onCardPage(dashboard, async (page) => {
+    await page.getByLabel('Core identity').fill('My own words.')
+    await page.route('**/api/card', (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({ status: 502, json: { error: 'child_unavailable' } })
+        : route.continue()
+    )
+    await save(page)
+    await expect(page.getByText('Not saved. Try again.')).toBeVisible()
+    await tab(page, 'Identity').click()
+    await expect(page.getByLabel('Core identity')).toHaveValue('My own words.')
+    await page.unroute('**/api/card')
+
+    for (const index of [0, 1] as const) await editChild(dashboard, index, { displayName: 'Saved Elsewhere' })
+    await save(page)
+    await expect(page.getByText('Someone else saved first.')).toBeVisible()
+    const review = page.getByRole('region', { name: 'Review and save' })
+    await expect(review).toContainText('card.coreIdentity')
+    await expect(review).toContainText('Saved Elsewhere')
+    await expect(review).not.toContainText('\u2014', { useInnerText: true })
+    await shot(page, 'card-conflict-1440')
+    await page.getByRole('button', { name: 'Rebase my edits onto latest' }).click()
+    await saveButton(page).click()
+    await expect(page.getByText(SAVED)).toBeVisible()
+    expect((await childCard(dashboard, 1)).card).toMatchObject({
+      displayName: 'Saved Elsewhere',
+      coreIdentity: 'My own words.'
+    })
+
+    // Taking theirs drops the draft.
+    await tab(page, 'Identity').click()
+    await page.getByLabel('Display name').fill('Dropped')
+    for (const index of [0, 1] as const) await editChild(dashboard, index, { displayName: 'Theirs' })
+    await save(page)
+    await page.getByRole('button', { name: 'Discard my changes' }).click()
+    await tab(page, 'Identity').click()
+    await expect(page.getByLabel('Display name')).toHaveValue('Theirs')
+  })
+})
+
+it('saves nothing while an edit is left to choose, and names unknown files and cards left apart', async () => {
+  const dashboard = await startAgentDashboard()
+  await onCardPage(dashboard, async (page) => {
+    await page.getByLabel('Display name').fill('Mine')
+    // Beside the clash, so the draft still differs from the card and only the open choice holds the save back.
+    await page.getByLabel('Core identity').fill('More words.')
+    for (const index of [0, 1] as const) await editChild(dashboard, index, { displayName: 'Theirs' })
+    await save(page)
+    await page.getByRole('button', { name: 'Rebase my edits onto latest' }).click()
+    await expect(saveButton(page)).toHaveAttribute('aria-disabled', 'true')
+    await expect(page.getByText('Choose between the edits below before saving.')).toBeVisible()
+    let asked = ''
+    page.once('dialog', (dialog) => {
+      asked = dialog.type()
+      void dialog.dismiss()
+    })
+    await page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .first()
+      .getByRole('link', { name: 'Memory' })
+      .click()
+    await expect.poll(() => asked).toBe('beforeunload')
+
+    // Until it is chosen, no field takes an edit that a choice could undo, and the choice cannot be thrown away.
+    await tab(page, 'Identity').click()
+    await expect(page.getByText('Choose between the edits on Review first.')).toBeVisible()
+    await expect(page.getByLabel('Core identity')).toBeDisabled()
+    await tab(page, 'Moods').click()
+    await expect(page.getByLabel('Tone guidance')).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Back To Default' })).toBeDisabled()
+    await tab(page, 'Review').click()
+    await expect(saveButton(page)).toHaveAttribute('aria-disabled', 'true')
+    let puts = 0
+    page.on('request', (request) => {
+      if (request.method() === 'PUT') puts++
+    })
+    await saveButton(page).click({ force: true })
+    await page.getByRole('button', { name: 'Use mine' }).click()
+    expect(puts).toBe(0)
+
+    // A save that leaves the two apart says so, and never that both use it.
+    await page.route('**/api/card', async (route) => {
+      const response = await route.fetch()
+      const body = (await response.json()) as object
+      await route.fulfill({ response, json: route.request().method() === 'PUT' ? { ...body, same: false } : body })
+    })
+    await saveButton(page).click()
+    await expect(page.getByText('Saved, but the two groups use different cards.')).toBeVisible()
+    await expect(inUse(page)).toContainText('The two groups use different cards.')
+    await expect(page.getByText(SAVED)).toHaveCount(0)
+    await page.unroute('**/api/card')
+
+    // A good write whose card cannot be read back is not a failed save.
+    await page.route('**/api/card', (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({ json: { revision: '0'.repeat(64), same: null } })
+        : route.fulfill({ status: 502, json: { error: 'child_unavailable' } })
+    )
+    await page.getByRole('button', { name: 'Save Again' }).click()
+    await expect(page.getByText('Saved. Could not check that both groups use it.')).toBeVisible()
+    await page.unroute('**/api/card')
+    // The replaced card is not left on the page.
+    await expect(inUse(page)).toHaveCount(0)
+    // Nor while the retry is on its way.
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route('**/api/card', async (route) => {
+      await held
+      await route.fallback()
+    })
+    await page.getByRole('button', { name: 'Try Again' }).click()
+    await page.waitForTimeout(300)
+    await expect(inUse(page)).toHaveCount(0)
+    release()
+    await expect(inUse(page)).toBeVisible()
+    await page.unroute('**/api/card')
+
+    // An interrupted change that only a person can finish is named, and the draft stays.
+    await page.route('**/api/card', (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({ status: 409, json: { error: 'needs_repair' } })
+        : route.fallback()
+    )
+    await tab(page, 'Identity').click()
+    await page.getByLabel('Display name').fill('Stuck')
+    await save(page)
+    await expect(inUse(page)).toContainText('An interrupted change needs a repair on the server.')
+    await tab(page, 'Identity').click()
+    await expect(page.getByLabel('Display name')).toHaveValue('Stuck')
+    await page.unroute('**/api/card')
+    page.once('dialog', (dialog) => void dialog.accept())
+    await page.reload()
+    await tab(page, 'Identity').click()
+
+    const data = dashboard.children.internal.dataDir
+    writeFileSync(join(data, 'characters', 'mortar', 'notes.txt'), 'made up')
+    await tab(page, 'Identity').click()
+    await page.getByLabel('Display name').fill('Refused')
+    await save(page)
+    await expect(page.getByText('Not saved.', { exact: true })).toBeVisible()
+    await expect(inUse(page)).toContainText('The edited card holds files this page does not know.')
+    expect((await childCard(dashboard, 0)).card.displayName).toBe('Mine')
+  })
+})
+
+it('says when the two cards differ, do not load or have a newer default', async () => {
+  const dashboard = await startAgentDashboard()
+  const { external, internal } = dashboard.children
+  const differ = 'The two groups use different cards.'
+  await onCardPage(dashboard, async (page) => {
+    // A card that cannot be read offers to try again.
+    await page.route('**/api/card', (route) => route.fulfill({ status: 502, json: { error: 'child_unavailable' } }))
+    await page.reload()
+    await expect(page.getByRole('alert')).toContainText('The card is unavailable.')
+    await page.unroute('**/api/card')
+    await page.getByRole('button', { name: 'Try Again' }).click()
+    await expect(inUse(page)).toContainText('Default, from GitHub')
+
+    // The staff group's card alone was edited, and the default is shown: nothing here removes it unasked.
+    await editChild(dashboard, 1, { displayName: 'Staff Only' })
+    await page.reload()
+    await expect(inUse(page)).toContainText(differ)
+    await expect(inUse(page)).toContainText('One group uses an edited card.')
+    await expect(page.getByRole('button', { name: 'Save Again' })).toHaveCount(0)
+    await shot(page, 'card-differ-1440')
+    await page.getByRole('button', { name: 'Back To Default' }).click()
+    expect((await childCard(dashboard, 1)).inUse).toBe('edited')
+    await page.getByRole('dialog').getByRole('button', { name: 'Back To Default' }).click()
+    await expect(page.getByText('Back to the default.')).toBeVisible()
+    await expect(inUse(page)).not.toContainText(differ)
+    await expect(inUse(page).locator('p:focus')).toHaveText('Default, from GitHub')
+    expect((await childCard(dashboard, 1)).inUse).toBe('default')
+
+    // Nor when the buyer's copy is broken and the staff one is good.
+    for (const index of [0, 1] as const) await editChild(dashboard, index, { displayName: 'Good' })
+    writeFileSync(join(external.dataDir, 'characters', 'mortar', 'card.yml'), 'displayName: [\n')
+    await page.reload()
+    await expect(inUse(page)).toContainText('The edited card does not load, so the default is in use.')
+    await expect(inUse(page)).toContainText('One group uses an edited card.')
+    await expect(page.getByRole('button', { name: 'Save Again' })).toHaveCount(0)
+    expect((await childCard(dashboard, 1)).card.displayName).toBe('Good')
+    await page.getByRole('button', { name: 'Back To Default' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Back To Default' }).click()
+    await expect(page.getByText('Back to the default.')).toBeVisible()
+
+    // The buyer's card was edited, and it is shown.
+    await editChild(dashboard, 0, { displayName: 'Buyer Only' })
+    await page.reload()
+    await expect(inUse(page)).toContainText('Edited here')
+    await page.getByRole('button', { name: 'Save Again' }).click()
+    await expect(page.getByText(SAVED)).toBeVisible()
+    await expect(inUse(page)).not.toContainText(differ)
+    expect((await childCard(dashboard, 1)).card.displayName).toBe('Buyer Only')
+
+    // A refusal that leaves the cards apart shows the same state, over the draft.
+    await page.route('**/api/card', (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({ status: 502, json: { error: 'cards_differ' } })
+        : route.continue()
+    )
+    await tab(page, 'Identity').click()
+    await page.getByLabel('Display name').fill('Half Saved')
+    await save(page)
+    await expect(inUse(page)).toContainText(differ)
+    await expect(page.getByRole('button', { name: 'Save Again' })).toBeDisabled()
+    await tab(page, 'Identity').click()
+    await expect(page.getByLabel('Display name')).toHaveValue('Half Saved')
+    await page.unroute('**/api/card')
+    await save(page)
+    await expect(page.getByText(SAVED)).toBeVisible()
+
+    for (const child of [external, internal]) {
+      writeFileSync(join(child.dataDir, 'characters', 'mortar.base'), `${'0'.repeat(64)}\n`)
+    }
+    await page.reload()
+    await expect(inUse(page)).toContainText('The default has changed since.')
+
+    for (const child of [external, internal]) {
+      writeFileSync(join(child.dataDir, 'characters', 'mortar', 'card.yml'), 'displayName: [\n')
+    }
+    await page.reload()
+    await expect(inUse(page)).toContainText('The edited card does not load, so the default is in use.')
+    await shot(page, 'card-broken-1440')
+    await page.getByRole('button', { name: 'Back To Default' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Back To Default' }).click()
+    await expect(page.getByRole('button', { name: 'Back To Default' })).toHaveCount(0)
+    await expect(inUse(page)).not.toContainText('does not load')
+  })
+})
+
+it('shows each group its rules read-only, fits both widths and passes axe', async () => {
+  const dashboard = await startAgentDashboard()
+  for (const index of [0, 1] as const) await editChild(dashboard, index, { displayName: 'Edited Card' })
+  await onCardPage(dashboard, async (page) => {
+    for (const [width, height] of [
+      [1440, 810],
+      [390, 844]
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      for (const [name, file] of [
+        ['Identity', 'identity'],
+        ['Moods', 'moods'],
+        ['Assembled Prompt', 'prompt'],
+        ['Review', 'review']
+      ] as const) {
+        await tab(page, name).click()
+        await expect(page.locator('main .studio-section h3')).toBeVisible()
+        if (file === 'prompt') {
+          await expect(page.locator('pre').first()).toContainText('Edited Card')
+          const rules = page.locator('main details')
+          await expect(rules.locator('summary')).toHaveText(['External', 'Internal'])
+          await expect(page.getByText('These change only in the repository.')).toBeVisible()
+          for (const details of await rules.all()) {
+            await expect(details).not.toHaveAttribute('open')
+            await details.locator('summary').focus()
+            await page.keyboard.press('Enter')
+            await expect(details.locator('pre')).toBeVisible()
+            expect(await details.locator('input, textarea, [contenteditable]').count()).toBe(0)
+          }
+        }
+        expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(width)
+        expect(await page.locator('#workspace').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+        await audit(page)
+        await shot(page, `card-${file}-${width}`)
+      }
+    }
+    await page.evaluate("localStorage.setItem('tolongai-theme', 'dark')")
+    await page.reload()
+    await tab(page, 'Identity').click()
+    await expect(page.getByLabel('Display name')).toBeVisible()
+    await audit(page)
+    await shot(page, 'card-identity-390-dark')
+    await page.getByRole('button', { name: 'Open navigation' }).click()
+    await expect(page.getByRole('dialog').getByRole('link', { name: 'Characters' })).toBeVisible()
+  })
 })
 
 it('keeps the newest state when reads, saves and tabs overlap', async () => {
@@ -518,4 +955,364 @@ it('keeps the newest state when reads, saves and tabs overlap', async () => {
   } finally {
     await browser.close()
   }
+})
+
+type MoodsPatch = Record<string, unknown>
+const tone = (text: string) => ({ patterns: [], tone: text, openers: [], endings: [], faces: [] })
+
+/** Another tab's save, through the gateway, which writes both children. */
+async function elsewhere(dashboard: Dashboard, patch: Record<string, unknown>) {
+  const url = `${dashboard.origin}/api/card`
+  const { revision } = (await (await fetch(url, { headers: ownerJson })).json()) as { revision: string }
+  const body = JSON.stringify({ expectedRevision: revision, patch })
+  expect((await fetch(url, { method: 'PUT', headers: ownerJson, body })).status).toBe(200)
+}
+/** Both children back to one known card: two moods, the second the default, a face group and a beat. */
+async function reset(dashboard: Dashboard, page: Page) {
+  const url = `${dashboard.origin}/api/card`
+  const { revision } = (await (await fetch(url, { headers: ownerJson })).json()) as { revision: string }
+  const body = JSON.stringify({ expectedRevision: revision })
+  expect((await fetch(url, { method: 'DELETE', headers: ownerJson, body })).status).toBe(200)
+  const moods = {
+    default: 'cheerful',
+    faceGroups: { soft: ['(^_^)'] },
+    beats: [{ name: 'hum', line: 'Hum.' }],
+    moods: { cheerful: tone('Base.') }
+  }
+  await elsewhere(dashboard, { moods })
+  const leave = (dialog: { accept: () => Promise<void> }) => void dialog.accept()
+  page.on('dialog', leave)
+  await page.reload()
+  page.off('dialog', leave)
+  await tab(page, 'Moods').click()
+  await expect(page.getByLabel('Tone guidance')).toHaveValue('Base.')
+}
+const moodsOf = async (dashboard: Dashboard, index: 0 | 1) =>
+  (await childCard(dashboard, index)).moods as unknown as {
+    default: string
+    faceGroups?: Record<string, string[]>
+    moods: Record<string, { tone: string } | undefined>
+  }
+/** Taking theirs can leave nothing of the draft, and then there is nothing to save. */
+async function saveIfChanged(page: Page, changed: boolean) {
+  if (!changed) return expect(saveButton(page)).toHaveAttribute('aria-disabled', 'true')
+  await saveButton(page).click()
+  await expect(page.getByText(SAVED)).toBeVisible()
+}
+const choices = (page: Page) => page.getByRole('button', { name: 'Use mine' })
+
+async function toChoice(page: Page) {
+  await save(page)
+  await expect(page.getByText('Someone else saved first.')).toBeVisible()
+  await page.getByRole('button', { name: 'Rebase my edits onto latest' }).click()
+}
+
+const removeMood = (page: Page) => page.getByRole('button', { name: 'Remove', exact: true }).first().click()
+const retone = (page: Page) => page.getByLabel('Tone guidance').fill('Mine.')
+const rename = async (page: Page) => {
+  await page.getByLabel('Rename this mood key').fill('sunny')
+  await page.getByRole('button', { name: 'Rename' }).click()
+}
+const removedThere: MoodsPatch = { default: 'neutral', moods: { cheerful: null } }
+const retonedThere: MoodsPatch = { moods: { cheerful: { tone: 'Theirs.' } } }
+const renamedThere: MoodsPatch = { default: 'sunny', moods: { cheerful: null, sunny: tone('Base.') } }
+
+it('shows a mood removed or renamed on one side and edited on the other once, and applies the choice whole', async () => {
+  const dashboard = await startAgentDashboard()
+  await onCardPage(dashboard, async (page) => {
+    // Each case: the edit here, the save elsewhere, and the clashing mood's tone on each side.
+    const cases = [
+      ['removed', removeMood, retonedThere, undefined, 'Theirs.'],
+      ['edited', retone, removedThere, 'Mine.', undefined],
+      ['renamed', rename, retonedThere, undefined, 'Theirs.'],
+      ['retoned', retone, renamedThere, 'Mine.', undefined]
+    ] as const
+    for (const [name, here, there, mine, theirs] of cases)
+      for (const [button, kept] of [
+        ['Use mine', mine],
+        ['Keep theirs', theirs]
+      ] as const) {
+        await reset(dashboard, page)
+        await here(page)
+        await elsewhere(dashboard, { moods: there })
+        await toChoice(page)
+        await expect(choices(page)).toHaveCount(1)
+        await expect(choices(page)).toBeFocused()
+        const row = page.locator('li', { has: choices(page) })
+        await expect(row.locator('code')).toHaveText('moods.moods.cheerful')
+        await expect(row).toContainText('Removed')
+        await expect(row).toContainText(mine ?? theirs!)
+        if (name === 'edited') {
+          await shot(page, 'card-clash-1440')
+          await page.setViewportSize({ width: 390, height: 844 })
+          await shot(page, 'card-clash-390')
+          expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390)
+          await page.setViewportSize({ width: 1440, height: 810 })
+        }
+        await page.getByRole('button', { name: button }).click()
+        await expect(saveButton(page)).toBeFocused()
+        await saveIfChanged(page, button === 'Use mine' || name === 'renamed' || name === 'removed')
+        for (const index of [0, 1] as const)
+          expect((await moodsOf(dashboard, index)).moods['cheerful']?.tone, `${name}, ${button}`).toBe(kept)
+        await tab(page, 'Moods').click()
+        await expect(page.getByRole('tab', { name: 'cheerful' })).toHaveCount(kept ? 1 : 0)
+      }
+  })
+})
+
+it('never crashes on what the other side removed, and says why it cannot save', async () => {
+  const dashboard = await startAgentDashboard()
+  await onCardPage(dashboard, async (page) => {
+    const faults = page.getByRole('list', { name: 'Validation errors' })
+    const rebaseAndSave = async () => {
+      await toChoice(page)
+      await saveButton(page).click()
+    }
+
+    // The default is set here to a mood removed there.
+    await reset(dashboard, page)
+    await page.getByLabel('Default mood').click()
+    await page.getByRole('option', { name: 'neutral' }).click()
+    await elsewhere(dashboard, { moods: { moods: { neutral: null } } })
+    await rebaseAndSave()
+    await expect(faults).toContainText('moods.default: "neutral" is not a defined mood.')
+    await tab(page, 'Moods').click()
+    await expect(page.getByLabel('Tone guidance')).toHaveValue('Base.')
+    await tab(page, 'Assembled Prompt').click()
+    await expect(page.locator('pre').first()).toBeVisible()
+
+    // A beat given odds here is removed there: the odds stay in reach, to blank.
+    await reset(dashboard, page)
+    await page.getByLabel('hum odds').fill('0.5')
+    await elsewhere(dashboard, { moods: { beats: [] } })
+    await rebaseAndSave()
+    await expect(faults).toContainText('unknown beat "hum"')
+    await tab(page, 'Moods').click()
+    await page.getByLabel('hum odds').fill('')
+    await save(page)
+    await expect(page.getByText(SAVED)).toBeVisible()
+
+    // A face group removed on one side and edited on the other is one choice.
+    for (const [button, faces] of [
+      ['Use mine', ['(o_o)']],
+      ['Keep theirs', undefined]
+    ] as const) {
+      await reset(dashboard, page)
+      await page.getByLabel('Faces in group soft').fill('(o_o)')
+      await elsewhere(dashboard, { moods: { faceGroups: { soft: null } } })
+      await toChoice(page)
+      await expect(choices(page)).toHaveCount(1)
+      await page.getByRole('button', { name: button }).click()
+      await saveIfChanged(page, button === 'Use mine')
+      for (const index of [0, 1] as const) expect((await moodsOf(dashboard, index)).faceGroups?.['soft']).toEqual(faces)
+    }
+
+    // Keep Theirs applies their whole value, and nothing could be typed over it since the rebase.
+    await reset(dashboard, page)
+    await removeMood(page)
+    await elsewhere(dashboard, { moods: retonedThere })
+    await toChoice(page)
+    await tab(page, 'Moods').click()
+    await expect(page.getByLabel('Tone guidance')).toBeDisabled()
+    await tab(page, 'Review').click()
+    await page.getByRole('button', { name: 'Keep theirs' }).click()
+    await tab(page, 'Moods').click()
+    await page.getByRole('tab', { name: 'cheerful' }).click()
+    await expect(page.getByLabel('Tone guidance')).toHaveValue('Theirs.')
+
+    // Two choices: focus goes to the other one, and a discard leaves it on Save Changes.
+    await reset(dashboard, page)
+    await retone(page)
+    await tab(page, 'Identity').click()
+    await page.getByLabel('Display name').fill('Mine')
+    await elsewhere(dashboard, { card: { displayName: 'Theirs' }, moods: removedThere })
+    await toChoice(page)
+    await expect(choices(page)).toHaveCount(2)
+    await choices(page).last().click()
+    await expect(choices(page)).toBeFocused()
+    await reset(dashboard, page)
+    await retone(page)
+    await elsewhere(dashboard, { moods: removedThere })
+    await save(page)
+    await page.getByRole('button', { name: 'Discard my changes' }).click()
+    await expect(saveButton(page)).toBeFocused()
+
+    // A save that leaves the cards apart, over a card that lost the mood being edited, is a choice too.
+    await reset(dashboard, page)
+    await retone(page)
+    await page.route('**/api/card', async (route) => {
+      if (route.request().method() !== 'PUT') return route.continue()
+      await elsewhere(dashboard, { moods: removedThere })
+      return route.fulfill({ status: 502, json: { error: 'cards_differ' } })
+    })
+    await save(page)
+    await expect(page.getByRole('button', { name: 'Rebase my edits onto latest' })).toBeVisible()
+    await tab(page, 'Moods').click()
+    await expect(page.getByLabel('Tone guidance')).toHaveValue('Mine.')
+    await page.unroute('**/api/card')
+  })
+})
+
+it('sees no clash in a blank line, and keeps what the other side wrote there', async () => {
+  const dashboard = await startAgentDashboard()
+  await onCardPage(dashboard, async (page) => {
+    await reset(dashboard, page)
+    await page.getByLabel('Openers').press('Enter')
+    await tab(page, 'Identity').click()
+    await page.getByLabel('Display name').fill('Mine')
+    await elsewhere(dashboard, { moods: { moods: { cheerful: { openers: ['Theirs.'] } } } })
+    await save(page)
+    await page.getByRole('button', { name: 'Rebase my edits onto latest' }).click()
+    await expect(choices(page)).toHaveCount(0)
+    await saveButton(page).click()
+    await expect(page.getByText(SAVED)).toBeVisible()
+    for (const index of [0, 1] as const) {
+      const { card, moods } = await childCard(dashboard, index)
+      expect(card.displayName).toBe('Mine')
+      expect(moods.moods['cheerful']).toMatchObject({ openers: ['Theirs.'] })
+    }
+  })
+})
+
+it('leaves blank lines out of a save without touching what is typed, and gives the reason for a refusal', async () => {
+  const dashboard = await startAgentDashboard()
+  await onCardPage(dashboard, async (page) => {
+    await reset(dashboard, page)
+    let puts = 0
+    page.on('request', (request) => {
+      if (request.method() === 'PUT') puts++
+    })
+    const openers = page.getByLabel('Openers')
+    await openers.press('Enter')
+    await openers.press('Space')
+    await save(page)
+    await expect(page.getByText('No changes to save.')).toBeVisible()
+    expect(puts).toBe(0)
+
+    await tab(page, 'Identity').click()
+    const rules = page.getByLabel('Speech rules')
+    await rules.fill('One.')
+    for (const key of ['Enter', 'Enter', 'Space', 'Space', 'Enter']) await rules.press(key)
+    await rules.pressSequentially('Two.')
+    await rules.press('Enter')
+    await expect(rules).toHaveValue('One.\n\n  \nTwo.\n')
+    await tab(page, 'Moods').click()
+    for (const label of [/^Detection patterns/, /^Openers/, /^Endings/, /^Faces(?! in)/]) {
+      const faces = label.source.startsWith('^Faces')
+      await page.getByLabel(label).fill(faces ? '(o_o)\n\n(^_^)\n' : 'one\n \ntwo\n')
+    }
+    await page.getByLabel('Faces in group soft').fill('(^_^)\n')
+    await save(page)
+    await expect(page.getByText(SAVED)).toBeVisible()
+    for (const index of [0, 1] as const) {
+      const { card, moods } = await childCard(dashboard, index)
+      expect((card as unknown as { speechRules: string[] }).speechRules).toEqual(['One.', 'Two.'])
+      expect(moods.moods['cheerful']).toMatchObject({
+        patterns: ['one', 'two'],
+        openers: ['one', 'two'],
+        endings: ['one', 'two'],
+        faces: ['(o_o)', '(^_^)']
+      })
+    }
+
+    // A group no mood uses is checked too, and so is an emptied one.
+    await tab(page, 'Moods').click()
+    await page.getByLabel('Faces in group soft').fill('words')
+    await save(page)
+    const faults = page.getByRole('list', { name: 'Validation errors' })
+    await expect(faults).toContainText('moods.faceGroups.soft: "words" is not one kaomoji')
+    await tab(page, 'Moods').click()
+    await page.getByLabel('Faces in group soft').fill('\n')
+    await save(page)
+    await expect(faults).toContainText('moods.faceGroups.soft: add a face, or remove the group.')
+
+    await page.route('**/api/card', (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({ status: 400, json: { error: 'invalid_body', reason: 'prompt over the ceiling' } })
+        : route.continue()
+    )
+    await tab(page, 'Moods').click()
+    await page.getByLabel('Faces in group soft').fill('(^_^)')
+    await retone(page)
+    await save(page)
+    await expect(page.getByText('Not saved: prompt over the ceiling')).toBeVisible()
+    await page.unroute('**/api/card')
+  })
+})
+
+it('says why a name was not added, and wraps long names on a phone', async () => {
+  const dashboard = await startAgentDashboard()
+  await onCardPage(dashboard, async (page) => {
+    await reset(dashboard, page)
+    const moods = page.getByRole('region', { name: 'Moods' })
+    const says = (text: string) => expect(moods.getByRole('alert').filter({ hasText: text })).toBeVisible()
+    const add = async (label: string, value: string, button: string) => {
+      await page.getByLabel(label, { exact: label !== 'New mood key' && label !== 'Rename this mood key' }).fill(value)
+      await page.getByRole('button', { name: button }).click()
+    }
+    await add('New mood key', '', 'Add mood')
+    await says('Type a mood name.')
+    await add('New mood key', 'Not Valid', 'Add mood')
+    await says('"Not Valid" is not a valid mood name')
+    await add('New mood key', 'constructor', 'Add mood')
+    await says('"constructor" is not a valid mood name')
+    await add('New mood key', 'cheerful', 'Add mood')
+    await says('A mood named "cheerful" already exists.')
+    await add('Rename this mood key', '', 'Rename')
+    await says('Type a mood name.')
+    await add('Rename this mood key', '9x', 'Rename')
+    await says('"9x" is not a valid mood name')
+    await add('Rename this mood key', 'neutral', 'Rename')
+    await says('A mood named "neutral" already exists.')
+
+    const group = page.getByPlaceholder('group name')
+    for (const [value, text] of [
+      ['', 'Type a face group name.'],
+      ['No Good', '"No Good" is not a valid face group name'],
+      ['soft', 'A face group named "soft" already exists.']
+    ] as const) {
+      await group.fill(value)
+      await page.getByRole('button', { name: 'Add group' }).click()
+      await says(text)
+    }
+    await expect(page.getByLabel('Faces in group soft')).toHaveValue('(^_^)')
+
+    for (const [name, line, text] of [
+      ['', '', 'Type a beat name.'],
+      ['No Good', 'x', '"No Good" is not a valid beat name'],
+      ['hum', 'Again.', 'A beat named "hum" already exists.'],
+      ['sigh', '', 'Write the beat line']
+    ] as const) {
+      await page.getByLabel('New beat name').fill(name)
+      await page.getByLabel('New beat line').fill(line)
+      await page.getByRole('button', { name: 'Add beat' }).click()
+      await says(text)
+    }
+
+    // Names as long as they can be, with nowhere to break.
+    const long = 'm'.repeat(32)
+    await elsewhere(dashboard, {
+      card: { displayName: 'N'.repeat(200) },
+      moods: {
+        default: long,
+        faceGroups: { ['g'.repeat(32)]: ['(^_^)'] },
+        beats: [{ name: 'b'.repeat(32), line: 'x'.repeat(200) }],
+        moods: { [long]: { ...tone('t'.repeat(200)), faceGroups: ['g'.repeat(32)] } }
+      }
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.reload()
+    for (const name of ['Identity', 'Moods', 'Assembled Prompt', 'Review']) {
+      await tab(page, name).click()
+      await expect(page.locator('main .studio-section h3')).toBeVisible()
+      expect(await page.evaluate('document.documentElement.scrollWidth'), name).toBeLessThanOrEqual(390)
+      const wide = await page.evaluate(`[...document.querySelectorAll('#workspace *')]
+        .filter((el) => el.getBoundingClientRect().right > 390)
+        .map((el) => el.tagName + '.' + el.className)
+        .slice(0, 8)`)
+      expect(wide, name).toEqual([])
+      expect(await page.locator('#workspace').evaluate((el) => el.scrollWidth - el.clientWidth), name).toBe(0)
+      await shot(page, `card-long-${name.split(' ')[0]!.toLowerCase()}-390`)
+    }
+  })
 })

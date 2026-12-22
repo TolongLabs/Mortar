@@ -7,10 +7,11 @@ import {
   CirclePause,
   LayoutDashboard,
   MessagesSquare,
+  Palette,
   Radio,
   Settings
 } from 'lucide-react'
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Button, ConfirmAction, Input, Segmented, Toggle } from '@/components/ui'
 import { authHeaders, requestToken } from '@/lib/api'
 import { core, type CoreConfigStatus, type CoreHealth } from '@/lib/core'
@@ -57,6 +58,7 @@ export function agentScope(): Scope {
 export const agentDestinations = [
   { key: 'overview', label: 'Overview', href: dashboardHref('overview'), Icon: LayoutDashboard },
   { key: 'chats', label: 'Chats', href: dashboardHref('chats'), Icon: MessagesSquare },
+  { key: 'characters', label: 'Characters', href: dashboardHref('characters'), Icon: Palette },
   { key: 'memory', label: 'Memory', href: dashboardHref('memory'), Icon: BookOpen },
   { key: 'system', label: 'System', href: dashboardHref('system'), Icon: Settings }
 ]
@@ -122,16 +124,18 @@ interface BookingsResponse {
   bookings: BookingSummary[]
 }
 
-class ApiError extends Error {
+export class ApiError extends Error {
   constructor(
     readonly status: number,
-    readonly code: string
+    readonly code: string,
+    /** What the server says is wrong, where it says. */
+    readonly reason?: string
   ) {
     super(code)
   }
 }
 
-async function call<T>(path: string, body?: unknown, method?: 'GET' | 'POST' | 'PUT'): Promise<T> {
+export async function call<T>(path: string, body?: unknown, method?: 'GET' | 'POST' | 'PUT' | 'DELETE'): Promise<T> {
   const verb = method ?? (body === undefined ? 'GET' : 'POST')
   const load = () =>
     fetch('/api/' + path, {
@@ -145,9 +149,9 @@ async function call<T>(path: string, body?: unknown, method?: 'GET' | 'POST' | '
     result = await load()
   }
   if (!result.ok) {
-    const payload = (await result.json().catch(() => ({}))) as { error?: unknown }
+    const payload = (await result.json().catch(() => ({}))) as { error?: unknown; reason?: unknown }
     const code = typeof payload.error === 'string' ? payload.error : 'http_' + result.status
-    throw new ApiError(result.status, code)
+    throw new ApiError(result.status, code, typeof payload.reason === 'string' ? payload.reason : undefined)
   }
   return (await result.json()) as T
 }
@@ -205,7 +209,11 @@ const loadServices = () =>
   call<{ services: Record<string, string> }>('gateway/services').then((body) => Object.entries(body.services))
 const words = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
+// The studio's editor is large, so only its own page loads it.
+const AgentCard = lazy(() => import('./agent-card'))
+
 export function AgentView({ path }: { path: string }) {
+  if (path === 'characters') return <AgentCard />
   if (path === 'overview') return <AgentOverview />
   if (path === 'chats') return <AgentChats />
   if (path === 'memory') return <AgentMemory />
@@ -299,7 +307,7 @@ function AgentOverview() {
   )
 }
 
-const STALE_MESSAGE = 'Changed elsewhere. Check the value and try again.'
+export const STALE_MESSAGE = 'Changed elsewhere. Check the value and try again.'
 
 const LANGUAGE_CHOICES = [
   { value: 'auto', label: 'Auto' },
@@ -410,6 +418,9 @@ function RecentMessagesField({
           onChange={(event) => {
             setDraft(event.target.value)
             if (error) setError(null)
+          }}
+          onBlur={() => {
+            if (draft.trim() === '') commit()
           }}
           onKeyDown={(event) => {
             if (event.key === 'Enter') {

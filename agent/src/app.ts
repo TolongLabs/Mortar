@@ -7,6 +7,7 @@ import { createBookingsReader } from './agent/bookings.js'
 import { guardRunner } from './agent/guard.js'
 import { clearChat, hideMortarTokens, mortarServer, prepareScopeChat, scopeOf, scopeRules } from './agent/scope.js'
 import { createSiteApiServer } from './api/server.js'
+import { CARD_ID } from './api/studio-card.js'
 import { pendingStudioPacks, recoverStudioPacks } from './api/studio-packs.js'
 import { loadPacks, type PackSet } from './character/loader.js'
 import { previewPack } from './character/preview.js'
@@ -318,7 +319,9 @@ export async function createApp(options: AppOptions): Promise<App> {
 
     for (const turnId of started.recovery.interruptedTurns) alerter.raise('turn_interrupted', { turnId })
 
-    recoverStudioPacks({ paths, storage, now }, (id) => alerter.raise('pack_invalid', { pack: id }))
+    recoverStudioPacks({ paths, storage, now, ...(scope ? { cardId: CARD_ID } : {}) }, (id) =>
+      alerter.raise('pack_invalid', { pack: id })
+    )
 
     // A Mortar child serves one chat, which exists and is switched on before the first message.
     const scopeChatId = scope ? prepareScopeChat(storage, config) : undefined
@@ -328,7 +331,9 @@ export async function createApp(options: AppOptions): Promise<App> {
       loadPacks({
         excluded: pendingStudioPacks(paths),
         repositoryDir: options.repositoryCharactersDir ?? 'characters',
-        dataDir: join(paths.root, 'characters')
+        dataDir: join(paths.root, 'characters'),
+        // A child must never be without a card.
+        fallback: scope !== undefined
       })
     const loaded = packs()
     for (const fault of loaded.faults) {
@@ -1296,6 +1301,8 @@ export async function createApp(options: AppOptions): Promise<App> {
             showConversation: true,
             standaloneOwnerToken: env['OWNER_TOKEN'] ?? '',
             scopedChatId: scopeChatId,
+            cardDefaultDir: join(options.repositoryCharactersDir ?? 'characters', CARD_ID),
+            cardRules: scopeRules(scope),
             bookings: createBookingsReader({
               scope,
               booking: config.agent.booking,

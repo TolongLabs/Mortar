@@ -194,7 +194,9 @@ function Dashboard() {
     const url = new URL(link.href)
     const next = url.pathname.slice(previewMount.length + 1)
     const isEditor = (route: string) =>
-      route === 'system/settings' || /^characters\/(new|import|simulator|[^/]+\/(edit|footer))$/.test(route)
+      (agentMode && route === 'characters') ||
+      route === 'system/settings' ||
+      /^characters\/(new|import|simulator|[^/]+\/(edit|footer))$/.test(route)
     if (
       url.origin !== location.origin ||
       url.hash ||
@@ -347,7 +349,7 @@ function Dashboard() {
               <div className="workspace-heading">
                 <h1>{title}</h1>
                 <div ref={setToolsHost} className="workspace-tools">
-                  {agentMode && <ScopeSwitch />}
+                  {agentMode && path !== 'characters' && <ScopeSwitch />}
                   {section === 'automations' && (
                     <WorkspaceTabs
                       label="Automation views"

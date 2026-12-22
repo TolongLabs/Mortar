@@ -10,6 +10,7 @@ Contents:
 - [Configuration](#configuration)
 - [Gateway](#gateway)
 - [Dashboard](#dashboard)
+- [Card](#card)
 - [Gateway to Child](#gateway-to-child)
 - [Checks](#checks)
 - [Tokens](#tokens)
@@ -98,16 +99,19 @@ The host's own `config.yml` sets `llm.main.lightEffort` to `'low'`. Without it, 
 ## Dashboard
 
 The gateway serves one dashboard for both children on `127.0.0.1`, port 9980 unless `DASHBOARD_PORT` says otherwise.
-It is the owner site ([Site](site.md)) in agent mode: the same shell, theme and components, with four destinations.
+It is the owner site ([Site](site.md)) in agent mode: the same shell, theme and components, with five destinations.
 
-| Page     | Shows                                                                                             |
-| -------- | ------------------------------------------------------------------------------------------------- |
-| Overview | Which services answer, the groups, and the inbound activity of the scope                          |
-| Chats    | Each group's scope, booking or staff profile, members with roles, and the switch for each command |
-| Memory   | What the scope's child remembers of its chat, and Forget                                          |
-| System   | Service health, the child's running settings, read-only, and Appearance                           |
+| Page       | Shows                                                                                              |
+| ---------- | -------------------------------------------------------------------------------------------------- |
+| Overview   | Which services answer, the groups, and the inbound activity of the scope                           |
+| Chats      | Each group's scope, booking or staff profile, members with roles, and the switch for each command  |
+| Characters | The one [card](#card) both groups share, in the studio's editor, and each scope's rules, read only |
+| Memory     | What the scope's child remembers of its chat, and Forget                                           |
+| System     | Service health, the child's running settings, read-only, and Appearance                            |
 
-- A switch in the header picks the scope. `/api/external/` and `/api/internal/` pass a fixed list of reads to that
+The dashboard may change each command switch, mute, the owner settings below, the [card](#card), and Forget.
+
+- A switch in the header picks the scope, on every page but Characters. `/api/external/` and `/api/internal/` pass a fixed list of reads to that
   child's owner API.
 - `GET /api/<scope>/bookings` answers `{ total, bookings }` with id, unit and stage, read with the child's own Mortar
   key, so it is what the bot can really read. `?stage=` narrows it and `?id=` adds one booking's missing papers. No name
@@ -119,11 +123,78 @@ It is the owner site ([Site](site.md)) in agent mode: the same shell, theme and 
   `features.context`, `context.maxMessages`, `language`, `tools.maxPerMessage` up to 3) answer 403
   `{ "error": "locked_setting" }` at both the gateway and the child. Stale revisions answer 409
   `{ "error": "stale_revision" }`. Extra keys such as `level`, `scope` or `chat` are refused with 400. Every other
-  child write stays closed, except Forget, which the gateway runs as `/forget confirm` does.
+  child write stays closed, except the [card](#card) and Forget, which the gateway runs as `/forget confirm` does.
 - `POST /api/gateway/mute` takes `{ chat, on }` and updates the group's own muted flag, as `/mute` does.
 - Every `/api/` request needs `OWNER_TOKEN`, 64 hex characters, which the gateway and both children share. A request
   from another site or under another host name is refused.
 - WhatsApp ids show their last 4 digits only. Memory shows tokens, as the child stores them.
+
+## Card
+
+Each child uses the default card, `characters/mortar` in the image, or one edited copy of it under the same id on its
+data volume. A copy that does not load gives way to the default and is reported as a fault. The revision of the default
+a copy was made from is kept in `characters/mortar.base` on that volume.
+
+A removal is journalled like a publish, with `removal` set and `oldRevision` naming the copy: its revision, or a hash
+of its files when it has none. Only the recovery of the card reads it. A copy or backup that the journal does not name
+is kept, the journal stays pending and is reported, `stuck` is true in both `GET` answers, and every write answers 409
+until someone repairs the volume (`needs_repair` at the gateway).
+
+A copy that holds a file the studio does not know is what the child runs with, when it loads, and is shown. No save or
+removal touches it: both answer 409 `{ "error": "unknown_files" }`. To get out, remove that file from
+`characters/mortar/` on the child's data volume.
+
+The owner may change the voice only: `displayName`, `languages`, `coreIdentity`, `speechRules` and
+`defaultReplyLength` of the card, and in the moods `default`, `faceGroups`, `beats` and each mood's `patterns`, `tone`,
+`openers`, `endings`, `faces`, `faceGroups` and `beats`. Anything else, an unknown key at any depth, or a key named
+`__proto__`, `constructor` or `prototype` answers 403 `{ "error": "field_locked" }` and writes nothing. Both the child
+and the gateway check the body as parsed, before a schema can drop such a key. A saved card is used from the next
+message.
+
+On the child, under `/api/characters/mortar/studio`:
+
+- `GET` adds `inUse` (`default` or `edited`), `defaultRevision`, `basedOn`, `defaultChanged`, `broken` and `rules`
+  (the text of the rules the child runs with) and `unknown` (the copy holds a file the studio does not know) to the
+  studio's answer. `lines` is empty and `privateInstructions` is left out. A scoped child answers no other studio route.
+- `PUT { expectedRevision, patch }` saves. On the default it makes the copy and applies the patch in one publish. A
+  patch that changes nothing on the default makes no copy and answers `changed: false`.
+- `DELETE { expectedRevision }` removes the copy. On the default it answers `changed: false`.
+- The gateway also sends `PUT` with `voice` (a whole card and moods, to repair two cards that differ) and with
+  `undo: true` (to put back what the last write replaced, kept until the child restarts). `voice` changes the voice of
+  the copy in use and keeps its locked fields and base. A `voice` that holds a locked field is refused. Only a child on
+  the default copies the default.
+- A 400, and a 409 `pack_unparseable`, carry `reason`: the field that is refused and why.
+
+On the gateway:
+
+- `GET /api/card` answers
+  `{ inUse, revision, defaultChanged, broken, unknown, stuck, same, otherEdited, card, moods, rules }` with the buyer's
+  child's card. `same` is false when the two children differ in `inUse` or voice. Locked fields do not count.
+  `otherEdited` is true when the staff child's card is an edited one. `rules` is `{ external, internal }`, which no route
+  changes. A silent child answers 502.
+- `PUT /api/card { expectedRevision, patch }` and `DELETE /api/card { expectedRevision }` write the buyer's child, then
+  the staff one, one save at a time, with a 64 KB body. A stale revision answers 409 `{ "error": "stale_revision" }`.
+  When the second write fails the first is put back and the answer is 502, or the second child's own 400 with its
+  `reason`; when putting back fails too it is 502 `{ "error": "cards_differ" }`. While the cards differ, a save or a
+  removal makes them the same. A save that changes nothing while the buyer's child is on the default writes neither. While
+  either child is `unknown`, both routes answer 409 `{ "error": "unknown_files" }` and write nothing. After both writes
+  the gateway reads both cards: the answer's `same` is false when they differ, and null when one cannot be read, which
+  is still a saved card.
+
+On the Characters page:
+
+- A save sends only the changed fields, with the revision the draft was read at. It sends no mood's `stickers`.
+- Blank lines in a one-per-line field are left out of the save and of a conflict. A draft that differs only by them
+  sends nothing.
+- The page makes the server's checks before it sends. A refusal shows the server's `reason`.
+- **Save Again** shows only while the cards differ and an edited card is shown. It sends `PUT` with an empty patch, so
+  the staff child takes the buyer's child's voice.
+- **Back To Default** shows while a card is edited or broken, or the two differ, and asks first. With the default shown
+  and the staff child's card edited, the page says that one group uses an edited card.
+- A conflict is a path both sides changed, or a change inside what the other side removed or replaced. It shows once, at
+  the outer path, with each side's whole value there, and a choice applies that whole value.
+- While an edit of a conflict is left to choose, the fields and Back To Default are locked, nothing saves, and leaving
+  the page asks first.
 
 ## Gateway to Child
 
