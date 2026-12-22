@@ -1,0 +1,430 @@
+/* The product views on the landing's story cards. The design draws each view 550 wide, so --v is one design pixel of
+   the view at whatever width its photo leaves it. A narrow view counts 400 across instead, so its text stays legible. */
+.pv {
+  position: relative;
+  width: min(84.6cqw, 104cqh);
+  container-type: inline-size;
+  color: var(--l-ink);
+  font-family: var(--font-v2-sans);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.pv-in {
+  --v: calc(100cqi / 550);
+
+  padding: calc(28 * var(--v));
+  border-radius: calc(24 * var(--v));
+  background: #fff;
+  box-shadow: 0 calc(28 * var(--v)) calc(64 * var(--v)) rgb(8 20 31 / 0.38);
+  font-size: calc(17 * var(--v));
+  line-height: 1.412;
+}
+
+@container (max-width: 400px) {
+  .pv-in {
+    --v: calc(100cqi / 420);
+
+    padding: calc(22 * var(--v));
+  }
+}
+
+.pv b {
+  font-weight: 500;
+}
+
+.pv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(12 * var(--v));
+}
+
+.pv-h1 {
+  font-size: calc(24 * var(--v));
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+}
+
+.pv-h2 {
+  font-size: calc(22 * var(--v));
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.pv-note {
+  margin-top: calc(2 * var(--v));
+  color: #6f6e76;
+  font-size: calc(14 * var(--v));
+  line-height: 1.43;
+}
+
+.pv-progress {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: calc(6 * var(--v));
+  margin-block: calc(20 * var(--v));
+}
+
+.pv-progress span,
+.pv-daybar span {
+  overflow: hidden;
+  border-radius: calc(4 * var(--v));
+}
+
+.pv-progress span {
+  height: calc(5 * var(--v));
+  background: #e7e7ea;
+}
+
+.pv-progress i,
+.pv-daybar i {
+  display: block;
+  height: 100%;
+  background: #0a6b48;
+  transform-origin: 0 50%;
+}
+
+.pv-papers {
+  display: grid;
+  gap: calc(14 * var(--v));
+}
+
+.pv-status {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(6 * var(--v));
+  height: calc(28 * var(--v));
+  padding-inline: calc(12 * var(--v));
+  border-radius: 999px;
+  background: #fcefd6;
+  color: #8a5a06;
+  font-size: calc(13 * var(--v));
+  font-weight: 500;
+}
+
+.pv-status::before {
+  content: '';
+  width: calc(6 * var(--v));
+  height: calc(6 * var(--v));
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pv-status-filed {
+  background: #e2f4ec;
+  color: #0a6b48;
+}
+
+.pv-days {
+  display: flex;
+  align-items: center;
+  gap: calc(14 * var(--v));
+  margin-top: calc(20 * var(--v));
+  color: #6f6e76;
+  font-size: calc(16 * var(--v));
+  line-height: 1.375;
+}
+
+.pv-huge {
+  color: var(--l-ink);
+  font-size: calc(64 * var(--v));
+  line-height: 1.03;
+  letter-spacing: -0.04em;
+}
+
+.pv-daybar {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: calc(5 * var(--v));
+  margin-block: calc(20 * var(--v));
+}
+
+.pv-daybar span {
+  height: calc(8 * var(--v));
+}
+
+.pv-daybar i {
+  background: var(--l-coral);
+}
+
+.pv-suggest {
+  padding: calc(18 * var(--v)) calc(20 * var(--v));
+  border-radius: calc(18 * var(--v));
+  background: #ebe8f9;
+  font-size: calc(19 * var(--v));
+  font-weight: 500;
+  line-height: 1.42;
+}
+
+.pv-ai {
+  color: #4f43a8;
+  font-size: calc(14 * var(--v));
+  font-weight: 500;
+  line-height: 1.43;
+}
+
+.pv-suggest .pv-ai {
+  margin-bottom: calc(8 * var(--v));
+}
+
+.pv-owner {
+  margin-top: calc(20 * var(--v));
+  font-size: calc(16 * var(--v));
+  line-height: 1.375;
+}
+
+.pv-owner span {
+  color: #6f6e76;
+  font-size: calc(15 * var(--v));
+}
+
+.pv-ask {
+  width: fit-content;
+  max-width: calc(366 * var(--v));
+  margin-left: auto;
+  padding: calc(13 * var(--v)) calc(18 * var(--v));
+  border-radius: calc(20 * var(--v));
+  background: #f4f4f6;
+  line-height: 1.47;
+}
+
+.pv-proposal {
+  margin-top: calc(20 * var(--v));
+  padding: calc(22 * var(--v));
+  border: 1px solid #d6d6db;
+  border-radius: calc(20 * var(--v));
+}
+
+.pv-proposal .pv-h1 {
+  margin-top: calc(18 * var(--v));
+  line-height: 1.29;
+}
+
+.pv-proposal dl {
+  display: grid;
+  gap: calc(18 * var(--v));
+  margin-block: calc(18 * var(--v));
+  font-size: calc(16 * var(--v));
+  line-height: 1.375;
+}
+
+.pv dt {
+  color: #6f6e76;
+}
+
+.pv-proposal dd {
+  font-weight: 500;
+}
+
+.pv-buttons {
+  display: flex;
+  gap: calc(10 * var(--v));
+  font-size: calc(15 * var(--v));
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.pv-buttons span {
+  padding: calc(11 * var(--v)) calc(20 * var(--v));
+  border: 1px solid #d6d6db;
+  border-radius: 999px;
+}
+
+.pv-buttons .pv-yes {
+  border-color: var(--l-ink);
+  background: var(--l-ink);
+  color: #fff;
+}
+
+.pv-sub {
+  margin-top: calc(4 * var(--v));
+  color: #6f6e76;
+  font-size: calc(15 * var(--v));
+  line-height: 1.4;
+}
+
+.pv-waiting {
+  margin: calc(20 * var(--v)) 0 calc(-1 * var(--v));
+}
+
+.pv-waiting li {
+  padding-block: calc(15.5 * var(--v));
+  border-top: 1px solid #e7e7ea;
+}
+
+.pv-waiting b {
+  display: block;
+  font-size: calc(18 * var(--v));
+  line-height: 1.39;
+}
+
+.pv-code {
+  display: block;
+  margin-top: calc(2 * var(--v));
+  color: #6f6e76;
+  font-family: var(--font-v2-mono);
+  font-size: calc(14 * var(--v));
+  font-weight: 500;
+  line-height: 1.43;
+  letter-spacing: 0;
+}
+
+.pv-wait {
+  font-size: calc(20 * var(--v));
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.pv-late {
+  color: #9e2f1c;
+}
+
+.pv-figures {
+  display: flex;
+  gap: calc(48 * var(--v));
+}
+
+.pv-figures > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: calc(2 * var(--v));
+}
+
+.pv-figures dt {
+  font-size: calc(15 * var(--v));
+  line-height: 1.4;
+}
+
+.pv-figures dd {
+  font-size: calc(48 * var(--v));
+  line-height: 1.125;
+  letter-spacing: -0.04em;
+}
+
+.pv-weeks {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: end;
+  gap: calc(14 * var(--v));
+  height: calc(275.4 * var(--v));
+  margin-top: calc(20 * var(--v));
+  color: #6f6e76;
+  font-size: calc(14 * var(--v));
+  line-height: 1.43;
+  text-align: center;
+}
+
+.pv-weeks i {
+  display: block;
+  height: max(3 * var(--v), 218.4 * var(--share) * var(--v));
+  margin-block: calc(8 * var(--v));
+  border-radius: min(12 * var(--v), 218.4 * var(--share) * var(--v)) min(12 * var(--v), 218.4 * var(--share) * var(--v))
+    0 0;
+  background: #c0b8e9;
+  transform-origin: 50% 100%;
+}
+
+.pv-weeks .pv-peak {
+  background: var(--l-coral);
+}
+
+.pv-week-count {
+  display: block;
+  color: var(--l-ink);
+  font-size: calc(15 * var(--v));
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+/* The approved phone frame draws the views 314 wide with their own, larger sizes, so nothing on them gets too small to
+   read. */
+@media (max-width: 899px) {
+  .pv {
+    width: min(calc(100cqw - 36px), 380px);
+  }
+
+  .pv .pv-in {
+    --v: calc(100cqi / 314);
+
+    padding: calc(18 * var(--v));
+    font-size: calc(15.5 * var(--v));
+    line-height: 1.355;
+  }
+
+  .pv :is(.pv-h1, .pv-h2) {
+    font-size: calc(19 * var(--v));
+    line-height: 1.32;
+  }
+
+  .pv :is(.pv-progress, .pv-daybar) {
+    margin-block: calc(15 * var(--v));
+  }
+
+  .pv :is(.pv-days, .pv-owner, .pv-proposal, .pv-waiting, .pv-weeks) {
+    margin-top: calc(15 * var(--v));
+  }
+
+  .pv :is(.pv-days, .pv-owner, .pv-owner span, .pv-proposal dl, .pv-buttons, .pv-sub, .pv-figures dt, .pv-week-count) {
+    font-size: calc(14 * var(--v));
+  }
+
+  .pv .pv-huge {
+    font-size: calc(48 * var(--v));
+  }
+
+  .pv .pv-suggest {
+    font-size: calc(15.5 * var(--v));
+    line-height: 1.355;
+  }
+
+  .pv .pv-ask {
+    max-width: calc(246 * var(--v));
+    line-height: 1.355;
+  }
+
+  .pv .pv-proposal {
+    padding: calc(16 * var(--v));
+  }
+
+  .pv .pv-proposal .pv-h1,
+  .pv .pv-proposal dl {
+    margin-block: calc(12 * var(--v));
+  }
+
+  .pv .pv-proposal .pv-h1 {
+    line-height: 1.32;
+  }
+
+  .pv .pv-proposal dl {
+    gap: calc(12 * var(--v));
+  }
+
+  .pv .pv-waiting li {
+    padding-block: calc(10 * var(--v));
+  }
+
+  .pv .pv-waiting b,
+  .pv .pv-wait {
+    font-size: calc(15.5 * var(--v));
+    line-height: 1.355;
+  }
+
+  .pv .pv-figures {
+    gap: calc(28 * var(--v));
+  }
+
+  .pv .pv-figures dd {
+    font-size: calc(36 * var(--v));
+    line-height: 1.167;
+  }
+
+  .pv .pv-weeks {
+    height: calc(273.4 * var(--v));
+    white-space: nowrap;
+  }
+}

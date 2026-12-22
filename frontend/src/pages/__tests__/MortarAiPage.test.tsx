@@ -125,6 +125,12 @@ function send(question: string) {
 }
 const thread = () => screen.getByRole('log', { name: 'Chat with Mortar AI' })
 
+/** Waits for an answer's words, and for its turn to end: the words show just before it, the cards and Send with it. */
+async function answered(text: string) {
+  await screen.findByText(text)
+  await waitFor(() => expect(screen.getByRole('log').getAttribute('aria-busy')).toBe('false'))
+}
+
 beforeEach(() => {
   localStorage.clear()
   window.matchMedia = vi.fn().mockReturnValue({
@@ -156,7 +162,8 @@ describe('Mortar AI route', () => {
   it('switches to the dashboard and back to the same chat and dashboard page', async () => {
     open()
     send('What is stuck?')
-    expect(await screen.findByText('Here it is.')).toBeTruthy()
+    await answered('Here it is.')
+    expect(screen.getByText('Here it is.')).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
     expect(at()).toBe('/chase')
     fireEvent.click(screen.getByRole('link', { name: 'Mortar AI' }))
@@ -247,7 +254,7 @@ describe('Mortar AI opening', () => {
   it('shows Today only: no New Chat and no past chats', async () => {
     open()
     send('What is stuck?')
-    await screen.findByText('Here it is.')
+    await answered('Here it is.')
     expect(screen.queryByRole('button', { name: 'New Chat' })).toBeNull()
     expect(screen.queryByRole('navigation', { name: 'Past chats' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Today' }).getAttribute('aria-current')).toBe('page')
@@ -275,7 +282,7 @@ describe('Mortar AI opening', () => {
     before_.focus()
     send('What is stuck?')
     fireEvent.change(field(), { target: { value: 'Next one' } })
-    await screen.findByText('Here it is.')
+    await answered('Here it is.')
     expect(field()).toBe(before_)
     expect(document.activeElement).toBe(before_)
     expect(field().value).toBe('Next one')
@@ -324,7 +331,8 @@ describe('Mortar AI composer and thread', () => {
     fireEvent.keyDown(field(), { key: 'Enter', shiftKey: true })
     expect(mocks.ask).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
-    expect(await screen.findByText('Here it is.')).toBeTruthy()
+    await answered('Here it is.')
+    expect(screen.getByText('Here it is.')).toBeTruthy()
     expect(document.activeElement).toBe(field())
   })
 
@@ -352,7 +360,7 @@ describe('Mortar AI composer and thread', () => {
     mocks.ask.mockImplementation(answers('One booking.', [], ['BK-9001']))
     open()
     send('Which?')
-    await screen.findByText('One booking.')
+    await answered('One booking.')
     const card = within(thread()).getByRole('link', { name: /BK-9001/ })
     expect(card.getAttribute('href')).toBe('/bookings/BK-9001')
     expect(card.textContent).toContain(base.bookings.find((b) => b.id === 'BK-9001')!.buyer.name)
@@ -414,7 +422,7 @@ describe('Mortar AI composer and thread', () => {
     )
     open()
     send('Private question')
-    await screen.findByText('Private answer.')
+    await answered('Private answer.')
     send('Still running')
     const signal = mocks.ask.mock.calls[1]![2] as AbortSignal
     if (how === 'sign-out') {
@@ -438,9 +446,7 @@ describe('Mortar AI proposals', () => {
     mocks.ask.mockImplementation(answers('Please review.', actions))
     open()
     send('Add a task')
-    await screen.findByText('Please review.')
-    // The words show just before the turn ends, and its cards come with the end.
-    await waitFor(() => expect(thread().getAttribute('aria-busy')).toBe('false'))
+    await answered('Please review.')
   }
 
   it('approves once for a double click, then shows Approved and reads again', async () => {
@@ -507,7 +513,7 @@ describe('Mortar AI proposals', () => {
         </PersonaProvider>
       </MemoryRouter>
     )
-    await screen.findByText('Please review.')
+    await answered('Please review.')
     expect(card()).toBe(onPage)
   })
 })

@@ -18,7 +18,7 @@ Contents:
 ## Primitives and tokens
 
 - **Use shadcn/ui primitives.** Add new UI primitives with `bunx shadcn add <component>` inside `frontend/` (`frontend/components.json`), never hand-written. Use `frontend/src/components/ui/` and `DateField` (`frontend/src/components/bookings/DateField.tsx`), never browser-native `<input type="date">`, `<select>`, or unstyled buttons/dialogs.
-- **Consume semantic tokens from `frontend/src/globals.css`.** `docs/DESIGN.md` drives the Tailwind 4 `@theme` ink and paper tokens for light and dark mode. App and public pages read the `--v2-*` tokens through `bg-v2-*`, `text-v2-*`, `rounded-v2-*` and `shadow-v2-*`. Use Inter for interface text and Geist Mono for codes (`docs/DESIGN.md`, ADRs 0031 and 0036).
+- **Consume semantic tokens from `frontend/src/globals.css`.** `docs/DESIGN.md` drives the Tailwind 4 `@theme` ink and paper tokens for light and dark mode. App and public pages read the `--v2-*` tokens through `bg-v2-*`, `text-v2-*`, `rounded-v2-*` and `shadow-v2-*`. Use Inter for interface text and Geist Mono for codes. The landing alone has its own fixed palette and Manrope, in `frontend/src/components/landing/landing.css` (`docs/DESIGN.md`, ADRs 0031, 0035 and 0036).
 
 ## Layout, z-index and plain language
 
@@ -30,7 +30,7 @@ Contents:
 ## Personas, routing and sessions
 
 - **`PERSONA_PAGES` drives both sidebar and guard.** `frontend/src/lib/persona.tsx` defines `PERSONAS` and `PERSONA_PAGES`; `AppSidebar`, `AddMenu` and `ProfileMenu` read it through `pagesForPersona(persona, group)` (each page's `sidebar` slots, else its `group`: `add` or `account`), and `PersonaRoute` (`frontend/src/components/layout/PersonaRoute.tsx`) enforces the same map. Mortar AI (`/ai`) is every persona's home, in its own shell and open to all, so it is not in `PERSONA_PAGES`.
-- **Keep public and shared routes in their shells (`frontend/src/App.tsx`).** `SiteShell` wraps `/` and `/faq` with a fixed bar and an `AppFooter` in normal document flow. Only the landing imports GSAP and ScrollTrigger, dynamically after idle when reduced motion is off. `/bookings/:id` sits inside `AppShell` open to every persona; `/app` and `/sign-in` stay outside `AppShell` and `PersonaRoute`.
+- **Keep public and shared routes in their shells (`frontend/src/App.tsx`).** `SiteShell` wraps `/faq` with a fixed bar and an `AppFooter` in normal document flow. The landing (`/`) stands alone with its own bar and footer. Only the landing imports GSAP and Lenis, dynamically when reduced motion is off, and its reveals fade with `opacity`, never `autoAlpha`. `/bookings/:id` sits inside `AppShell` open to every persona; `/app` and `/sign-in` stay outside `AppShell` and `PersonaRoute`.
 - **Route API calls through `frontend/src/lib/api.ts` and `session.ts`.** `ensureSession()` serializes `POST /api/session` and sends `X-Mortar-Profile` matching the signed cookie. `ProfileWorkspace` (`frontend/src/main.tsx`) keys the snapshot provider and routed app by profile ID so switching profiles clears cached state and cancels pending Ask streams.
 - **Wrap `localStorage` access in `try/catch`** (`frontend/src/lib/session.ts`, `frontend/src/lib/persona.tsx`, `frontend/src/lib/notificationStore.ts`) because private-mode browsers throw.
 

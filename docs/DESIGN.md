@@ -81,8 +81,8 @@ Contents:
 | Question        | Decision                                                                                                                                                                                                                                            |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Look            | Soft Ledger: calm neutral greys, near-borderless white cards with whisper shadows, big tight light-weight titles and figures, and colour that comes mainly from each page's hero image.                                                             |
-| Accent          | Coral `#FD754D` marks the Accent button, active nav icon, selected bars and the landing story's focus-unit ring. Lavender marks Mortar AI and selection. Ink carries Primary. Red stays for danger.                                                 |
-| Type            | Inter for the interface, for what Mortar AI says and for one-line lead sentences, Geist Mono for unit codes and booking IDs. No serif and no third family in the app.                                                                               |
+| Accent          | Coral `#FD754D` marks the Accent button, active nav icon, and selected bars. The landing also uses it for whole sections. Lavender marks Mortar AI and selection. Ink carries Primary. Red stays for danger.                                        |
+| Type            | Inter for the interface, for what Mortar AI says and for one-line lead sentences, Geist Mono for unit codes and booking IDs. Manrope on the landing only. No serif.                                                                                 |
 | Materials       | A plain canvas. Two opaque porcelain shells (sidebar and content) with `radius/xl`. Opaque white cards with `v2/Shadow/Card` and no outline. Glass only for things that float over content. Menus, dialogs and the Ask Mortar AI modal stay opaque. |
 | Window          | Only the content shell scrolls in the app. The landing and FAQ scroll in document flow.                                                                                                                                                             |
 | Pages           | Desk pages open with a Hero Card. Mortar AI is every role's home. Overview fits its bento to the window.                                                                                                                                            |
@@ -90,14 +90,14 @@ Contents:
 | Native controls | None. Select, date picker, menu, tooltip, file drop, checkbox and scrollbar are Mortar components (Radix/shadcn restyled). No alert, confirm or prompt.                                                                                             |
 | Modes           | Light and dark from one token set (the `v2 Color` collection has Light and Dark modes).                                                                                                                                                             |
 | Icons           | Lucide (`lucide-react`), 20 px frame, stroke 2 at 24, coloured like adjacent text.                                                                                                                                                                  |
-| Motion          | Short and interruptible across the app. The landing adds a GSAP and Lenis scroll story in rooms. Reduced motion shows the public pages' final states immediately.                                                                                   |
-| Public Pages    | Landing, FAQ and sign-in use Soft Ledger tokens and Inter. GSAP, SplitText and Lenis load on the landing only.                                                                                                                                      |
+| Motion          | Short and interruptible across the app. The landing adds a GSAP and Lenis scroll story. Reduced motion shows the public pages' final states immediately.                                                                                            |
+| Public Pages    | FAQ and sign-in use Soft Ledger tokens and Inter. The landing has its own fixed palette and Manrope, and loads GSAP, SplitText and Lenis.                                                                                                           |
 
 Hero image scrims provide the app and public pages' gradients. Tokens kept in Figma but unused by screens: `bg/canvas-start` and `bg/canvas-end` (equal to `bg/canvas`), `glass/panel`, `glass/sidebar`, `v2/Glass/Panel`, `v2/Grain/Canvas` and `v2/Canvas/Light`. Components not used by screens: `v2/Scrim (DEPRECATED)`, `v2/Page Header (DEPRECATED)`, `v2/Ask Mortar AI Panel (DEPRECATED)`, `v2/Nav Item` (replaced by `v2/Nav Link`), `v2/Project Switcher` and `v2/Demo Clock Card`. Build none of them.
 
 ## Typeface
 
-Two families, loaded as webfonts with `font-display: swap`: Inter for the interface, for what Mortar AI says, and for one-line lead sentences and the Mortar AI greeting, and Geist Mono for unit codes, booking IDs and tabular data. `--font-body` and `--font-heading` point to Inter throughout the app and public pages.
+The app, FAQ and sign-in use two families, loaded as webfonts with `font-display: swap`: Inter for the interface, for what Mortar AI says, and for one-line lead sentences and the Mortar AI greeting, and Geist Mono for unit codes, booking IDs and tabular data. `--font-body` and `--font-heading` point to Inter there. The landing sets its text in Manrope, bundled with its page (`@fontsource-variable/manrope`); the product views drawn on its cards keep Inter and Geist Mono, because they show the app.
 
 | Style            | Family And Weight  | Size / Line | Tracking | Use                                        |
 | ---------------- | ------------------ | ----------- | -------- | ------------------------------------------ |
@@ -121,7 +121,7 @@ Two families, loaded as webfonts with `font-display: swap`: Inter for the interf
 Rules that are not obvious from the table:
 
 - **Tabular figures:** Figures, money amounts and booking age counters use tabular numerals (`font-variant-numeric: tabular-nums`).
-- **Landing display:** the hero claim uses Inter Regular at `clamp(2.125rem, 0.9rem + 5.6vw, 6rem)`, with a `2rem` floor where needed for the first line to fit on phones. Its line-height is `1.02`, tracking is `-0.05em`, and an explicit break separates the two sentences. The closing claim uses `clamp(2rem, 1rem + 4vw, 4rem)`. Use the shared v2 scale for the rest of the public pages.
+- **Landing display:** headlines are Manrope Regular at about -0.04em. From 900 px every size is a share of the 1440 px frame, so the page keeps its proportions up to a large monitor. Below 900 px body text keeps its pixel size and only headlines follow the screen: 48 px for the claim, 44 px for section headlines and 58 px for From Booked To Signed and FAQ at 390 px wide.
 - **A lead line is larger, not another family:** `v2/Lead` (the `v2-lead` class) sets a one-line lead sentence and the Mortar AI greeting in Inter at 19 / 27. Suggestions and notes at 15 px are `v2/Body/M`; a Mortar AI answer is 16 / 26. No serif is loaded or declared; `frontend/src/__tests__/typefaces.test.ts` fails if one returns.
 - **Bold by meaning:** In a suggestion or note, Inter Medium may mark the one phrase that carries the meaning (the status or the action, such as "Buyer Withdrawing" or "ask for the missing document"). Never bold a lone figure or ID, and leave the line plain when no phrase is key.
 
@@ -129,7 +129,7 @@ Rules that are not obvious from the table:
 
 Headings, subheadings, lead lines under titles, empty-state text, card titles, button labels, form labels, menu items and footer labels are Title Case, capitalising every word including short ones (A, And, To, The); acronyms (SPA, RM, FAQ) stay in capitals; data values, placeholders, aria-labels and full-sentence toasts or tooltips keep their own case.
 
-One carve-out applies to lead lines. A lead line written as a complete sentence is set in sentence case and ends with a full stop; Title Case still applies to a lead line that is a phrase. The landing's lead line is the example: "Mortar names the blocker on every stuck booking." The same reading governs card body copy, which is prose rather than a label: the card title above it stays Title Case. Mortar AI's replies and the one-line explanations in `v2/Lead` are sentences, so they take sentence case and a full stop.
+One carve-out applies to lead lines. A lead line written as a complete sentence is set in sentence case and ends with a full stop; Title Case still applies to a lead line that is a phrase. The landing's lead line is the example: "Mortar names what is stuck on every booking, and who moves next." The same reading governs card body copy, which is prose rather than a label: the card title above it stays Title Case. Mortar AI's replies and the one-line explanations in `v2/Lead` are sentences, so they take sentence case and a full stop.
 
 ## Colour
 
@@ -188,7 +188,7 @@ Rules that are not obvious from the table:
 - **Red is strictly for danger:** `status/danger` is for risk conditions and irreversible actions (for example, cancelling a booking).
 - **Signed is the only solid pill:** its background is the ink (light) or near-white (dark) and its text is `status/signed/fg`.
 - **Colour never travels alone:** every tone appears with its word. Never tint a whole table row or card with a status tone.
-- **Coral is one accent:** it marks the Accent button, the active nav icon and selected bars. The landing also uses it for the 2 px ring on `A-12-03`. Coral text uses `text/accent`.
+- **Coral is one accent:** it marks the Accent button, the active nav icon and selected bars. The landing also uses it for whole sections: With Mortar, the team block and the circle behind the footer. Text on a coral surface is ink, never white. Coral text uses `text/accent` in the app and `#C2461F` on the landing.
 
 ### Role Colours
 
@@ -220,7 +220,7 @@ Four pairs name a role: who a booking is waiting on, who owns a task, who is sig
 | `overlay/modal`     | `#00000059` | `#0000008C` | Modal Scrim dim (35% light, 55% dark)           |
 | `overlay/focus`     | `#00000014` | `#0000003D` | Focus Scrim dim (8% light, 24% dark)            |
 
-Alpha lives in these tokens because a Figma paint bound to a variable ignores the paint's own opacity. In code the scrim opacity is animated, as [Motion](#motion) sets out. From 768 px the landing's hero uses a single legibility scrim, `linear-gradient(90deg, var(--v2-canvas) 0%, transparent 58%)`, behind the left-aligned claim.
+Alpha lives in these tokens because a Figma paint bound to a variable ignores the paint's own opacity. In code the scrim opacity is animated, as [Motion](#motion) sets out. The landing's hero carries no scrim from 900 px, where the claim sits on clear sky. Below 900 px a shade in the colour of the sky covers the top 480 px, so the claim and lead meet 4.5:1 over the facade.
 
 ## Spacing
 
@@ -318,14 +318,15 @@ Text on the image uses `text/on-image` over the `v2/Scrim/Hero` gradient. The Me
 
 ### Landing Images
 
-The landing uses responsive AVIF and WebP stills of an illustrative residential tower, desk and door details. The hero loads the crop for the resolved theme only with `fetchpriority="high"`; act and close images lazy-load below the fold. The decorative photographs use empty alt text.
+The landing uses AVIF stills with a WebP fallback, in `frontend/public/landing/v3/`, of an illustrative residential building and the papers around a sale. The page looks the same in light and dark mode, so each photo has one version. The hero photo loads with `fetchpriority="high"`, the booking card's photo loads with it, and the rest load lazily. With motion on, the night photos wait for the first scroll, or for a 4 s pause without one. All are decorative and use empty alt text. `frontend/src/components/landing/landingImages.ts` lists every file.
 
-| Asset                                                        | Exports (AVIF and WebP) | Use                           |
-| ------------------------------------------------------------ | ----------------------- | ----------------------------- |
-| `frontend/public/landing/hero-{light,dark}-{1280,1920,2560}` | 1280, 1920, 2560 wide   | Wide hero                     |
-| `frontend/public/landing/hero-tall-{light,dark}-{828,1080}`  | 828, 1080 wide          | Tall hero below 768 px        |
-| `frontend/public/landing/act-{1,2,3}-{800,1200}`             | 800, 1200 square        | One photo per story act panel |
-| `frontend/public/landing/close-{1600,2560}`                  | 1600, 2560 wide         | Close room                    |
+| Asset                                               | Width In Pixels | Use                                                    |
+| --------------------------------------------------- | --------------- | ------------------------------------------------------ |
+| `dusk`                                              | 1774, 2560      | The building in the hero                               |
+| `night`, `unlit`                                    | 1774, 2560      | The same building at night, windows on and windows off |
+| `dusk-blur`, `dusk-soft`                            | 640, 800        | Behind the statement, from 900 px and below it         |
+| `unit`                                              | 320, 640        | The empty flat on the hero's booking card              |
+| `papers`, `bank`, `approval`, `signing`, `forecast` | 1200            | Behind the product view on each of the five cards      |
 
 ### Avatars And Mascot
 
@@ -390,19 +391,24 @@ Collapse and expand take 240 ms with ease-in-out:
 
 ### Public Page Motion
 
-- **Hero room:** the hero photo opens from a small rounded card to the framed hero over about 1.8 s with `expo.inOut`. The claim words blur and settle in from 0.95 s, the lead lines at 1.15 s and the buttons and chips at 1.5 s, all with `back.out(1.3)`. The h1 is in the DOM and painted at first paint; the intro hides words only from JS after hydration, never by CSS before JS runs. On desktop the room sticks for about 300 vh: the photo pushes in under an ink overlay at 55 percent with a 10 px backdrop blur, the claim leaves, the statement “Most bookings stall between the bank and the SPA.” rises word by word, then its two halves fly apart in 3D as the story room arrives.
-- **Story room:** three full-height rounded panels stack with CSS sticky on desktop inside a tall room. Each covered panel scales to 0.86 and dims. Act 1 lights the tower floor by floor, act 2 raises the case card, draws the leader line and reveals the suggestion word by word, and act 3 fills the track and signs `A-12-03`. Each panel carries a photo with a clip-path mask reveal. Scrubbed timelines use `scrub: 0.4`.
-- **Desks, proof and close:** desk cards enter once with `ScrollTrigger.batch`, from scale 0.9 and y 16 with a 0.1 s stagger and `back.out(1.3)`, and their avatars parallax 8 percent. The proof strip rolls each digit per place once at 60 percent in view. The close photo mask-reveals from a small card, mirroring the hero intro, and its claim words blur in.
-- **Footer poster:** the huge `Mortar` wordmark rises from y 40 percent and scales from 0.94 to 1 once.
-- **Engine:** GSAP 3.15.1 with ScrollTrigger and SplitText, and Lenis 1.3.30 for smooth scroll, load only in the lazy landing motion chunk on `/`. Lenis uses `duration: 0.8`, expo-out easing, `autoRaf: false` driven by `gsap.ticker` with `lagSmoothing(0)`, `anchors: true`, and `lenis.on('scroll', ScrollTrigger.update)`. Lenis runs on desktop only; touch keeps native scrolling. SplitText splits revert on cleanup, and cleanup destroys Lenis and reverts every timeline.
-- **Scope and reduced motion:** `useLandingMotion` keeps its gate: no `matchMedia`, or `prefers-reduced-motion: reduce`, means no GSAP import and no Lenis. Below 900 px there are no pins and no stacking, only one-shot reveals. Without JS, or under reduced motion, every section shows its final state stacked, with images visible and anchor jumps instant.
+The landing's motion has two forms. From 900 px the scroll drives pinned scenes. Below 900 px nothing is pinned and each block fades in once.
+
+- **Opening, all sizes:** the hero photo grows from a small centred card to the framed hero in about 1 s with `expo.inOut`. The claim's words, the lead line, the booking card and Sign In then settle in with a soft spring. A page opened further down skips it, and the claim and Sign In show within 4 s whatever the line does: after 2.5 s a page still waiting for its motion shows the hero finished, and one waiting only for the photo brings its text in without it.
+- **Statement:** from 900 px the hero holds and blurs while “Most bookings stall between the bank and the SPA.” sharpens word by word over it. Below 900 px its words brighten one by one as the line rises.
+- **What Changes, from 900 px:** the headline splits in 3D and leaves on both sides, the Before card grows out of the gap, and With Mortar springs out beside it.
+- **Five cards, from 900 px:** each card slides over the last with CSS sticky, the covered card falls back, and the product view fills in as its card arrives.
+- **Four steps:** one step is open at a time. From 900 px the scroll opens them in turn; a click or a moving mouse does too. Below 900 px a tap opens one, and the open step and its closed row trade heights, so the panel keeps its size.
+- **Ending, from 900 px:** dusk falls on the building, its windows light floor by floor, and “Now it’s sold.” arrives with the last floor. A coral circle then fills the window while the footer card rises with it. Below 900 px the building is already lit and the circle is a still shape.
+- **Engine:** GSAP with ScrollTrigger and SplitText, and Lenis, load only in the lazy landing motion chunk on `/`. Lenis smooths the wheel, the bar's links and the round button's trip to the top, which takes 1.2 s from anywhere and yields to a wheel or a finger. It also runs below 900 px, for that trip and the links; touch scrolling stays native. Leaving the page destroys Lenis, puts split text back, reverts every timeline and switches ScrollTrigger off, so nothing of it runs in the app.
+- **Reduced motion:** `useLandingMotion` is the gate. No `matchMedia`, or `prefers-reduced-motion: reduce`, means no GSAP or Lenis request: every section stands finished, one under the other, and jumps are instant.
 
 ### Motion Rules
 
-- **Properties:** animate transform, opacity, clip-path, and blur only on text that is entering, removed after it lands. The landing also draws the case leader and updates cell colour through `--signed`. The landing hero photo push-in and desk avatar parallax are the named parallax exceptions, each under 20 percent drift.
+- **Properties:** animate transform, opacity, clip-path, and blur only on text that is entering, removed after it lands. The FAQ answers and the landing's phone steps also animate their row height.
+- **Fade with opacity alone:** a reveal never sets `visibility: hidden` (GSAP's `autoAlpha`) on text or a control, because the Tab key and screen readers would skip it until it is scrolled to.
 - **One thing moves per region.** Leaving is faster than arriving. Nothing blocks a click, and a second click interrupts.
 - **Scrims in code:** keep `backdrop-filter` at its final blur and animate only the scrim's opacity, because animating the blur radius is costly.
-- **Libraries:** framer-motion v12 handles app layout, presence and modals. Tailwind transitions handle hover and colour. GSAP 3 with ScrollTrigger and SplitText, and Lenis for smooth scroll, load on `/` only by dynamic import, on desktop. App routes keep native scrolling.
+- **Libraries:** framer-motion v12 handles app layout, presence and modals. Tailwind transitions handle hover and colour. GSAP 3 with ScrollTrigger and SplitText, and Lenis for smooth scroll, load on `/` only by dynamic import. App routes keep native scrolling.
 - **Reduced motion:** under `prefers-reduced-motion: reduce`, app movement resolves with a fade of 120 ms or less, and loops stop. Public pages display their final states immediately.
 - **In Figma:** motion is prototyped with Smart Animate between variants (matching layer names) and specified on the Motion board on the Design System page. The sidebar has its own spec board.
 
@@ -495,7 +501,7 @@ Standard HTML browser controls are banned from the codebase due to OS inconsiste
 
 The one qualification to the table: a browser cannot open a file picker without an `<input type="file">`. The Drop Zone therefore keeps one, rendered `sr-only` with `tabIndex={-1}` and `aria-hidden`, purely as the mechanism the custom control triggers. What is banned is the OS-rendered file button as a visible control, and none appears. Do not "fix" this by removing the input.
 
-The scrollbar is defined once globally in `globals.css`: a transparent track, no arrow buttons and a thin rounded thumb. Never hide scrollbars, and never leave default OS scrollbars active.
+The scrollbar is defined once globally in `globals.css`: a transparent track, no arrow buttons and a thin rounded thumb. Never leave default OS scrollbars active, and never hide a scrollbar without a replacement. The landing is the one page that hides it: a thin line at the right edge (`ScrollLine`) appears while the page scrolls, fades 0.8 s after it stops, widens under a pointer and can be dragged. The page still scrolls natively, so the line is hidden from assistive technology.
 
 ## Components
 
@@ -819,24 +825,28 @@ Every main page has designed states, on the Website v2 page:
 
 ## Public Pages
 
-Landing (`/`), FAQ (`/faq`) and sign-in (`/sign-in`) use the Soft Ledger tokens and typefaces. `SiteShell` wraps the landing and FAQ, which scroll in document flow. Sign-in is standalone. `/app` redirects to Mortar AI (`/ai`).
+FAQ (`/faq`) and sign-in (`/sign-in`) use the Soft Ledger tokens and typefaces. The landing (`/`) has its own fixed palette and typeface. `SiteShell` wraps the FAQ only; the landing and sign-in are standalone. The landing and FAQ scroll in document flow. `/app` redirects to Mortar AI (`/ai`).
 
 ### Landing
 
-The landing follows one example booking from deposit to signature in six rooms. Its tower appears as a soft-focus photograph in the hero and close, as a 14-floor, six-unit-per-floor grid in the story, and as figures in the proof strip. Keep the photograph and cell tower in separate views.
+The landing follows one example booking, unit `A-09-06`, from booked to signed. `/` shows it to everyone, signed in or not, and Sign In leads to `/sign-in`. The approved Figma frames sit side by side, [desktop at 1440 px and phone at 390 px](https://www.figma.com/design/CTy3FDK15W2QLQmB3h5f1I/Mortar-Design-System?node-id=212-33). The palette is fixed in `landing.css`: paper `#FCFCFA`, shell `#F2F1EC`, ink `#1B1A1F` and coral `#FD754D`, the same in light and dark mode.
 
-- **Bar:** a fixed 64 px header. The 24 px Mortar mark and `v2/Brand` wordmark link home on the left. A Small Secondary Open Mortar links to `/sign-in` on the right. The surface is transparent at the top and fades to `glass/float` with `v2/Glass/Float` over `motion/base` once the document-top sentinel leaves view.
-- **Hero room:** a sticky room of about 300 vh on desktop. The framed photo opens from a small rounded card, then pushes in under an ink overlay as the claim leaves and the statement “Most bookings stall between the bank and the SPA.” rises and splits in 3D. “Booked Is Not Sold.” and “Signed Is.” are on separate lines, followed by “Mortar names the blocker on every stuck booking.” Large Primary Open Mortar leads to `/sign-in`, and Ghost See How It Works moves to `#story` with a 64 px scroll offset. Two `glass/float` chips show Units Booked (84) and SPA Signed (counted from the tower map). The screen-reader caption identifies the figures as illustrative.
-- **Story room:** From Booked To Signed is three full-height rounded panels that stack with CSS sticky on desktop: See Every Unit with the tower, Name The Blocker with the case card, and Sign The SPA with the track. Each panel carries a photo with a clip-path mask reveal. Mobile, reduced motion and the first paint use the same three panels stacked in final states, with no pins. The tower's written legend reads SPA Signed, With Bank, Watch, At Risk and Booked. Booked cells have an outline and signed cells take the solid signed tone.
-- **Case:** unit `A-12-03` follows example booking `BK-9001` (Lim Wei Keat) from With Bank to SPA Signed. The case card reads “Bank Has Not Decided After 10 Working Days” and “12 Days With Bank.” Mortar AI suggests calling the banker for the decision date, and the confirm chip reads Confirmed By Mei Ling. The ink track follows Booked, With Bank, Loan Approved and SPA Signed. The tower and case figures identify themselves as illustrative to screen readers.
-- **Desks:** One Record, Four Desks shows Nurul Aina (Sales Admin), Tan Mei Ling (Loan Admin), Arvind Raj (Legal Admin) and Robert Khoo (Manager) on a lavender tint surface. Each plain surface card carries a 48 px avatar, name, role and one sentence about the job. The grid moves from one column to two at 640 px and four at 1024 px. On the public pages a role is named in secondary text beside a dot in its role colour, never a tinted Role Badge, whose 12 px text sits under 4.5:1.
-- **Proof strip:** an ink surface with three figures from the tower data only: Units Booked, SPA Signed, and Named Blockers (bank, watch and at-risk cells). Each figure is a number and a short label. The screen-reader caption identifies the figures as illustrative.
-- **Close:** an inset `card/ink` band, at least 70 vh high, with the tower-at-night photo mask-revealing from a small card and the two-line claim repeated. A Secondary Open Mortar links to `/sign-in`, because white on coral would fall under 4.5:1.
-- **Footer poster:** after the footer links, the `Mortar` wordmark is set huge at about 24 vw, weight 700 and tracking -0.05em, and rises into view once.
+- **Bar:** a floating pill with the Mortar mark and, from 900 px, the links How It Works, Mortar AI, The Team and FAQ. A coral Sign In stands apart on the right. The pill is white over the hero and turns to glass over 500 px of scroll as the first page slides over it. Sign In turns white over the coral team block. Below 900 px the bar holds the pill and Sign In only.
+- **Focus:** every control has one ring, a white band inside an ink line, so it shows on photos, paper and coral. It does not follow the theme stored for the app. On the four steps from 900 px the ring sits inside the step.
+- **One Sign In at a time:** the bar leaves as the closing section brings its own Sign In, and the closing one waits until the bar has gone.
+- **Hero:** “Booked Is Not Sold. Signed Is.” over the building at dusk, the lead line, and a booking card that names the unit, the buyer, the wait and the papers missing. A “Sample data” note sits at the bottom left.
+- **What Changes:** the same work Before and With Mortar, four lines each, on a shell card and a coral card.
+- **From Booked To Signed:** five numbered cards, Papers, Bank, Approval, Signing and Forecast. Each pairs a short text with a product view over a photo. The views are drawings with a written caption for screen readers; nothing in them can be clicked.
+- **Mortar AI:** It Reads, It Suggests, You Approve, It Records, as four steps where one is open.
+- **The team:** a coral block with Nurul Aina, Tan Mei Ling, Arvind Raj and Robert Khoo, each with an avatar, name, role and one sentence about the job.
+- **FAQ:** four questions in one card, the first one open.
+- **Closing and footer:** the building at night with “Signed. Now it’s sold.” and Sign In, then a coral circle with the footer card on it: the tagline, Product, Company and Code links, and `Mortar` set across the card in coral.
+- **Round button:** a glass Back To Top button appears once the hero is behind, and its ring fills with the scroll. It rises above the footer's wordmark. Below 900 px it steps aside while a link or a control passes under it.
+- **Below 900 px:** sections stack in one column, with the product view above its text, and every target is at least 44 px. From 600 px the pairs, cards, desks and footer open into two columns.
 
 ### Footer
 
-`SiteShell` renders the `contentinfo` footer directly after the page column on `/` and `/faq`. It sits in document flow on `bg/canvas` with a 1 px `border/hairline` top edge. The horizontal gutter matches the landing hero frame.
+`SiteShell` renders the `contentinfo` footer directly after the page column on `/faq`. It sits in document flow on `bg/canvas` with a 1 px `border/hairline` top edge. The landing brings its own footer card, described in [Landing](#landing).
 
 - **Layout:** the brand spans the row above the three link columns on phones, with one column below 360 px. From 720 px, the brand and links share a four-column row.
 - **Brand:** the 28 px mark and `v2/Brand` wordmark link home, immediately followed by the current-year copyright and the tagline in `v2/Body/S` with `text/secondary`.
@@ -871,13 +881,13 @@ A screen or component ships when these criteria hold across both light and dark 
 6.  **Single primary action:** A view offers one Primary action, not one Primary button. Where a list repeats that same action per row or card, every item renders it Primary; what never appears is a second, different Primary action on the same view, or a list that fills the first item and leaves the rest secondary.
 7.  **Fixed App Window:** At 1440 x 900 and 1280 x 720, only the app's content shell scrolls. The app remains usable at 1024 px with no horizontal scroll.
 8.  **Dual-mode verification:** Every view is inspected and verified in both light mode and dark mode before completion.
-9.  **Landing:** The claim, actions and chips fit the first viewport at 1440 x 900, 1280 x 720, 1024 x 600 and 390 x 844. At 390 px the first sentence fits one line. The desktop hero and story rooms scrub in either direction and the story panels stack without horizontal overflow. The proof figures equal the tower counts. The headline meets 7:1 contrast and the lead and chips meet 4.5:1 over both themed images.
-10. **Footer scope:** The footer appears on `/` and `/faq` only, as a static block at the end of the document. No desk, redirect, 404 or sign-in route renders it, and no layout reserves height for it.
+9.  **Landing:** The claim, lead line, booking card and Sign In fit the first viewport at 1440 x 900, 1280 x 720 and 390 x 844. Every desktop scene runs in either direction. No size from 320 px up scrolls sideways or cuts a product view. All text meets 4.5:1 against the photo or colour behind it, or 3:1 from 24 px up. The round button covers no link or control below 900 px, and no frame shows two Sign In buttons.
+10. **Footer scope:** The `SiteShell` footer appears on `/faq` only, as a static block at the end of the document. No desk, redirect, 404 or sign-in route renders it, and no layout reserves height for it.
 11. **Sign-In:** The five profiles are usable with Tab and arrow keys. Enter opens Overview for the selected profile. At 1024 x 600 the chooser fits in one viewport.
 12. **Title Case:** Headings, subheadings, lead lines under titles, empty-state text, card titles, button labels, form labels, menu items and footer text are Title Case, capitalising every word including short ones (A, And, To, The); acronyms (SPA, RM, FAQ) stay in capitals; data values, placeholders, aria-labels and full-sentence toasts or tooltips keep their own case. A lead line written as a complete sentence is the carve-out: it takes sentence case and a full stop, as [Text Case](#text-case) sets out.
 13. **Materials hold:** Cards are opaque `bg/surface` with `v2/Shadow/Card` and no outline or coloured edge strip. Only floating things are glass. Menus, dialogs and the Ask Mortar AI modal are opaque.
 14. **Plain language:** Every visible string, tooltip, toast and `aria-label` reads in the words a sales, loan or legal officer uses. No cache state, snapshot, seed, score, interval, model name or component name appears anywhere on screen, per [Plain Language](#plain-language).
-15. **Reduced Motion:** The landing shows the final hero and stacked story on first paint and makes no GSAP or Lenis request. Public anchor jumps are instant, the bar and chooser show final states, and app transitions follow the reduced-motion limits in [Motion Rules](#motion-rules).
+15. **Reduced Motion:** The landing shows every section finished on first paint and makes no GSAP or Lenis request. Public anchor jumps are instant, the bar and chooser show final states, and app transitions follow the reduced-motion limits in [Motion Rules](#motion-rules).
 16. **FAQ:** All question headings remain in order within one card. The card and the footer fit both themes without horizontal scrolling.
 17. **Landing Bundle:** ScrollTrigger, SplitText and Lenis live in one lazy build chunk and stay out of the entry chunk and HTML preloads. Only the landing with motion allowed requests it.
 
@@ -892,26 +902,26 @@ A screen or component ships when these criteria hold across both light and dark 
 - **Do** verify contrast against the 4.5:1 WCAG AA floor in both light and dark modes before committing.
 - **Do** route all user confirmation flows through restyled Dialog components.
 - **Do** put every Mortar AI suggestion in a Suggestion Card, and leave the change to a person.
-- **Do** derive the landing's figures from the example tower map and keep the screen-reader captions that identify the tower and case as illustrative.
+- **Do** keep the landing's one example booking (`A-09-06`) the same from the hero to the last card, and its “Sample data” label in view on the hero.
 
 ### Do Not
 
 - **Do not** use glass anywhere except the floating things listed in [Materials](#materials), and never on a menu, dialog or the Ask Mortar AI modal. Limit gradients to the documented hero image scrims.
 - **Do not** run a coloured strip, bar, rule or accent edge along any border of a card, stat card or panel. Urgency, risk and status are carried by the pill and its word.
-- **Do not** use coral for anything but the Accent button, the active nav icon, selected bars and the landing focus-unit ring, or red for anything but danger and irreversible actions. Role colours stay on the Role Badge, the avatar tint and the public pages' role dot.
+- **Do not** use coral for anything but the Accent button, the active nav icon, selected bars and the landing's coral sections, or red for anything but danger and irreversible actions. Role colours stay on the Role Badge, the avatar tint and the public pages' role dot.
 - **Do not** put software, statistics or data-pipeline vocabulary in a visible string, tooltip, toast or `aria-label`: cache states, snapshots, seeds, probabilities, scores, intervals, model names or component names. Industry terms (SPA, LO, RM, panel bank) stay, and so does Mortar AI, which is a named assistant the staff refer to; what goes is the machine state bolted to it.
 - **Do not** apply colored background washes or zebra striping to table rows.
 - **Do not** let the app window or Overview bento scroll.
-- **Do not** count a figure up or animate a scrim's blur radius, except the landing proof strip's one-time per-place digit roll. Keep animation within the properties in [Motion Rules](#motion-rules).
+- **Do not** count a figure up or animate a scrim's blur radius. Keep animation within the properties in [Motion Rules](#motion-rules).
 - **Do not** add a per-row action button to a table. Actions live on the Selection Island.
 - **Do not** use emoji as icons, or import a secondary icon set beyond Lucide.
-- **Do not** load a third typeface family or style text outside the approved scale and landing display steps.
+- **Do not** load Manrope outside the landing, load any other typeface family, or style app text outside the approved scale.
 - **Do not** invoke native `window.alert()`, `window.confirm()`, or `window.prompt()`.
 - **Do not** render native `<select>`, `<input type="date">`, or `<input type="file">` elements as visible controls. The Drop Zone's hidden input is the documented exception; see [Native Controls](#native-controls).
 - **Do not** place two different Primary actions on one view.
-- **Do not** intercept native landing scroll outside the landing's desktop Lenis setup, or make the story depend on animation for its content.
+- **Do not** intercept native scroll outside the landing's Lenis setup, or make the story depend on animation for its content.
 - **Do not** reintroduce video, autoplay or a looping background to any surface in the product. The Building view renders on demand and moves only on input.
-- **Do not** mount the footer outside `/` and `/faq`, or make any layout reserve height for it.
+- **Do not** mount the `SiteShell` footer outside `/faq`, or make any layout reserve height for it.
 
 ## See Also
 

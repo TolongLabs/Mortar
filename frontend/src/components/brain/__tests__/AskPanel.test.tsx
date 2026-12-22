@@ -101,6 +101,12 @@ const submit = () => fireEvent.click(screen.getByRole('button', { name: /^Ask$/ 
 const chip = (text: string) => fireEvent.click(screen.getByText(text))
 
 describe('AskPanel', () => {
+  /** Waits for an answer's words, and for its turn to end: the words show just before it, the cards and Send with it. */
+  async function answered(text: string) {
+    await screen.findByText(text)
+    await waitFor(() => expect(screen.getByRole('log').getAttribute('aria-busy')).toBe('false'))
+  }
+
   beforeEach(() => {
     activeSnapshot = SNAP
     mocks.refresh.mockReset()
@@ -304,7 +310,7 @@ describe('AskPanel', () => {
     ask('What is blocking this booking?')
     submit()
 
-    await screen.findByText('Nothing to add.')
+    await answered('Nothing to add.')
     expect(mocks.askAssistantStream.mock.calls[0][0].page).toEqual({ name: 'Case', bookingId: 'BK-9001' })
   })
 
@@ -318,7 +324,7 @@ describe('AskPanel', () => {
     expect(screen.getByText('Overview')).toBeTruthy()
     submit()
 
-    await screen.findByText('Nothing to add.')
+    await answered('Nothing to add.')
     expect(mocks.askAssistantStream.mock.calls[0][0]).toMatchObject({
       question: 'What should I check here?',
       page: { name: 'Overview' }
@@ -334,7 +340,7 @@ describe('AskPanel', () => {
     ask('What needs follow up?')
     submit()
 
-    await screen.findByText('Nothing to add.')
+    await answered('Nothing to add.')
     expect(mocks.askAssistantStream.mock.calls[0][0]).not.toHaveProperty('page')
   })
 
