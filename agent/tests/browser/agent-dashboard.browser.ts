@@ -1,4 +1,5 @@
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { AxeBuilder } from '@axe-core/playwright'
 import { chromium, expect, type Page } from 'playwright/test'
 import { it } from 'vitest'
@@ -32,7 +33,7 @@ it('walks the agent dashboard, switches scope and forgets a chat', async () => {
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page.getByText('Needs Attention')).toBeVisible()
     const nav = page.getByRole('navigation', { name: 'Main navigation' }).first()
-    await expect(nav.getByRole('link')).toHaveText(['Overview', 'Chats', 'Memory', 'System'])
+    await expect(nav.getByRole('link')).toHaveText(['Overview', 'Chats', 'Characters', 'Memory', 'System'])
     await expect(page.locator('body')).not.toContainText('AIRA')
     await shot(page, 'overview')
 
@@ -408,4 +409,313 @@ it('reaches both groups on a phone, and keeps true values and focus', async () =
   } finally {
     await browser.close()
   }
+})
+
+type Dashboard = Awaited<ReturnType<typeof startAgentDashboard>>
+interface ChildCard {
+  inUse: string
+  revision: string
+  card: { displayName: string; coreIdentity: string }
+  moods: { moods: Record<string, { tone: string }> }
+}
+
+const studio = 'owner-api/core/characters/mortar/studio'
+const ownerJson = { 'x-tolongai-token': OWNER_TOKEN, 'content-type': 'application/json' }
+const childCard = async (dashboard: Dashboard, index: 0 | 1) => {
+  const url = new URL(studio, dashboard.config.groups[index]!.childApi)
+  return (await (await fetch(url, { headers: ownerJson })).json()) as ChildCard
+}
+/** Saves to one child, behind the gateway's back. */
+async function editChild(dashboard: Dashboard, index: 0 | 1, card: Record<string, unknown>) {
+  const { revision } = await childCard(dashboard, index)
+  const url = new URL(studio, dashboard.config.groups[index]!.childApi)
+  const body = JSON.stringify({ expectedRevision: revision, patch: { card } })
+  expect((await fetch(url, { method: 'PUT', headers: ownerJson, body })).status).toBe(200)
+}
+
+const tab = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Editor sections' }).getByRole('link', { name })
+const inUse = (page: Page) => page.getByRole('region', { name: 'Card in use' })
+const saveButton = (page: Page) => page.getByRole('button', { name: 'Save Changes' })
+const SAVED = 'Saved. Both groups use it from the next message.'
+async function save(page: Page) {
+  await tab(page, 'Review').click()
+  await saveButton(page).click()
+}
+
+async function audit(page: Page) {
+  const found = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze()
+  expect(found.violations.map((row) => `${row.id}: ${row.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+}
+
+async function onCardPage(dashboard: Dashboard, run: (page: Page) => Promise<void>) {
+  const browser = await chromium.launch()
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage()
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await signIn(page, dashboard.origin, '/characters')
+    await expect(inUse(page)).toBeVisible()
+    await run(page)
+    expect(errors).toEqual([])
+  } finally {
+    await browser.close()
+  }
+}
+
+it('edits the one card by keyboard, gives it to both children and goes back to the default', async () => {
+  const dashboard = await startAgentDashboard()
+  const before = await childCard(dashboard, 0)
+  await onCardPage(dashboard, async (page) => {
+    await expect(inUse(page)).toContainText('Default, from GitHub')
+    await expect(page.getByRole('button', { name: 'Back To Default' })).toHaveCount(0)
+    await expect(page.getByRole('group', { name: 'Scope' })).toHaveCount(0)
+    for (const hidden of ['Aliases', 'Private instructions (optional)', 'Pack ID']) {
+      await expect(page.getByLabel(hidden)).toHaveCount(0)
+    }
+    await page.getByLabel('Display name').fill('Mortar Helper')
+    await tab(page, 'Moods').click()
+    await expect(page.getByLabel('Stickers')).toHaveCount(0)
+    await page.getByLabel('Tone guidance').fill('Calm and brief.')
+    await page.getByLabel('New mood key').fill('cheerful')
+    await page.getByRole('button', { name: 'Add mood' }).click()
+    await page.getByLabel('Tone guidance').fill('Bright.')
+
+    // Leaving with a draft asks first, and staying keeps it.
+    let asked = ''
+    page.once('dialog', (dialog) => {
+      asked = dialog.type()
+      void dialog.dismiss()
+    })
+    const nav = page.getByRole('navigation', { name: 'Main navigation' }).first()
+    await nav.getByRole('link', { name: 'Memory' }).click()
+    await expect.poll(() => asked).toBe('beforeunload')
+    await expect(page.getByLabel('Tone guidance')).toHaveValue('Bright.')
+
+    const sent: unknown[] = []
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route('**/api/card', async (route) => {
+      if (route.request().method() !== 'PUT') return route.continue()
+      sent.push(route.request().postDataJSON())
+      await held
+      return route.continue()
+    })
+    await tab(page, 'Review').focus()
+    await page.keyboard.press('Enter')
+    await saveButton(page).focus()
+    await page.keyboard.press('Enter')
+    // While it saves, nothing can be changed.
+    await expect(page.getByRole('button', { name: 'Saving…' })).toHaveAttribute('aria-disabled', 'true')
+    await tab(page, 'Identity').click()
+    await expect(page.getByLabel('Display name')).toBeDisabled()
+    await tab(page, 'Review').click()
+    await page.getByRole('button', { name: 'Saving…' }).focus()
+    release()
+    await expect(page.getByText(SAVED)).toBeVisible()
+    await expect(saveButton(page)).toBeFocused()
+    expect(sent).toEqual([
+      {
+        expectedRevision: before.revision,
+        patch: {
+          card: { displayName: 'Mortar Helper' },
+          moods: {
+            moods: {
+              neutral: { tone: 'Calm and brief.' },
+              cheerful: { patterns: [], tone: 'Bright.', openers: [], endings: [], faces: [] }
+            }
+          }
+        }
+      }
+    ])
+    await expect(inUse(page)).toContainText('Edited here')
+
+    await page.reload()
+    await tab(page, 'Identity').click()
+    await expect(page.getByLabel('Display name')).toHaveValue('Mortar Helper')
+    for (const index of [0, 1] as const) {
+      const card = await childCard(dashboard, index)
+      expect(card.card.displayName).toBe('Mortar Helper')
+      expect(card.moods.moods['cheerful']?.tone).toBe('Bright.')
+    }
+
+    // The dialog is the page's own. Cancel returns to its button.
+    const back = page.getByRole('button', { name: 'Back To Default' })
+    await back.focus()
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText('The edited card will be removed.')
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    await shot(page, 'card-back-dialog-1440')
+    await page.keyboard.press('Enter')
+    await expect(back).toBeFocused()
+    await back.press('Enter')
+    await dialog.getByRole('button', { name: 'Back To Default' }).click()
+    await expect(inUse(page)).toContainText('Default, from GitHub')
+    await expect(inUse(page).locator('p:focus')).toHaveText('Default, from GitHub')
+    await expect(page.getByLabel('Display name')).toHaveValue(before.card.displayName)
+    for (const index of [0, 1] as const) expect((await childCard(dashboard, index)).inUse).toBe('default')
+  })
+})
+
+it('keeps the draft when someone saved first, and when a save fails', async () => {
+  const dashboard = await startAgentDashboard()
+  await onCardPage(dashboard, async (page) => {
+    await page.getByLabel('Core identity').fill('My own words.')
+    await page.route('**/api/card', (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({ status: 502, json: { error: 'child_unavailable' } })
+        : route.continue()
+    )
+    await save(page)
+    await expect(page.getByText('Not saved. Try again.')).toBeVisible()
+    await tab(page, 'Identity').click()
+    await expect(page.getByLabel('Core identity')).toHaveValue('My own words.')
+    await page.unroute('**/api/card')
+
+    for (const index of [0, 1] as const) await editChild(dashboard, index, { displayName: 'Saved Elsewhere' })
+    await save(page)
+    await expect(page.getByText('Someone else saved first.')).toBeVisible()
+    const review = page.getByRole('region', { name: 'Review and save' })
+    await expect(review).toContainText('card.coreIdentity')
+    await expect(review).toContainText('Saved Elsewhere')
+    await expect(review).not.toContainText('\u2014', { useInnerText: true })
+    await shot(page, 'card-conflict-1440')
+    await page.getByRole('button', { name: 'Rebase my edits onto latest' }).click()
+    await saveButton(page).click()
+    await expect(page.getByText(SAVED)).toBeVisible()
+    expect((await childCard(dashboard, 1)).card).toMatchObject({
+      displayName: 'Saved Elsewhere',
+      coreIdentity: 'My own words.'
+    })
+
+    // Taking theirs drops the draft.
+    await tab(page, 'Identity').click()
+    await page.getByLabel('Display name').fill('Dropped')
+    for (const index of [0, 1] as const) await editChild(dashboard, index, { displayName: 'Theirs' })
+    await save(page)
+    await page.getByRole('button', { name: 'Discard my changes' }).click()
+    await tab(page, 'Identity').click()
+    await expect(page.getByLabel('Display name')).toHaveValue('Theirs')
+  })
+})
+
+it('says when the two cards differ, do not load or have a newer default', async () => {
+  const dashboard = await startAgentDashboard()
+  const { external, internal } = dashboard.children
+  const differ = 'The two groups use different cards.'
+  await onCardPage(dashboard, async (page) => {
+    // A card that cannot be read offers to try again.
+    await page.route('**/api/card', (route) => route.fulfill({ status: 502, json: { error: 'child_unavailable' } }))
+    await page.reload()
+    await expect(page.getByRole('alert')).toContainText('The card is unavailable.')
+    await page.unroute('**/api/card')
+    await page.getByRole('button', { name: 'Try Again' }).click()
+    await expect(inUse(page)).toContainText('Default, from GitHub')
+
+    // The staff group's card alone was edited, and the default is shown.
+    await editChild(dashboard, 1, { displayName: 'Staff Only' })
+    await page.reload()
+    await expect(inUse(page)).toContainText(differ)
+    await shot(page, 'card-differ-1440')
+    await page.getByRole('button', { name: 'Save Again' }).click()
+    await expect(page.getByText(SAVED)).toBeVisible()
+    await expect(inUse(page)).not.toContainText(differ)
+    await expect(inUse(page).locator('p:focus')).toHaveText('Default, from GitHub')
+    expect((await childCard(dashboard, 1)).inUse).toBe('default')
+
+    // The buyer's card was edited, and it is shown.
+    await editChild(dashboard, 0, { displayName: 'Buyer Only' })
+    await page.reload()
+    await expect(inUse(page)).toContainText('Edited here')
+    await page.getByRole('button', { name: 'Save Again' }).click()
+    await expect(page.getByText(SAVED)).toBeVisible()
+    await expect(inUse(page)).not.toContainText(differ)
+    expect((await childCard(dashboard, 1)).card.displayName).toBe('Buyer Only')
+
+    // A refusal that leaves the cards apart shows the same state, over the draft.
+    await page.route('**/api/card', (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({ status: 502, json: { error: 'cards_differ' } })
+        : route.continue()
+    )
+    await tab(page, 'Identity').click()
+    await page.getByLabel('Display name').fill('Half Saved')
+    await save(page)
+    await expect(inUse(page)).toContainText(differ)
+    await expect(page.getByRole('button', { name: 'Save Again' })).toBeDisabled()
+    await tab(page, 'Identity').click()
+    await expect(page.getByLabel('Display name')).toHaveValue('Half Saved')
+    await page.unroute('**/api/card')
+    await save(page)
+    await expect(page.getByText(SAVED)).toBeVisible()
+
+    for (const child of [external, internal]) {
+      writeFileSync(join(child.dataDir, 'characters', 'mortar.base'), `${'0'.repeat(64)}\n`)
+    }
+    await page.reload()
+    await expect(inUse(page)).toContainText('The default has changed since.')
+
+    for (const child of [external, internal]) {
+      writeFileSync(join(child.dataDir, 'characters', 'mortar', 'card.yml'), 'displayName: [\n')
+    }
+    await page.reload()
+    await expect(inUse(page)).toContainText('The edited card does not load, so the default is in use.')
+    await shot(page, 'card-broken-1440')
+    await page.getByRole('button', { name: 'Back To Default' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Back To Default' }).click()
+    await expect(page.getByRole('button', { name: 'Back To Default' })).toHaveCount(0)
+    await expect(inUse(page)).not.toContainText('does not load')
+  })
+})
+
+it('shows each group its rules read-only, fits both widths and passes axe', async () => {
+  const dashboard = await startAgentDashboard()
+  for (const index of [0, 1] as const) await editChild(dashboard, index, { displayName: 'Edited Card' })
+  await onCardPage(dashboard, async (page) => {
+    for (const [width, height] of [
+      [1440, 810],
+      [390, 844]
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      for (const [name, file] of [
+        ['Identity', 'identity'],
+        ['Moods', 'moods'],
+        ['Assembled Prompt', 'prompt'],
+        ['Review', 'review']
+      ] as const) {
+        await tab(page, name).click()
+        await expect(page.locator('main .studio-section h3')).toBeVisible()
+        if (file === 'prompt') {
+          await expect(page.locator('pre').first()).toContainText('Edited Card')
+          const rules = page.locator('main details')
+          await expect(rules.locator('summary')).toHaveText(['External', 'Internal'])
+          await expect(page.getByText('These change only in the repository.')).toBeVisible()
+          for (const details of await rules.all()) {
+            await expect(details).not.toHaveAttribute('open')
+            await details.locator('summary').focus()
+            await page.keyboard.press('Enter')
+            await expect(details.locator('pre')).toBeVisible()
+            expect(await details.locator('input, textarea, [contenteditable]').count()).toBe(0)
+          }
+        }
+        expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(width)
+        expect(await page.locator('#workspace').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+        await audit(page)
+        await shot(page, `card-${file}-${width}`)
+      }
+    }
+    await page.evaluate("localStorage.setItem('tolongai-theme', 'dark')")
+    await page.reload()
+    await tab(page, 'Identity').click()
+    await expect(page.getByLabel('Display name')).toBeVisible()
+    await audit(page)
+    await shot(page, 'card-identity-390-dark')
+    await page.getByRole('button', { name: 'Open navigation' }).click()
+    await expect(page.getByRole('dialog').getByRole('link', { name: 'Characters' })).toBeVisible()
+  })
 })

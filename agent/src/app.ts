@@ -1300,6 +1300,7 @@ export async function createApp(options: AppOptions): Promise<App> {
             standaloneOwnerToken: env['OWNER_TOKEN'] ?? '',
             scopedChatId: scopeChatId,
             cardDefaultDir: join(options.repositoryCharactersDir ?? 'characters', CARD_ID),
+            cardRules: scopeRules(scope),
             bookings: createBookingsReader({
               scope,
               booking: config.agent.booking,

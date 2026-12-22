@@ -12,7 +12,7 @@ import type { GroupState } from './state.js'
 
 // One dashboard for both children (docs/trd/agent.md#dashboard). It listens on 127.0.0.1 only.
 
-const PAGES = /^\/(overview|chats|memory|system(\/(health|settings|appearance))?)$/
+const PAGES = /^\/(overview|chats|characters|memory|system(\/(health|settings|appearance))?)$/
 /** What the dashboard may ask of a child's owner API. Everything else there stays closed. */
 const CHILD_READS = new Set([
   'health',
@@ -56,6 +56,7 @@ interface ChildCard {
   broken: boolean
   card: Record<string, unknown>
   moods: Record<string, unknown>
+  rules: string
 }
 
 const sameCards = (a: ChildCard, b: ChildCard) =>
@@ -235,7 +236,8 @@ export function createDashboard(options: DashboardOptions): Server {
         broken: a.broken || b.broken,
         same: sameCards(a, b),
         card: a.card,
-        moods: a.moods
+        moods: a.moods,
+        rules: { external: a.rules, internal: b.rules }
       })
     }
     if (request.method !== 'PUT' && request.method !== 'DELETE') return reply(405, { error: 'method_not_allowed' })

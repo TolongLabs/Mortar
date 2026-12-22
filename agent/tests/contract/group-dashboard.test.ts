@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer, request } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
@@ -175,7 +175,9 @@ describe('the agent dashboard', () => {
     const page = await (await fetch(`${origin}/memory`)).text()
     expect(page).toContain('data-aira-install-mode="agent"')
     expect(page).toContain('<title>Mortar Agent</title>')
-    for (const path of ['/characters', '/markets', '/automations/routines', '/library/graph', '/app/markets.html']) {
+    expect(await (await fetch(`${origin}/characters`)).text()).toContain('data-aira-install-mode="agent"')
+    const closed = ['/characters/new', '/characters/mortar/edit', '/markets', '/automations/routines', '/library/graph']
+    for (const path of [...closed, '/app/markets.html']) {
       expect((await fetch(origin + path)).status).toBe(404)
     }
     expect((await fetch(origin, { redirect: 'manual' })).headers.get('location')).toBe('/overview')
@@ -402,6 +404,7 @@ describe('the card on the dashboard', () => {
     same: boolean
     broken: boolean
     card: { displayName: string; speechRules: string[] }
+    rules: { external: string; internal: string }
   }
   const studio = 'owner-api/core/characters/mortar/studio'
   const read = async (origin: string) => (await (await fetch(`${origin}/api/card`, { headers: auth })).json()) as Card
@@ -451,6 +454,36 @@ describe('the card on the dashboard', () => {
     })
     dashboard.config.groups[index]!.childApi = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   }
+
+  it('gives the rules each child runs with, and takes none', async () => {
+    const { origin } = await startAgentDashboard()
+    const { rules, revision } = await read(origin)
+    for (const scope of ['external', 'internal'] as const) {
+      expect(rules[scope]).toContain(readFileSync('prompts/mortar.md', 'utf8').trim())
+      expect(rules[scope]).toContain(readFileSync(`prompts/mortar-${scope}.md`, 'utf8').trim())
+    }
+    expect(rules.external).not.toBe(rules.internal)
+    const refused = await send(origin, 'PUT', { expectedRevision: revision, patch: { rules: { external: 'Any.' } } })
+    expect(refused).toEqual({ status: 403, body: { error: 'field_locked' } })
+  })
+
+  // What the page's Save Again sends: a removal while the default is shown, else a save of nothing.
+  it.each([
+    ['the default', 1, 'DELETE', 'default'],
+    ['an edited card', 0, 'PUT', 'edited']
+  ] as const)('makes both children hold the card shown: %s', async (_shown, edited, method, inUse) => {
+    const dashboard = await startAgentDashboard()
+    const { origin } = dashboard
+    await editChild(dashboard, edited, 'One Side')
+    const shown = await read(origin)
+    expect(shown).toMatchObject({ same: false, inUse })
+    const body = { expectedRevision: shown.revision, ...(method === 'PUT' ? { patch: {} } : {}) }
+    expect((await send(origin, method, body)).status).toBe(200)
+    expect(await read(origin)).toMatchObject({ same: true, inUse, card: shown.card })
+    for (const index of [0, 1] as const) {
+      expect(await childCard(dashboard, index)).toMatchObject({ inUse, card: shown.card })
+    }
+  })
 
   it('needs the owner token and a child that answers', async () => {
     const dashboard = await startAgentDashboard()

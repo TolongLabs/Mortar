@@ -55,6 +55,8 @@ export interface SiteApiServerOptions extends SiteApiDeps, PackRoutes {
   localOwner?: boolean
   /** A Mortar child's shipped card, which the owner may copy and edit. */
   cardDefaultDir?: string
+  /** The rules this child runs with, shown read-only beside its card. */
+  cardRules?: string
   /** A Mortar child's cached read of bookings from its scoped Mortar key. */
   bookings?: (query: BookingsQuery) => Promise<BookingsResult>
   /** The local owner secret, loaded once at start-up. Required in standalone. */
@@ -186,7 +188,7 @@ async function serveCard(
 ) {
   const deps = { ...options, defaultDir: options.cardDefaultDir }
   try {
-    if (request.method === 'GET') return json(response, 200, getCard(deps))
+    if (request.method === 'GET') return json(response, 200, { ...getCard(deps), rules: options.cardRules })
     if (request.method !== 'PUT' && request.method !== 'DELETE')
       return json(response, 405, { error: 'method_not_allowed' })
     const data = await readJson(request, 768 * 1024)

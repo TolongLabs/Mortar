@@ -99,18 +99,19 @@ The host's own `config.yml` sets `llm.main.lightEffort` to `'low'`. Without it, 
 ## Dashboard
 
 The gateway serves one dashboard for both children on `127.0.0.1`, port 9980 unless `DASHBOARD_PORT` says otherwise.
-It is the owner site ([Site](site.md)) in agent mode: the same shell, theme and components, with four destinations.
+It is the owner site ([Site](site.md)) in agent mode: the same shell, theme and components, with five destinations.
 
-| Page     | Shows                                                                                             |
-| -------- | ------------------------------------------------------------------------------------------------- |
-| Overview | Which services answer, the groups, and the inbound activity of the scope                          |
-| Chats    | Each group's scope, booking or staff profile, members with roles, and the switch for each command |
-| Memory   | What the scope's child remembers of its chat, and Forget                                          |
-| System   | Service health, the child's running settings, read-only, and Appearance                           |
+| Page       | Shows                                                                                              |
+| ---------- | -------------------------------------------------------------------------------------------------- |
+| Overview   | Which services answer, the groups, and the inbound activity of the scope                           |
+| Chats      | Each group's scope, booking or staff profile, members with roles, and the switch for each command  |
+| Characters | The one [card](#card) both groups share, in the studio's editor, and each scope's rules, read only |
+| Memory     | What the scope's child remembers of its chat, and Forget                                           |
+| System     | Service health, the child's running settings, read-only, and Appearance                            |
 
 The dashboard may change each command switch, mute, the owner settings below, the [card](#card), and Forget.
 
-- A switch in the header picks the scope. `/api/external/` and `/api/internal/` pass a fixed list of reads to that
+- A switch in the header picks the scope, on every page but Characters. `/api/external/` and `/api/internal/` pass a fixed list of reads to that
   child's owner API.
 - `GET /api/<scope>/bookings` answers `{ total, bookings }` with id, unit and stage, read with the child's own Mortar
   key, so it is what the bot can really read. `?stage=` narrows it and `?id=` adds one booking's missing papers. No name
@@ -141,8 +142,8 @@ writes nothing. A saved card is used from the next message.
 
 On the child, under `/api/characters/mortar/studio`:
 
-- `GET` adds `inUse` (`default` or `edited`), `defaultRevision`, `basedOn`, `defaultChanged` and `broken` to the
-  studio's answer. `lines` is empty and `privateInstructions` is left out.
+- `GET` adds `inUse` (`default` or `edited`), `defaultRevision`, `basedOn`, `defaultChanged`, `broken` and `rules`
+  (the text of the rules the child runs with) to the studio's answer. `lines` is empty and `privateInstructions` is left out.
 - `PUT { expectedRevision, patch }` saves. On the default it makes the copy and applies the patch in one publish.
 - `DELETE { expectedRevision }` removes the copy. On the default it answers `changed: false`.
 - The gateway also sends `PUT` with `voice` (a whole card and moods, to repair two cards that differ) and with
@@ -150,12 +151,20 @@ On the child, under `/api/characters/mortar/studio`:
 
 On the gateway:
 
-- `GET /api/card` answers `{ inUse, revision, defaultChanged, broken, same, card, moods }` with the buyer's child's
-  card. `same` is false when the two children's cards differ. A silent child answers 502.
+- `GET /api/card` answers `{ inUse, revision, defaultChanged, broken, same, card, moods, rules }` with the buyer's
+  child's card. `same` is false when the two children's cards differ. `rules` is `{ external, internal }`, which no
+  route changes. A silent child answers 502.
 - `PUT /api/card { expectedRevision, patch }` and `DELETE /api/card { expectedRevision }` write the buyer's child, then
   the staff one, one save at a time, with a 64 KB body. A stale revision answers 409 `{ "error": "stale_revision" }`.
   When the second write fails the first is put back and the answer is 502; when that fails too it is 502
   `{ "error": "cards_differ" }`. While the cards differ, a save or a removal makes them the same.
+
+On the Characters page:
+
+- A save sends only the changed fields, with the revision the draft was read at. It sends no mood's `stickers`.
+- **Save Again** shows while the cards differ. With the default shown it sends `DELETE`. With an edited card shown it
+  sends `PUT` with an empty patch, so the staff child takes the buyer's child's voice.
+- **Back To Default** shows while a card is edited or broken, or the two differ, and asks first.
 
 ## Gateway to Child
 

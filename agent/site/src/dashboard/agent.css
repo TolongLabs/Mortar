@@ -218,3 +218,27 @@
 [data-theme='dark'] .dashboard-shell img[src$='/mortar.svg'] {
   filter: invert(1) hue-rotate(180deg);
 }
+/* The studio's editor on the one card: Title Case labels, and none of the studio's explaining lines. */
+.agent-card :is(.studio-label, .studio-section h3, legend, .studio-button) {
+  text-transform: capitalize;
+}
+.agent-card .studio-field > .studio-hint {
+  display: none;
+}
+.agent-card :is(.studio-banner, code, li) {
+  overflow-wrap: anywhere;
+}
+.agent-card-state {
+  display: grid;
+  gap: 8px;
+}
+.agent-card-state p {
+  margin: 0;
+}
+.agent-card-fields {
+  display: contents;
+}
+.agent-card [aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}

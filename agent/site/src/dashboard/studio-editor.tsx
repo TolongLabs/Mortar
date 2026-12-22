@@ -6,7 +6,7 @@ import { Loading } from '@/dashboard/loading'
 import { FormSelect } from './form-select'
 import { FileInput, Input } from '@/components/ui'
 import ExpressionGallery from './expression-gallery'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { core } from '@/lib/core'
 import {
   LINE_KINDS,
@@ -130,6 +130,701 @@ function formatLeafValue(value: unknown): string {
   return text.length > 140 ? text.slice(0, 139) + '…' : text
 }
 
+/* ── sections shared with the Mortar agent's card page (agent-card.tsx) ── */
+
+type SetDraft = Dispatch<SetStateAction<StudioDraft>>
+
+/** The open section follows the address's fragment, else the first one. */
+export function useSection<K extends string>(sections: readonly (readonly [K, string])[]): K {
+  const read = () => sections.find(([key]) => location.hash === '#' + key)?.[0] ?? sections[0]![0]
+  const [section, setSection] = useState(read)
+  useEffect(() => {
+    const change = () => setSection(read())
+    addEventListener('hashchange', change)
+    return () => removeEventListener('hashchange', change)
+  }, [])
+  return section
+}
+
+export function useUnsavedWarning(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return
+    const guard = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+    }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [dirty])
+}
+
+/** Which mood is open, and what is typed but not yet added. Held above the tabs, so a switch of tab keeps it. */
+export function useMoodState(draft: StudioDraft) {
+  const [selectedMood, setSelectedMood] = useState<string | null>(null)
+  const [renameKey, setRenameKey] = useState('')
+  const [newMoodKey, setNewMoodKey] = useState('')
+  const [newGroup, setNewGroup] = useState('')
+  const moodKeys = useMemo(() => Object.keys(draft.moods.moods), [draft])
+  const activeMood = selectedMood ?? draft.moods.default
+  useEffect(() => {
+    if (!moodKeys.includes(activeMood) && moodKeys.length) setSelectedMood(moodKeys[0] ?? null)
+  }, [moodKeys, activeMood])
+  return {
+    moodKeys,
+    activeMood,
+    setSelectedMood,
+    renameKey,
+    setRenameKey,
+    newMoodKey,
+    setNewMoodKey,
+    newGroup,
+    setNewGroup
+  }
+}
+export type MoodState = ReturnType<typeof useMoodState>
+
+/** `voiceOnly` leaves out what a Mortar card's owner may not change. */
+export function IdentitySection({
+  draft,
+  setDraft,
+  id,
+  voiceOnly = false
+}: {
+  draft: StudioDraft
+  setDraft: SetDraft
+  id?: string | undefined
+  voiceOnly?: boolean
+}) {
+  return (
+    <section className="studio-section" data-section="studio-identity" aria-label="Identity">
+      <h3>Identity</h3>
+      {id && !voiceOnly && <PortraitUpload kind="characters" id={id} />}
+      <div className="studio-identity-fields">
+        <Field label="Display name">
+          <Input
+            value={draft.card.displayName}
+            onChange={(e) => setDraft((d) => ({ ...d, card: { ...d.card, displayName: e.target.value } }))}
+          />
+        </Field>
+        <Field label="Languages" hint="Separate language tags with commas, for example en, ja.">
+          <CommaList
+            values={draft.card.languages}
+            onChange={(languages) => setDraft((d) => ({ ...d, card: { ...d.card, languages } }))}
+          />
+        </Field>
+        {id && !voiceOnly && (
+          <Field label="Pack ID">
+            <Input value={id} readOnly />
+          </Field>
+        )}
+      </div>
+      <div className="studio-writing-fields">
+        {!voiceOnly && (
+          <Field label="Aliases" hint="Other names members may call the character. Comma-separated.">
+            <CommaList
+              values={draft.card.aliases ?? []}
+              onChange={(aliases) => setDraft((d) => ({ ...d, card: { ...d.card, aliases } }))}
+            />
+          </Field>
+        )}
+        <Field label="Core identity" hint="Describe who the persona is. This prose may be quoted in character.">
+          <textarea
+            rows={4}
+            value={draft.card.coreIdentity}
+            onChange={(e) => setDraft((d) => ({ ...d, card: { ...d.card, coreIdentity: e.target.value } }))}
+          />
+        </Field>
+        <LinesEditor
+          label="Speech rules"
+          values={draft.card.speechRules}
+          onChange={(speechRules) => setDraft((d) => ({ ...d, card: { ...d.card, speechRules } }))}
+          hint="One rule per line. These rules may be quoted in character."
+        />
+        {!voiceOnly && (
+          <Field
+            label="Private instructions (optional)"
+            hint="Directions the character must not quote. The model sees this text; do not put secrets here."
+          >
+            <textarea
+              rows={4}
+              value={draft.card.privateInstructions ?? ''}
+              onChange={(e) =>
+                setDraft((d) => {
+                  const card = { ...d.card }
+                  if (e.target.value.trim()) card.privateInstructions = e.target.value
+                  else delete card.privateInstructions
+                  return { ...d, card }
+                })
+              }
+            />
+          </Field>
+        )}
+        <div className="studio-field">
+          <label className="studio-label" htmlFor="studio-default-reply-length">
+            Default reply length
+          </label>
+          <FormSelect
+            id="studio-default-reply-length"
+            label="Default reply length"
+            value={draft.card.defaultReplyLength}
+            options={(['short', 'default', 'long'] as const).map((value) => ({
+              value,
+              label: value[0]!.toUpperCase() + value.slice(1) + ' (≤ ' + REPLY_LENGTHS[value] + ' chars)'
+            }))}
+            onChange={(value: ReplyLength) =>
+              setDraft((d) => ({ ...d, card: { ...d.card, defaultReplyLength: value } }))
+            }
+          />
+        </div>
+      </div>
+    </section>
+  )
+}
+
+export function MoodsSection({
+  draft,
+  setDraft,
+  state,
+  voiceOnly = false
+}: {
+  draft: StudioDraft
+  setDraft: SetDraft
+  state: MoodState
+  voiceOnly?: boolean
+}) {
+  const {
+    moodKeys,
+    activeMood,
+    setSelectedMood,
+    renameKey,
+    setRenameKey,
+    newMoodKey,
+    setNewMoodKey,
+    newGroup,
+    setNewGroup
+  } = state
+  const mood = draft.moods.moods[activeMood]
+  function updateMood(key: string, next: StudioMoodEntry) {
+    setDraft((d) => ({ ...d, moods: { ...d.moods, moods: { ...d.moods.moods, [key]: next } } }))
+  }
+  return (
+    <section className="studio-section" data-section="studio-moods" aria-label="Moods">
+      <h3>Moods</h3>
+      <div className="studio-field">
+        <label className="studio-label" htmlFor="studio-default-mood">
+          Default mood
+        </label>
+        <FormSelect
+          id="studio-default-mood"
+          label="Default mood"
+          value={draft.moods.default}
+          options={moodKeys.map((value) => ({ value, label: value }))}
+          onChange={(value) => {
+            setDraft((d) => ({ ...d, moods: { ...d.moods, default: value } }))
+            setSelectedMood(value)
+          }}
+        />
+      </div>
+      <div className="studio-mood-tabs" role="tablist" aria-label="Moods">
+        {moodKeys.map((key) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            tabIndex={key === activeMood ? 0 : -1}
+            onKeyDown={(event) => {
+              const index = moodKeys.indexOf(key)
+              const target = {
+                Home: 0,
+                End: moodKeys.length - 1,
+                ArrowLeft: (index + moodKeys.length - 1) % moodKeys.length,
+                ArrowRight: (index + 1) % moodKeys.length
+              }[event.key]
+              if (target === undefined) return
+              event.preventDefault()
+              const next = moodKeys[target]
+              if (!next) return
+              setSelectedMood(next)
+              setRenameKey(next)
+              event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role=tab]')[target]?.focus()
+            }}
+            aria-selected={key === activeMood}
+            className={key === activeMood ? 'studio-tab-on' : undefined}
+            onClick={() => {
+              setSelectedMood(key)
+              setRenameKey(key)
+            }}
+          >
+            {key}
+          </button>
+        ))}
+      </div>
+      {mood ? (
+        <>
+          <Field label="Rename this mood key">
+            <span className="studio-row">
+              <input value={renameKey} onChange={(e) => setRenameKey(e.target.value)} />
+              <button
+                type="button"
+                className="studio-button"
+                onClick={() => {
+                  const next = renameKey.trim()
+                  if (!next || next === activeMood || Object.hasOwn(draft.moods.moods, next)) return
+                  setDraft((d) => {
+                    const moods = { ...d.moods.moods }
+                    moods[next] = moods[activeMood]!
+                    delete moods[activeMood]
+                    return {
+                      ...d,
+                      moods: {
+                        ...d.moods,
+                        default: d.moods.default === activeMood ? next : d.moods.default,
+                        moods
+                      }
+                    }
+                  })
+                  setSelectedMood(next)
+                }}
+              >
+                Rename
+              </button>
+              <button
+                type="button"
+                className="studio-button"
+                disabled={moodKeys.length <= 1}
+                onClick={() => {
+                  setDraft((d) => {
+                    const moods = { ...d.moods.moods }
+                    delete moods[activeMood]
+                    const rest = Object.keys(moods)
+                    return {
+                      ...d,
+                      moods: {
+                        ...d.moods,
+                        default: d.moods.default === activeMood ? (rest[0] ?? '') : d.moods.default,
+                        moods
+                      }
+                    }
+                  })
+                  setSelectedMood(null)
+                }}
+              >
+                Remove
+              </button>
+            </span>
+          </Field>
+          <div className="studio-paired-fields">
+            <LinesEditor
+              label="Detection patterns"
+              hint="One regular expression per line. Rules cost no model call."
+              values={mood.patterns}
+              onChange={(patterns) => updateMood(activeMood, { ...mood, patterns })}
+            />
+            <Field label="Tone guidance">
+              <textarea
+                rows={3}
+                value={mood.tone}
+                onChange={(e) => updateMood(activeMood, { ...mood, tone: e.target.value })}
+              />
+            </Field>
+            <LinesEditor
+              label="Openers"
+              hint="Drawn about 1 reply in 3."
+              values={mood.openers}
+              onChange={(openers) => updateMood(activeMood, { ...mood, openers })}
+            />
+            <LinesEditor
+              label="Endings"
+              hint="Drawn about 1 reply in 4."
+              values={mood.endings}
+              onChange={(endings) => updateMood(activeMood, { ...mood, endings })}
+            />
+            <LinesEditor
+              label="Faces"
+              hint="One kaomoji in round brackets per line."
+              values={mood.faces}
+              onChange={(faces) => updateMood(activeMood, { ...mood, faces })}
+            />
+            <Field label="Face groups" hint="Comma-separated names of shared groups below.">
+              <CommaList
+                values={mood.faceGroups ?? []}
+                onChange={(faceGroups) => updateMood(activeMood, { ...mood, faceGroups })}
+              />
+            </Field>
+            {!voiceOnly && (
+              <LinesEditor
+                label="Stickers"
+                hint="Filenames under the pack stickers folder, e.g. happy.webp."
+                values={mood.stickers}
+                onChange={(stickers) => updateMood(activeMood, { ...mood, stickers })}
+              />
+            )}
+          </div>
+          <fieldset className="studio-beats">
+            <legend>Beats for this mood</legend>
+            {(draft.moods.beats ?? []).map((beat) => (
+              <Field key={beat.name} label={`${beat.name} odds (0–1, blank for off)`}>
+                <input
+                  type="number"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={mood.beats?.[beat.name] ?? ''}
+                  onChange={(e) => {
+                    const beats = { ...(mood.beats ?? {}) }
+                    if (e.target.value === '') delete beats[beat.name]
+                    else beats[beat.name] = Number(e.target.value)
+                    updateMood(activeMood, { ...mood, beats })
+                  }}
+                />
+              </Field>
+            ))}
+            {!draft.moods.beats?.length && <p className="studio-hint">No beats defined yet. Add one below.</p>}
+          </fieldset>
+        </>
+      ) : (
+        <p>No moods yet. Add one below.</p>
+      )}
+      <Field label="New mood key">
+        <span className="studio-row">
+          <input value={newMoodKey} placeholder="calm" onChange={(e) => setNewMoodKey(e.target.value)} />
+          <button
+            type="button"
+            className="studio-button"
+            onClick={() => {
+              const key = newMoodKey.trim()
+              if (!key || moodKeys.includes(key)) return
+              setDraft((d) => ({
+                ...d,
+                moods: { ...d.moods, moods: { ...d.moods.moods, [key]: emptyMood() } }
+              }))
+              setSelectedMood(key)
+              setRenameKey(key)
+              setNewMoodKey('')
+            }}
+          >
+            Add mood
+          </button>
+        </span>
+      </Field>
+      <fieldset className="studio-beats">
+        <legend>Beat definitions</legend>
+        {(draft.moods.beats ?? []).map((beat, i) => (
+          <span key={beat.name} className="studio-row">
+            <strong>{beat.name}</strong>
+            <input
+              aria-label={`Line for beat ${beat.name}`}
+              value={beat.line}
+              onChange={(e) =>
+                setDraft((d) => {
+                  const beats = [...(d.moods.beats ?? [])]
+                  beats[i] = { ...beats[i]!, line: e.target.value }
+                  return { ...d, moods: { ...d.moods, beats } }
+                })
+              }
+            />
+            <button
+              type="button"
+              className="studio-button"
+              onClick={() =>
+                setDraft((d) => ({
+                  ...d,
+                  moods: { ...d.moods, beats: (d.moods.beats ?? []).filter((b) => b.name !== beat.name) }
+                }))
+              }
+            >
+              Remove
+            </button>
+          </span>
+        ))}
+        <BeatAdder
+          onAdd={(name, line) =>
+            setDraft((d) => ({
+              ...d,
+              moods: { ...d.moods, beats: [...(d.moods.beats ?? []), { name, line }] }
+            }))
+          }
+        />
+      </fieldset>
+      <fieldset className="studio-beats">
+        <legend>Face groups</legend>
+        {Object.entries(draft.moods.faceGroups ?? {}).map(([group, faces]) => (
+          <div key={group}>
+            <span className="studio-row">
+              <strong>{group}</strong>
+              <button
+                type="button"
+                className="studio-button"
+                onClick={() =>
+                  setDraft((d) => {
+                    const faceGroups = { ...(d.moods.faceGroups ?? {}) }
+                    delete faceGroups[group]
+                    return { ...d, moods: { ...d.moods, faceGroups } }
+                  })
+                }
+              >
+                Remove
+              </button>
+            </span>
+            <textarea
+              aria-label={`Faces in group ${group}`}
+              rows={2}
+              value={faces.join('\n')}
+              onChange={(e) =>
+                setDraft((d) => ({
+                  ...d,
+                  moods: {
+                    ...d.moods,
+                    faceGroups: { ...(d.moods.faceGroups ?? {}), [group]: e.target.value.split('\n') }
+                  }
+                }))
+              }
+            />
+          </div>
+        ))}
+        <span className="studio-row">
+          <input value={newGroup} placeholder="group name" onChange={(e) => setNewGroup(e.target.value)} />
+          <button
+            type="button"
+            className="studio-button"
+            onClick={() => {
+              const group = newGroup.trim()
+              if (!group) return
+              setDraft((d) => ({
+                ...d,
+                moods: { ...d.moods, faceGroups: { ...(d.moods.faceGroups ?? {}), [group]: [''] } }
+              }))
+              setNewGroup('')
+            }}
+          >
+            Add group
+          </button>
+        </span>
+      </fieldset>
+    </section>
+  )
+}
+
+export function PreviewSection({
+  draft,
+  state,
+  title = 'Prompt Preview',
+  dash = ' \u2014',
+  children
+}: {
+  draft: StudioDraft
+  state: MoodState
+  title?: string
+  dash?: string
+  children?: ReactNode
+}) {
+  const { moodKeys, activeMood, setSelectedMood } = state
+  const preview = useMemo(() => buildPromptPreview(draft, activeMood), [draft, activeMood])
+  return (
+    <section className="studio-section" data-section="studio-preview" aria-label={title}>
+      <h3>{title}</h3>
+      <div className="studio-field">
+        <label className="studio-label" htmlFor="studio-preview-mood">
+          Preview mood
+        </label>
+        <FormSelect
+          id="studio-preview-mood"
+          label="Preview mood"
+          value={activeMood}
+          options={moodKeys.map((value) => ({ value, label: value }))}
+          onChange={setSelectedMood}
+        />
+      </div>
+      <pre className="studio-pre">{preview.text}</pre>
+      <p role="status">
+        About {preview.tokens} tokens.{' '}
+        {preview.tokens > PROMPT_CEILING
+          ? `Over the ceiling${dash} shorten identity, rules or tone.`
+          : 'Inside the ceiling.'}
+      </p>
+      {children}
+    </section>
+  )
+}
+
+export function ValidationErrors({ errors }: { errors: string[] }) {
+  if (!errors.length) return null
+  return (
+    <ul className="studio-errors" aria-label="Validation errors">
+      {errors.map((fault) => (
+        <li key={fault}>{fault}</li>
+      ))}
+    </ul>
+  )
+}
+
+type Versioned = StudioDraft & { revision: string }
+const documents = ({ card, moods, lines }: StudioDraft): StudioDraft => ({ card, moods, lines })
+
+/** A save refused because someone saved first: the draft stays, to be compared, rebased or dropped. */
+export function useConflict<D extends Versioned>({
+  draft,
+  setDraft,
+  pristine,
+  setPristine,
+  setStatus,
+  onRebased,
+  onDiscarded,
+  dash = ' \u2014'
+}: {
+  draft: StudioDraft
+  setDraft: SetDraft
+  pristine: D | null
+  setPristine: (next: D) => void
+  setStatus: (next: string) => void
+  onRebased?: () => void
+  onDiscarded?: () => void
+  dash?: string
+}) {
+  const [conflict, setConflict] = useState<D | null>(null)
+  const [overlap, setOverlap] = useState<{ path: string; mine: unknown; theirs: unknown }[]>([])
+  const sets = pristine && conflict ? compareDrafts(documents(pristine), draft, documents(conflict)) : null
+
+  function clear() {
+    setConflict(null)
+    setOverlap([])
+  }
+
+  function raise(latest: D) {
+    setConflict(latest)
+    setOverlap([])
+  }
+
+  function rebase() {
+    if (!conflict || !pristine || pristine.revision === conflict.revision) return
+    const latest = documents(conflict)
+    const found = compareDrafts(documents(pristine), draft, latest)
+    setPristine(conflict)
+    setDraft(rebaseLeaves(latest, found.localOnly))
+    onRebased?.()
+    if (!found.overlapping.length) {
+      clear()
+      setStatus(`Now on the latest revision. Your edits are re-applied${dash} review and save.`)
+    } else {
+      setOverlap(
+        found.overlapping.map((path) => ({
+          path,
+          mine: found.local.find((leaf) => leaf.path === path)?.after,
+          theirs: found.remote.find((leaf) => leaf.path === path)?.after
+        }))
+      )
+      setStatus(
+        `${found.localOnly.length} of your edits moved onto the latest revision. ` +
+          `${found.overlapping.length} need your call below.`
+      )
+    }
+  }
+
+  function resolve(path: string, keepMine: boolean) {
+    const row = overlap.find((entry) => entry.path === path)
+    const rest = overlap.filter((entry) => entry.path !== path)
+    if (keepMine && row) setDraft((d) => rebaseLeaves(d, [{ path, before: row.theirs, after: row.mine }]))
+    setOverlap(rest)
+    if (!rest.length) {
+      setConflict(null)
+      setStatus(`All conflicts resolved${dash} review and save.`)
+    }
+  }
+
+  function discard() {
+    if (!conflict) return
+    setDraft(documents(conflict))
+    setPristine(conflict)
+    clear()
+    onDiscarded?.()
+    setStatus('Draft replaced with the latest revision.')
+  }
+
+  return { conflict, sets, overlap, dash, clear, raise, rebase, resolve, discard }
+}
+
+export function ConflictPanel({
+  base,
+  state,
+  revisionLength
+}: {
+  base: string
+  /** Shows only the start of each revision. */
+  revisionLength?: number
+  state: Pick<ReturnType<typeof useConflict>, 'sets' | 'overlap' | 'dash' | 'rebase' | 'resolve' | 'discard'> & {
+    conflict: Versioned | null
+  }
+}) {
+  const { conflict, sets: conflictSets, overlap, dash, rebase, resolve, discard } = state
+  if (!conflict || !conflictSets) return null
+  return (
+    <div className="studio-banner" role="alert">
+      <p>
+        The server is at revision {conflict.revision.slice(0, revisionLength)}; you saved from{' '}
+        {base.slice(0, revisionLength)}. Your draft is untouched.
+      </p>
+      {base !== conflict.revision && (
+        <>
+          <p className="studio-hint">
+            Your changes ({conflictSets.local.length}) against theirs ({conflictSets.remote.length}). Only the edits you
+            listed move across{dash} nothing you did not touch is replayed.
+          </p>
+          {conflictSets.local.length > 0 && (
+            <ul>
+              {conflictSets.local.map((leaf) => (
+                <li key={'yours-' + leaf.path}>
+                  <code>{leaf.path}</code>: {formatLeafValue(leaf.before)} → {formatLeafValue(leaf.after)}{' '}
+                  {conflictSets.overlapping.includes(leaf.path) && <strong>(also changed by them)</strong>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {conflictSets.remote.length > 0 && (
+            <ul>
+              {conflictSets.remote.map((leaf) => (
+                <li key={'theirs-' + leaf.path}>
+                  <code>{leaf.path}</code>: {formatLeafValue(leaf.before)} → {formatLeafValue(leaf.after)}{' '}
+                  {conflictSets.overlapping.includes(leaf.path) && <strong>(also changed by you)</strong>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      {overlap.length > 0 && (
+        <>
+          <p>Changed by both{dash} your call on each:</p>
+          <ul>
+            {overlap.map((row) => (
+              <li key={row.path}>
+                <code>{row.path}</code>
+                {dash} theirs: {formatLeafValue(row.theirs)} · yours: {formatLeafValue(row.mine)}{' '}
+                <span className="studio-row">
+                  <button type="button" className="studio-button" onClick={() => resolve(row.path, true)}>
+                    Use mine
+                  </button>
+                  <button type="button" className="studio-button" onClick={() => resolve(row.path, false)}>
+                    Keep theirs
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <span className="studio-row">
+        {base !== conflict.revision && (
+          <button type="button" className="studio-button" onClick={rebase}>
+            Rebase my edits onto latest
+          </button>
+        )}
+        <button type="button" className="studio-button" onClick={discard}>
+          Discard my changes
+        </button>
+      </span>
+    </div>
+  )
+}
+
 /* ── the editor ── */
 
 export interface StudioEditorProps {
@@ -146,16 +841,8 @@ const editorSections = [
   ['studio-preview', 'Prompt Preview'],
   ['studio-review', 'Review']
 ] as const
-function currentSection() {
-  return editorSections.find(([key]) => location.hash === '#' + key)?.[0] ?? 'studio-identity'
-}
 export default function StudioEditor({ id, mode }: StudioEditorProps) {
-  const [section, setSection] = useState(currentSection)
-  useEffect(() => {
-    const change = () => setSection(currentSection())
-    addEventListener('hashchange', change)
-    return () => removeEventListener('hashchange', change)
-  }, [])
+  const section = useSection(editorSections)
   const [packId, setPackId] = useState(id ?? '')
   const [pristine, setPristine] = useState<StudioDoc | null>(null)
   const [draft, setDraft] = useState<StudioDraft>(blankDraft)
@@ -164,16 +851,10 @@ export default function StudioEditor({ id, mode }: StudioEditorProps) {
   const [errors, setErrors] = useState<string[]>([])
   const [status, setStatus] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [conflict, setConflict] = useState<StudioDoc | null>(null)
   const [copyId, setCopyId] = useState('')
   const [sourceOptions, setSourceOptions] = useState<{ id: string; displayName: string }[]>([])
   const [sourceId, setSourceId] = useState('')
-  const [selectedMood, setSelectedMood] = useState<string | null>(null)
-  const [renameKey, setRenameKey] = useState('')
-  const [newMoodKey, setNewMoodKey] = useState('')
-  const [newGroup, setNewGroup] = useState('')
   const [simError, setSimError] = useState<string | null>(null)
-  const [overlap, setOverlap] = useState<{ path: string; mine: unknown; theirs: unknown }[]>([])
   const [readbackStale, setReadbackStale] = useState(false)
   const draftRef = useRef(draft)
   draftRef.current = draft
@@ -220,32 +901,20 @@ export default function StudioEditor({ id, mode }: StudioEditorProps) {
   const pristineDocs: StudioDraft | null = pristine
     ? { card: pristine.card, moods: pristine.moods, lines: pristine.lines }
     : null
-  const conflictDocs: StudioDraft | null = conflict
-    ? { card: conflict.card, moods: conflict.moods, lines: conflict.lines }
-    : null
-  const conflictSets = pristineDocs && conflictDocs ? compareDrafts(pristineDocs, draft, conflictDocs) : null
   const dirty = pristineDocs !== null && JSON.stringify(pristineDocs) !== JSON.stringify(draft)
+  useUnsavedWarning(dirty)
 
-  useEffect(() => {
-    if (!dirty) return
-    const guard = (e: BeforeUnloadEvent) => {
-      e.preventDefault()
-    }
-    window.addEventListener('beforeunload', guard)
-    return () => window.removeEventListener('beforeunload', guard)
-  }, [dirty])
-
-  const moodKeys = useMemo(() => Object.keys(draft.moods.moods), [draft])
-  const activeMood = selectedMood ?? draft.moods.default
-  const mood = draft.moods.moods[activeMood]
-
-  useEffect(() => {
-    if (!moodKeys.includes(activeMood) && moodKeys.length) setSelectedMood(moodKeys[0] ?? null)
-  }, [moodKeys, activeMood])
-
-  function updateMood(key: string, next: StudioMoodEntry) {
-    setDraft((d) => ({ ...d, moods: { ...d.moods, moods: { ...d.moods.moods, [key]: next } } }))
-  }
+  const moodState = useMoodState(draft)
+  const { moodKeys, activeMood, setSelectedMood, setRenameKey } = moodState
+  const conflicts = useConflict<StudioDoc>({
+    draft,
+    setDraft,
+    pristine,
+    setPristine,
+    setStatus,
+    onRebased: () => setReadbackStale(false),
+    onDiscarded: () => setErrors([])
+  })
 
   async function saveEdit() {
     if (!id || !pristine || saving) return
@@ -276,8 +945,7 @@ export default function StudioEditor({ id, mode }: StudioEditorProps) {
         setPristine(fresh)
         setDraft(ongoing.changed.length ? applyStudioPatch(authoritative, ongoing.patch) : authoritative)
         setReadbackStale(false)
-        setConflict(null)
-        setOverlap([])
+        conflicts.clear()
         setStatus(
           ongoing.changed.length
             ? `Saved ${changed.join(', ')}. Revision ${fresh.revision}. Your newer edits are kept above.`
@@ -289,8 +957,7 @@ export default function StudioEditor({ id, mode }: StudioEditorProps) {
         setPristine(saved)
         setDraft(ongoing.changed.length ? applyStudioPatch(savedDocs, ongoing.patch) : savedDocs)
         setReadbackStale(true)
-        setConflict(null)
-        setOverlap([])
+        conflicts.clear()
         setStatus(
           `Saved revision ${answer.revision}, but the fresh pack could not be read back. ` +
             'What you see is your saved text — reload this page before editing further.'
@@ -299,55 +966,16 @@ export default function StudioEditor({ id, mode }: StudioEditorProps) {
     } catch (e) {
       if (e instanceof StudioError && (e.status === 409 || e.code === 'stale_revision')) {
         try {
-          setConflict(await getStudio(id))
+          conflicts.raise(await getStudio(id))
         } catch {
-          setConflict(base)
+          conflicts.raise(base)
         }
-        setOverlap([])
         setStatus('Someone else saved first. Your draft is kept — compare below.')
       } else {
         setStatus(e instanceof StudioError ? `Save failed (${e.code}). Your draft is kept.` : 'Save failed.')
       }
     } finally {
       setSaving(false)
-    }
-  }
-
-  function rebaseOntoLatest() {
-    if (!conflict || !pristine || pristine.revision === conflict.revision) return
-    const base: StudioDraft = { card: pristine.card, moods: pristine.moods, lines: pristine.lines }
-    const latest: StudioDraft = { card: conflict.card, moods: conflict.moods, lines: conflict.lines }
-    const sets = compareDrafts(base, draft, latest)
-    setPristine(conflict)
-    setDraft(rebaseLeaves(latest, sets.localOnly))
-    setReadbackStale(false)
-    if (!sets.overlapping.length) {
-      setConflict(null)
-      setOverlap([])
-      setStatus('Now on the latest revision. Your edits are re-applied — review and save.')
-    } else {
-      setOverlap(
-        sets.overlapping.map((path) => ({
-          path,
-          mine: sets.local.find((leaf) => leaf.path === path)?.after,
-          theirs: sets.remote.find((leaf) => leaf.path === path)?.after
-        }))
-      )
-      setStatus(
-        `${sets.localOnly.length} of your edits moved onto the latest revision. ` +
-          `${sets.overlapping.length} need your call below.`
-      )
-    }
-  }
-
-  function resolveOverlap(path: string, keepMine: boolean) {
-    const row = overlap.find((entry) => entry.path === path)
-    const rest = overlap.filter((entry) => entry.path !== path)
-    if (keepMine && row) setDraft((d) => rebaseLeaves(d, [{ path, before: row.theirs, after: row.mine }]))
-    setOverlap(rest)
-    if (!rest.length) {
-      setConflict(null)
-      setStatus('All conflicts resolved — review and save.')
     }
   }
 
@@ -451,8 +1079,6 @@ export default function StudioEditor({ id, mode }: StudioEditorProps) {
     }
     reader.readAsText(file)
   }
-
-  const preview = useMemo(() => buildPromptPreview(draft, activeMood), [draft, activeMood])
 
   if (mode === 'edit' && !id) return <p role="alert">No character id in the route.</p>
   if (loading) return <Loading>Loading…</Loading>
@@ -588,387 +1214,10 @@ export default function StudioEditor({ id, mode }: StudioEditorProps) {
             )}
 
             {section === 'studio-identity' && (
-              <section className="studio-section" data-section="studio-identity" aria-label="Identity">
-                <h3>Identity</h3>
-                {mode === 'edit' && id && <PortraitUpload kind="characters" id={id} />}
-                <div className="studio-identity-fields">
-                  <Field label="Display name">
-                    <Input
-                      value={draft.card.displayName}
-                      onChange={(e) => setDraft((d) => ({ ...d, card: { ...d.card, displayName: e.target.value } }))}
-                    />
-                  </Field>
-                  <Field label="Languages" hint="Separate language tags with commas, for example en, ja.">
-                    <CommaList
-                      values={draft.card.languages}
-                      onChange={(languages) => setDraft((d) => ({ ...d, card: { ...d.card, languages } }))}
-                    />
-                  </Field>
-                  {mode === 'edit' && (
-                    <Field label="Pack ID">
-                      <Input value={id ?? ''} readOnly />
-                    </Field>
-                  )}
-                </div>
-                <div className="studio-writing-fields">
-                  <Field label="Aliases" hint="Other names members may call the character. Comma-separated.">
-                    <CommaList
-                      values={draft.card.aliases ?? []}
-                      onChange={(aliases) => setDraft((d) => ({ ...d, card: { ...d.card, aliases } }))}
-                    />
-                  </Field>
-                  <Field
-                    label="Core identity"
-                    hint="Describe who the persona is. This prose may be quoted in character."
-                  >
-                    <textarea
-                      rows={4}
-                      value={draft.card.coreIdentity}
-                      onChange={(e) => setDraft((d) => ({ ...d, card: { ...d.card, coreIdentity: e.target.value } }))}
-                    />
-                  </Field>
-                  <LinesEditor
-                    label="Speech rules"
-                    values={draft.card.speechRules}
-                    onChange={(speechRules) => setDraft((d) => ({ ...d, card: { ...d.card, speechRules } }))}
-                    hint="One rule per line. These rules may be quoted in character."
-                  />
-                  <Field
-                    label="Private instructions (optional)"
-                    hint="Directions the character must not quote. The model sees this text; do not put secrets here."
-                  >
-                    <textarea
-                      rows={4}
-                      value={draft.card.privateInstructions ?? ''}
-                      onChange={(e) =>
-                        setDraft((d) => {
-                          const card = { ...d.card }
-                          if (e.target.value.trim()) card.privateInstructions = e.target.value
-                          else delete card.privateInstructions
-                          return { ...d, card }
-                        })
-                      }
-                    />
-                  </Field>
-                  <div className="studio-field">
-                    <label className="studio-label" htmlFor="studio-default-reply-length">
-                      Default reply length
-                    </label>
-                    <FormSelect
-                      id="studio-default-reply-length"
-                      label="Default reply length"
-                      value={draft.card.defaultReplyLength}
-                      options={(['short', 'default', 'long'] as const).map((value) => ({
-                        value,
-                        label: value[0]!.toUpperCase() + value.slice(1) + ' (≤ ' + REPLY_LENGTHS[value] + ' chars)'
-                      }))}
-                      onChange={(value: ReplyLength) =>
-                        setDraft((d) => ({ ...d, card: { ...d.card, defaultReplyLength: value } }))
-                      }
-                    />
-                  </div>
-                </div>
-              </section>
+              <IdentitySection draft={draft} setDraft={setDraft} id={mode === 'edit' ? id : undefined} />
             )}
 
-            {section === 'studio-moods' && (
-              <section className="studio-section" data-section="studio-moods" aria-label="Moods">
-                <h3>Moods</h3>
-                <div className="studio-field">
-                  <label className="studio-label" htmlFor="studio-default-mood">
-                    Default mood
-                  </label>
-                  <FormSelect
-                    id="studio-default-mood"
-                    label="Default mood"
-                    value={draft.moods.default}
-                    options={moodKeys.map((value) => ({ value, label: value }))}
-                    onChange={(value) => {
-                      setDraft((d) => ({ ...d, moods: { ...d.moods, default: value } }))
-                      setSelectedMood(value)
-                    }}
-                  />
-                </div>
-                <div className="studio-mood-tabs" role="tablist" aria-label="Moods">
-                  {moodKeys.map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      role="tab"
-                      tabIndex={key === activeMood ? 0 : -1}
-                      onKeyDown={(event) => {
-                        const index = moodKeys.indexOf(key)
-                        const target = {
-                          Home: 0,
-                          End: moodKeys.length - 1,
-                          ArrowLeft: (index + moodKeys.length - 1) % moodKeys.length,
-                          ArrowRight: (index + 1) % moodKeys.length
-                        }[event.key]
-                        if (target === undefined) return
-                        event.preventDefault()
-                        const next = moodKeys[target]
-                        if (!next) return
-                        setSelectedMood(next)
-                        setRenameKey(next)
-                        event.currentTarget.parentElement
-                          ?.querySelectorAll<HTMLButtonElement>('[role=tab]')
-                          [target]?.focus()
-                      }}
-                      aria-selected={key === activeMood}
-                      className={key === activeMood ? 'studio-tab-on' : undefined}
-                      onClick={() => {
-                        setSelectedMood(key)
-                        setRenameKey(key)
-                      }}
-                    >
-                      {key}
-                    </button>
-                  ))}
-                </div>
-                {mood ? (
-                  <>
-                    <Field label="Rename this mood key">
-                      <span className="studio-row">
-                        <input value={renameKey} onChange={(e) => setRenameKey(e.target.value)} />
-                        <button
-                          type="button"
-                          className="studio-button"
-                          onClick={() => {
-                            const next = renameKey.trim()
-                            if (!next || next === activeMood || Object.hasOwn(draft.moods.moods, next)) return
-                            setDraft((d) => {
-                              const moods = { ...d.moods.moods }
-                              moods[next] = moods[activeMood]!
-                              delete moods[activeMood]
-                              return {
-                                ...d,
-                                moods: {
-                                  ...d.moods,
-                                  default: d.moods.default === activeMood ? next : d.moods.default,
-                                  moods
-                                }
-                              }
-                            })
-                            setSelectedMood(next)
-                          }}
-                        >
-                          Rename
-                        </button>
-                        <button
-                          type="button"
-                          className="studio-button"
-                          disabled={moodKeys.length <= 1}
-                          onClick={() => {
-                            setDraft((d) => {
-                              const moods = { ...d.moods.moods }
-                              delete moods[activeMood]
-                              const rest = Object.keys(moods)
-                              return {
-                                ...d,
-                                moods: {
-                                  ...d.moods,
-                                  default: d.moods.default === activeMood ? (rest[0] ?? '') : d.moods.default,
-                                  moods
-                                }
-                              }
-                            })
-                            setSelectedMood(null)
-                          }}
-                        >
-                          Remove
-                        </button>
-                      </span>
-                    </Field>
-                    <div className="studio-paired-fields">
-                      <LinesEditor
-                        label="Detection patterns"
-                        hint="One regular expression per line. Rules cost no model call."
-                        values={mood.patterns}
-                        onChange={(patterns) => updateMood(activeMood, { ...mood, patterns })}
-                      />
-                      <Field label="Tone guidance">
-                        <textarea
-                          rows={3}
-                          value={mood.tone}
-                          onChange={(e) => updateMood(activeMood, { ...mood, tone: e.target.value })}
-                        />
-                      </Field>
-                      <LinesEditor
-                        label="Openers"
-                        hint="Drawn about 1 reply in 3."
-                        values={mood.openers}
-                        onChange={(openers) => updateMood(activeMood, { ...mood, openers })}
-                      />
-                      <LinesEditor
-                        label="Endings"
-                        hint="Drawn about 1 reply in 4."
-                        values={mood.endings}
-                        onChange={(endings) => updateMood(activeMood, { ...mood, endings })}
-                      />
-                      <LinesEditor
-                        label="Faces"
-                        hint="One kaomoji in round brackets per line."
-                        values={mood.faces}
-                        onChange={(faces) => updateMood(activeMood, { ...mood, faces })}
-                      />
-                      <Field label="Face groups" hint="Comma-separated names of shared groups below.">
-                        <CommaList
-                          values={mood.faceGroups ?? []}
-                          onChange={(faceGroups) => updateMood(activeMood, { ...mood, faceGroups })}
-                        />
-                      </Field>
-                      <LinesEditor
-                        label="Stickers"
-                        hint="Filenames under the pack stickers folder, e.g. happy.webp."
-                        values={mood.stickers}
-                        onChange={(stickers) => updateMood(activeMood, { ...mood, stickers })}
-                      />
-                    </div>
-                    <fieldset className="studio-beats">
-                      <legend>Beats for this mood</legend>
-                      {(draft.moods.beats ?? []).map((beat) => (
-                        <Field key={beat.name} label={`${beat.name} odds (0–1, blank for off)`}>
-                          <input
-                            type="number"
-                            min={0}
-                            max={1}
-                            step={0.05}
-                            value={mood.beats?.[beat.name] ?? ''}
-                            onChange={(e) => {
-                              const beats = { ...(mood.beats ?? {}) }
-                              if (e.target.value === '') delete beats[beat.name]
-                              else beats[beat.name] = Number(e.target.value)
-                              updateMood(activeMood, { ...mood, beats })
-                            }}
-                          />
-                        </Field>
-                      ))}
-                      {!draft.moods.beats?.length && (
-                        <p className="studio-hint">No beats defined yet. Add one below.</p>
-                      )}
-                    </fieldset>
-                  </>
-                ) : (
-                  <p>No moods yet. Add one below.</p>
-                )}
-                <Field label="New mood key">
-                  <span className="studio-row">
-                    <input value={newMoodKey} placeholder="calm" onChange={(e) => setNewMoodKey(e.target.value)} />
-                    <button
-                      type="button"
-                      className="studio-button"
-                      onClick={() => {
-                        const key = newMoodKey.trim()
-                        if (!key || moodKeys.includes(key)) return
-                        setDraft((d) => ({
-                          ...d,
-                          moods: { ...d.moods, moods: { ...d.moods.moods, [key]: emptyMood() } }
-                        }))
-                        setSelectedMood(key)
-                        setRenameKey(key)
-                        setNewMoodKey('')
-                      }}
-                    >
-                      Add mood
-                    </button>
-                  </span>
-                </Field>
-                <fieldset className="studio-beats">
-                  <legend>Beat definitions</legend>
-                  {(draft.moods.beats ?? []).map((beat, i) => (
-                    <span key={beat.name} className="studio-row">
-                      <strong>{beat.name}</strong>
-                      <input
-                        aria-label={`Line for beat ${beat.name}`}
-                        value={beat.line}
-                        onChange={(e) =>
-                          setDraft((d) => {
-                            const beats = [...(d.moods.beats ?? [])]
-                            beats[i] = { ...beats[i]!, line: e.target.value }
-                            return { ...d, moods: { ...d.moods, beats } }
-                          })
-                        }
-                      />
-                      <button
-                        type="button"
-                        className="studio-button"
-                        onClick={() =>
-                          setDraft((d) => ({
-                            ...d,
-                            moods: { ...d.moods, beats: (d.moods.beats ?? []).filter((b) => b.name !== beat.name) }
-                          }))
-                        }
-                      >
-                        Remove
-                      </button>
-                    </span>
-                  ))}
-                  <BeatAdder
-                    onAdd={(name, line) =>
-                      setDraft((d) => ({
-                        ...d,
-                        moods: { ...d.moods, beats: [...(d.moods.beats ?? []), { name, line }] }
-                      }))
-                    }
-                  />
-                </fieldset>
-                <fieldset className="studio-beats">
-                  <legend>Face groups</legend>
-                  {Object.entries(draft.moods.faceGroups ?? {}).map(([group, faces]) => (
-                    <div key={group}>
-                      <span className="studio-row">
-                        <strong>{group}</strong>
-                        <button
-                          type="button"
-                          className="studio-button"
-                          onClick={() =>
-                            setDraft((d) => {
-                              const faceGroups = { ...(d.moods.faceGroups ?? {}) }
-                              delete faceGroups[group]
-                              return { ...d, moods: { ...d.moods, faceGroups } }
-                            })
-                          }
-                        >
-                          Remove
-                        </button>
-                      </span>
-                      <textarea
-                        aria-label={`Faces in group ${group}`}
-                        rows={2}
-                        value={faces.join('\n')}
-                        onChange={(e) =>
-                          setDraft((d) => ({
-                            ...d,
-                            moods: {
-                              ...d.moods,
-                              faceGroups: { ...(d.moods.faceGroups ?? {}), [group]: e.target.value.split('\n') }
-                            }
-                          }))
-                        }
-                      />
-                    </div>
-                  ))}
-                  <span className="studio-row">
-                    <input value={newGroup} placeholder="group name" onChange={(e) => setNewGroup(e.target.value)} />
-                    <button
-                      type="button"
-                      className="studio-button"
-                      onClick={() => {
-                        const group = newGroup.trim()
-                        if (!group) return
-                        setDraft((d) => ({
-                          ...d,
-                          moods: { ...d.moods, faceGroups: { ...(d.moods.faceGroups ?? {}), [group]: [''] } }
-                        }))
-                        setNewGroup('')
-                      }}
-                    >
-                      Add group
-                    </button>
-                  </span>
-                </fieldset>
-              </section>
-            )}
+            {section === 'studio-moods' && <MoodsSection draft={draft} setDraft={setDraft} state={moodState} />}
 
             {section === 'studio-lines' && (
               <section className="studio-section" data-section="studio-lines" aria-label="Fixed lines">
@@ -1050,30 +1299,7 @@ export default function StudioEditor({ id, mode }: StudioEditorProps) {
               </section>
             )}
 
-            {section === 'studio-preview' && (
-              <section className="studio-section" data-section="studio-preview" aria-label="Prompt preview">
-                <h3>Prompt Preview</h3>
-                <div className="studio-field">
-                  <label className="studio-label" htmlFor="studio-preview-mood">
-                    Preview mood
-                  </label>
-                  <FormSelect
-                    id="studio-preview-mood"
-                    label="Preview mood"
-                    value={activeMood}
-                    options={moodKeys.map((value) => ({ value, label: value }))}
-                    onChange={setSelectedMood}
-                  />
-                </div>
-                <pre className="studio-pre">{preview.text}</pre>
-                <p role="status">
-                  About {preview.tokens} tokens.{' '}
-                  {preview.tokens > PROMPT_CEILING
-                    ? 'Over the ceiling — shorten identity, rules or tone.'
-                    : 'Inside the ceiling.'}
-                </p>
-              </section>
-            )}
+            {section === 'studio-preview' && <PreviewSection draft={draft} state={moodState} />}
 
             {section === 'studio-review' && (
               <section className="studio-section" data-section="studio-review" aria-label="Review and save">
@@ -1085,109 +1311,12 @@ export default function StudioEditor({ id, mode }: StudioEditorProps) {
                         ? `Changed: ${diffDocs({ card: pristine!.card, moods: pristine!.moods, lines: pristine!.lines }, draft).changed.join(', ') || 'formatting only'}.`
                         : 'No unsaved changes.'}
                     </p>
-                    {conflict && conflictDocs && conflictSets && (
-                      <div className="studio-banner" role="alert">
-                        <p>
-                          The server is at revision {conflict.revision}; you saved from {pristine!.revision}. Your draft
-                          is untouched.
-                        </p>
-                        {pristine!.revision !== conflict.revision && (
-                          <>
-                            <p className="studio-hint">
-                              Your changes ({conflictSets.local.length}) against theirs ({conflictSets.remote.length}).
-                              Only the edits you listed move across — nothing you did not touch is replayed.
-                            </p>
-                            {conflictSets.local.length > 0 && (
-                              <ul>
-                                {conflictSets.local.map((leaf) => (
-                                  <li key={'yours-' + leaf.path}>
-                                    <code>{leaf.path}</code>: {formatLeafValue(leaf.before)} →{' '}
-                                    {formatLeafValue(leaf.after)}{' '}
-                                    {conflictSets.overlapping.includes(leaf.path) && (
-                                      <strong>(also changed by them)</strong>
-                                    )}
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                            {conflictSets.remote.length > 0 && (
-                              <ul>
-                                {conflictSets.remote.map((leaf) => (
-                                  <li key={'theirs-' + leaf.path}>
-                                    <code>{leaf.path}</code>: {formatLeafValue(leaf.before)} →{' '}
-                                    {formatLeafValue(leaf.after)}{' '}
-                                    {conflictSets.overlapping.includes(leaf.path) && (
-                                      <strong>(also changed by you)</strong>
-                                    )}
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                          </>
-                        )}
-                        {overlap.length > 0 && (
-                          <>
-                            <p>Changed by both — your call on each:</p>
-                            <ul>
-                              {overlap.map((row) => (
-                                <li key={row.path}>
-                                  <code>{row.path}</code> — theirs: {formatLeafValue(row.theirs)} · yours:{' '}
-                                  {formatLeafValue(row.mine)}{' '}
-                                  <span className="studio-row">
-                                    <button
-                                      type="button"
-                                      className="studio-button"
-                                      onClick={() => resolveOverlap(row.path, true)}
-                                    >
-                                      Use mine
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="studio-button"
-                                      onClick={() => resolveOverlap(row.path, false)}
-                                    >
-                                      Keep theirs
-                                    </button>
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                          </>
-                        )}
-                        <span className="studio-row">
-                          {pristine!.revision !== conflict.revision && (
-                            <button type="button" className="studio-button" onClick={rebaseOntoLatest}>
-                              Rebase my edits onto latest
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="studio-button"
-                            onClick={() => {
-                              setDraft({ card: conflict.card, moods: conflict.moods, lines: conflict.lines })
-                              setPristine(conflict)
-                              setConflict(null)
-                              setOverlap([])
-                              setErrors([])
-                              setStatus('Draft replaced with the latest revision.')
-                            }}
-                          >
-                            Discard my changes
-                          </button>
-                        </span>
-                      </div>
-                    )}
+                    <ConflictPanel base={pristine!.revision} state={conflicts} />
                   </>
                 ) : (
                   <p>Creating a new pack runs the full start-up validator on the server before anything is written.</p>
                 )}
-                {!!errors.length && (
-                  <ul className="studio-errors" aria-label="Validation errors">
-                    {errors.map((fault) => (
-                      <li key={fault}>{fault}</li>
-                    ))}
-                  </ul>
-                )}
+                <ValidationErrors errors={errors} />
                 {readbackStale && (
                   <p className="studio-banner" role="status">
                     Saved, but the fresh pack could not be read back. What you see is your saved text — reload this page
