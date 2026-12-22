@@ -62,6 +62,8 @@ describe('isExempt', () => {
     expect(isExempt('.agents/skills/animate/SKILL.md')).toBe(true)
     expect(isExempt('.claude/skills/impeccable/scripts/x.mjs')).toBe(true)
     expect(isExempt('bun.lock')).toBe(true)
+    expect(isExempt('agent/src/app.ts')).toBe(true)
+    expect(isExempt('docs/agents/notes.md')).toBe(false)
     expect(isExempt('docs/research/source/interview.md')).toBe(true)
     expect(isExempt('docs/demo/mortar-pitch-deck.html')).toBe(true)
     expect(isExempt('docs/demo/mortar-pitch-deck.pdf')).toBe(true)

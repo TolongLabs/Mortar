@@ -32,6 +32,7 @@ Every change reaches `main` through a pull request. The ruleset "main: pull requ
 
 - **Code, config and workflows:** issue, branch, pull request, squash merge. A one-line fix still takes a branch.
 - **Docs only:** prose under `docs/**` and root prose such as `README.md` also takes a branch and a pull request, but it needs no issue and no header, and it does not redeploy: Render ignores `docs/**` and `**/*.md`.
+- **The WhatsApp agent's wording:** a change to only `agent/prompts/mortar*.md` and `agent/characters/mortar/*.yml` needs no issue, no header and no `code-review` run. The `Agent` check must pass.
 - **Markdown is not automatically docs.** `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md`, `docs/agents/**`, `.claude/**`, `.agents/skills/**` and `.github/*.md` change how agents behave. They take an issue and the header whatever their size.
 
 ## Issues

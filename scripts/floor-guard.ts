@@ -23,7 +23,7 @@ export type Violation = { rule: string; path: string; line?: number }
 const CODE = /\.(?:[cm]?[jt]sx?|sql)$/
 const TEST = /\.(?:test|spec|e2e)\.[cm]?[jt]sx?$/
 const SKIPPED =
-  /^(?:\.agents|\.claude\/skills|graphify-out)\/|(?:^|\/)node_modules\/|^scripts\/floor-guard(?:\.test)?\.ts$/
+  /^(?:\.agents|\.claude\/skills|graphify-out|agent)\/|(?:^|\/)node_modules\/|^scripts\/floor-guard(?:\.test)?\.ts$/
 
 // `loosens` names the side where more matches lower the floor.
 const RULES: { name: string; pattern: RegExp; testsOnly: boolean; loosens: 'added' | 'removed' }[] = [

@@ -1,0 +1,193 @@
+# The WhatsApp agent's own checks, for the package under agent/. The agent's host installs a commit only after this
+# workflow passed for it on main, so it has no path filter, and its last job always reports.
+name: Agent
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# On main each commit has a group of its own, so a later merge never cancels the run a host waits for.
+concurrency:
+  group: agent-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  HUSKY: 0
+
+jobs:
+  lane:
+    name: Pick the agent lane
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      lane: ${{ steps.pick.outputs.lane }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - id: pick
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          from=$(git merge-base "$BASE" "$HEAD")
+          git diff --name-only --no-renames "$from" "$HEAD" > "$RUNNER_TEMP/files"
+          lane=$(bun scripts/agent-lane.ts < "$RUNNER_TEMP/files")
+          echo "lane=$lane" | tee -a "$GITHUB_OUTPUT"
+
+  wording:
+    name: Agent wording tests
+    needs: lane
+    if: needs.lane.outputs.lane == 'wording'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: agent/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - run: bun install --frozen-lockfile
+      - name: Test the prompts, the card, the scopes, the guard and the gateway
+        run: |
+          tests=(
+            tests/contract/agent-guard.test.ts
+            tests/contract/agent-scope.test.ts
+            tests/contract/character.test.ts
+            tests/contract/group-gateway.test.ts
+            tests/contract/prompt-gates.test.ts
+            tests/unit/prompt.test.ts
+            tests/unit/reply-check.test.ts
+          )
+          # Vitest passes over a name it cannot find.
+          ls "${tests[@]}" > /dev/null
+          bunx vitest run "${tests[@]}"
+
+  core:
+    name: Agent core
+    needs: lane
+    if: needs.lane.outputs.lane == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: agent/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun run format:check
+      - name: Install ffmpeg for the media tests
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: bun run test
+      - run: python3 -m unittest discover -s tests/cli -p 'test_*.py'
+      - run: python3 -m unittest discover -s deploy/gateway/tests -p 'test_*.py'
+
+  site:
+    name: Agent dashboard
+    needs: lane
+    if: needs.lane.outputs.lane == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: agent/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Check and build the dashboard
+        working-directory: agent/site
+        run: bun install --frozen-lockfile && bun run typecheck && bun run build
+      - name: Install ffmpeg and the browsers
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg
+          bun install --frozen-lockfile
+          bunx playwright install --with-deps chromium firefox webkit
+      - run: bun run test:dashboard
+
+  image:
+    name: Agent image starts both children
+    needs: lane
+    if: needs.lane.outputs.lane != 'none'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build --file deploy/Dockerfile --build-arg AIRA_BUILD_SHA="$GITHUB_SHA" --tag mortar-agent:local .
+      - name: Start both children with made-up keys
+        run: |
+          token=$(openssl rand -hex 32)
+          for scope in external internal; do
+            printf 'MORTAR_KEY=%s\nLLM_API_KEY=made-up\nOWNER_TOKEN=%s\n' "$(openssl rand -hex 32)" "$token" > "deploy/$scope.env"
+          done
+          sed "s|hostDataDir: ''|hostDataDir: '/data'|" config.yml > deploy/config.yml
+          printf 'AGENT_BOOKING=BK-9009\nMORTAR_MCP_URL=https://mortar.invalid/api/mcp\n' > deploy/.env
+          docker compose --file deploy/agent.compose.yml up --detach --wait
+          curl --fail --silent --show-error http://127.0.0.1:9981/health
+          curl --fail --silent --show-error http://127.0.0.1:9982/health
+      - name: Show the children's logs
+        if: ${{ failure() }}
+        run: docker compose --file deploy/agent.compose.yml logs --tail 60
+
+  agent:
+    name: Agent
+    needs: [lane, wording, core, site, image]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Pass only when every job of the picked lane passed
+        env:
+          LANE: ${{ needs.lane.outputs.lane }}
+          PICKED: ${{ needs.lane.result }}
+          WORDING: ${{ needs.wording.result }}
+          CORE: ${{ needs.core.result }}
+          SITE: ${{ needs.site.result }}
+          IMAGE: ${{ needs.image.result }}
+        run: |
+          echo "lane $LANE: wording $WORDING, core $CORE, site $SITE, image $IMAGE"
+          [ "$PICKED" = success ]
+          case "$LANE" in
+            none) ;;
+            wording) [ "$WORDING $IMAGE" = 'success success' ] ;;
+            full) [ "$CORE $SITE $IMAGE" = 'success success success' ] ;;
+            *) exit 1 ;;
+          esac

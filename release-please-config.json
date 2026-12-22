@@ -5,7 +5,8 @@
     ".": {
       "release-type": "node",
       "package-name": "mortar",
-      "changelog-path": "CHANGELOG.md"
+      "changelog-path": "CHANGELOG.md",
+      "exclude-paths": ["agent"]
     }
   }
 }
