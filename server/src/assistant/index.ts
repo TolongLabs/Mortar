@@ -213,10 +213,15 @@ export function createAssistant(options: AssistantOptions) {
           space = text.slice(ready.length)
           say(ready)
         }
+        /** From the piece that completes a claim to a card nobody made, words wait here until the round ends. */
+        let held = ''
         const onText = (piece: string) => {
-          if (round === 0) return
+          if (round === 0 || (reminded && !proposed)) return
           live = true
-          release(gate.push(piece))
+          held += gate.push(piece)
+          if (!proposed && claimsCard(shown + space + held)) return
+          release(held)
+          held = ''
         }
         const response = await callModel(model, {
           // Only the stream route has a reader that draws lists and tables: the web page and modal.
@@ -241,16 +246,17 @@ export function createAssistant(options: AssistantOptions) {
         const parts = candidate.content?.parts ?? []
         const calls = parts.flatMap((part) => (part.functionCall ? [part.functionCall] : []))
         if (calls.length === 0) {
-          if (live) release(gate.flush())
-          const words = live ? shown : (gate.push(parts.map((p) => p.text ?? '').join(' ')) + gate.flush()).trim()
+          const rest = held + (live ? '' : gate.push(parts.map((p) => p.text ?? '').join(' '))) + gate.flush()
+          const words = (shown + space + rest).trim()
           // Asked again, a model can copy its last answer's "it is on the card" and call nothing.
-          if (!proposed && CLAIMS_CARD.test(words)) {
+          if (!proposed && claimsCard(words)) {
             takeBack()
             if (reminded) break
             reminded = true
             contents.push({ role: 'model', parts }, { role: 'user', parts: [{ text: NO_CARD }] })
             continue
           }
+          if (live) release(rest)
           const cut = CUT_SHORT.test(candidate.finishReason ?? '')
           const text = cut ? `${words} This answer was cut short.`.trim() : words || noAnswer(input, Boolean(turn))
           const answer = { answer: text, citations: cited(text, known) }
@@ -545,6 +551,15 @@ function userParts(input: AssistantRequest, named: readonly string[], canPropose
 /** An answer that says a proposal is waiting. */
 const CLAIMS_CARD =
   /\b(?:waiting (?:for|on)|awaiting|pending) your approval\b|\bon the card\b|\bput (?:up )?(?:a|the) card\b|\bI(?:['\u2019]ve| have|['\u2019]m| am) propos/i
+/** One clause at a time, through bold, and not when the clause denies it first: "nothing is waiting for your approval". */
+const claimsCard = (text: string) =>
+  text
+    .replace(/[*_]/g, '')
+    .split(/[.!?,;\n]|\bbut\b/i)
+    .some((clause) => {
+      const at = clause.search(CLAIMS_CARD)
+      return at >= 0 && !/\b(?:no|not|nothing|none|never)\b|n['\u2019]t\b/i.test(clause.slice(0, at))
+    })
 const NO_CARD =
   'No card exists: no propose tool made one for this question. If you have a propose tool and the person asked for a change, call it now. Otherwise answer again without mentioning a card or a proposal.'
 

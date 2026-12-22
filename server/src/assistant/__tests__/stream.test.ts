@@ -329,10 +329,17 @@ describe('an answer that claims a card nobody made', () => {
   })
 
   test('is taken back off the stream before it is asked again', async () => {
-    const { events } = await run(LOOK, said(CLAIM), said('No change was made.'))
+    const { events } = await run(LOOK, said('Gin owes 4 papers. ', CLAIM), said('No change was made.'))
     expect(kinds(events).slice(2)).toEqual(['delta', 'reset', 'delta', 'answer', 'follow_ups'])
+    expect(JSON.stringify(events)).not.toContain('proposed it')
     expect(held(events)).toBe('No change was made.')
     expect(answerIn(events)).toBe('No change was made.')
+  })
+
+  test('repeated after the reminder never reaches the page in part either', async () => {
+    const { events } = await run(said(CLAIM), said('It is waiting for your ', 'approval.'))
+    expect(JSON.stringify(events)).not.toContain('waiting')
+    expect(held(events)).toStartWith("Mortar's data does not hold the answer")
   })
 
   test('in the last round is still asked again', async () => {
@@ -357,11 +364,24 @@ describe('an answer that claims a card nobody made', () => {
     'The details are on the card.',
     'I put up a card for it.',
     'I\u2019ve proposed the task.',
-    'I am proposing the task.'
+    'I am proposing the task.',
+    'It is waiting for **your approval**.',
+    'Nothing else changed, and it is on the card.',
+    'I did not change the date but it is on the card.'
   ])('is caught when it reads "%s"', async (claim) => {
     const { bodies } = await run(said(claim), said('No change was made.'))
     expect(bodies).toHaveLength(2)
   })
+
+  test.each(['Nothing is waiting for your approval.', 'No task is pending your approval.', "It isn't on the card."])(
+    'is not seen in the denial "%s"',
+    async (denial) => {
+      const { events, bodies } = await run(LOOK, said(denial))
+      expect(bodies).toHaveLength(2)
+      expect(held(events)).toBe(denial)
+      expect(answerIn(events)).toBe(denial)
+    }
+  )
 
   test('is caught where the person can propose nothing, as in an unlinked Slack question', async () => {
     const replies = [CLAIM, CLAIM]
