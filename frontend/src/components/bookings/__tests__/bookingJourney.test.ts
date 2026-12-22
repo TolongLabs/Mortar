@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
+  bookingJourney,
+  journeySteps,
   REFERENCE_DATE,
   STORIES,
   summarizeCases,
   type Booking,
+  type BookingJourneyModel,
   type CaseEvent,
   type LoanApplication
 } from '@mortar/core'
-import { bookingJourney, type BookingJourneyModel } from '@/components/bookings/bookingJourney'
 
 const story = STORIES.find((s) => s.booking.id === 'BK-9002')!
 
@@ -51,6 +53,30 @@ const app = (id: string, bank: string, banker = 'A Banker'): LoanApplication => 
   bookingId: story.booking.id,
   bank,
   banker
+})
+
+describe('journeySteps', () => {
+  const states = (events: CaseEvent[], applications: LoanApplication[] = []) =>
+    journeySteps(journeyOf(story.booking, applications, events)).map((s) => s.state)
+  const booked = ev('booked', '2026-09-01')
+
+  it('keeps Documents in progress while papers are still missing', () => {
+    expect(states([booked, ev('documents_received', '2026-09-02', { document: 'ic_copy' })])).toEqual([
+      'done',
+      'current',
+      'to_come',
+      'to_come',
+      'to_come'
+    ])
+  })
+
+  it('leaves out what is dated after the records, and what came after the case closed', () => {
+    const approval = ev('loan_approved', '2026-12-31')
+    expect(states([booked, approval])).toEqual(states([booked]))
+    const cancelled = ev('cancelled', '2026-09-05')
+    const late = ev('loan_approved', '2026-09-06')
+    expect(states([booked, cancelled, late])).toEqual(['done', 'to_come', 'to_come', 'to_come', 'to_come'])
+  })
 })
 
 describe('bookingJourney', () => {

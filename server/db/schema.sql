@@ -437,6 +437,14 @@ create index if not exists flow_records_booking_idx on flow_records (booking_id,
 -- One edit of an offer row only: a second edit made from the same current row cannot also land.
 create unique index if not exists flow_records_replaces_idx on flow_records ((data->>'replaces')) where kind = 'offer' and data ? 'replaces';
 
+-- When each profile last opened Today, and where the brief it opened starts.
+create table if not exists brief_visits (
+  profile_id text primary key,
+  since timestamptz not null,
+  seen_at timestamptz not null,
+  first_visit boolean not null
+);
+
 -- Saved Mortar AI threads: working notes of one profile, not a sale record (docs/decisions/0051). One Today
 -- thread per profile and Malaysian day, one booking thread per profile and booking. A turn carries the ids
 -- of the bookings it depends on; `server/db/chats.ts` deletes the booking's threads and turns with any of them.

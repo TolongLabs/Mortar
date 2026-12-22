@@ -494,15 +494,16 @@ describe('show_buyer_message web-only block tool', () => {
     if (blockEvent?.type !== 'block' || blockEvent.block.kind !== 'booking_progress')
       throw new Error('expected progress')
     expect(blockEvent.block.bookingId).toBe('BK-9009')
-    expect(blockEvent.block.stage).toBe('loan_applied')
-    expect(blockEvent.block.confirmedKinds).toEqual(['booked', 'documents_received'])
+    // One paper in and five to come: the booking page still marks Documents, so the drawing does.
+    expect(blockEvent.block.steps.map((s) => s.state)).toEqual(['done', 'current', 'to_come', 'to_come', 'to_come'])
+    expect(blockEvent.block.closed).toBeNull()
     expect(blockEvent.block.papers.filter((p) => p.state === 'needed')).toHaveLength(5)
     expect(blockEvent.block.papers.filter((p) => p.state === 'on_file')).toHaveLength(1)
     expect(blockEvent.block.drawnAt).toBe(DRAWN_AT.toISOString())
 
     const toolText = toolResponseText(model.bodies[1]!, 'show_booking_progress')!
     expect(toolText).toContain('BK-9009')
-    expect(toolText).toContain('step 2 of 5 (documents)')
+    expect(toolText).toContain('now at documents; done: booked')
     expect(toolText).toContain('1 of 6 usual papers on file, 5 needed')
     expect(toolText).not.toContain('Invented Step')
     expect(toolText).not.toContain('<script>')

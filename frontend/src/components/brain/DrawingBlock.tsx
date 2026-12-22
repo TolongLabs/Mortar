@@ -1,11 +1,12 @@
 /** Shared frame and drawn-from-record blocks inside a streamed Mortar AI answer. */
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { progressFromKinds, STAGE_PROGRESS, STAGE_SEGMENTS } from '@mortar/core'
-import { CaseJourney } from '@/components/bookings/WaitingOn'
+import type { JourneyStep } from '@mortar/core'
 import { PapersStatusBar } from '@/components/case-v2/PapersStatusBar'
 import { paperItems } from '@/components/case-v2/UsualPapersCard'
 import { VerticalBars } from '@/components/forecast/ReportCharts'
+import { StatusPill } from '@/components/v2/Card'
+import { cn } from '@/lib/utils'
 import type {
   BookingProgressBlock as BookingProgressBlockData,
   ForecastChartBlock as ForecastChartBlockData
@@ -66,6 +67,42 @@ function BlockFooter({
   )
 }
 
+const STEP_STATE = { done: 'Done', current: 'In Progress', to_come: 'To Come' } as const
+const STEP_BAR = { done: 'bg-v2-inverse', current: 'bg-v2-data-coral', to_come: 'bg-v2-surface-muted' } as const
+
+/**
+ * The booking page's Stage Tracker, drawn once and without its buttons. Five labels do not fit a phone, so there
+ * only the stage in progress is named, or the last one reached.
+ */
+function Steps({ steps }: { steps: JourneyStep[] }) {
+  const named = steps.find((s) => s.state === 'current') ?? [...steps].reverse().find((s) => s.state === 'done')
+  return (
+    <div className="@container">
+      <ol aria-label="Booking Journey" className="grid grid-cols-5 gap-1.5 @md:gap-2">
+        {steps.map(({ label, state }) => (
+          <li key={label} aria-current={state === 'current' ? 'step' : undefined} className="min-w-0">
+            <span aria-hidden="true" className={cn('block h-1.5 rounded-full', STEP_BAR[state])} />
+            <span
+              className={cn(
+                'sr-only text-[12px] leading-[14px] @md:not-sr-only @md:mt-1.5 @md:block',
+                state === 'to_come' ? 'text-v2-text-muted' : 'text-v2-text'
+              )}
+            >
+              {label}
+              <span className="sr-only">: {STEP_STATE[state]}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+      {named && (
+        <p aria-hidden="true" className="mt-1.5 text-[12px] leading-[14px] text-v2-text @md:hidden">
+          {named.label}
+        </p>
+      )}
+    </div>
+  )
+}
+
 export function BookingProgressBlock({
   block,
   onNavigate
@@ -73,19 +110,14 @@ export function BookingProgressBlock({
   block: BookingProgressBlockData
   onNavigate?: () => void
 }) {
-  const confirmed = new Set(block.confirmedKinds)
-  const progress = confirmed.size > 0 ? progressFromKinds(confirmed) : STAGE_PROGRESS[block.stage]
-  const stepName = progress > 0 ? STAGE_SEGMENTS[progress - 1]! : 'No Step Recorded'
-  const have = block.papers.filter((p) => p.state !== 'needed').length
-  const summaryText =
-    block.papers.length > 0
-      ? `${block.bookingId}: step ${progress} of 5, ${stepName}. ${have} of ${block.papers.length} usual papers on file.`
-      : `${block.bookingId}: step ${progress} of 5, ${stepName}.`
-
   return (
     <BlockFrame kind="booking_progress" label={`Progress For ${block.bookingId}`}>
-      <p className="sr-only">{summaryText}</p>
-      <CaseJourney summary={{ stage: block.stage }} confirmedKinds={confirmed} stalled={block.stalled} compact />
+      {block.closed && (
+        <StatusPill tone="danger" className="self-start">
+          {block.closed === 'cancelled' ? 'Cancelled' : 'Lapsed'}
+        </StatusPill>
+      )}
+      <Steps steps={block.steps} />
       {block.papers.length > 0 && <PapersStatusBar title="Usual Papers" papers={paperItems(block.papers)} embedded />}
       <BlockFooter
         drawnAt={block.drawnAt}

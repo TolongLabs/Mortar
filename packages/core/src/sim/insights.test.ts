@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { forecastInsights, progressFromKinds, STAGE_SEGMENTS, weeklySignings } from '../index'
+import { forecastInsights, weeklySignings } from '../index'
 import type { Booking, CaseEvent, Dataset, EvidenceStatus, EventKind, LoanApplication, Track } from '../types'
 
 const AS_OF = '2026-10-31'
@@ -526,7 +526,7 @@ describe('forecastInsights second-bank observations', () => {
   })
 })
 
-describe('weeklySignings and progressFromKinds', () => {
+describe('weeklySignings', () => {
   it('groups outlook probabilities into five weekly deadline buckets with short date labels', () => {
     const bars = weeklySignings({
       asOf: '2026-10-01',
@@ -545,15 +545,5 @@ describe('weeklySignings and progressFromKinds', () => {
     expect(bars[2]!.value).toBe(0)
     expect(bars[3]!.value).toBe(0)
     expect(bars[4]!.value).toBeCloseTo(0.5, 5)
-  })
-
-  it('derives the step index matching STAGE_SEGMENTS from confirmed kinds', () => {
-    expect(STAGE_SEGMENTS).toEqual(['Booked', 'Documents', 'Loan Submitted', 'Loan Approved', 'SPA Signed'])
-    expect(progressFromKinds(new Set())).toBe(0)
-    expect(progressFromKinds(new Set(['booked']))).toBe(1)
-    expect(progressFromKinds(new Set(['booked', 'documents_received']))).toBe(2)
-    expect(progressFromKinds(new Set(['booked', 'loan_submitted']))).toBe(3)
-    expect(progressFromKinds(new Set(['booked', 'loan_approved']))).toBe(4)
-    expect(progressFromKinds(new Set(['booked', 'spa_signed']))).toBe(5)
   })
 })

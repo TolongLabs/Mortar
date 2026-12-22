@@ -92,7 +92,7 @@ export function PapersStatusBar({
     return (
       <div className={cn('space-y-3 border-t border-v2-hairline pt-3', className)}>
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[12px] font-medium leading-4 text-v2-text-muted uppercase">{title}</span>
+          <span className="text-[12px] font-medium leading-4 text-v2-text-muted">{title}</span>
           <StatusPill tone={metaTone}>{meta}</StatusPill>
         </div>
         {body}
