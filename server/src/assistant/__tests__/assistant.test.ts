@@ -1293,6 +1293,21 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
     }
   )
 
+  test('a follow-up may name what an earlier answer named, only while the person may see it', async () => {
+    const db = new FakeDb()
+    // Another loan admin's case, which Tan Mei Ling's desk may not open.
+    db.bookings = [...db.bookings, { ...BOOKING, id: 'BK-9004', unit: 'A-12-06', loanOwner: 'Someone Else' }]
+    const gemini = scriptedFetch([{ text: 'BK-9002 and BK-9004 both wait.' }])
+    const app = makeApp(db, gemini.impl)
+    // A model may write an id with a non-breaking hyphen.
+    const history = [{ question: 'Who waits?', answer: 'BK\u20119002 and BK-9004 wait.' }]
+    const res = await post_(app, { ...QUESTION, question: 'Since when?', history })
+    expect(await res.json()).toEqual({
+      answer: 'BK-9002 and [unavailable booking] both wait.',
+      citations: ['BK-9002']
+    })
+  })
+
   test('names the desk the person works on, and never shows the key', async () => {
     const gemini = scriptedFetch([{ text: 'BK-9001 is waiting on a payslip.' }])
     const app = makeApp(new FakeDb(), gemini.impl)

@@ -182,6 +182,8 @@ export function createAssistant(options: AssistantOptions) {
       const said = [input.question, ...input.history.flatMap((t) => [t.question, t.answer])].join(' ')
       const asked = buyersNamed(input.question, scoped.bookings)
       for (const id of asked) known.add(id)
+      // A follow-up may name what the last answers named, as long as the person may still see it.
+      for (const turn of input.history) for (const id of cited(turn.answer, allowedBookingIds)) known.add(id)
       teach([...known, said, ...buyersNamed(said, scoped.bookings)].join(' '))
       const contents: ModelContent[] = [
         ...input.history.flatMap((turn) => [
@@ -196,7 +198,10 @@ export function createAssistant(options: AssistantOptions) {
         }
       ]
 
-      for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+      let proposed = false
+      let reminded = false
+      // The reminder below brings two calls of its own, for the tool and its sentence, even after the last round.
+      for (let round = 0; round < MAX_TOOL_ROUNDS + (reminded ? 2 : 0); round += 1) {
         const gate = createAnswerGate(mask.restore, known)
         // Text is released as it arrives only once a tool has returned: every round after the first.
         let live = false
@@ -238,6 +243,14 @@ export function createAssistant(options: AssistantOptions) {
         if (calls.length === 0) {
           if (live) release(gate.flush())
           const words = live ? shown : (gate.push(parts.map((p) => p.text ?? '').join(' ')) + gate.flush()).trim()
+          // Asked again, a model can copy its last answer's "it is on the card" and call nothing.
+          if (!proposed && CLAIMS_CARD.test(words)) {
+            takeBack()
+            if (reminded) break
+            reminded = true
+            contents.push({ role: 'model', parts }, { role: 'user', parts: [{ text: NO_CARD }] })
+            continue
+          }
           const cut = CUT_SHORT.test(candidate.finishReason ?? '')
           const text = cut ? `${words} This answer was cut short.`.trim() : words || noAnswer(input, Boolean(turn))
           const answer = { answer: text, citations: cited(text, known) }
@@ -263,6 +276,7 @@ export function createAssistant(options: AssistantOptions) {
             const action = args ? await turn.propose(name, args) : 'Invalid or unavailable action. No change made.'
             carryOn()
             if (typeof action !== 'string') {
+              proposed = true
               if (allowedBookingIds.has(action.bookingId)) known.add(action.bookingId)
               emit?.({ type: 'action', action })
             }
@@ -528,13 +542,19 @@ function userParts(input: AssistantRequest, named: readonly string[], canPropose
   return [{ text: `${input.question}${buyer}${onCase}${held}${change}` }]
 }
 
+/** An answer that says a proposal is waiting. */
+const CLAIMS_CARD =
+  /\b(?:waiting (?:for|on)|awaiting|pending) your approval\b|\bon the card\b|\bput (?:up )?(?:a|the) card\b|\bI(?:['\u2019]ve| have|['\u2019]m| am) propos/i
+const NO_CARD =
+  'No card exists: no propose tool made one for this question. If you have a propose tool and the person asked for a change, call it now. Otherwise answer again without mentioning a card or a proposal.'
+
 /** How each provider says an answer hit the length limit. */
 const CUT_SHORT = /^(?:max_tokens|length)$/i
 
 /**
  * The booking ids an answer names, for the panel to link. An id is only linked
- * when a tool handed it over in this request or the panel was already looking
- * at it, so a booking that does not exist can never be a link.
+ * when it is in `known`: handed over by a tool in this request, or one the person
+ * may see that the page, the question's buyer or an earlier answer already named.
  */
 function cited(answer: string, known: ReadonlySet<string>): string[] {
   const ids = writtenIds(answer)
