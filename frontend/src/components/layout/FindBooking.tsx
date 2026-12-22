@@ -38,7 +38,9 @@ export function FindBooking({
   return (
     <Dialog open={open} onOpenChange={change}>
       <DialogContent
-        className="max-w-[480px] grid-cols-[minmax(0,1fr)] gap-3 rounded-v2-lg border-v2-hairline bg-v2-surface p-4 font-v2-sans text-v2-text shadow-v2-overlay"
+        // Above Mortar AI's drawer (z-[71]), so below `lg` it dims too.
+        overlayClassName="z-[72]"
+        className="z-[73] max-w-[480px] grid-cols-[minmax(0,1fr)] gap-3 rounded-v2-lg border-v2-hairline bg-v2-surface p-4 font-v2-sans text-v2-text shadow-v2-overlay [&>button]:right-2.5 [&>button]:top-2.5"
         onCloseAutoFocus={(e) => {
           const target = returnFocusTo()
           if (!target) return
