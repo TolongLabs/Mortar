@@ -57,6 +57,7 @@ import {
 import { documentMethods, type DocumentStore } from './documents'
 import { createOAuthStore, type OAuthStore } from './oauth'
 import { createConnectionStore, type ConnectionStore } from './connections'
+import { createBriefVisitStore, type BriefVisitStore } from './briefVisits'
 import { createFlowStore, type FlowStore } from './flow'
 import { FORECAST_MODEL_KEY, FORECAST_MODEL_TTL_MS, forecastModelExpired, isForecastModel } from './forecast-model'
 
@@ -200,6 +201,7 @@ export interface Database extends DocumentStore {
     requester(id: string): Promise<{ conversation: string; requestedBy: string } | undefined>
   }
   connections?: ConnectionStore
+  briefVisits?: BriefVisitStore
   /** The booking flow's records and the buyer's yes; absent in a bare test double. */
   flow?: FlowStore
   oauth?: OAuthStore
@@ -857,6 +859,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
       lock: BOOKING_APPLICATIONS_LOCK
     }),
     connections: createConnectionStore(sql),
+    briefVisits: createBriefVisitStore(sql),
     oauth: createOAuthStore(sql),
     async ping() {
       await sql`select 1`

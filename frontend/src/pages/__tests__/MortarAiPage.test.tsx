@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   signOut: vi.fn(),
   deleteDemoData: vi.fn(),
+  brief: vi.fn(),
   snapshot: { current: null as unknown },
   error: { current: null as string | null }
 }))
@@ -43,7 +44,8 @@ vi.mock('@/lib/api', async (actual) => ({
   askAssistantStream: mocks.ask,
   decideAssistantAction: mocks.decide,
   deleteDemoData: mocks.deleteDemoData,
-  fetchTellContext: () => new Promise(() => {})
+  fetchTellContext: () => new Promise(() => {}),
+  fetchBrief: mocks.brief
 }))
 vi.mock('@/lib/session', async (actual) => ({
   ...(await actual<typeof import('@/lib/session')>()),
@@ -142,6 +144,7 @@ beforeEach(() => {
   mocks.refresh.mockReset().mockResolvedValue(undefined)
   mocks.signOut.mockReset().mockResolvedValue(undefined)
   mocks.deleteDemoData.mockReset().mockResolvedValue({ ok: true })
+  mocks.brief.mockReset().mockResolvedValue({ first: false, rows: [] })
 })
 
 describe('Mortar AI route', () => {
@@ -963,5 +966,106 @@ describe('Mortar AI booking threads', () => {
     )
     act(() => void go('/ai'))
     expect(screen.getByRole('link', { name: 'Dashboard' }).getAttribute('href')).toBe('/bookings/BK-9001?kept=1')
+  })
+})
+
+describe('Mortar AI brief', () => {
+  const [a, b, c, d] = base.bookings.filter((booking) => booking.salesOwner === 'Nurul Aina')
+  const rows = [a!, b!, c!, d!].map((booking, i) => ({
+    bookingId: booking.id,
+    line: `Change ${i + 1}.`,
+    at: '2026-09-18T10:00:00+08:00'
+  }))
+  const brief = (name = 'Since You Last Looked') => screen.queryByRole('region', { name })
+  const links = () => within(brief()!).getAllByRole('link')
+  const listed = () => links().map((link) => link.getAttribute('href'))
+
+  it('shows nothing at all when nothing changed', async () => {
+    open()
+    await act(async () => {})
+    expect(mocks.brief).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('heading', { name: /^Since/ })).toBeNull()
+  })
+
+  it('heads a first visit Since Yesterday, above Needs You Today, each row linked to its booking', async () => {
+    mocks.brief.mockResolvedValue({ first: true, rows: rows.slice(0, 1) })
+    open()
+    const region = await screen.findByRole('region', { name: 'Since Yesterday' })
+    expect(before(region, queue())).toBe(true)
+    const link = within(region).getByRole('link')
+    expect(link.getAttribute('href')).toBe(`/bookings/${a!.id}`)
+    expect(link.textContent).toBe(`${a!.buyer.name} · ${a!.unit}Change 1.`)
+    expect(within(region).queryByRole('button')).toBeNull()
+  })
+
+  it('shows three rows, then opens the rest in place and moves focus to the first of them', async () => {
+    mocks.brief.mockResolvedValue({ first: false, rows })
+    open()
+    await screen.findByRole('region', { name: 'Since You Last Looked' })
+    expect(links()).toHaveLength(3)
+    fireEvent.click(within(brief()!).getByRole('button', { name: 'Show All' }))
+    expect(links()).toHaveLength(4)
+    expect(document.activeElement).toBe(links()[3])
+    expect(within(brief()!).queryByRole('button')).toBeNull()
+    expect(at()).toBe('/ai')
+  })
+
+  it('puts the queue order first, then the newest as sent', async () => {
+    const task = (id: string, bookingId: string) => ({ bookingId, line: id, at: '2026-09-18T10:00:00+08:00' })
+    open()
+    await act(async () => {})
+    const urgent = within(queue())
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href')!)
+      .filter((href) => href.startsWith('/bookings/'))
+      .map((href) => href.split('/').pop()!)
+    expect(urgent.length).toBeGreaterThan(1)
+    const quiet = base.bookings.find((x) => x.salesOwner === 'Nurul Aina' && !urgent.includes(x.id))!
+    mocks.brief.mockResolvedValue({
+      first: false,
+      rows: [task('quiet', quiet.id), task('second', urgent[1]!), task('first', urgent[0]!)]
+    })
+    fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Mortar AI' }))
+    await screen.findByRole('region', { name: 'Since You Last Looked' })
+    expect(listed()).toEqual([urgent[0], urgent[1], quiet.id].map((id) => `/bookings/${id}`))
+  })
+
+  it('counts one visit for the page, and reads again without one when the records change', async () => {
+    mocks.brief.mockResolvedValue({ first: false, rows: rows.slice(0, 1) })
+    const view = open()
+    await screen.findByRole('region', { name: 'Since You Last Looked' })
+    send('What is stuck?')
+    await answered('Here it is.')
+    expect(mocks.brief.mock.calls).toEqual([[false]])
+    mocks.brief.mockResolvedValue({ first: false, rows: rows.slice(1, 2) })
+    mocks.snapshot.current = { ...base }
+    // The page renders once more over the mocked snapshot.
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    await waitFor(() => expect(listed()).toEqual([`/bookings/${b!.id}`]))
+    expect(mocks.brief.mock.calls).toEqual([[false], [true]])
+    view.unmount()
+  })
+
+  it('leaves it out of a booking thread', async () => {
+    mocks.brief.mockResolvedValue({ first: false, rows: rows.slice(0, 1) })
+    open()
+    await screen.findByRole('region', { name: 'Since You Last Looked' })
+    fireEvent.click(screen.getByRole('button', { name: 'New booking thread' }))
+    const find = within(screen.getByRole('dialog')).getByLabelText('Find a booking')
+    fireEvent.change(find, { target: { value: a!.id } })
+    fireEvent.keyDown(find, { key: 'Enter' })
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeTruthy()
+    expect(brief()).toBeNull()
+  })
+
+  it('says so and offers another try when the brief does not load', async () => {
+    mocks.brief.mockRejectedValueOnce(new Error('offline'))
+    mocks.brief.mockResolvedValue({ first: false, rows: rows.slice(0, 1) })
+    open()
+    await screen.findByText('Could not load what changed.')
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
+    await screen.findByRole('region', { name: 'Since You Last Looked' })
+    expect(mocks.brief.mock.calls).toEqual([[false], [false]])
   })
 })

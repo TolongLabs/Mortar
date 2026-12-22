@@ -215,6 +215,10 @@ MCP sign-in state (`server/db/oauth.ts`). Codes and tokens are stored as SHA-256
 | `oauth_codes`    | Code `hash`, `grant_id`, `redirect_uri`, PKCE `challenge`, `expires_at` (60 seconds) and `used_at`.                      |
 | `oauth_tokens`   | Token `hash`, `grant_id`, `kind` (`access` or `refresh`), `expires_at` and `used_at` (set when a refresh token rotates). |
 
+### Brief visits
+
+`brief_visits` (`server/db/briefVisits.ts`) keeps one row per profile for the brief Today opens with: `profile_id` (primary key), `since` (where the brief starts), `seen_at` (the last opening) and `first_visit`. Openings less than 30 minutes apart are one visit, so `since` stays. A later opening moves `since` to the previous `seen_at`. A first visit starts at the start of yesterday in Malaysia. One upsert does this, so two tabs opening at once read the same brief. Delete Demo Data clears the table.
+
 ## Locks and snapshot caching
 
 `createDatabase` (`server/db/index.ts`) coordinates concurrent writes with PostgreSQL transaction advisory locks and row locks:

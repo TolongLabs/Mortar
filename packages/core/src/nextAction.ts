@@ -55,7 +55,7 @@ function niceDay(d: IsoDate): string {
   const t = new Date(`${d}T00:00:00Z`)
   return `${WEEKDAYS[t.getUTCDay()]} ${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`
 }
-const listOf = (items: string[]) =>
+export const listOf = (items: string[]) =>
   items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
 const cap = (n: number, max = 99) => Math.max(0, Math.min(n, max))
 

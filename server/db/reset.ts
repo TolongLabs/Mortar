@@ -342,6 +342,8 @@ export async function deleteDemoData(sql: SQL): Promise<void> {
     await tx`delete from intake_rejects where booking_id in (select id from bookings where demo_seed)`
     await tx`delete from bookings where demo_seed`
     await tx`delete from playbooks where demo_seed`
+    // Every profile's last visit, so each gets a brief of the data added next.
+    await tx`delete from brief_visits`
     // Only the four keys Add Demo Data writes; any other key is the app's.
     await tx`delete from meta where key in ('seed', 'referenceDate', 'resetAt', 'resetAtWall')`
     await tx`delete from meta where key = 'forecast_model_v1'`
