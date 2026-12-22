@@ -28,6 +28,8 @@ Start only when all four conditions hold.
 
 If the gate is still closed when the full walk is recorded, defer the refactor until after the interview on Monday 28 December. Never delay the walk for this work.
 
+**Waits for W13.** The chat page (#751) streams answers, stops them and saves chats on the server, and it changes the same provider clients, masking and tool loop. Revise this plan to keep all three before step 1. "Keep W6 history in the browser" no longer holds.
+
 **Stop rule.** No G1 pull request merges after the recorded walk. Unmerged steps wait until after 28 December. Step 6 (Ask's switch) never merges before the interview without a full repeat walk after it.
 
 The [merge order](second-interview-refinement.md#merge-order) puts #683 first, then #681 and #682 with the parent's fixes. All three land before this work.
