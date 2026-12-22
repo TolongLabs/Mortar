@@ -19,7 +19,7 @@ export function NotFoundPage() {
           </div>
         </div>
 
-        <h1 className="font-heading text-7xl font-bold tracking-tight text-v2-text sm:text-8xl">404</h1>
+        <h1 className="font-heading text-7xl font-medium tracking-tight text-v2-text sm:text-8xl">404</h1>
         <p className="mt-4 text-xl font-medium text-v2-text">Page Not Found</p>
         <p className="mt-2 max-w-md text-v2-text-secondary">
           The Page You Are Looking For Does Not Exist Or Has Been Moved. Let Us Get You Back On Track.

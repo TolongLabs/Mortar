@@ -23,7 +23,7 @@ export function Closing() {
             </h2>
             <div className="l-closing-act">
               <SignIn data-close-sign-in />
-              <p>Demo profiles with sample data. No password needed.</p>
+              <p>No password needed.</p>
             </div>
           </div>
         </div>

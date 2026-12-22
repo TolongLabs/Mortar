@@ -425,15 +425,6 @@ html:has([data-landing])::-webkit-scrollbar {
   line-height: 1.4;
 }
 
-.l-sample {
-  position: absolute;
-  bottom: 12px;
-  left: 28px;
-  font-size: 11px;
-  line-height: 17px;
-  opacity: 0.8;
-}
-
 .l-booking {
   position: absolute;
   right: 26px;
@@ -541,12 +532,6 @@ html:has([data-landing])::-webkit-scrollbar {
     left: calc(82 * var(--u));
     width: calc(400 * var(--u));
     max-width: none;
-  }
-
-  .l-sample {
-    bottom: calc(47 * var(--u));
-    left: calc(80 * var(--u));
-    font-size: max(11.5px, 12 * var(--u));
   }
 
   .l-booking {
@@ -2235,10 +2220,6 @@ html:has([data-landing])::-webkit-scrollbar {
     right: 28px;
     left: auto;
     width: 350px;
-  }
-
-  .l-hero .l-sample {
-    left: 44px;
   }
 
   .l-statement p {

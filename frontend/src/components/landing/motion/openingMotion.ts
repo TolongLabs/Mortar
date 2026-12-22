@@ -51,7 +51,6 @@ export function buildOpening(root: HTMLElement, splits: Splits) {
     .to(words, { ...WORD_TO, ...SETTLE, stagger: 0.045 }, 0.9)
     .to('[data-open="lead"]', arrive, 1.12)
     .to('[data-open="card"]', arrive, 1.2)
-    .to('[data-open="sample"]', arrive, 1.32)
     .to('.l-bar .l-action', arrive, 1.5)
   let waiting = true
   const start = (from?: string) => {
