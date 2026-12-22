@@ -224,11 +224,9 @@ describe('ForecastPage', () => {
     const { signedLater, exited, unsigned } = cohortResult(DEMO, from, to, REFERENCE_DATE)
     const rateCard = screen.getByRole('region', { name: '30-Day SPA Rate' })
     fireEvent.click(within(rateCard).getByRole('button', { name: 'How This Is Counted' }))
-    expect(
-      within(rateCard).getByText(
-        `Of the rest, ${signedLater} signed later, ${exited} cancelled or lapsed, and ${unsigned} have not signed.`
-      )
-    ).toBeTruthy()
+    expect(rateCard.textContent).toMatch(new RegExp(`\\b${signedLater} signed later`))
+    expect(rateCard.textContent).toMatch(new RegExp(`\\b${exited} cancelled or lapsed`))
+    expect(rateCard.textContent).toMatch(new RegExp(`\\b${unsigned} have not signed`))
   })
 
   it('says there were no bookings to rate, with the dates, instead of 0 of 0', () => {

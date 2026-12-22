@@ -34,7 +34,8 @@ describe('the map', () => {
     const { map, marker, row } = open()
     expect(within(map).getAllByRole('button')).toHaveLength(rows.length)
     expect(at(marker('Aster Heights'))).toEqual({ x: 0, y: 0 })
-    expect(nearby.length).toBeGreaterThan(0)
+    // The layout has a place of its own for three nearby projects. A fourth needs one before it is added.
+    expect(nearby).toHaveLength(3)
     for (const { name, distanceKm } of nearby) {
       const { x, y } = at(marker(name))
       expect(Math.hypot(x, y)).toBeCloseTo(distanceKm!, 6)

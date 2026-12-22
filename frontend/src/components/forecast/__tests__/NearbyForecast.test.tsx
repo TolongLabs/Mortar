@@ -167,8 +167,8 @@ describe('Ask Mortar AI (AC3)', () => {
     expect(screen.queryByText(ANSWER.takeaway)).toBeNull()
   })
 
-  it('puts no badge on an answer, whether or not the server marks it as sample data', async () => {
-    api.analyseQuestion.mockResolvedValue({ ...ANSWER, dataUsed: 'Our bookings only.' })
+  it.each([true, false])('puts no badge on an answer the server marks sample: %s', async (sample) => {
+    api.analyseQuestion.mockResolvedValue({ ...ANSWER, sample, dataUsed: 'Our bookings only.' })
     await ask('Ours and nearby')
     await screen.findByText(ANSWER.takeaway)
     const panel = screen.getByRole('region', { name: 'Ask Mortar AI' })

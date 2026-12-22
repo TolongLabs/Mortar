@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DEMO_PROFILES, PER_BOOKINGS, type InsightBooking, type SecondBankScenario } from '@mortar/core'
 import { formatDays, formatRm } from '@/components/case/format'
 import { AvatarPhoto } from '@/components/people/StaffIdentity'
+import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { CARD } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
@@ -17,8 +19,12 @@ const CELL = 'px-1.5 py-1 text-[15px] leading-[22px] tabular-nums'
 
 const upToTwoDecimals = new Intl.NumberFormat('en-MY', { maximumFractionDigits: 2 })
 
+/** As many as the lift table beside it has rows, so the card fits the first view. */
+const SHOWN = 3
+
 export function SecondBankCard({ scenario }: { scenario: SecondBankScenario }) {
   const { attempted, signed, resolved, pending, eligible, sensitivity } = scenario
+  const [all, setAll] = useState(false)
   const observed = [
     { label: 'Went To A Second Bank', count: attempted },
     { label: 'Signed', count: signed },
@@ -52,7 +58,21 @@ export function SecondBankCard({ scenario }: { scenario: SecondBankScenario }) {
       </header>
       <div className="grid grid-cols-1 gap-6 @3xl:grid-cols-2 @3xl:gap-8 @5xl:gap-12">
         <div className="min-w-0">
-          <h4 className={TABLE_TITLE}>Eligible Now</h4>
+          <div className="flex items-start justify-between">
+            <h4 className={TABLE_TITLE}>Eligible Now</h4>
+            {eligible.length > SHOWN && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-expanded={all}
+                onClick={() => setAll(!all)}
+                className="-my-0.5 h-6 px-2"
+              >
+                {all ? 'Show Fewer' : `Show All ${eligible.length}`}
+              </Button>
+            )}
+          </div>
           {eligible.length > 0 ? (
             <Table aria-label="Eligible Now" className="table-fixed">
               <TableHeader>
@@ -72,7 +92,7 @@ export function SecondBankCard({ scenario }: { scenario: SecondBankScenario }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {eligible.map((row) => (
+                {(all ? eligible : eligible.slice(0, SHOWN)).map((row) => (
                   <EligibleBooking key={row.bookingId} row={row} />
                 ))}
               </TableBody>
