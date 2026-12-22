@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { AppFooter } from './AppFooter'
 import { BackToTop } from './BackToTop'
 
-/** Wraps the landing and FAQ with the fixed site bar and a footer in document flow. */
+/** Wraps the FAQ with the fixed site bar and a footer in document flow. */
 export function SiteShell() {
   const bar = useRef<HTMLElement>(null)
 
