@@ -2,6 +2,8 @@
 
 Move the WhatsApp agent from its private repository into this one, under `agent/`, and let its host update itself from `main`. One public repository gives the agent free CI and a protected `main`. A teammate who does not code can then change how the bot talks from the GitHub website, and see it live within 20 minutes of the merge.
 
+Then make its dashboard the place where the owner sets it up: the phone, the members, the settings and the voice. One command installs the whole agent on an empty machine.
+
 This is a subspec of [Second Interview Refinement Pass](second-interview-refinement.md), for #785 under #656. Its build rules, workers and merge rules apply. Where the two differ on the agent's home, this file wins.
 
 Contents:
@@ -13,6 +15,7 @@ Contents:
 1.  [The Agent Check](#the-agent-check)
 1.  [The Updater](#the-updater)
 1.  [Editing Without Code](#editing-without-code)
+1.  [The Dashboard And Setup](#the-dashboard-and-setup)
 1.  [Overnight Rules](#overnight-rules)
 1.  [Risks And Rollback](#risks-and-rollback)
 1.  [Must Not Change](#must-not-change)
@@ -20,7 +23,7 @@ Contents:
 
 ## Goal And Pass Rule
 
-The move is done when all of these hold.
+The move, S0 to S5, is done when all of these hold. The dashboard has [its own pass rule](#its-pass-rule).
 
 1.  `agent/` on `main` equals the private repository's `main` except for the files S2 lists, by a manifest of hashes, and its full test suite passes in this repository's CI.
 1.  A wording change to one file in `agent/prompts/`, merged to `main`, runs on the host within 20 minutes of the merge, with nobody touching the host. The proof is the commit in the image tag and the hash of the prompt file inside both running children.
@@ -36,12 +39,12 @@ The move is done when all of these hold.
 - **`agent/` is its own package.** It keeps its own `package.json`, lockfiles, TypeScript, Vitest, Prettier settings and Biome. It is not a Bun workspace: the two projects need different major versions of TypeScript, Vitest and `parse5`.
 - **The host pulls; GitHub never runs code on it.** A runner on a public repository can be made to run a stranger's pull request.
 - **A pause of under a minute is allowed while the bot restarts.** The bridge holds new messages, and the gateway reads them when it is back. The bridge itself never restarts.
-- **No behaviour change.** Wording and features wait for their own pull requests.
+- **No behaviour change in S0 to S5.** Wording and features wait for their own pull requests.
 - **Inside `agent/`, two house rules do not apply:** the Names rule and the ban on em dashes and emoji. The code carries the reference project's name in about 190 files, and its tests hold emoji on purpose. New text in `agent/README.md`, `agent/prompts/` and pull requests follows both.
 
 ## Before The Night
 
-The owner does one thing, about 2 minutes: in Render, open the service's settings and add `agent/**` to the ignored paths of the build filter. **S2 does not merge until this is done,** because the import would otherwise redeploy the live site.
+Render's build filter ignores `agent/**`, so the import does not redeploy the live site. S2 checks that this is still so before it merges.
 
 In the morning, the owner adds the `Agent` check to the required checks of `main`. The updater does not depend on it.
 
@@ -53,7 +56,7 @@ Each step after S0 is one pull request, and `main` works after each one.
 | ---- | ---- | --------- |
 | S0   | Safety scan, no pull request | Nothing |
 | S1   | Make room: root tools, header check, `Agent` workflow | Nothing |
-| S2   | The snapshot | S0, S1, the owner's Render setting |
+| S2   | The snapshot | S0, S1 |
 | S3   | The updater, proved on a test copy | S1; merges after S2 |
 | S4   | The page for a teammate | S2 |
 | S5   | The switch on the live host | S2, S3 |
@@ -125,8 +128,98 @@ The files a teammate edits are `agent/prompts/mortar.md`, `agent/prompts/mortar-
 1.  Which file changes what: both groups, the buyer's group, the staff group, the tone, the fixed sentences.
 1.  Press the pencil, edit, choose "Propose changes", create the pull request, wait for the green tick, press merge.
 1.  Ask the bot in the staff group. If nothing changed after 30 minutes, tell the owner.
+1.  When the dashboard says "Edited here", an edit of the card on GitHub does not show until the owner presses **Back To Default**.
 1.  To undo, press Revert on the merged pull request, then merge that.
 1.  What no wording can change: which bookings a group sees, and the checks on facts. Which fixed lines a test pins.
+
+## The Dashboard And Setup
+
+The second half of this subspec, built after S5. The owner sets up and runs the whole WhatsApp agent from its dashboard, and one command installs it on an empty machine.
+
+It looks and behaves like AIRA's dashboard: the same layout, components, words and motion, from the `site/` that S2 brings in and its `DESIGN.md`. Only the pages below change. This replaces the "Hide" column of [W11](second-interview-refinement.md#w11-the-agent-dashboard-718) for Characters.
+
+### Its Pass Rule
+
+1.  On an empty Linux machine with only Git and Docker, one command ends with four healthy services and a sign-in link, and the dashboard takes the owner from there to a first answer in a group. The proof uses a stand-in for WhatsApp and a stub of Mortar.
+1.  A member added, renamed, given another role or removed on the dashboard counts from the next message. The bridge's process and start time do not change.
+1.  Every setting the owner changed is the same after a restart and after an update. A request to change a locked setting is refused, and nothing is stored.
+1.  A card edited on GitHub reaches both groups by itself. A card saved on the dashboard wins until the owner presses **Back To Default**, and an update never changes or removes it.
+1.  After WhatsApp refuses a login, the bridge makes no further attempt, through a restart of the container and of the machine, until a person presses **Try Again**.
+1.  No key, QR code, full phone number or WhatsApp id appears in a log, an error or a command's output. A key is never sent back to the browser.
+
+### What Each Page Does
+
+| Page            | The owner can                                                                                                       | Where it is kept                          | Counts from                  |
+| --------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ---------------------------- |
+| **Phone** (new) | See the link's state, link the bot's number by QR code, stop, try again after a refusal                             | The bridge's session volume               | At once                      |
+| **Chats**       | Pick a found group for each scope, add and remove members, set each one's role, name and form of address, mute      | The gateway's config volume               | The next message             |
+| **Chats**       | Set reply length, effort, memory, recent chat, language and commands, for each group                                | Each child's own settings                 | The next message             |
+| **Characters**  | Edit the bot's card in AIRA's studio, see which card is in use, go back to the default                              | Each child's volume                       | The next message             |
+| **System**      | See health, versions and which keys are present                                                                     | Read only                                 |                              |
+
+### Decisions
+
+- **One card for both groups.** The default is `agent/characters/mortar/` in this repository. Nothing copies it at the first start, because a stored copy always wins and GitHub edits would then never show. The first save on the dashboard makes the copy, in both children or in neither.
+- **The page always says which card is in use:** "Default, from GitHub" or "Edited here". While an edited card is in use and the default has changed since, it says so. **Back To Default** removes the copy, after a confirmation.
+- **What each group may do stays in `agent/prompts/`,** which the dashboard shows but does not edit. The card is the voice only.
+- **No live try-out of a card at first.** The core's preview runs without the guard. The page shows the assembled prompt, as AIRA's does.
+- **Members are picked, not typed.** The page lists who is in the group, by the last 4 digits and by the name WhatsApp shows once they have written. A real name is required, because it is what masking hides. The page refuses to save a list that does not match the group, or says that the bot will stay silent until it does.
+- **Each member gets a fixed key** in the config. Today the model's sender id is the position in the list, so removing one member would give the next one their history.
+- **The bridge reads its allowed senders from a file** that the gateway writes from the member list, and reads it again when it changes. Today it reads them once, at its start.
+- **Settings are split in code.** Open to the owner: `replyLength`, effort, `features.memory`, `features.context`, `context.maxMessages`, `language`, `tools.maxPerMessage` up to 3, and each command's switch. Effort is Auto, Light, Normal or Deep, and a turn still ends within the gateway's 20 seconds.
+- **Locked, and shown as locked:** the tools of each scope, the booking or staff profile a group is tied to, the checks on facts, masking, and every feature of the core that a business assistant does not use. Tying a group to another booking needs a new key on Mortar's side, so setup does it.
+- **Keys are entered in setup,** at a hidden prompt. The dashboard says "Present" or "Missing" and nothing more.
+- **The bridge's code moves into `agent/bridge/`** from its pinned commit, with its MIT licence and notice. It gains a state (`not_linked`, `waiting_for_scan`, `connected`, `disconnected`, `refused`), the QR code as data, the allowed senders file, and logs without numbers. How it presents itself to WhatsApp does not change.
+- **A QR code is a password.** It passes only through the dashboard's signed-in route, is never cached or logged, and is gone after a scan or when it runs out. One linking attempt runs at a time, and only after the owner presses the button.
+- **No built image is published.** The bridge's WhatsApp library brings in `libsignal`, which is GPL-3.0. Each machine builds its own images from source. Whoever wants to hand out an image gets advice first.
+- **Every write** needs the owner's credential, the right origin and the revision that the page last read, and leaves one audit line without values. A stale page is told to reload.
+
+### One Compose File
+
+Four services, `bridge`, `gateway`, `external` and `internal`, from `agent/deploy/`, so Docker with Compose is the only thing a machine needs besides Git.
+
+- The gateway shares the bridge's network, so the bridge still listens on its own loopback only. The dashboard is published on the machine's `127.0.0.1` and nowhere else.
+- Each child has its own network with the gateway and no published port, so one child cannot reach the other. The config accepts those two service names besides loopback, and nothing else.
+- The bridge and the gateway run as the same user and share one media volume at the same path. The session, the state and each child's memory have volumes of their own.
+- The gateway starts without a finished group config, and then serves only the dashboard. It answers no group until both groups are complete.
+- The bridge starts with the machine again. After a refusal it stays up, reports `refused` and does not log in.
+
+### The Setup Command
+
+`agent/setup.sh` for Linux and macOS and `agent/setup.ps1` for Windows are thin. They check Docker, build the images and run the questions in a container that has the config folder and nothing else, never Docker's socket. AIRA's command is Python for Linux only and refuses the rootless Docker our host uses, so its behaviour is kept, not its code.
+
+| Command   | What it does                                                                                                                                                                                          |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup`   | Checks the machine, asks for Mortar's address, the model key, the booking and the staff profile, makes the other keys, starts the services and prints the sign-in link. Running it again changes nothing that works |
+| `doctor`  | Checks Docker, disk, ports, services, keys present, Mortar's answer to each key, the model's answer, the phone's state and the groups. Each failure says what to do. It changes nothing                  |
+| `login`   | Prints the sign-in link, and the SSH tunnel for a remote machine. `--new` replaces the credential everywhere it is used                                                                               |
+| `update`  | Installs the tested commit of `main` once, with the same gate and way back as [the updater](#the-updater)                                                                                             |
+| `backup`, `restore` | Copies the config, session, state and both memories to one owner-only folder. Restore refuses to run over a live install                                                                     |
+
+Mortar's side needs its six variables. Setup writes them to an owner-only file for the person to copy into Mortar's host, and `doctor` says when they work. **Still by hand on a new machine:** those variables, the model key, making the two groups on a phone, and the scan.
+
+### Dashboard Steps
+
+One pull request each, in this order. Each works without the next.
+
+| Step | What                                                                                                    | Waits for |
+| ---- | ------------------------------------------------------------------------------------------------------- | --------- |
+| D1   | Settings split into open and locked, kept over a restart, effort choice, controls on Chats              | S5        |
+| D2   | The card: default, edited copy, Back To Default, the studio page                                        | D1        |
+| D3   | Members, roles and names on Chats, with fixed member keys and the allowed senders file                  | S5        |
+| D4   | The bridge in `agent/bridge/`, its states, the Phone page, no login after a refusal                     | D3        |
+| D5   | The Compose file, the not-set-up-yet mode, the setup command and `doctor`                               | D4        |
+| D6   | `login`, `update`, `backup` and `restore`; the empty-machine proof in CI; `agent/README.md`             | D5        |
+| D7   | The live host moves to the new bridge and Compose file                                                  | D6, the owner |
+
+- **Tests plant the failure:** a locked key in a request, a stale revision, a save that fails in the second child, a removed member's history, a stranger in the group, a refused login followed by a restart, a QR code in a log.
+- **macOS and Windows** count as supported only after `setup` and `doctor` have run on a real one. Until then the README says "not tested".
+
+### On The Live Host
+
+- D1 to D6 may be built overnight, after S5 has passed. **Set `HOLD` before D1 merges.** The owner tries D1 and D2 on a test copy, then removes `HOLD`, so nothing new reaches the live groups overnight. The updater refuses a change to the config's format, so D3 and D4 do not install by themselves.
+- **D7 happens only with the owner present.** It keeps the same session folder and needs one reconnect of the bot's number. It never links again. If WhatsApp refuses, everything stops and nobody retries.
+- **D7 is done by the evening of 26 December, or waits until after the interview.** Until D7, linking the phone and changing members stay as they are on the live host.
 
 ## Overnight Rules
 
@@ -156,8 +249,11 @@ The files a teammate edits are `agent/prompts/mortar.md`, `agent/prompts/mortar-
 - The WhatsApp session, both memory volumes and the token map.
 - The Compose project's name: another name starts with empty volumes.
 
+D7 alone moves the session, and copies it first.
+
 ## Out Of Scope
 
-- The dashboard as a setup tool (linking the number, members, toggles) and an onboarding command. They need their own spec and are built after the move.
+- More than one group for each scope, more than one bot number, and choosing the model on the dashboard.
+- Reaching the dashboard from outside the machine without an SSH tunnel.
 - Taking the unused chatbot core apart, renaming its internals, or sharing code between `agent/` and `packages/`.
 - New bot features, archiving the private repository, and moving the bot off the owner's machine.

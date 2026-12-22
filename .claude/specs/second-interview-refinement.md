@@ -491,6 +491,8 @@ It looks exactly like AIRA's. Copy it, then change only this:
 
 The gateway serves one dashboard for both children and passes `/api/external/` and `/api/internal/` to each child's owner API. It listens on 127.0.0.1 only, behind AIRA's owner credential. Phone numbers and WhatsApp IDs show their last 4 digits only.
 
+Linking the phone, editing members, settings and the character card come after the move, in [M1's subspec](agent-into-mortar.md#the-dashboard-and-setup), which wins where the two differ.
+
 ## R1, Research Before The Chat Page (#719)
 
 A half-day research round, before W6. Write the questions and the pass rule at the top of `docs/research/mortar-ai-chat/README.md` before any search: each question has 2 or more primary sources, or is marked unknown.
@@ -525,9 +527,9 @@ Planned in its own subspec, [AI Gateway Refactor](ai-gateway-refactor.md). Every
 
 ## M1, The Agent Moves Into Mortar (#785)
 
-Planned in its own subspec, [The Agent Moves Into Mortar](agent-into-mortar.md). The agent's code moves here as one snapshot, and its host updates itself from `main`, so that a teammate who does not code can change how the bot talks from the GitHub website.
+Planned in its own subspec, [The Agent Moves Into Mortar](agent-into-mortar.md). The agent's code moves here as one snapshot, and its host updates itself from `main`, so that a teammate who does not code can change how the bot talks from the GitHub website. After the move, the same subspec makes the agent's dashboard its setup tool, with a command that installs everything on an empty machine.
 
-**Gate:** the owner has added `agent/**` to the ignored paths of Render's build filter. It runs overnight and unattended under `r2-agent`. It changes no behaviour, and the running bot stays as it is until the last step.
+**Gate:** Render's build filter ignores `agent/**`. The move runs overnight and unattended under `r2-agent`. It changes no behaviour, and the running bot stays as it is until the last step.
 
 ## P1, The Presentation Files
 
