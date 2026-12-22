@@ -147,6 +147,8 @@ describe('createTurnMask', () => {
     'Call 012\u2013000\u20130000',
     'Send the keys to 12 Jalan Contoh',
     'Check lot refund to 5000000001',
+    'Verify lot refund account 5142 3456 7891',
+    'Send the keys to Lot 12 Jalan Contoh',
     'Check lot status with a@example.test'
   ])('a proposal title typing out "%s" is refused', (title) => {
     expect(createTurnMask().restoreProposal({ title })).toBeNull()
@@ -173,6 +175,8 @@ describe('createTurnMask', () => {
     const m = createTurnMask()
     expect(m.mask('BK-12345 and BK-123456 are live')).toBe('BK-12345 and BK-123456 are live')
     expect(m.mask('BK-000000-00-9001')).not.toContain('9001')
+    expect(m.mask('Send it to buyer+bk-12345@example.test')).toBe('Send it to [EMAIL_1]')
+    expect(m.mask('Send it to bk-12345.buyer@example.test')).toBe('Send it to [EMAIL_2]')
   })
 
   test('a title cannot issue the token it asks for', () => {
