@@ -550,12 +550,12 @@ function userParts(input: AssistantRequest, named: readonly string[], canPropose
 
 /** An answer that says a proposal is waiting. */
 const CLAIMS_CARD =
-  /\b(?:waiting (?:for|on)|awaiting|pending) your approval\b|\bon the card\b|\bput (?:up )?(?:a|the) card\b|\bI(?:['\u2019]ve| have|['\u2019]m| am) propos/i
+  /\b(?:waiting (?:for|on)|awaiting|pending) your approval\b|\bon the card\b|\bput (?:up )?(?:a|the) card\b|\bI(?:['\u2019]ve| have|['\u2019]m| am) propos(?!\w*\s+(?:nothing|none|no)\b)/i
 /** One clause at a time, through bold, and not when the clause denies it first: "nothing is waiting for your approval". */
 const claimsCard = (text: string) =>
   text
     .replace(/[*_]/g, '')
-    .split(/[.!?,;\n]|\bbut\b/i)
+    .split(/[.!?,;\n]|\b(?:and|but)\b/i)
     .some((clause) => {
       const at = clause.search(CLAIMS_CARD)
       return at >= 0 && !/\b(?:no|not|nothing|none|never)\b|n['\u2019]t\b/i.test(clause.slice(0, at))

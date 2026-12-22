@@ -366,22 +366,25 @@ describe('an answer that claims a card nobody made', () => {
     'I\u2019ve proposed the task.',
     'I am proposing the task.',
     'It is waiting for **your approval**.',
-    'Nothing else changed, and it is on the card.',
-    'I did not change the date but it is on the card.'
+    'Nothing else changed, it is on the card.',
+    'I did not change the date but it is on the card.',
+    'Nothing changed and it is on the card.'
   ])('is caught when it reads "%s"', async (claim) => {
     const { bodies } = await run(said(claim), said('No change was made.'))
     expect(bodies).toHaveLength(2)
   })
 
-  test.each(['Nothing is waiting for your approval.', 'No task is pending your approval.', "It isn't on the card."])(
-    'is not seen in the denial "%s"',
-    async (denial) => {
-      const { events, bodies } = await run(LOOK, said(denial))
-      expect(bodies).toHaveLength(2)
-      expect(held(events)).toBe(denial)
-      expect(answerIn(events)).toBe(denial)
-    }
-  )
+  test.each([
+    'Nothing is waiting for your approval.',
+    'No task is pending your approval.',
+    "It isn't on the card.",
+    'I have **proposed** nothing.'
+  ])('is not seen in the denial "%s"', async (denial) => {
+    const { events, bodies } = await run(LOOK, said(denial))
+    expect(bodies).toHaveLength(2)
+    expect(held(events)).toBe(denial)
+    expect(answerIn(events)).toBe(denial)
+  })
 
   test('is caught where the person can propose nothing, as in an unlinked Slack question', async () => {
     const replies = [CLAIM, CLAIM]
