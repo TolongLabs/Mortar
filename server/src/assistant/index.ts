@@ -132,8 +132,8 @@ export function createAssistant(options: AssistantOptions) {
     const usedTools = new Set<string>()
     /** With `known`, every booking a saved turn depends on. */
     const used = new Set<string>()
-    /** Before the records are read, nobody can tell which bookings a question names, so its turn is not saved. */
-    let scopeRead = false
+    /** Until the records are read, nobody can tell which bookings a question names, so its turn is not saved. */
+    let dependenciesRead = false
     /** The answer the page was given, which makes a saved turn complete or cut short. */
     let final: (AssistantAnswer & { status: TurnInput['status'] }) | undefined
     /** The words the page held when the question ended without an answer. */
@@ -173,7 +173,6 @@ export function createAssistant(options: AssistantOptions) {
       if (context?.actor) turn = await options.actions?.begin(context, caller)
       carryOn()
       let scoped = scopeSnapshot(await options.db.snapshot(), profile!)
-      scopeRead = true
       carryOn()
       allowedBookingIds = new Set(scoped.bookings.map((booking) => booking.id))
       if (thread) {
@@ -230,6 +229,7 @@ export function createAssistant(options: AssistantOptions) {
       for (const id of asked) known.add(id)
       // A follow-up may name what the last answers named, as long as the person may still see it.
       for (const turn of input.history) for (const id of cited(turn.answer, allowedBookingIds)) known.add(id)
+      dependenciesRead = true
       teach([...known, ...used, said, ...buyersNamed(said, scoped.bookings)].join(' '))
       const contents: ModelContent[] = [
         ...input.history.flatMap((turn) => [
@@ -383,6 +383,7 @@ export function createAssistant(options: AssistantOptions) {
           const text = await runTool(name, args as ToolInput, profile!, options.db, Boolean(turn))
           carryOn()
           for (const id of await inReach(text)) known.add(id)
+          carryOn()
           teach(text)
           results.push({ name, text })
           if (label) emit?.({ type: 'tool_result', label })
@@ -412,7 +413,7 @@ export function createAssistant(options: AssistantOptions) {
       turn?.close()
       clearTimeout(timer)
       // Last, so a Stop that lands while saving cannot withdraw the proposals of a finished answer.
-      if (scopeRead)
+      if (dependenciesRead)
         await thread?.save({
           question: input.question,
           ...(final
@@ -623,8 +624,8 @@ function buyersNamed(text: string, bookings: readonly Booking[]): string[] {
 }
 
 /**
- * Every booking `text` may be about, for what a saved turn depends on: a buyer named in full or by a word few buyers
- * share, a unit, or an ID however it is written. Wider than `buyersNamed`, which picks whom the model is told about.
+ * Every booking `text` may be about, for what a saved turn depends on: a buyer named by two words or by one that few
+ * buyers share, a unit, or an ID however it is written. Wider than `buyersNamed`, which picks whom the model is told about.
  */
 function namedAnywhere(text: string, bookings: readonly Booking[]): string[] {
   const flat = (value: string) =>
@@ -635,11 +636,16 @@ function namedAnywhere(text: string, bookings: readonly Booking[]): string[] {
         ?.join(' ') ?? ''
     } `
   const said = flat(text)
-  const byWord = [...wordsIn(text)].flatMap((word) => {
+  const words = wordsIn(text)
+  const byWord = [...words].flatMap((word) => {
     const named = bookings.filter((b) => wordsIn(b.buyer.name).has(word))
     return named.length > NAMED_LIMIT ? [] : named
   })
-  const written = bookings.filter((b) => [b.buyer.name, b.unit, b.id].some((value) => said.includes(flat(value))))
+  const written = bookings.filter(
+    (b) =>
+      [b.buyer.name, b.unit, b.id].some((value) => said.includes(flat(value))) ||
+      [...wordsIn(b.buyer.name)].filter((word) => words.has(word)).length > 1
+  )
   return [...byWord, ...written].map((b) => b.id)
 }
 

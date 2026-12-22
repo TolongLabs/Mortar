@@ -256,6 +256,8 @@ export function createChatStore(sql: SQL): ChatStore {
           const scrub = scrubWith(mask)
           // Mortar wrote a block's message, so it is kept as drawn: with no name taught, "Hi Test," stays a first name.
           const scrubDrawn = scrubWith(createTurnMask(), true)
+          // A bank's name is typed by staff.
+          const scrubTyped = scrubWith(createTurnMask())
           await tx`insert into assistant_turns (chat_id, question, answer, status, citations, booking_ids, actions, blocks, created_at)
             values (${chatId}, ${scrub(turn.question)}, ${scrub(turn.answer)}, ${turn.status},
               ${JSON.stringify(turn.citations)}::text::jsonb, ${textList(tx, bookingIds)},
@@ -276,7 +278,7 @@ export function createChatStore(sql: SQL): ChatStore {
                   b.kind === 'buyer_message'
                     ? { ...b, en: scrubDrawn(b.en), ms: scrubDrawn(b.ms) }
                     : b.kind === 'booking_progress'
-                      ? { ...b, papers: b.papers.map((p) => ({ ...p, banks: p.banks.map(scrubDrawn) })) }
+                      ? { ...b, papers: b.papers.map((p) => ({ ...p, banks: p.banks.map(scrubTyped) })) }
                       : b
                 )
               )}::text::jsonb, ${now})`

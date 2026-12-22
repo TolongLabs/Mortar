@@ -353,6 +353,39 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     }
   )
 
+  test('a page closed while the records are read saves nothing', async () => {
+    await booking()
+    let reading = false
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let settled!: () => void
+    const ended = new Promise<void>((resolve) => (settled = resolve))
+    const slow = appOn({
+      ...db,
+      snapshot: async () => {
+        reading = true
+        await gate
+        setTimeout(settled, 50)
+        return db.snapshot()
+      }
+    })
+    const res = await stream({ question: 'Why was Test Buyer rejected?' }, slow)
+    while (!reading) await Bun.sleep(5)
+    await res.body!.cancel()
+    release()
+    await ended
+    expect(await turnRows()).toEqual([])
+  })
+
+  test('two words of a name are a dependency even when many buyers share each word', async () => {
+    const wanted = await booking('Tan Wei Ming')
+    await bookings(6, 'Tan Sample')
+    await bookings(6, 'Wei Sample')
+    replies = [says('They differ.')]
+    await ask({ question: 'Compare the first one with Tan Wei' })
+    expect((await turnRows())[0]!.booking_ids).toEqual([wanted])
+  })
+
   test('every buyer, unit and loosely written ID in a question is a dependency, with no tool called', async () => {
     const siti = await booking('Siti Sample Binti Example')
     const raj = await booking('Raj Demo')
@@ -474,7 +507,11 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
       steps: [],
       closed: null,
       papers: [
-        { document: 'payslip' as const, state: 'needed' as const, banks: ['Test Bank 012-000 0000', 'Sri Muda Bank'] }
+        {
+          document: 'payslip' as const,
+          state: 'needed' as const,
+          banks: ['Test Bank 012-000 0000', 'Test Bank, 12 Jalan Contoh', 'Sri Muda Bank']
+        }
       ],
       drawnAt: CLOCK.toISOString()
     }
@@ -498,7 +535,9 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     expect((await turnRows())[0]!.booking_ids).toEqual([id])
     const [message, drawing] = (await readThread(chat))[0]!.blocks!
     expect(message).toMatchObject({ en: text, ms: 'Unit Lot 12 di 88 Taman Test, sila hantar Payslip.' })
-    expect(drawing).toMatchObject({ papers: [{ banks: ['Test Bank [hidden]', 'Sri Muda Bank'] }] })
+    expect(drawing).toMatchObject({
+      papers: [{ banks: ['Test Bank [hidden]', 'Test Bank, 12 [hidden]', 'Sri Muda Bank'] }]
+    })
   })
 
   describe('a delete and a save, in both orders', () => {
