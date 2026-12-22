@@ -493,6 +493,26 @@ describe('get_my_queue', () => {
     const line = text.split('\n').find((l) => l.includes('outstanding'))
     for (const paper of ['payslip', 'EPF statement', 'employment letter', 'tax form']) expect(line).toContain(paper)
     for (const paper of ['bank statement', 'IC copy']) expect(line).not.toContain(paper)
+    // Newest first, "today" by the snapshot's own day, and whole after the masking every answer goes through.
+    const snap = await db.snapshot()
+    const papers = events.filter((e) => e.kind === 'documents_received')
+    const later = {
+      ...papers[0]!,
+      id: 'EV-later',
+      document: 'employment_letter' as const,
+      occurredAt: '2026-09-18T09:00:00+08:00'
+    }
+    const at = {
+      snapshot: async () => ({
+        ...snap,
+        events: [...events, later],
+        meta: { ...snap.meta, referenceDate: '2026-09-18' }
+      })
+    }
+    const now = await runTool('get_case', { bookingId: 'BK-9009' }, manager, at as never)
+    expect(createTurnMask().mask(now)).toContain(
+      'papers on file: employment letter (received today), IC copy (received 2026-09-15), bank statement (received 2026-09-15)'
+    )
   })
 
   test('get_case supplies pending event IDs only to turns that can propose reviews', async () => {

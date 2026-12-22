@@ -220,7 +220,7 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/intake/whatsapp', () => {
       const [m, f] = file(fresh(), 'IMG-0001.pdf', await paper('payslip'))
       const answer = await send([m], f)
       expect(answer.reply).toBe(
-        'Got your Payslip. Still needed: EPF Statement, Bank Statement, IC Copy, Employment Letter, Tax Form.'
+        'Received: Payslip\nStill needed: EPF Statement, Bank Statement, IC Copy, Employment Letter, Tax Form'
       )
       expect(answer.facts).toEqual({
         filed: ['Payslip'],
@@ -254,7 +254,7 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/intake/whatsapp', () => {
         files
       )
       expect(answer.reply).toBe(
-        'Got all 3: Payslip, EPF Statement, Employment Letter. Still needed: Bank Statement, IC Copy, Tax Form.'
+        'Received: Payslip, EPF Statement, Employment Letter\nStill needed: Bank Statement, IC Copy, Tax Form'
       )
     })
 
@@ -269,10 +269,12 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/intake/whatsapp', () => {
         files
       )
       expect(first.reply).toBe(
-        'Got all 6: Payslip, EPF Statement, Bank Statement, IC Copy, Employment Letter, Tax Form. That is all 6 papers. Our loan team takes it from here.'
+        'Received: Payslip, EPF Statement, Bank Statement, IC Copy, Employment Letter, Tax Form\nAll 6 on file: IC Copy, Bank Statement, Payslip, EPF Statement, Employment Letter, Tax Form'
       )
       const ask = await send([{ id: fresh(), role: 'agent', mention: true }])
-      expect(ask.reply).toBe('That is all 6 papers. Our loan team takes it from here.')
+      expect(ask.reply).toBe(
+        'All 6 on file: IC Copy, Bank Statement, Payslip, EPF Statement, Employment Letter, Tax Form'
+      )
     })
 
     test("another buyer's IC is held for staff, and the reply says nothing of why or who", async () => {
@@ -281,7 +283,7 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/intake/whatsapp', () => {
       const [m, f] = file(fresh(), 'theirs.pdf', makePdf(textFor('payslip', 2)))
       const answer = await send([m], f)
       expect(answer.reply).toBe(
-        'Our team will check 1 file. Still needed: Payslip, EPF Statement, Bank Statement, IC Copy, Employment Letter, Tax Form.'
+        'Our team will check 1 file.\nStill needed: Payslip, EPF Statement, Bank Statement, IC Copy, Employment Letter, Tax Form'
       )
       expect(JSON.stringify(answer)).not.toMatch(/Testbuyer|000000-00|B4TEST|IMG|theirs/)
       expect(await events(OTHER)).toHaveLength(0)
@@ -305,7 +307,7 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/intake/whatsapp', () => {
         files
       )
       expect(answer.reply).toBe(
-        'Got your EPF Statement. Our team will check 1 file. Still needed: Bank Statement, IC Copy, Employment Letter, Tax Form.'
+        'Received: EPF Statement\nOur team will check 1 file.\nStill needed: Bank Statement, IC Copy, Employment Letter, Tax Form'
       )
     })
 
@@ -333,7 +335,7 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/intake/whatsapp', () => {
       const [m, f] = file(fresh(), 'run.exe', EXE_BYTES)
       const answer = await send([m], f)
       expect(answer.reply).toBe(
-        "I can't open 1 file. Please send a PDF or a photo. Still needed: Payslip, EPF Statement, Bank Statement, IC Copy, Employment Letter, Tax Form."
+        "I can't open 1 file. Please send a PDF or a photo.\nStill needed: Payslip, EPF Statement, Bank Statement, IC Copy, Employment Letter, Tax Form"
       )
       expect(await documents()).toHaveLength(0)
     })
@@ -354,7 +356,7 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/intake/whatsapp', () => {
       const [m2, f2] = file(fresh(), 'again.pdf', bytes)
       const same = await send([m2], f2)
       expect(same.reply).toBe(
-        'I already have your Payslip. Still needed: EPF Statement, Bank Statement, IC Copy, Employment Letter, Tax Form.'
+        'I already have your Payslip.\nStill needed: EPF Statement, Bank Statement, IC Copy, Employment Letter, Tax Form'
       )
       expect(same.facts.alreadyOnFile).toEqual(['Payslip'])
       const edited = [...GIN_PAYSLIP_OTHER_NAME.slice(0, 2), ...GIN_PAYSLIP_OTHER_NAME.slice(3)]
@@ -392,7 +394,7 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/intake/whatsapp', () => {
       await seedGin()
       const answer = await send([{ id: fresh(), role: 'agent', mention: true, text: 'internal note from staff' }])
       expect(answer.reply).toBe(
-        'Still needed: Payslip, EPF Statement, Bank Statement, IC Copy, Employment Letter, Tax Form.'
+        'Still needed: Payslip, EPF Statement, Bank Statement, IC Copy, Employment Letter, Tax Form'
       )
       expect(await messagesOf()).toHaveLength(0)
     })
@@ -416,7 +418,7 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/intake/whatsapp', () => {
           async (r) => (await r.json()) as Answer
         )
       const [first, second] = await Promise.all([twice(), twice()])
-      expect(first.reply).toContain('Got your Payslip.')
+      expect(first.reply).toContain('Received: Payslip')
       expect(second).toEqual(first)
       expect((await events()).filter((e) => e.document === 'payslip')).toHaveLength(1)
     })
@@ -486,7 +488,7 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/intake/whatsapp', () => {
       const first = await make()
       const second = await make()
       expect(second).toEqual(first)
-      expect(first.reply).toMatch(/^Got your Payslip\./)
+      expect(first.reply).toMatch(/^Received: Payslip\n/)
       expect(await events()).toHaveLength(1)
       expect(await documents()).toHaveLength(1)
       expect(await messagesOf()).toHaveLength(1)
@@ -513,7 +515,7 @@ describe.skipIf(!TEST_DATABASE_URL)('POST /api/intake/whatsapp', () => {
       spy.mockRestore()
       expect(failed.status).toBe(500)
       expect(await env.db.intake!.delivered(`wa:${id}`)).toBe(false)
-      expect((await send([m], f)).reply).toMatch(/^Got your Payslip\./)
+      expect((await send([m], f)).reply).toMatch(/^Received: Payslip\n/)
     })
 
     test('a closed booking gets no reply and nothing is stored', async () => {
