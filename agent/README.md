@@ -6,6 +6,7 @@ answers in two groups, reads only what each group may see, and hands a buyer's p
 It is a prototype for a demo with made-up data. WhatsApp does not allow unofficial clients and may restrict the number,
 so use a spare number and groups of people you know.
 
+1. [Change How The Bot Talks](#change-how-the-bot-talks)
 1. [How It Works](#how-it-works)
 1. [What You Need](#what-you-need)
 1. [Set Up The Host](#set-up-the-host)
@@ -20,6 +21,32 @@ so use a spare number and groups of people you know.
 1. [Fix A Problem](#fix-a-problem)
 1. [Develop](#develop)
 1. [Licence](#licence)
+
+## Change How The Bot Talks
+
+You need a GitHub account that can edit this repository. You do not need a terminal.
+
+| To change                               | Edit this file                                               |
+| --------------------------------------- | ------------------------------------------------------------ |
+| How it talks in both groups             | [`prompts/mortar.md`](prompts/mortar.md)                     |
+| How it talks in the buyer's group       | [`prompts/mortar-external.md`](prompts/mortar-external.md)   |
+| How it talks in the staff group         | [`prompts/mortar-internal.md`](prompts/mortar-internal.md)   |
+| Its character                           | [`characters/mortar/card.yml`](characters/mortar/card.yml)   |
+| Its tone                                | [`characters/mortar/moods.yml`](characters/mortar/moods.yml) |
+| Its fixed sentences, such as for errors | [`characters/mortar/lines.yml`](characters/mortar/lines.yml) |
+
+1. Open the file and press the pencil at the top right.
+1. Change the words. In a `.yml` file, keep the word before each colon and the quotes as they are.
+1. Press **Commit changes**, choose **Create a new branch**, then press **Propose changes**.
+1. Press **Create pull request**. You can leave the description as it is.
+1. Wait for the green ticks, about 10 minutes. A red cross means that nothing changes: ask the owner.
+1. Press **Squash and merge**, then confirm.
+1. About 20 minutes later, ask the bot something in the staff group. If nothing changed after 30 minutes, tell the owner.
+
+**To undo a change,** open your merged pull request, press **Revert**, create the pull request and merge it the same way.
+
+**What no wording can change:** which bookings a group may see, how names and numbers are hidden, and the check that a
+reply matches Mortar. A reply that fails the check is not sent, whatever the prompt says.
 
 ## How It Works
 
