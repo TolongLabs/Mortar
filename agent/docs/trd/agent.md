@@ -8,6 +8,7 @@ Contents:
 
 - [Scopes](#scopes)
 - [Configuration](#configuration)
+- [Bridge](#bridge)
 - [Gateway](#gateway)
 - [Dashboard](#dashboard)
 - [Card](#card)
@@ -53,6 +54,53 @@ The tools reach Mortar through the MCP client over Streamable HTTP ([Tools](tool
 The host's own `config.yml` sets `llm.main.lightEffort` to `'low'`. Without it, the `light` effort route equals `normal`
 ([Models](models.md)).
 
+## Bridge
+
+`bridge/` holds the WhatsApp session and listens on `127.0.0.1` only. It is Hermes Agent's bridge at commit
+`48be2e0e4d` (`bridge/NOTICE`), and only `bridge.js` imports Baileys.
+
+```bash
+node bridge/bridge.js --port 3010 --session <folder> --allowed <file>
+```
+
+| Route                                 | What it does                                                           |
+| ------------------------------------- | ---------------------------------------------------------------------- |
+| `GET /messages`, `POST /send`         | As the original: what came in since the last call, and one text        |
+| `GET /chat/:id`, `GET /health`        | As the original                                                        |
+| `GET /groups`                         | `{ groups: [{ id, name, participants }] }`, or 503 while not connected |
+| `GET /link`                           | `{ state, qr?, qrExpiresAt?, reason?, since }`                         |
+| `POST /link/start`, `POST /link/stop` | One press. JSON content type only                                      |
+
+`state` is `not_linked`, `waiting_for_scan`, `connected`, `disconnected`, `refused` or `stopped`. `qr` is the raw text,
+given only while waiting for a scan.
+
+- **With no session** it opens no connection until `POST /link/start`.
+- **It tries again** only after close reason 408, 428, 503 or 515, and waits 3, 10, 30, then 60 seconds. After a scan, 515 reconnects once with the new
+  session.
+
+| Stop                                                        | `state`        | `reason`                      |
+| ----------------------------------------------------------- | -------------- | ----------------------------- |
+| Any other close reason                                      | `refused`      | `logged_out` or `refused_<n>` |
+| A QR code asked for by a saved session                      | `refused`      | `session_not_paired`          |
+| Five drops with no connection between them                  | `disconnected` | `too_many_drops`              |
+| Five attempts with no connection that held for five minutes | `disconnected` | `too_many_attempts`           |
+| A QR code that ran out                                      | `not_linked`   | `qr_expired`                  |
+| `POST /link/stop`                                           | `stopped`      | `stopped_by_owner`            |
+| A stop file that is unreadable or half written              | `stopped`      | `stop_file_unreadable`        |
+
+- **A stop holds** through restarts. It is written to `link-stop.json` in the session folder, atomically and synced,
+  before it is reported and before the socket is let go. Only `POST /link/start` clears it.
+- **Attempts are counted** in `link-attempts.json` before each one, so a container that restarts in a loop makes five
+  at most. A press of start begins the count again.
+- **A logged out or unpaired session** is moved to `set-aside-<time>/` in the session folder at the next start, and a
+  new link begins. Nothing is deleted.
+- **Allowed senders** come from `--allowed`, `{ groups, senders }`, read again when it changes. Missing or unreadable
+  means nobody. Of anyone else in a listed group the queue gets `{ unknown: true, chatId, senderId, senderName }`, with
+  no words and no file.
+- **Logs** hold no QR code, number, id, name or message. Baileys and its libraries are silent.
+
+A live host still runs the Hermes bridge, started by `scripts/bridge-once.mjs`.
+
 ## Gateway
 
 `src/group/main.ts` runs on the host, beside the bridge. It needs `WHATSAPP_INTAKE_KEY`, `OWNER_TOKEN` and `GROUP_CONFIG`, a copy of
@@ -81,6 +129,9 @@ The host's own `config.yml` sets `llm.main.lightEffort` to `'low'`. Without it, 
 - **Layout.** Code sets the labels of a paper list in bold, because the checks strip every marker a model writes. In an
   internal group, code adds a link to the booking under a paper list, when the question names one booking. A model never
   writes a link, and no file goes into a chat: Mortar masks names and ICs in words, and a file cannot be masked.
+- **Allowed senders.** At its start the gateway writes the members' ids and the group ids, atomically and readable by
+  its owner only, to `allowed-senders.json` beside `stateFile`, or to `ALLOWED_FILE`. It keeps the newest 5 unknown
+  senders of each group in memory, and never treats one as a message.
 - **State.** `stateFile` holds each chat's token map, mute and command switches, readable by its owner only. It outlives
   a restart, because a child remembers the tokens. `/forget confirm` clears the child first, then the map.
 - **Reset.** `--reset` does the same for every group at once, between practice walks. Mutes and command switches stay.
@@ -125,6 +176,9 @@ The dashboard may change each command switch, mute, the owner settings below, th
   `{ "error": "stale_revision" }`. Extra keys such as `level`, `scope` or `chat` are refused with 400. Every other
   child write stays closed, except the [card](#card) and Forget, which the gateway runs as `/forget confirm` does.
 - `POST /api/gateway/mute` takes `{ chat, on }` and updates the group's own muted flag, as `/mute` does.
+- `GET /api/phone` answers the bridge's `GET /link`, and `POST /api/phone/start` and `/api/phone/stop` press it. A
+  bridge with no such route gives `{ "state": "unsupported" }`, and one that does not answer 502
+  `bridge_unavailable`. No child route reaches these.
 - Every `/api/` request needs `OWNER_TOKEN`, 64 hex characters, which the gateway and both children share. A request
   from another site or under another host name is refused.
 - WhatsApp ids show their last 4 digits only. Memory shows tokens, as the child stores them.

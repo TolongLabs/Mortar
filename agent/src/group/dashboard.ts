@@ -6,6 +6,7 @@ import { LOCKED_SETTINGS, OWNER_SETTINGS } from '../agent/scope.js'
 import { siteFile } from '../api/server.js'
 import { CARD_ID, holdsReservedKey, moodsVoiceOf, voiceOf } from '../api/studio-card.js'
 import { hostAllowed, originAllowed } from '../api/writes.js'
+import { createBridge } from './clients.js'
 import { COMMANDS, type CommandName } from './commands.js'
 import { type Group, type GroupGatewayConfig, idKey } from './config.js'
 import type { GroupState } from './state.js'
@@ -71,6 +72,7 @@ const lastFour = (id: string) => `…${idKey(id).slice(-4)}`
 
 export function createDashboard(options: DashboardOptions): Server {
   const { config, state } = options
+  const bridge = createBridge(config.bridge)
 
   const authorized = (request: IncomingMessage): boolean => {
     const token = Buffer.from(String(request.headers['x-tolongai-token'] ?? ''))
@@ -271,6 +273,18 @@ export function createDashboard(options: DashboardOptions): Server {
     return reply(result.status, result.body)
   }
 
+  /** The phone's link. Only here: no child route reaches it, and the QR code is never cached. */
+  async function phone(request: IncomingMessage, response: ServerResponse, route: string): Promise<void> {
+    const action = route === 'start' || route === 'stop' ? route : undefined
+    if (route !== '' && !action) return json(response, 404, { error: 'not_found' })
+    if (request.method !== (action ? 'POST' : 'GET')) return json(response, 405, { error: 'method_not_allowed' })
+    try {
+      return json(response, 200, await bridge.link(action))
+    } catch {
+      return json(response, 502, { error: 'bridge_unavailable' })
+    }
+  }
+
   async function api(request: IncomingMessage, response: ServerResponse, url: URL): Promise<void> {
     const reply = (status: number, body: unknown) => json(response, status, body)
     if (
@@ -284,6 +298,7 @@ export function createDashboard(options: DashboardOptions): Server {
     const [, , target = '', route = '', ...rest] = url.pathname.split('/')
     if (rest.length > 0) return reply(404, { error: 'not_found' })
     if (target === 'card' && route === '') return card(request, response)
+    if (target === 'phone') return phone(request, response, route)
 
     if (target === 'gateway') {
       if (request.method === 'GET' && route === 'groups') return reply(200, { groups: groups() })

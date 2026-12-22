@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { parse } from 'yaml'
 import { createLogger } from '../records/logger.js'
 import { createRedactor } from '../records/redact.js'
@@ -66,7 +67,8 @@ async function main(): Promise<void> {
     state,
     intakeKey,
     logger,
-    childLines: new Set(Object.values(lines))
+    childLines: new Set(Object.values(lines)),
+    allowedFile: process.env['ALLOWED_FILE'] ?? join(dirname(config.stateFile), 'allowed-senders.json')
   })
   const dashboard = createDashboard({ config, state, clear: gateway.clear, ownerToken, siteDir: 'site/dist' })
   dashboard.listen(Number(process.env['DASHBOARD_PORT'] ?? 9980), '127.0.0.1')
