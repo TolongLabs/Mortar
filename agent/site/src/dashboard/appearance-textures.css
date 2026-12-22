@@ -1,0 +1,218 @@
+/* The reference palettes keep all five stops. Only the backdrop and live sample
+   are blended toward the mode's reading canvas. Swatches show the full colors. */
+:where(.appearance-material) {
+  --appearance-base: #eef3f1;
+  --appearance-blend: 65%;
+  --texture-ink: #102725;
+  isolation: isolate;
+  background: var(--canvas-glow), var(--canvas-fill);
+}
+
+[data-theme='dark'] .appearance-material {
+  --appearance-base: #10191b;
+  --appearance-blend: 74%;
+  --texture-ink: #eff7f5;
+}
+
+:is(.dashboard-backdrop, .appearance-swatch)[data-palette]:not([data-palette='aira']) {
+  background: var(--appearance-tonal);
+}
+
+.appearance-art:not([data-palette='aira']) {
+  background: var(--appearance-raw);
+}
+
+.appearance-material::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--texture-ink);
+  opacity: var(--texture-opacity, 0.12);
+  mask-image: var(--texture-mask, none);
+  mask-size: var(--texture-size, auto);
+  mask-repeat: repeat;
+}
+
+.appearance-art::before {
+  background: white;
+  mix-blend-mode: overlay;
+  opacity: var(--swatch-texture-opacity, 0.74);
+}
+
+/* The classic AIRA finishes retain their original backgrounds and assets. */
+.appearance-material[data-finish='plain']::before,
+.appearance-material[data-palette='aira']:is(
+    [data-finish='lattice'],
+    [data-finish='stipple'],
+    [data-finish='shader-gradient'],
+    [data-finish='contours'],
+    [data-finish='crosshatch']
+  )::before {
+  display: none;
+}
+
+.appearance-material[data-finish='lattice'] {
+  --texture-mask:
+    repeating-linear-gradient(0deg, transparent 0 21px, black 21px 22px),
+    repeating-linear-gradient(90deg, transparent 0 21px, black 21px 22px);
+}
+
+.appearance-material[data-finish='stipple'] {
+  --texture-mask: radial-gradient(circle, black 0 1px, transparent 1.4px);
+  --texture-size: 14px 14px;
+}
+
+.appearance-material[data-finish='shader-gradient'] {
+  --texture-mask: radial-gradient(ellipse at 20% 8%, black, transparent 65%);
+  --texture-opacity: 0.18;
+}
+
+.appearance-material[data-finish='contours'] {
+  --texture-mask: repeating-radial-gradient(
+    ellipse at 0% 120%,
+    transparent 0 17px,
+    black 18px 19px,
+    transparent 20px 26px
+  );
+}
+
+.appearance-material[data-finish='crosshatch'] {
+  --texture-mask:
+    repeating-linear-gradient(45deg, transparent 0 12px, black 12px 13px),
+    repeating-linear-gradient(-45deg, transparent 0 12px, black 12px 13px);
+}
+
+.appearance-material[data-finish='hatching'] {
+  --texture-mask: repeating-linear-gradient(135deg, black 0 2px, transparent 2px 11px);
+}
+
+.appearance-material[data-finish='flow-lines'] {
+  --texture-mask: url('./textures/flow-lines.svg');
+  --texture-size: 120px 48px;
+}
+
+.appearance-material[data-finish='film-grain'] {
+  --texture-mask: url('./textures/film-grain.svg');
+  --texture-size: 128px 128px;
+  --texture-opacity: 0.1;
+  --swatch-texture-opacity: 0.58;
+}
+
+.appearance-material[data-finish='digits'] {
+  --texture-mask: url('./textures/digits.svg');
+  --texture-size: 64px 64px;
+}
+
+.appearance-material[data-finish='ring-halftone'] {
+  --texture-mask: radial-gradient(circle, transparent 0 2px, black 2.2px 3.3px, transparent 3.6px);
+  --texture-size: 13px 13px;
+}
+
+.appearance-material[data-finish='engraving'] {
+  --texture-mask:
+    repeating-linear-gradient(125deg, black 0 1.5px, transparent 1.5px 9px),
+    repeating-linear-gradient(55deg, transparent 0 8px, #0006 8px 9px);
+}
+
+.appearance-material[data-finish='triangle-dots'] {
+  --texture-mask: url('./textures/triangle-dots.svg');
+  --texture-size: 32px 28px;
+}
+
+.appearance-material[data-finish='led-matrix'] {
+  --texture-mask: radial-gradient(circle, black 0 3px, transparent 3.5px);
+  --texture-size: 13px 13px;
+}
+
+.appearance-material[data-finish='hex-dots'] {
+  --texture-mask: url('./textures/hex-dots.svg');
+  --texture-size: 14px 24px;
+}
+
+.appearance-material[data-finish='fluted-glass'] {
+  --texture-mask: repeating-linear-gradient(90deg, transparent 0px, #0003 2px, black 4px, #0005 6px, transparent 14px);
+  --texture-opacity: 0.22;
+  --swatch-texture-opacity: 0.92;
+}
+
+.appearance-material[data-finish='wave-lines'] {
+  --texture-mask: url('./textures/wave-lines.svg');
+  --texture-size: 72px 28px;
+}
+
+.appearance-material[data-finish='contour-bands'] {
+  --texture-mask: repeating-radial-gradient(
+    ellipse at 68% -50%,
+    transparent 0 35px,
+    black 35px 36px,
+    #0004 37px 55px,
+    transparent 56px 64px
+  );
+}
+
+.appearance-material[data-finish='ascii'] {
+  --texture-mask: url('./textures/ascii.svg');
+  --texture-size: 64px 64px;
+}
+
+.appearance-material[data-finish='braille'] {
+  --texture-mask: url('./textures/braille.svg');
+  --texture-size: 40px 32px;
+}
+
+.appearance-material[data-finish='mezzotint'] {
+  --texture-mask: url('./textures/mezzotint.svg');
+  --texture-size: 96px 96px;
+  --swatch-texture-opacity: 0.6;
+}
+
+.appearance-material[data-finish='diamond-dots'] {
+  --texture-mask: url('./textures/diamond-dots.svg');
+  --texture-size: 14px 14px;
+}
+
+.appearance-material[data-finish='bayer-dither'] {
+  --texture-mask: conic-gradient(black 25%, transparent 0 50%, black 0 75%, transparent 0);
+  --texture-size: 10px 10px;
+}
+
+.appearance-material[data-finish='pixel-dither'] {
+  --texture-mask: url('./textures/pixel-dither.svg');
+  --texture-size: 40px 40px;
+}
+
+.appearance-material[data-finish='crt-scanlines'] {
+  --texture-mask: url('./textures/crt-scanlines.svg');
+  --texture-size: 18px 18px;
+}
+
+.appearance-material[data-finish='halftone'] {
+  --texture-mask: url('./textures/halftone.svg');
+  --texture-size: 20px 20px;
+}
+
+.appearance-art[data-finish='crt-scanlines']::before {
+  background: repeating-linear-gradient(90deg, #f58d96 0 6px, #8fcf9d 6px 12px, #8aaae4 12px 18px);
+}
+
+@media (prefers-contrast: more) {
+  .appearance-material:is(.dashboard-backdrop, .appearance-swatch) {
+    --appearance-blend: 90%;
+    --texture-opacity: 0.04;
+  }
+}
+
+@media (forced-colors: active) {
+  .appearance-material[data-palette] {
+    background: Canvas !important;
+  }
+  .appearance-material::before {
+    display: none;
+  }
+  .appearance-art,
+  .appearance-stops {
+    border: 1px solid CanvasText;
+  }
+}

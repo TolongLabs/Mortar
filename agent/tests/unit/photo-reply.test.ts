@@ -1,0 +1,260 @@
+import { describe, expect, it } from 'vitest'
+import { GATEWAY_CHUNK_LIMIT } from '../../src/format/bubbles.js'
+import { cleanReply } from '../../src/format/clean.js'
+import { forReplay } from '../../src/format/footer.js'
+import { photoFactualText, photoHistoryText, withPhotoNotSentLine } from '../../src/format/photo-reply.js'
+import { BUBBLE_BREAK } from '../../src/gateway/response.js'
+
+describe('photo reply cleaning and replay', () => {
+  const opts = {
+    toolNames: ['send_photo', 'read_page'],
+    speakerNames: [],
+    lengthBypass: true,
+    shape: {},
+    fixedBlocks: [],
+    leakCheck: false,
+    fallbackLine: 'Fallback.',
+    bubbleMaxChars: 400,
+    maxBubbles: 1,
+    toolsOk: ['send_photo', 'read_page'],
+    footer: { labels: { send_photo: 'verified image' } },
+    sources: ['https://example.test/a']
+  }
+  it('retains facts and the outcome within one hard-capped bubble without a photo footer', () => {
+    const result = cleanReply('Driver Kestrel finished fourth. ' + 'Extra context. '.repeat(500), {
+      ...opts,
+      photoOutcome: 'confirmed'
+    })
+    expect(result.content.length).toBeLessThan(4096)
+    expect(result.content).toContain('Driver Kestrel finished fourth.')
+    expect(result.content).not.toContain('Here you go.')
+    expect(result.content).not.toContain('verified image')
+    expect(forReplay(result.content)).not.toContain('verified image')
+  })
+  it('removes the photo footer without adding a delivery notice', () => {
+    const result = cleanReply('Driver Kestrel finished fourth.', { ...opts, photoOutcome: 'uncertain' })
+    expect(forReplay(result.content)).toBe('Driver Kestrel finished fourth.')
+    expect(result.content).not.toContain('verified image')
+    expect(cleanReply('', { ...opts, footerOff: true, photoOutcome: 'unsent' }).content).toBe('')
+  })
+
+  it.each([
+    { maxBubbles: 1, footerOff: false },
+    { maxBubbles: 2, footerOff: true }
+  ])('keeps an identical factual body with $maxBubbles bubbles and footerOff=$footerOff', (limits) => {
+    const body = 'Driver Kestrel finished fourth. ' + 'Extra context. '.repeat(800)
+    const result = cleanReply(body, { ...opts, ...limits, photoOutcome: 'pending' })
+    expect(result.error).toBeUndefined()
+    const line = 'It seems the photo missed you. Shall I try again?'
+    const { confirmed, unsent } = withPhotoNotSentLine(result.content, line)
+    for (const content of [confirmed, unsent]) {
+      const bubbles = content.split(`\n${BUBBLE_BREAK}\n`)
+      expect(bubbles.length).toBeLessThanOrEqual(limits.maxBubbles)
+      expect(bubbles.every((bubble) => bubble.length < GATEWAY_CHUNK_LIMIT)).toBe(true)
+      expect(content).toContain('Driver Kestrel finished fourth.')
+      expect(content).not.toContain('verified image')
+    }
+    const replayed = forReplay(unsent)
+    expect(replayed.endsWith(line)).toBe(true)
+    expect(replayed.slice(0, -line.length).trimEnd()).toBe(forReplay(confirmed))
+  })
+
+  it('does not echo past refusals or tool advice in persona speech or history', () => {
+    const facts = 'Mount Fuji is in Japan.'
+    const legacy =
+      "Photo's not happening, friend — nothing in the sample tray for it. (´･＿･｀) Which subject should I show? Reply with its exact name or use /photo."
+    expect(photoFactualText(`${facts} ${legacy}`)).toBe(facts)
+    expect(photoHistoryText(`${facts} ${legacy} The photo is attached.`)).toBe(facts)
+    expect(photoHistoryText('Here you go.')).toBe('')
+  })
+
+  it('keeps a custom footer and expanded source links after the alternate line', () => {
+    const footer = '_👩‍🔬 read a page_\n🔗 example.test https://example.test/source'
+    const confirmed = `The dome is copper.\n\n${footer}`
+    const line = 'I think the photo missed you.'
+    expect(withPhotoNotSentLine(confirmed, line, '👩‍🔬')).toEqual({
+      confirmed,
+      unsent: `The dome is copper.\n\n${line}\n\n${footer}`
+    })
+  })
+
+  it('drops model-authored native claims and image directives but preserves factual text', () => {
+    expect(
+      photoFactualText(
+        'Driver Kestrel finished fourth. I attached the photo.\nMEDIA:made-up\n![portrait](https://example.test/a.png)'
+      )
+    ).toBe('Driver Kestrel finished fourth.')
+  })
+
+  it('keeps the factual answer and the persona’s clarification', () => {
+    const facts = 'The markings vary with age.'
+    const clarification = 'Which variety are you curious about?'
+    const draft = `${facts} Passing pictures along isn’t a thing I can do in this chat. ${clarification}`
+    expect(cleanReply(draft, { ...opts, footerOff: true, photoOutcome: 'clarify' }).content).toBe(
+      `${facts} ${clarification}`
+    )
+    expect(photoHistoryText(draft)).toBe(`${facts} ${clarification}`)
+  })
+
+  it('keeps a factual description of limits on sharing pictures', () => {
+    const facts = "Passing pictures along isn't a thing I can do without the owner's permission."
+    expect(photoFactualText(facts)).toBe(facts)
+    expect(cleanReply(facts, { ...opts, footerOff: true }).content).toBe(facts)
+  })
+
+  it.each([
+    ['The observatory opened in 1984. Empty frame on my end.', 'The observatory opened in 1984.'],
+    ['The frame’s empty here, but the observatory opened in 1984.', 'the observatory opened in 1984.'],
+    ["The observatory opened in 1984, and I've got an empty frame for you.", 'The observatory opened in 1984.'],
+    ['Nothing in the frame on my side. The observatory opened in 1984.', 'The observatory opened in 1984.'],
+    ['The observatory opened in 1984. Just an empty frame for now.', 'The observatory opened in 1984.'],
+    ['The frame is empty.', 'The frame is empty.'],
+    [
+      'The empty frame above the fireplace once held a portrait.',
+      'The empty frame above the fireplace once held a portrait.'
+    ],
+    ['The frame is empty in the original print.', 'The frame is empty in the original print.']
+  ])('distinguishes empty-frame delivery narration from photography facts in %s', (input, expected) => {
+    expect(photoFactualText(input)).toBe(expected)
+    expect(photoHistoryText(input)).toBe(expected)
+    expect(photoFactualText(expected)).toBe(expected)
+  })
+
+  it.each([
+    ["The observatory opened in 1984. Images aren't something I can hand over.", 'The observatory opened in 1984.'],
+    ['Photos aren’t something I can provide directly here; the dome is copper.', 'the dome is copper.'],
+    ['I’m not able to share pictures in this chat, but the dome is copper.', 'the dome is copper.'],
+    ['The dome is copper, and I can’t hand over images here.', 'The dome is copper.'],
+    ["I don't have the ability to attach images here. The dome is copper.", 'The dome is copper.'],
+    ['Pictures are not something I can just hand over in this chat. The dome is copper.', 'The dome is copper.'],
+    ["The archivist can't hand over original photographs.", "The archivist can't hand over original photographs."],
+    ['I can’t hand over images owned by the museum.', 'I can’t hand over images owned by the museum.'],
+    ["The fur is dense. Pictures aren't mine to hand over; I can't put pixels in your chat.", 'The fur is dense.'],
+    ["The fur is dense. The actual picture isn't something I can put in front of you.", 'The fur is dense.'],
+    ['Photos aren’t something I can sell without permission.', 'Photos aren’t something I can sell without permission.']
+  ])('removes first-person delivery capability claims without removing photography facts in %s', (input, expected) => {
+    expect(photoFactualText(input)).toBe(expected)
+    expect(photoHistoryText(input)).toBe(expected)
+    expect(photoFactualText(expected)).toBe(expected)
+  })
+
+  it.each([
+    ['The dome is copper. Search for images instead.', 'The dome is copper.'],
+    ['You can look up photos of the dome instead, but it is copper.', 'it is copper.'],
+    ['The dome is copper. Try searching for pictures of the dome online.', 'The dome is copper.'],
+    ['Just search Google Images for the observatory; the dome is copper.', 'the dome is copper.'],
+    ['The dome is copper. Search images for the observatory.', 'The dome is copper.'],
+    ['The dome is copper. Try an image search for the observatory instead.', 'The dome is copper.'],
+    ['The dome is copper. You can google observatory photos instead.', 'The dome is copper.'],
+    ['The dome is copper. You’ll have to search for images yourself.', 'The dome is copper.'],
+    ['The dome is copper. You can search for "observatory dome" on Google Images.', 'The dome is copper.'],
+    [
+      'The researcher searched for images of the dome online.',
+      'The researcher searched for images of the dome online.'
+    ],
+    ['Google Images indexes photographs from the museum.', 'Google Images indexes photographs from the museum.'],
+    ['You can search the museum’s image archive by date.', 'You can search the museum’s image archive by date.']
+  ])('removes search redirects without removing factual image-search statements in %s', (input, expected) => {
+    expect(photoFactualText(input)).toBe(expected)
+    expect(photoHistoryText(input)).toBe(expected)
+    expect(photoFactualText(expected)).toBe(expected)
+  })
+
+  it.each([
+    ['confirmed', 'Here you go.'],
+    ['unsent', "I couldn't send the picture."],
+    ['uncertain', "I'm not sure the picture went through."],
+    ['clarify', 'Who or what would you like to see?'],
+    ['disabled', "I can't send a picture here."],
+    ['limited', "I couldn't get a picture in time."],
+    ['unavailable', "I couldn't find a picture to show you."]
+  ] as const)('strips the old %s notice on replay and never writes it for a new reply', (photoOutcome, notice) => {
+    const draft =
+      'Just an empty frame for now. Pictures aren’t something I can just hand over in this chat, so try an image search for the observatory instead. Use /photo.'
+    const result = cleanReply(draft, { ...opts, footerOff: true, photoOutcome })
+    expect(result.content).toBe('')
+    expect(photoHistoryText(notice)).toBe('')
+  })
+
+  it.each([
+    ['I attached the photo, and Driver Kestrel finished fourth.', 'Driver Kestrel finished fourth.'],
+    ['I attached the photo and Driver Kestrel finished fourth.', 'Driver Kestrel finished fourth.'],
+    ['Driver Kestrel finished fourth, and I attached the photo.', 'Driver Kestrel finished fourth.'],
+    ['The photo is attached; Driver Kestrel finished fourth.', 'Driver Kestrel finished fourth.'],
+    ['I attached the photo: Driver Kestrel finished fourth.', 'Driver Kestrel finished fourth.'],
+    ['The photo has been sent successfully, and Driver Kestrel finished fourth.', 'Driver Kestrel finished fourth.'],
+    ['Here is a photo of Driver Kestrel. He finished fourth.', 'He finished fourth.'],
+    ['Saya telah hantar gambar, dan pemandu itu di tempat keempat.', 'pemandu itu di tempat keempat.'],
+    ['我已经发送了照片，车手获得第四名。', '车手获得第四名。'],
+    ['The photo was sent yesterday by the race organizer.', 'The photo was sent yesterday by the race organizer.'],
+    ['The photo has been uploaded to the museum archive.', 'The photo has been uploaded to the museum archive.'],
+    ['Yesterday, the photo was sent.', 'Yesterday, the photo was sent.'],
+    ['The photo was sent, by the race organizer.', 'The photo was sent, by the race organizer.'],
+    ['The photo was sent to you, and the race ended.', 'the race ended.']
+  ])('preserves factual clauses in %s', (input, expected) => {
+    expect(photoFactualText(input)).toBe(expected)
+    expect(photoFactualText(expected)).toBe(expected)
+  })
+
+  it.each([
+    ['I attached his picture, and he finished fourth.', 'he finished fourth.'],
+    ['He finished fourth, but I’ve just sent her portrait.', 'He finished fourth.'],
+    ['His picture is attached; he finished fourth.', 'he finished fourth.'],
+    ['Her portrait was attached to the museum display.', 'Her portrait was attached to the museum display.'],
+    [
+      'He finished fourth. I used the image search tool to find his portrait. The print is in the archive.',
+      'He finished fourth. The print is in the archive.'
+    ],
+    [
+      'I ran the photo-search tool to find their picture; the copyright belongs to the photographer.',
+      'the copyright belongs to the photographer.'
+    ],
+    [
+      'I’ve used the image search tool to locate her image. The print is in the archive.',
+      'The print is in the archive.'
+    ],
+    ['My image search tool is unavailable. The print is in the archive.', 'The print is in the archive.'],
+    ['The print is in the archive. Our photo search failed.', 'The print is in the archive.'],
+    ['I attached his picture to the scrapbook yesterday.', 'I attached his picture to the scrapbook yesterday.'],
+    [
+      'The curator used an image search tool to compare portraits.',
+      'The curator used an image search tool to compare portraits.'
+    ],
+    ['I used a camera to take his portrait.', 'I used a camera to take his portrait.'],
+    ['The image search tool indexes public photographs.', 'The image search tool indexes public photographs.']
+  ])('removes possessive delivery claims and tool narration without deleting facts in %s', (input, expected) => {
+    expect(photoFactualText(input)).toBe(expected)
+    expect(photoHistoryText(input)).toBe(expected)
+    expect(photoFactualText(expected)).toBe(expected)
+  })
+
+  it('keeps the persona’s search miss without retaining tool or delivery claims', () => {
+    const facts = 'Driver Kestrel finished fourth.'
+    const miss = "I couldn't find a good photo this time."
+    const draft = `${facts} I attached his picture. I used the image search tool to find his portrait. My image search tool is unavailable. ${miss}`
+    expect(photoFactualText(draft, 'not_found')).toBe(`${facts} ${miss}`)
+    expect(photoHistoryText(draft)).toBe(facts)
+  })
+})
+
+describe('photo denials from the 9 Dec recipient test', () => {
+  it('drops sentences that deny handing over photos', () => {
+    for (const denial of [
+      "Mou, darling-kun — the actual horse is still a photograph, and photographs don't leave this bench.",
+      'Not one image has come off this bench tonight.',
+      "Different angle, sure — so angle one is a photograph I can't hand you.",
+      'Alamak, saya tak dapat hantar gambar.',
+      '我不能发照片给你。'
+    ])
+      expect(photoFactualText(`${denial} Angel Falls drops 979 metres.`)).toBe('Angel Falls drops 979 metres.')
+  })
+
+  it('keeps facts about photographs', () => {
+    for (const fact of [
+      "Photos can't be taken inside the museum.",
+      'The first photograph of the falls was published in 1949.',
+      'Bay with black points and a dark mane.'
+    ])
+      expect(photoFactualText(fact)).toBe(fact)
+  })
+})

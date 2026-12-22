@@ -1,0 +1,108 @@
+/* Library dashboard (preview) — two columns ~45/55, stacked on phones.
+   Legacy /app/library.html keeps its own styles; these classes are only used
+   when DashboardContext is true. Uses design tokens so light/dark follow. */
+
+.lib-dash-cols {
+  display: grid;
+  grid-template-columns: 45fr 55fr;
+  gap: 1rem;
+  align-items: stretch;
+}
+
+.lib-dash-card {
+  background: var(--tile);
+  border: 1px solid var(--tile-edge);
+  box-shadow:
+    inset 0 1px 0 var(--rim),
+    0 4px 10px rgb(12 39 36 / 0.1);
+  border-radius: 16px;
+  padding: 20px;
+  min-width: 0;
+}
+
+.lib-dash-card h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+}
+
+.lib-dash-searchrow {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.lib-dash-selection h3 {
+  margin: 0;
+  font-size: 24px;
+}
+.lib-dash-selection p {
+  color: var(--muted);
+}
+.lib-dash-summary {
+  border-top: 0;
+  margin-top: 18px;
+  padding-top: 16px;
+}
+.lib-dash-summary h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.lib-dash-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.lib-dash-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  padding: 0.6rem 0.75rem;
+  cursor: pointer;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.lib-dash-row[aria-current='true'] {
+  background: var(--active);
+}
+
+.lib-dash-row b {
+  display: block;
+  font-weight: 600;
+}
+
+.lib-dash-row span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.lib-dash-facts {
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.lib-dash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 760px) {
+  .lib-dash-cols {
+    grid-template-columns: 1fr;
+  }
+
+  .lib-dash-rows {
+    max-height: none;
+  }
+}

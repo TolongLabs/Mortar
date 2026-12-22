@@ -1,0 +1,78 @@
+.chat-defaults {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.chat-defaults h2 {
+  font-size: 24px;
+  line-height: 1.25;
+  margin: 0;
+}
+
+.chat-defaults-lede {
+  margin: 0;
+  max-width: 72ch;
+  font-size: 14px;
+}
+
+.chat-defaults-layout {
+  display: grid;
+  grid-template-columns: minmax(200px, 35fr) minmax(0, 65fr);
+  gap: 16px;
+  align-items: start;
+}
+.chat-defaults-scopes,
+.chat-defaults-editor {
+  display: grid;
+  gap: 12px;
+}
+.chat-defaults-scopes [role='group'] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.chat-defaults-scopes button {
+  width: 100%;
+  text-align: start;
+  justify-content: flex-start;
+}
+@media (max-width: 760px) {
+  .chat-defaults-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.chat-defaults-counts {
+  margin: 0;
+  font-size: 13px;
+}
+
+.chat-defaults-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.chat-defaults-conflict {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+}
+
+.chat-defaults-conflict p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.chat-defaults-conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chat-defaults-note {
+  margin: 0;
+  font-size: 13px;
+}

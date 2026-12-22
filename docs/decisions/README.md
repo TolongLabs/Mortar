@@ -92,3 +92,4 @@ Every record follows [`template.md`](template.md).
 | [0047](0047-whatsapp-group-intake.md)              | Mortar answers in linked WhatsApp groups: its rules own the facts, and a model outside Mortar words them                                           | Security     |
 | [0048](0048-scoped-agent-read-keys.md)             | An outside agent reads Mortar with scoped keys that Mortar enforces, and writes nothing                                                            | Security     |
 | [0049](0049-claude-haiku-native-provider.md)       | Mortar AI can run on Claude Haiku through its own Messages API adapter                                                                             | AI           |
+| [0050](0050-agent-in-this-repository.md)           | The WhatsApp agent lives in this repository as its own package, and its host pulls what passed                                                     | Architecture |

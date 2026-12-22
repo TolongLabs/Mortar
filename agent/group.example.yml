@@ -1,0 +1,36 @@
+# The gateway's config (docs/trd/agent.md#gateway). Copy it to group.yml, which git ignores, and take the ids from
+# `--list`. Every id here is made up.
+bridge: 'http://127.0.0.1:3010'
+mortar: 'https://mortar.example/api/intake/whatsapp'
+mediaDirs:
+  - /home/mortar-agent/.hermes/document_cache
+  - /home/mortar-agent/.hermes/image_cache
+  - /home/mortar-agent/.hermes/audio_cache
+stateFile: /home/mortar-agent/group-state.json
+groups:
+  - id: '1234567890123456@g.us'
+    scope: external
+    bookingId: BK-9009
+    chat: external # AGENT_CHAT in deploy/agent.compose.yml
+    child: 'http://127.0.0.1:9981'
+    childApi: 'http://127.0.0.1:9991'
+    members:
+      - role: buyer
+        ids: ['1234567890@s.whatsapp.net', '12345678901234@lid']
+        names: ['Gin Tan Jia Yi']
+        address: Gin # What the bot calls this person here
+      - role: agent
+        ids: ['12345678901@s.whatsapp.net']
+        names: ['Nurul Aina']
+        address: Aina
+  - id: '12345678901234567@g.us'
+    scope: internal
+    profileId: sales-nurul-aina
+    chat: internal
+    child: 'http://127.0.0.1:9982'
+    childApi: 'http://127.0.0.1:9992'
+    members:
+      - role: agent
+        ids: ['12345678901@s.whatsapp.net']
+        names: ['Nurul Aina']
+        address: Aina
