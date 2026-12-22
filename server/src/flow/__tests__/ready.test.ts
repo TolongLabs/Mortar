@@ -139,8 +139,9 @@ describe.skipIf(!TEST_DATABASE_URL)('ready bank emails in the brief', () => {
     expect(await ids()).toEqual([])
   })
 
-  test('a paper replaced by an unreadable one withdraws it', async () => {
+  test('an unreadable paper in place of an undone one does not bring it back', async () => {
     await complete(1)
+    expect(await ids()).toEqual([idOf(1)])
     await send(env, P.nurul, 'POST', `/api/documents/${(await paper(1)).id}/undo`)
     const up = await env.upload(P.nurul, 'payslip-again.docx', makeDocx(['???']), MIME.docx)
     expect((await json(up)).result?.bookingId ?? null).toBeNull()

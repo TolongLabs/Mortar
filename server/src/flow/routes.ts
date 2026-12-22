@@ -164,13 +164,22 @@ export function flowRoutes(deps: FlowRouteDeps): {
   }
 
   /** Steps 1 and 2 of the check order: the booking, then its desk. Returns the facts, or the 404. */
-  async function load(id: string, profile: StaffProfile): Promise<Loaded | Response> {
+  async function load(
+    id: string,
+    profile: StaffProfile,
+    /** Every booking's records, when many are loaded at once. */
+    all?: { data: Awaited<ReturnType<typeof db.caseData>>; summaries: CaseSummary[] }
+  ): Promise<Loaded | Response> {
     const booking = await db.getBooking(id)
     if (!booking || !(await deps.canAccess(booking, profile))) return error(404, `booking ${id} not found`)
     if (!db.flow) return error(503, 'The booking flow is not available on this server.')
-    const summary = await deps.summaryFor(id)
+    const summary = all ? all.summaries.find((s) => s.bookingId === id) : await deps.summaryFor(id)
     if (!summary) return error(404, `booking ${id} not found`)
-    const [data, stored, docs] = await Promise.all([db.caseData(), db.flow.list(id), db.documentsForBooking(id)])
+    const [data, stored, docs] = await Promise.all([
+      all?.data ?? db.caseData(),
+      db.flow.list(id),
+      db.documentsForBooking(id)
+    ])
     const events = data.events.filter((e) => e.bookingId === id)
     const live = docs.filter((d) => d.bookingId === id && !d.removedAt && !d.undoneAt && !d.dismissedAt)
     const papersWithFile = live.filter(confirmedPaper).map((d) => d.docType as DocumentKind)
@@ -719,6 +728,7 @@ export function flowRoutes(deps: FlowRouteDeps): {
   async function readyEmails(snapshot: Snapshot, profile: StaffProfile): Promise<ReadyEmail[]> {
     const summaries = summarizeCases(snapshot, snapshot.meta.referenceDate)
     const out: { at: number; row: ReadyEmail }[] = []
+    let all: Parameters<typeof load>[2]
     for (const summary of summaries) {
       // A cheap first look, so only bookings that can be ready are read in full.
       if (summary.applications.length > 0 || summary.spaSigned || summary.buyerWithdrew) continue
@@ -728,7 +738,11 @@ export function flowRoutes(deps: FlowRouteDeps): {
       )
       const onFile = new Set([...(summary.papersOnFile ?? []), ...received].map((p) => p.document))
       if (!requiredPapers(false).every((d) => onFile.has(d))) continue
-      const l = await load(summary.bookingId, profile)
+      if (!all) {
+        const data = await db.caseData()
+        all = { data, summaries: summarizeCases(data, deps.today()) }
+      }
+      const l = await load(summary.bookingId, profile, all)
       // Not this person's to open.
       if (l instanceof Response && l.status === 404) continue
       if (l instanceof Response) throw new Error(`the flow could not be read: ${l.status}`)
