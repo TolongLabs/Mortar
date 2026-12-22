@@ -183,16 +183,27 @@ export interface Database extends DocumentStore {
   actions: {
     expire(scope: ActionScope, now: Date): Promise<void>
     insert(action: ActionRecord): Promise<void>
+    setDueOn(
+      id: string,
+      actor: string,
+      dueOn: string,
+      cutoff: Date
+    ): Promise<
+      | { status: 'updated'; args: ActionRecord['args'] }
+      | { status: 'missing' | 'forbidden' | 'used' | 'expired' | 'wrong_kind' }
+    >
     decide(
       id: string,
       actor: string,
       decision: 'approved' | 'cancelled',
       now: Date,
       cutoff: Date,
-      slackConversation?: string
+      slackConversation?: string,
+      /** Decides only while the stored due date is still this one. */
+      shownDue?: string
     ): Promise<
       | { status: 'approved' | 'cancelled' | 'expired'; kind: ActionRecord['kind']; args: ActionRecord['args'] }
-      | { status: 'missing' | 'forbidden' | 'used' | 'expired' }
+      | { status: 'missing' | 'forbidden' | 'used' | 'expired' | 'changed' }
     >
     finish(id: string, ok: boolean, result: string): Promise<void>
   }
@@ -813,7 +824,22 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         await sql`insert into assistant_actions (id,kind,args,booking_id,requested_by,channel,conversation,created_at)
           values (${id},${kind},${JSON.stringify(args)}::text::jsonb,${bookingId},${requestedBy},${channel},${conversation},${createdAt})`
       },
-      async decide(id, actor, decision, now, cutoff, slackConversation) {
+      async setDueOn(id, actor, dueOn, cutoff) {
+        const [row] = await sql`update assistant_actions set args=jsonb_set(args, '{dueOn}', to_jsonb(${dueOn}::text))
+          where id=${id} and requested_by=${actor} and channel='web'
+            and kind='propose_add_task' and status='pending' and created_at > ${cutoff}
+          returning args`
+        if (row) return { status: 'updated', args: jsonb<Record<string, string>>(row.args) }
+        const [existing] = await sql`select status,requested_by,kind,channel,created_at <= ${cutoff} as past
+          from assistant_actions where id=${id}`
+        if (!existing) return { status: 'missing' }
+        if (existing.requested_by !== actor || existing.channel !== 'web') return { status: 'forbidden' }
+        if (existing.kind !== 'propose_add_task') return { status: 'wrong_kind' }
+        if (existing.status === 'expired' || (existing.status === 'pending' && existing.past))
+          return { status: 'expired' }
+        return { status: 'used' }
+      },
+      async decide(id, actor, decision, now, cutoff, slackConversation, shownDue) {
         const [row] = await sql`update assistant_actions set
           status=case when created_at <= ${cutoff} then 'expired' else ${decision} end,
           decided_at=${now}, decided_by=case when created_at <= ${cutoff} then null else ${actor} end
@@ -823,12 +849,14 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
                 ? sql`channel='slack' and conversation=${slackConversation}
               and exists(select 1 from slack_links where member_id=split_part(conversation,':',2) and profile_id=${actor})`
                 : sql`channel='web'`
-            } returning status,kind,args`
+            } ${shownDue === undefined ? sql`` : sql`and args->>'dueOn'=${shownDue}`} returning status,kind,args`
         if (row) return { status: row.status, kind: row.kind, args: jsonb<Record<string, string>>(row.args) }
-        const [existing] = await sql`select status,requested_by from assistant_actions where id=${id}`
+        const [existing] = await sql`select status,requested_by,channel,args->>'dueOn' as due
+          from assistant_actions where id=${id}`
         if (!existing) return { status: 'missing' }
         if (existing.requested_by !== actor) return { status: 'forbidden' }
-        if (existing.status === 'pending') return { status: 'forbidden' }
+        if (existing.status === 'pending')
+          return { status: shownDue !== undefined && existing.channel === 'web' ? 'changed' : 'forbidden' }
         return { status: existing.status === 'expired' ? 'expired' : 'used' }
       },
       async finish(id, ok, result) {
