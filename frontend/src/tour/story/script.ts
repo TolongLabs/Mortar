@@ -289,7 +289,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     stage: [{ click: `${tour('what-works-samples')} button:nth-of-type(1)` }],
     target: `${tour('what-works-result')}[data-outcome="dropped"]`,
     title: 'Does Comparing Homes Really Help?',
-    body: 'Comparing seemed to work for Lim. Was it luck? Mortar tries a step on some buyers, leaves others as they were, and counts who signs. In this sample it made no difference, so Mortar drops it.'
+    body: 'Comparing seemed to work for Lim. Was it luck? Mortar tries a step on some buyers, leaves others as they were, and counts who signs. In this scenario it made no clear difference, so Mortar drops it.'
   },
   {
     chapter: 'Manager',
@@ -300,7 +300,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     keepsPage: true,
     target: `${tour('what-works-result')}[data-outcome="kept"]`,
     title: 'Keep What Works',
-    body: 'In this second sample, buyers who got the comparison clearly signed more. Mortar keeps the step and suggests it first from now on. Both samples are made up, but the test is real.'
+    body: 'In this second scenario, the buyers staff were asked to compare for clearly signed more. Mortar keeps the step and suggests it first from now on. Both scenarios are made up, but the test is real.'
   },
   {
     chapter: 'Manager',

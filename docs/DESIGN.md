@@ -808,11 +808,11 @@ A Compact hero with the buyer's name, then the next-step card beside the assigne
 
 ### What Works
 
-- **Order:** the Hero Card, two choice cards, one result card, then How Mortar Learned This, a row that opens a dialog. The whole result fits 1280 x 720 without scrolling, and so does the dialog.
-- **Choice cards:** Sample 1 and Sample 2, each with "3,000 simulated bookings". A click runs the sample; the chosen card takes the lavender selection tint. They are the page's main action, so nothing on the page is coral. Neither card hints at what is hidden in it.
-- **Before and during a run:** one line, then three steps that tick off in about 3 seconds. With reduced motion the result shows at once.
-- **Result:** a Status Pill, Kept (`positive`) or Dropped (`neutral`), the step's name, two bars with counts and shares, and one sentence. Run Again is always there; Undo only after Kept, with the bookings the step now leads, newest concern first, three named and the rest one click away, then “Demo only. Undo reverses it.” Nothing Stood Out takes no pill and no bars.
-- **How Mortar Learned This:** What Changed, Why, How It Was Checked, Also Tried and About This Sample. Every figure comes from the run. What was hidden in the sample shows here only, and the part ends "Simulated. Not a result from real buyers."
+- **Order:** the Hero Card, the scenario buttons, then one row of four cards in the order the reasoning goes. The whole page fits 1280 x 720 without scrolling. The cards go two by two, then one by one, as the page narrows.
+- **Scenario buttons:** Run Scenario A and Run Scenario B. Coral marks the one to run next and the lavender selection tint the one on the cards. Neither hints at its result. Run Again appears after the first run.
+- **The four cards:** The Hunch, what looked best in past bookings. The Fair Test, two groups split by chance and how many signed in each. The Verdict, a Status Pill, Kept (`positive`) or Dropped or Nothing Kept (`neutral`), what changes and on how many open bookings, with a link to All Actions and Undo after Kept. What Was Hidden, what was built into the scenario, and a pill, Mortar Was Right (`positive`) or Mortar Was Wrong (`warning`).
+- **Before and during a run:** each card says in one sentence what it will hold, over blank bars or a closed panel. A run fills the cards left to right in about 3 seconds, What Was Hidden last. With reduced motion they fill at once.
+- **Figures:** every one comes from the run. One phrase in each sentence is weight 500.
 - **Words:** a method term never shows. Say "a fair test", "two groups by chance" and "no clear difference". The screen never says AI did it.
 
 ### Other Pages
