@@ -9,10 +9,10 @@ function fillView(card: HTMLElement, scrollTrigger: ScrollTrigger.Vars) {
   const chips = all(card, '[data-pop]')
   const bars = all(card, '[data-bar="x"]')
   const columns = all(card, '[data-bar="y"]')
-  if (rows.length) fill.from(rows, { autoAlpha: 0, y: 18, stagger: 0.07, ...SETTLE }, 0)
+  if (rows.length) fill.from(rows, { opacity: 0, y: 18, stagger: 0.07, ...SETTLE }, 0)
   if (bars.length) fill.from(bars, { scaleX: 0, duration: 0.42, ease: 'power2.out', stagger: 0.07 }, 0.12)
   if (columns.length) fill.from(columns, { scaleY: 0, duration: 0.9, ease: 'expo.out', stagger: 0.08 }, 0.12)
-  if (chips.length) fill.from(chips, { autoAlpha: 0, scale: 0.7, stagger: 0.07, ...SETTLE }, 0.24)
+  if (chips.length) fill.from(chips, { opacity: 0, scale: 0.7, stagger: 0.07, ...SETTLE }, 0.24)
 }
 
 /** Five cards stick to the top and the next one slides over the last. */

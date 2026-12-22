@@ -12,6 +12,10 @@ export const PHOTOS = {
   unlit: facade('unlit'),
   /** The dusk photo, already blurred and darkened, so the page never runs a live blur over the whole window. */
   duskBlur: { base: 'dusk-blur', widths: [640], height: 0.5, sizes: '640px' },
+  /** The same with the phone frame's lighter blur. */
+  duskSoft: { base: 'dusk-soft', widths: [800], height: 0.5, sizes: '800px' },
+  /** The empty flat behind the hero's booking card. */
+  unit: { base: 'unit', widths: [320, 640], height: 1.25, sizes: '(min-width: 900px) 200px, 120px' },
   papers: square('papers'),
   bank: square('bank'),
   approval: square('approval'),

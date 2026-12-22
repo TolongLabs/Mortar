@@ -23,7 +23,7 @@ Routes (`frontend/src/App.tsx`):
 
 | Route               | Access               | Purpose                                                          |
 | ------------------- | -------------------- | ---------------------------------------------------------------- |
-| `/`                 | Public               | Redirects to `/sign-in` while the landing page is hidden         |
+| `/`                 | Public               | Landing page, the same signed in or signed out                   |
 | `/faq`              | Public (`SiteShell`) | FAQ                                                              |
 | `/sign-in`          | Public               | Named demo profiles and a signed server session, no password     |
 | `/app`              | Signed-in            | Redirects to the active persona's home                           |

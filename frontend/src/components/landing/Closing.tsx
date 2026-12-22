@@ -16,7 +16,7 @@ export function Closing() {
               <span key={style.clipPath} className="l-bay" style={style} data-bay={floor} />
             ))}
           </div>
-          <div className="l-closing-copy">
+          <div className="l-closing-copy" data-closing-copy>
             <h2 id="landing-close">
               <span data-close-line>Signed. </span>
               <span data-close-line>Now it’s sold.</span>

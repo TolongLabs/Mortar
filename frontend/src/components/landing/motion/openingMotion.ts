@@ -30,7 +30,7 @@ export function buildOpening(root: HTMLElement, splits: Splits) {
   const words = splits.words(one(root, '[data-open="claim"]'))
   gsap.set(words, WORD_FROM)
   gsap.set(all(root, '[data-open]:not([data-open="claim"])').concat(one(root, '.l-bar .l-action')), {
-    autoAlpha: 0,
+    opacity: 0,
     scale: 0.9,
     y: 10
   })
@@ -38,7 +38,7 @@ export function buildOpening(root: HTMLElement, splits: Splits) {
   draw()
   delete root.dataset.opening
 
-  const arrive = { autoAlpha: 1, scale: 1, y: 0, clearProps: 'all', ...SETTLE }
+  const arrive = { opacity: 1, scale: 1, y: 0, clearProps: 'all', ...SETTLE }
   opening
     .to(card, { scale: 1, duration: 1.05, ease: 'expo.inOut', onUpdate: draw }, 0.35)
     // The visual radius runs from 12 to 40 px while the scale changes under it.

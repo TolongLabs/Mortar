@@ -16,9 +16,12 @@ export function spring(bounce: number) {
 
 export const SETTLE = { ease: spring(0.29), duration: 0.8 }
 
-/** Where a word starts before it settles into its line. */
-export const WORD_FROM = { autoAlpha: 0, scale: 0.9, y: 10, filter: 'blur(6px)' }
-export const WORD_TO = { autoAlpha: 1, scale: 1, y: 0, filter: 'blur(0px)' }
+/**
+ * Where a word starts before it settles into its line. Reveals fade with `opacity` alone: `autoAlpha` would also set
+ * `visibility: hidden`, and the Tab key and screen readers would skip everything the reader has not scrolled to.
+ */
+export const WORD_FROM = { opacity: 0, scale: 0.9, y: 10, filter: 'blur(6px)' }
+export const WORD_TO = { opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' }
 
 /**
  * Adds a tween whose first frame shows at once. GSAP draws the start of a late or staggered `fromTo` only when the

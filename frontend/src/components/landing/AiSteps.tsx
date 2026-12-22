@@ -62,13 +62,17 @@ export function AiSteps() {
                 >
                   <span className="l-step-fill" />
                   <span className="l-step-wide">
-                    <span className="l-step-no">Step {index + 1}</span>
-                    <span className="l-step-name">{name}</span>
-                    <span className="l-step-body">{body}</span>
+                    <span className="l-step-in">
+                      <span className="l-step-no">Step {index + 1}</span>
+                      <span className="l-step-name">{name}</span>
+                      <span className="l-step-body">{body}</span>
+                    </span>
                   </span>
-                  <span className="l-step-slim" aria-hidden="true">
-                    <span className="l-step-no">Step {index + 1}</span>
-                    <span className="l-step-name">{name}</span>
+                  <span className="l-step-slim" aria-hidden={index === open}>
+                    <span className="l-step-in">
+                      <span className="l-step-no">Step {index + 1}</span>
+                      <span className="l-step-name">{name}</span>
+                    </span>
                   </span>
                 </button>
               )

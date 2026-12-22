@@ -5,6 +5,15 @@ import { followScroll, groundAt } from './pageScroll'
 
 const GAP = 12
 
+/** Whether a link or a control of the page lies under this square. */
+function coversControl(left: number, top: number, size: number) {
+  const controls = document.querySelectorAll('[data-landing] main :is(a, button), [data-footer] a')
+  return Array.from(controls).some((control) => {
+    const box = control.getBoundingClientRect()
+    return box.right > left && box.left < left + size && box.bottom > top && box.top < top + size
+  })
+}
+
 /** A round glass button for the way back up. The ring around it fills with the page's scroll progress. */
 export function ToTop() {
   const button = useRef<HTMLButtonElement>(null)
@@ -19,7 +28,6 @@ export function ToTop() {
         const reach = document.documentElement.scrollHeight - innerHeight
         // A zoomed page can stop a fraction of a pixel short of its end.
         const progress = reach - scrollY < 1 ? 1 : Math.max(0, scrollY / reach)
-        setShown(scrollY > innerHeight)
         node.style.setProperty('--l-progress', progress.toFixed(4))
 
         // On a narrow window the wordmark runs under the button, so the button rides up on top of it.
@@ -28,6 +36,9 @@ export function ToTop() {
         const meets = word && word.right > left && word.top - GAP < top + size
         const lift = meets ? Math.round(top + size + GAP - word.top) : 0
         node.style.setProperty('--l-lift', `${lift}px`)
+        // A phone has no spare edge beside its rows, so there the button steps aside for whatever can be tapped.
+        const inTheWay = innerWidth < 900 && coversControl(left, top - lift, size)
+        setShown(scrollY > innerHeight && !inTheWay)
         node.dataset.over = groundAt(Math.min(innerWidth - 1, left + size / 2), top + size / 2 - lift)
       }),
     []

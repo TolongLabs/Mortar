@@ -1,8 +1,9 @@
-/* The landing page. The approved Figma frame is 1440 wide, so every length here is written in design pixels and
-   multiplied by --u, the size of one design pixel on this screen. The page then keeps its proportions from 900 px up
-   to a large monitor. Below 900 px, --u is a plain pixel and the layout is a simple column.
+/* The landing page. The approved desktop frame is 1440 wide, so its lengths are written in design pixels and multiplied
+   by --u, the size of one design pixel on this screen. The page then keeps its proportions from 900 px up to a large
+   monitor. Below 900 px the approved phone frame, 390 wide, takes over: --u is a plain pixel, text keeps its size, and
+   --p scales the headlines with the phone. From 600 px the same sections open into two columns.
 
-   The palette is fixed: the page looks the same in light and dark mode, as the approved design does.
+The palette is fixed: the page looks the same in light and dark mode, as the approved design does.
 
    [data-motion='on'] marks the page while its scroll motion may run. Without it (reduced motion, or the motion chunk
    did not load) every section stands in its finished state, one under the other. */
@@ -23,9 +24,10 @@
   --l-text-xs: 14px;
   --l-text-s: 15px;
   --l-text-m: 16px;
-  --l-text-l: 18px;
-  --l-display: clamp(2.375rem, 11vw, 3.75rem);
-  --l-title: clamp(3rem, 15vw, 5rem);
+  --l-text-l: 17px;
+  --p: clamp(0.82px, 100vw / 390, 1.12px);
+  --l-display: calc(44 * var(--p));
+  --l-title: calc(58 * var(--p));
   --l-pad: 20px;
 
   position: relative;
@@ -115,12 +117,25 @@ html:has([data-landing])::-webkit-scrollbar {
 
 @media (max-width: 899px) {
   .l-frame {
-    inset: 10px;
-    border-radius: 28px;
+    inset: 8px;
+    border-radius: 32px;
   }
 
+  /* A tall window crops the facade to its near corner. */
   .l-plate {
-    left: calc(-0.24 * 213cqh);
+    left: calc(-0.28 * var(--l-plate));
+  }
+
+  /* The corner sits behind the words here, so a shade the colour of the sky keeps them clear. */
+  .l-frame::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgb(23 56 74 / 0.94), rgb(23 56 74 / 0.52) 330px, rgb(23 56 74 / 0) 480px);
+  }
+
+  .l-closing-frame::after {
+    background: linear-gradient(rgb(3 15 18 / 0) 44%, rgb(3 15 18 / 0.92) 77%);
   }
 }
 
@@ -220,7 +235,7 @@ html:has([data-landing])::-webkit-scrollbar {
 .l-bar {
   position: fixed;
   z-index: 60;
-  inset: 16px 16px auto;
+  inset: 18px 18px auto;
   display: flex;
   justify-content: space-between;
   pointer-events: none;
@@ -329,11 +344,26 @@ html:has([data-landing])::-webkit-scrollbar {
 
 @media (max-width: 899px) {
   .l-bar > * {
-    height: 48px;
+    height: 52px;
   }
 
   .l-bar .l-action {
-    padding-inline: 22px;
+    padding-inline: 24px;
+  }
+
+  .l-pill {
+    padding-inline: 12px 20px;
+  }
+
+  .l-brand {
+    gap: 6px;
+    height: 100%;
+    font-size: 17px;
+  }
+
+  .l-brand svg {
+    width: 28px;
+    height: 28px;
   }
 }
 
@@ -363,16 +393,16 @@ html:has([data-landing])::-webkit-scrollbar {
 
 .l-hero h1 {
   position: absolute;
-  top: 112px;
-  left: 30px;
-  font-size: clamp(2.375rem, 10.6vw, 4rem);
+  top: 111px;
+  left: 28px;
+  font-size: calc(48 * var(--p));
   line-height: 1.05;
 }
 
 .l-hero-lead {
   position: absolute;
-  top: calc(132px + 2.1 * clamp(2.375rem, 10.6vw, 4rem));
-  left: 30px;
+  top: calc(127px + 153 * var(--p));
+  left: 28px;
   max-width: 300px;
   font-size: var(--l-text-l);
   line-height: 1.4;
@@ -380,9 +410,9 @@ html:has([data-landing])::-webkit-scrollbar {
 
 .l-sample {
   position: absolute;
-  bottom: 24px;
-  left: 30px;
-  font-size: 12px;
+  bottom: 12px;
+  left: 28px;
+  font-size: 11px;
   line-height: 17px;
   opacity: 0.8;
 }
@@ -390,7 +420,7 @@ html:has([data-landing])::-webkit-scrollbar {
 .l-booking {
   position: absolute;
   right: 26px;
-  bottom: 56px;
+  bottom: 42px;
   left: 26px;
   display: flex;
   gap: calc(20 * var(--u));
@@ -403,19 +433,18 @@ html:has([data-landing])::-webkit-scrollbar {
 .l-booking-photo {
   position: relative;
   flex: none;
-  width: calc(120 * var(--u));
-  min-height: calc(150 * var(--u));
+  width: 104px;
+  min-height: 130px;
   overflow: hidden;
   border-radius: calc(22 * var(--u));
 }
 
 .l-booking-photo img {
   position: absolute;
-  top: -87%;
-  left: -229%;
-  width: 620%;
-  max-width: none;
-  height: auto;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .l-booking-text {
@@ -461,7 +490,7 @@ html:has([data-landing])::-webkit-scrollbar {
   position: relative;
   display: grid;
   place-items: center;
-  min-height: 80svh;
+  min-height: max(560px, 83svh);
   overflow: clip;
   background: #12303e;
   color: #fff;
@@ -480,8 +509,7 @@ html:has([data-landing])::-webkit-scrollbar {
 
 .l-statement p {
   position: relative;
-  max-width: 1200px;
-  padding-inline: var(--l-pad);
+  max-width: calc(300 * var(--p));
 }
 
 @media (min-width: 900px) {
@@ -527,7 +555,6 @@ html:has([data-landing])::-webkit-scrollbar {
 
   .l-statement p {
     max-width: none;
-    padding: 0;
     white-space: nowrap;
   }
 
@@ -549,6 +576,57 @@ html:has([data-landing])::-webkit-scrollbar {
 
   [data-motion='on'] .l-statement-photo {
     display: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .l-hero h1 {
+    line-height: 1.0625;
+  }
+
+  .l-booking {
+    gap: 14px;
+    padding: 10px;
+    border-radius: 26px;
+  }
+
+  .l-booking-photo {
+    border-radius: 18px;
+  }
+
+  .l-booking-text {
+    padding-block: 6px 0;
+    font-size: 14px;
+    line-height: 1.36;
+  }
+
+  .l-unit {
+    height: 27px;
+    margin-bottom: 9px;
+    padding-inline: 10px;
+  }
+
+  .l-booking-count {
+    gap: 6px;
+    padding-top: 6px;
+    font-size: 12px;
+    line-height: 1.33;
+  }
+
+  .l-booking-count b {
+    font-size: 40px;
+  }
+
+  .l-statement-photo .l-plate {
+    --l-plate: max(160cqw, 202cqh);
+
+    top: 0;
+    left: calc(-0.37 * var(--l-plate));
+    scale: 1;
+  }
+
+  .l-statement p {
+    line-height: 1.09;
   }
 }
 
@@ -603,7 +681,8 @@ html:has([data-landing])::-webkit-scrollbar {
 }
 
 .l-split {
-  padding: 96px var(--l-pad) 56px;
+  padding: 72px var(--l-pad) 24px;
+  font-size: calc(38 * var(--p));
   text-align: center;
 }
 
@@ -632,9 +711,8 @@ html:has([data-landing])::-webkit-scrollbar {
 .l-pane-in {
   display: flex;
   flex-direction: column;
-  min-height: 420px;
   height: 100%;
-  padding: 32px 28px;
+  padding: 30px 28px;
 }
 
 .l-pane-tag {
@@ -693,6 +771,7 @@ html:has([data-landing])::-webkit-scrollbar {
 @media (min-width: 900px) {
   .l-split {
     padding: calc(226 * var(--u)) 0 calc(226 * var(--u));
+    font-size: var(--l-display);
   }
 
   .l-pair {
@@ -702,7 +781,6 @@ html:has([data-landing])::-webkit-scrollbar {
   }
 
   .l-pane-in {
-    min-height: 0;
     padding: calc(46 * var(--u)) calc(48 * var(--u)) calc(62 * var(--u));
   }
 
@@ -746,19 +824,71 @@ html:has([data-landing])::-webkit-scrollbar {
   }
 }
 
+@media (max-width: 899px) {
+  .l-compare {
+    padding-bottom: 72px;
+  }
+
+  .l-split {
+    line-height: 1.08;
+  }
+
+  /* One headline that wraps where the phone needs it, not two lines that part. */
+  .l-split > span {
+    display: inline;
+  }
+
+  .l-pair {
+    gap: 24px;
+  }
+
+  .l-pane {
+    border-radius: 32px;
+  }
+
+  .l-pane-in {
+    gap: 14px;
+  }
+
+  .l-pane h3 {
+    max-width: 288px;
+    margin: 0;
+    font-size: 33px;
+    line-height: 1.09;
+  }
+
+  .l-pane h3 br {
+    display: none;
+  }
+
+  .l-pane ul {
+    gap: 14px;
+    padding-top: 22px;
+  }
+
+  .l-pane li {
+    gap: 12px;
+  }
+
+  .l-tick {
+    width: 24px;
+    height: 24px;
+  }
+}
+
 /* ---------- 05 From Booked To Signed, 06 to 10 the five cards ---------- */
 
 .l-journey {
   position: relative;
-  padding-top: 96px;
+  padding-block: 40px 16px;
 }
 
 .l-journey-lead {
   max-width: 24em;
   margin-top: calc(28 * var(--u));
   color: var(--l-soft);
-  font-size: clamp(1.25rem, 5.4vw, 1.625rem);
-  line-height: 1.34;
+  font-size: 20px;
+  line-height: 1.45;
   letter-spacing: -0.04em;
 }
 
@@ -784,7 +914,7 @@ html:has([data-landing])::-webkit-scrollbar {
 }
 
 .l-slot {
-  padding: 12px 10px 0;
+  padding: 16px 12px 0;
 }
 
 .l-card {
@@ -799,7 +929,7 @@ html:has([data-landing])::-webkit-scrollbar {
 .l-card-text {
   display: flex;
   flex-direction: column;
-  padding: 26px 24px;
+  padding: 26px 22px;
   border-radius: calc(32 * var(--u));
   background: var(--l-paper);
 }
@@ -816,23 +946,20 @@ html:has([data-landing])::-webkit-scrollbar {
 }
 
 .l-card h3 {
-  margin-top: 28px;
-  font-size: clamp(2rem, 9vw, 3.25rem);
+  margin-top: 12px;
+  font-size: calc(36 * var(--p));
   line-height: 1.077;
 }
 
 .l-card-body {
-  margin-top: 18px;
+  margin-top: 12px;
   color: var(--l-soft);
   font-size: var(--l-text-l);
   line-height: 1.45;
 }
 
 .l-covers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 20px;
-  margin-top: 40px;
+  display: none;
   color: var(--l-soft);
   font-size: var(--l-text-s);
   line-height: 1.4;
@@ -842,7 +969,8 @@ html:has([data-landing])::-webkit-scrollbar {
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 0.9;
+  order: -1;
+  aspect-ratio: 350 / 440;
   overflow: hidden;
   border-radius: calc(32 * var(--u));
   background: #0f2c38;
@@ -864,7 +992,7 @@ html:has([data-landing])::-webkit-scrollbar {
 
 @media (min-width: 900px) {
   .l-journey {
-    padding-top: calc(110 * var(--u));
+    padding-block: calc(110 * var(--u)) 0;
   }
 
   .l-journey-title {
@@ -914,6 +1042,7 @@ html:has([data-landing])::-webkit-scrollbar {
   }
 
   .l-card-photo {
+    order: 0;
     aspect-ratio: auto;
   }
 
@@ -940,20 +1069,50 @@ html:has([data-landing])::-webkit-scrollbar {
   }
 }
 
+@media (max-width: 899px) {
+  .l-journey-title {
+    padding-bottom: 40px;
+  }
+
+  .l-journey-title h2 {
+    line-height: 1.04;
+  }
+
+  .l-journey-lead {
+    margin-top: 22px;
+  }
+
+  .l-card {
+    gap: 8px;
+    padding: 8px;
+    border-radius: 32px;
+  }
+
+  .l-card-text,
+  .l-card-photo {
+    border-radius: 26px;
+  }
+
+  .l-card-head {
+    font-size: 14px;
+    line-height: 1.43;
+  }
+}
+
 /* ---------- 11 The four steps ---------- */
 
 .l-ai {
   position: relative;
-  padding-block: 96px;
+  padding-block: 72px;
 }
 
 .l-steps {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: calc(10 * var(--u));
-  margin-top: 40px;
-  padding: calc(10 * var(--u));
-  border-radius: calc(40 * var(--u));
+  gap: 8px;
+  margin-top: 28px;
+  padding: 8px;
+  border-radius: 32px;
   background: var(--l-shell);
 }
 
@@ -962,7 +1121,7 @@ html:has([data-landing])::-webkit-scrollbar {
   display: block;
   width: 100%;
   overflow: hidden;
-  border-radius: calc(32 * var(--u));
+  border-radius: 26px;
   background: var(--l-paper);
   text-align: left;
 }
@@ -979,13 +1138,7 @@ html:has([data-landing])::-webkit-scrollbar {
   opacity: 1;
 }
 
-.l-step-wide {
-  position: relative;
-  display: block;
-  padding: 24px;
-}
-
-.l-step-wide > * {
+.l-step-in > * {
   display: block;
 }
 
@@ -996,15 +1149,12 @@ html:has([data-landing])::-webkit-scrollbar {
 }
 
 .l-step-name {
-  margin-top: 28px;
-  font-size: 32px;
   font-weight: 400;
   line-height: 1.05;
   letter-spacing: -0.04em;
 }
 
 .l-step-body {
-  margin-top: 12px;
   color: var(--l-soft);
   font-size: var(--l-text-m);
   line-height: 1.53;
@@ -1016,10 +1166,6 @@ html:has([data-landing])::-webkit-scrollbar {
 
 .l-step[aria-expanded='true'] :is(.l-step-no, .l-step-body) {
   color: rgb(255 255 255 / 0.78);
-}
-
-.l-step-slim {
-  display: none;
 }
 
 @media (min-width: 900px) {
@@ -1034,6 +1180,8 @@ html:has([data-landing])::-webkit-scrollbar {
     display: block;
     height: calc(420 * var(--u));
     margin-top: calc(82 * var(--u));
+    padding: calc(10 * var(--u));
+    border-radius: calc(40 * var(--u));
   }
 
   .l-step {
@@ -1067,9 +1215,12 @@ html:has([data-landing])::-webkit-scrollbar {
     padding: calc(36 * var(--u)) calc(40 * var(--u));
   }
 
-  .l-step :is(.l-step-wide, .l-step-slim) > * {
+  .l-step-in {
+    display: contents;
+  }
+
+  .l-step-in > * {
     position: absolute;
-    display: block;
   }
 
   .l-step .l-step-wide {
@@ -1154,8 +1305,83 @@ html:has([data-landing])::-webkit-scrollbar {
 }
 
 @media (max-width: 899px) {
-  .l-step {
-    cursor: default;
+  /* Short enough for four lines, the way the phone frame breaks them. */
+  .l-ai h2 {
+    max-width: calc(292 * var(--p));
+    font-size: calc(42 * var(--p));
+    line-height: 1.07;
+  }
+
+  .l-step-fill {
+    transition: opacity 240ms ease;
+  }
+
+  /* The open step and the closed row lie on each other. Their heights trade places, so the panel never jumps. */
+  .l-step :is(.l-step-wide, .l-step-slim) {
+    position: relative;
+    display: grid;
+    overflow: hidden;
+    padding-inline: 22px;
+    transition:
+      grid-template-rows 420ms var(--l-glide),
+      padding 420ms var(--l-glide),
+      opacity 240ms ease,
+      visibility 0s 240ms;
+  }
+
+  .l-step .l-step-wide {
+    grid-template-rows: minmax(0, 0fr);
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .l-step .l-step-slim {
+    grid-template-rows: minmax(0, 1fr);
+    padding-block: 20px;
+  }
+
+  .l-step[aria-expanded='true'] .l-step-wide {
+    grid-template-rows: minmax(0, 1fr);
+    padding-block: 24px;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .l-step[aria-expanded='true'] .l-step-slim {
+    grid-template-rows: minmax(0, 0fr);
+    padding-block: 0;
+    opacity: 0;
+  }
+
+  .l-step-in {
+    min-height: 0;
+  }
+
+  .l-step-wide .l-step-name {
+    margin-block: 12px;
+    font-size: 34px;
+    line-height: 1.09;
+  }
+
+  .l-step-wide .l-step-body {
+    line-height: 1.5;
+  }
+
+  .l-step-slim .l-step-in {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .l-step-slim .l-step-no {
+    font-size: 14px;
+  }
+
+  .l-step-slim .l-step-name {
+    font-size: 21px;
+    line-height: 30px;
+    letter-spacing: -0.02em;
   }
 }
 
@@ -1163,31 +1389,27 @@ html:has([data-landing])::-webkit-scrollbar {
 
 .l-team {
   position: relative;
-  padding: 10px;
+  padding: 8px;
 }
 
 .l-team-block {
-  padding: 72px 10px 10px;
+  padding: 48px 14px;
   border-radius: calc(40 * var(--u));
   background: var(--l-coral);
-}
-
-.l-team h2 {
-  padding-inline: 14px;
 }
 
 .l-desks {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
-  margin-top: 48px;
+  margin-top: 36px;
 }
 
 .l-desk {
   display: flex;
   align-items: center;
   gap: calc(28 * var(--u));
-  padding: 24px 20px;
+  padding: 18px;
   border-radius: calc(32 * var(--u));
   background: var(--l-paper);
 }
@@ -1195,7 +1417,7 @@ html:has([data-landing])::-webkit-scrollbar {
 .l-face {
   position: relative;
   flex: none;
-  width: calc(80 * var(--u));
+  width: 72px;
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 50%;
@@ -1218,7 +1440,7 @@ html:has([data-landing])::-webkit-scrollbar {
 }
 
 .l-desk h3 {
-  font-size: calc(28 * var(--u));
+  font-size: 23px;
   line-height: 1.27;
 }
 
@@ -1247,7 +1469,6 @@ html:has([data-landing])::-webkit-scrollbar {
   .l-team h2 {
     width: calc(1320 * var(--u));
     margin-inline: auto;
-    padding: 0;
   }
 
   .l-desks {
@@ -1275,13 +1496,49 @@ html:has([data-landing])::-webkit-scrollbar {
   }
 }
 
+@media (max-width: 899px) {
+  .l-team-block {
+    border-radius: 32px;
+  }
+
+  .l-team h2 {
+    line-height: 1.09;
+  }
+
+  .l-desk {
+    gap: 16px;
+    border-radius: 26px;
+  }
+
+  .l-face::after {
+    border-width: 3px;
+  }
+
+  .l-desk h3 {
+    line-height: 30px;
+    letter-spacing: -0.02em;
+  }
+
+  .l-desk-role {
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .l-desk-line {
+    margin-top: 2px;
+    text-wrap: pretty;
+    font-size: 15px;
+    line-height: 21px;
+  }
+}
+
 /* ---------- 13 FAQ ---------- */
 
 .l-faq {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 32px;
-  padding-block: 96px;
+  gap: 24px;
+  padding-block: 72px;
 }
 
 .l-faq-card {
@@ -1388,6 +1645,35 @@ html:has([data-landing])::-webkit-scrollbar {
   }
 }
 
+@media (max-width: 899px) {
+  .l-faq h2 {
+    line-height: 63px;
+  }
+
+  .l-faq-card {
+    gap: 8px;
+    padding: 8px;
+    border-radius: 32px;
+  }
+
+  .l-faq-item {
+    padding-bottom: 10px;
+    border-radius: 26px;
+  }
+
+  .l-faq-item button {
+    gap: 12px;
+    padding: 20px 20px 10px;
+    line-height: 24px;
+  }
+
+  .l-faq-item [role='region'] p {
+    padding: 0 20px 10px;
+    font-size: 15px;
+    line-height: 23px;
+  }
+}
+
 /* ---------- 14 Closing ---------- */
 
 .l-closing {
@@ -1396,7 +1682,7 @@ html:has([data-landing])::-webkit-scrollbar {
 
 .l-closing-stage {
   position: relative;
-  height: 100svh;
+  height: min(100svh, 760px);
   min-height: 620px;
 }
 
@@ -1407,12 +1693,12 @@ html:has([data-landing])::-webkit-scrollbar {
 
 .l-closing-copy {
   position: absolute;
-  bottom: 28px;
+  bottom: 26px;
   left: 20px;
 }
 
 .l-closing h2 {
-  font-size: clamp(2.75rem, 13vw, 4.5rem);
+  font-size: calc(48 * var(--p));
   line-height: 1.045;
 }
 
@@ -1424,9 +1710,10 @@ html:has([data-landing])::-webkit-scrollbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px 24px;
-  margin-top: 28px;
-  font-size: var(--l-text-s);
+  gap: 16px 24px;
+  margin-top: 20px;
+  font-size: 13px;
+  line-height: 18px;
 }
 
 .l-closing-act .l-action {
@@ -1458,6 +1745,8 @@ html:has([data-landing])::-webkit-scrollbar {
   .l-closing-act {
     margin-top: calc(36 * var(--u));
     gap: calc(24 * var(--u));
+    font-size: var(--l-text-s);
+    line-height: inherit;
   }
 
   .l-closing-act .l-action {
@@ -1531,21 +1820,41 @@ html:has([data-landing])::-webkit-scrollbar {
   }
 }
 
+@media (max-width: 899px) {
+  .l-closing-copy {
+    z-index: 1;
+    right: 20px;
+  }
+
+  .l-closing h2 {
+    line-height: 1.0625;
+  }
+
+  .l-closing-act p {
+    text-wrap: balance;
+  }
+
+  .l-closing-act .l-action {
+    height: 54px;
+    padding-inline: 28px;
+  }
+}
+
 /* ---------- 15 Circle and 16 Footer ---------- */
 
 .l-footer {
   position: relative;
   z-index: 2;
-  padding: 120px 10px 10px;
+  padding: 180px 8px 8px;
   overflow: clip;
 }
 
 /* The circle at rest: an arc between the closing photo and the footer card. */
 .l-arc {
   position: absolute;
-  top: 40px;
+  top: 24px;
   left: 50%;
-  width: max(2300px * 0.4, 160vw);
+  width: 195vw;
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--l-coral);
@@ -1566,8 +1875,8 @@ html:has([data-landing])::-webkit-scrollbar {
 .l-footer-card {
   position: relative;
   display: grid;
-  gap: 40px;
-  padding: 28px 22px 0;
+  gap: 50px;
+  padding: 26px 22px 30px;
   overflow: hidden;
   border-radius: calc(40 * var(--u));
   background: var(--l-shell);
@@ -1588,17 +1897,16 @@ html:has([data-landing])::-webkit-scrollbar {
 }
 
 .l-footer-line {
-  margin-top: 24px;
-  font-size: clamp(1.625rem, 7vw, 2.5rem);
+  margin-top: 26px;
+  font-size: calc(26 * var(--p));
   font-weight: 400;
   line-height: 1.11;
   letter-spacing: -0.04em;
 }
 
 .l-footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 28px 40px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(94px, 34.7%)) auto;
 }
 
 .l-footer-links h3 {
@@ -1622,9 +1930,9 @@ html:has([data-landing])::-webkit-scrollbar {
 
 .l-wordmark {
   display: flex;
-  margin-left: -0.035em;
+  margin: 20px 0 0 -10px;
   color: var(--l-coral);
-  font-size: 30vw;
+  font-size: 31.28vw;
   font-weight: 500;
   line-height: 1.093;
   letter-spacing: -0.06em;
@@ -1695,6 +2003,49 @@ html:has([data-landing])::-webkit-scrollbar {
 
   [data-motion='on'] .l-arc {
     display: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .l-footer-card {
+    border-radius: 32px;
+  }
+
+  .l-footer-brand {
+    gap: 6px;
+    margin-left: -2px;
+    font-size: 20px;
+  }
+
+  .l-footer-brand svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  .l-footer-line {
+    line-height: 1.19;
+  }
+
+  .l-footer-links h3 {
+    margin-bottom: 2px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .l-footer-links li + li {
+    margin-top: 0;
+  }
+
+  /* A finger needs 44 px, so each row is that tall and the text keeps its place in it. */
+  .l-footer-links a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    height: 44px;
+  }
+
+  .l-wordmark {
+    line-height: 1.148;
   }
 }
 
@@ -1817,5 +2168,99 @@ html:has([data-landing])::-webkit-scrollbar {
   [data-landing] *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* ---------- Tablets and phones on their side ---------- */
+
+/* The phone sections with room beside them: pairs stand side by side, and the headlines grow with the space. */
+@media (min-width: 600px) and (max-width: 899px) {
+  [data-landing] {
+    --p: clamp(1.1px, 0.17vw, 1.45px);
+    --l-pad: 32px;
+  }
+
+  .l-hero h1 {
+    left: 44px;
+  }
+
+  .l-hero-lead {
+    top: calc(128px + 102 * var(--p));
+    left: 44px;
+  }
+
+  .l-booking {
+    right: 28px;
+    left: auto;
+    width: 350px;
+  }
+
+  .l-hero .l-sample {
+    left: 44px;
+  }
+
+  .l-statement p {
+    max-width: calc(440 * var(--p));
+    text-wrap: balance;
+  }
+
+  .l-pair,
+  .l-card,
+  .l-desks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .l-pair {
+    gap: 12px;
+  }
+
+  .l-slot {
+    padding-inline: 24px;
+  }
+
+  .l-card h3 {
+    font-size: clamp(30px, 5.2vw, 36px);
+  }
+
+  .l-covers {
+    display: grid;
+    gap: 4px;
+    margin-top: auto;
+  }
+
+  .l-card-photo {
+    order: 0;
+    aspect-ratio: auto;
+    min-height: 460px;
+  }
+
+  .l-card-photo .pv {
+    width: min(calc(100cqw - 36px), 340px);
+  }
+
+  .l-ai h2 {
+    max-width: none;
+  }
+
+  .l-team-block {
+    padding: 56px 24px 24px;
+  }
+
+  .l-closing-copy {
+    left: 44px;
+    bottom: 44px;
+  }
+
+  .l-footer-card {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    padding: 32px 32px 30px;
+  }
+
+  .l-footer-line {
+    font-size: clamp(19px, 3.3vw, 25px);
+  }
+
+  .l-wordmark {
+    grid-column: 1 / -1;
   }
 }

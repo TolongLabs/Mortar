@@ -42,7 +42,8 @@ export function Compare() {
       <div className="l-compare-stage">
         <h2 id="landing-compare" className="l-split l-display" data-split>
           <span data-split-line>
-            What changes <span className="l-faint">when</span>{' '}
+            What changes <br className="min-[900px]:hidden" />
+            <span className="l-faint">when</span>{' '}
           </span>
           <span data-split-line className="l-faint">
             Mortar holds the booking.

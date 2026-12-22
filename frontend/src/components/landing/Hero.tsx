@@ -15,7 +15,8 @@ export function Hero() {
         </div>
         <div className="l-hero-copy" data-hero-copy>
           <h1 id="landing-claim" data-open="claim">
-            Booked Is Not Sold.
+            Booked Is <br className="min-[600px]:hidden" />
+            Not Sold.
             <br />
             Signed Is.
           </h1>
@@ -24,7 +25,7 @@ export function Hero() {
           </p>
           <div className="l-booking" data-open="card">
             <div className="l-booking-photo">
-              <Photo name="dusk" loading="eager" sizes="1200px" />
+              <Photo name="unit" loading="eager" />
             </div>
             <div className="l-booking-text">
               <span className="l-unit">Unit {FOCUS_UNIT}</span>
@@ -46,7 +47,7 @@ export function Hero() {
       </section>
       <section className="l-statement" aria-label="The Problem">
         <div className="l-statement-photo" aria-hidden="true">
-          <Photo name="duskBlur" className="l-plate" />
+          <Photo name="duskBlur" phone="duskSoft" className="l-plate" />
         </div>
         <p className="l-display" data-statement>
           Most bookings stall between <br className="max-[899px]:hidden" />

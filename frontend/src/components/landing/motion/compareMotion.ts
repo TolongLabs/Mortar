@@ -13,11 +13,11 @@ export function buildCompare(root: HTMLElement) {
   // The title arrives a little slower than its page.
   gsap.fromTo(
     '[data-split]',
-    { y: () => -vh(34), scale: 1.1, autoAlpha: 0 },
+    { y: () => -vh(34), scale: 1.1, opacity: 0 },
     {
       y: 0,
       scale: 1,
-      autoAlpha: 1,
+      opacity: 1,
       ease: 'sine.out',
       scrollTrigger: { trigger: section, start: 'top 72%', end: 'top 8%', scrub: true, invalidateOnRefresh: true }
     }
@@ -37,15 +37,15 @@ export function buildCompare(root: HTMLElement) {
     )
   })
   const face = one(before, '[data-pane-face]')
-  split.fromTo(face, { scale: 0.7, yPercent: 10, autoAlpha: 0 }, { scale: 1, yPercent: 0, autoAlpha: 1 }, 0)
+  split.fromTo(face, { scale: 0.7, yPercent: 10, opacity: 0 }, { scale: 1, yPercent: 0, opacity: 1 }, 0)
 
   // Before stands alone, then the pair opens in one spring. It plays back when the reader scrolls up.
   const pair = gsap.timeline({
     scrollTrigger: { trigger: section, start: at(146), toggleActions: 'play none none reverse' }
   })
   const slide = { duration: 0.95, ease: spring(0.2) }
-  gsap.set(after, { autoAlpha: 0 })
-  pair.set(after, { autoAlpha: 1 }, 0.01)
+  gsap.set(after, { opacity: 0 })
+  pair.set(after, { opacity: 1 }, 0.01)
   pair.to('[data-pane="before"] [data-pane-in]', { opacity: 0.5, duration: 0.6, ease: 'power2.out' }, 0)
   hold(pair, before, { xPercent: 52 }, { xPercent: 0, ...slide }, 0)
   hold(pair, after, { xPercent: -52, scale: 0.8 }, { xPercent: 0, scale: 1, ...slide }, 0)

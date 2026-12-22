@@ -231,9 +231,9 @@ describe('landing page', () => {
     expect(first).toHaveLength(1)
     expect(first[0].hasAttribute('data-hero-photo')).toBe(true)
     expect(first[0].getAttribute('loading')).toBe('eager')
-    // The booking card on the hero reuses the hero's own file, so it does not wait either.
+    // The booking card's photo is on the first screen too, so it does not wait either.
     const eager = photos.filter((photo) => photo.getAttribute('loading') !== 'lazy')
-    expect(eager.every((photo) => photo.getAttribute('src') === first[0].getAttribute('src'))).toBe(true)
+    expect(eager).toEqual([first[0], find('.l-booking img')])
     const files = findAll('picture source, picture img').flatMap((node) =>
       node
         .getAttribute('srcset')!
@@ -407,6 +407,25 @@ describe('landing glass', () => {
     expect(word(28, 358, 1200)).toBe('0px')
     expect(word(28, 358, 700)).toBe('132px')
     expect(word(28, 300, 700)).toBe('0px')
+  })
+
+  it('steps aside for a link or a control on a phone, and holds its place on desktop', () => {
+    const button = setUp()
+    const box = { offsetLeft: 328, offsetTop: 772, offsetWidth: 48 }
+    for (const [name, value] of Object.entries(box)) Object.defineProperty(button, name, { value })
+    const shownOver = (selector: string, top: number, width: number) => {
+      vi.stubGlobal('innerWidth', width)
+      const control = find(selector)
+      control.getBoundingClientRect = () => ({ left: 28, right: 362, top, bottom: top + 64 }) as DOMRect
+      scrollTo(6000)
+      control.getBoundingClientRect = () => new DOMRect()
+      return button.hasAttribute('data-shown')
+    }
+    for (const control of ['.l-step', '.l-faq-item button', '[data-close-sign-in]', '[data-footer] a']) {
+      expect(shownOver(control, 780, 390)).toBe(false)
+      expect(shownOver(control, 700, 390)).toBe(true)
+      expect(shownOver(control, 780, 1440)).toBe(true)
+    }
   })
 
   it('turns the pill from white to glass over 500 px, and back', () => {

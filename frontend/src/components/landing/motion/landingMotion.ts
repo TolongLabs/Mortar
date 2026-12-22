@@ -9,6 +9,7 @@ import { createSplits } from './feel'
 import { buildHero } from './heroMotion'
 import { buildJourney } from './journeyMotion'
 import { buildOpening } from './openingMotion'
+import { buildPhone } from './phoneMotion'
 import { buildPanels, buildReveals } from './revealsMotion'
 
 const expoOut = (time: number) => Math.min(1, 1.001 - 2 ** (-10 * time))
@@ -81,6 +82,8 @@ export function startLandingMotion(root: HTMLElement) {
         buildJourney(root)
         buildPanels(root)
         buildEnding(root, splits)
+      } else {
+        buildPhone(root, splits)
       }
       buildReveals(root, splits)
       let active = true

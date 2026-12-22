@@ -13,7 +13,7 @@ export function buildReveals(root: HTMLElement, splits: Splits) {
 
   all(root, '[data-rise]').forEach((block) => {
     gsap.from(block, {
-      autoAlpha: 0,
+      opacity: 0,
       scale: 0.94,
       y: 40,
       ...SETTLE,
@@ -25,7 +25,7 @@ export function buildReveals(root: HTMLElement, splits: Splits) {
   // The unit number arrives as the hero's chip, then the chip dissolves and leaves its colour behind.
   const lead = one(root, '[data-journey-lead]')
   const thread = gsap.timeline({ scrollTrigger: { trigger: lead, start: 'top 86%', once: true } })
-  hold(thread, lead, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, ...SETTLE }, 0)
+  hold(thread, lead, { opacity: 0, y: 24 }, { opacity: 1, y: 0, ...SETTLE }, 0)
   hold(thread, '[data-thread-chip]', { opacity: 1, scale: 0.8 }, { scale: 1, ...SETTLE }, 0.1)
   thread.to(
     '[data-thread-chip]',
@@ -34,7 +34,7 @@ export function buildReveals(root: HTMLElement, splits: Splits) {
   )
 
   gsap.from('[data-desk]', {
-    autoAlpha: 0,
+    opacity: 0,
     scale: 0.9,
     y: 60,
     ...SETTLE,

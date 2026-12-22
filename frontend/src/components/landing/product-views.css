@@ -340,3 +340,91 @@
   font-weight: 500;
   line-height: 1.4;
 }
+
+/* The approved phone frame draws the views 314 wide with their own, larger sizes, so nothing on them gets too small to
+   read. */
+@media (max-width: 899px) {
+  .pv {
+    width: min(calc(100cqw - 36px), 380px);
+  }
+
+  .pv .pv-in {
+    --v: calc(100cqi / 314);
+
+    padding: calc(18 * var(--v));
+    font-size: calc(15.5 * var(--v));
+    line-height: 1.355;
+  }
+
+  .pv :is(.pv-h1, .pv-h2) {
+    font-size: calc(19 * var(--v));
+    line-height: 1.32;
+  }
+
+  .pv :is(.pv-progress, .pv-daybar) {
+    margin-block: calc(15 * var(--v));
+  }
+
+  .pv :is(.pv-days, .pv-owner, .pv-proposal, .pv-waiting, .pv-weeks) {
+    margin-top: calc(15 * var(--v));
+  }
+
+  .pv :is(.pv-days, .pv-owner, .pv-owner span, .pv-proposal dl, .pv-buttons, .pv-sub, .pv-figures dt, .pv-week-count) {
+    font-size: calc(14 * var(--v));
+  }
+
+  .pv .pv-huge {
+    font-size: calc(48 * var(--v));
+  }
+
+  .pv .pv-suggest {
+    font-size: calc(15.5 * var(--v));
+    line-height: 1.355;
+  }
+
+  .pv .pv-ask {
+    max-width: calc(246 * var(--v));
+    line-height: 1.355;
+  }
+
+  .pv .pv-proposal {
+    padding: calc(16 * var(--v));
+  }
+
+  .pv .pv-proposal .pv-h1,
+  .pv .pv-proposal dl {
+    margin-block: calc(12 * var(--v));
+  }
+
+  .pv .pv-proposal .pv-h1 {
+    line-height: 1.32;
+  }
+
+  .pv .pv-proposal dl {
+    gap: calc(12 * var(--v));
+  }
+
+  .pv .pv-waiting li {
+    padding-block: calc(10 * var(--v));
+  }
+
+  .pv .pv-waiting b,
+  .pv .pv-wait {
+    font-size: calc(15.5 * var(--v));
+    line-height: 1.355;
+  }
+
+  .pv .pv-figures {
+    gap: calc(28 * var(--v));
+  }
+
+  .pv .pv-figures dd {
+    font-size: calc(36 * var(--v));
+    line-height: 1.167;
+  }
+
+  .pv .pv-weeks {
+    height: calc(273.4 * var(--v));
+    white-space: nowrap;
+  }
+}

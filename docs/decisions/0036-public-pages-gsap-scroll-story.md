@@ -1,4 +1,4 @@
-# 0036. The public pages use v2 tokens and Inter, and the landing alone runs a lazily loaded GSAP scroll story with Lenis
+# 0036. The landing stands alone with its own look and a lazily loaded GSAP and Lenis scroll story, and the other public pages use v2 tokens
 
 Contents:
 
@@ -10,33 +10,33 @@ Contents:
 
 ## Context
 
-Issue #437 calls for a landing story that shows a booking move from a stall to a signed SPA. A separate Perch-era palette and type scale make public routes harder to keep consistent with the app. The design research finds that comparable software sites use native scrolling and sticky stages to tell a story without taking over document navigation. Issue #446 asks for a heavier, smoother feel on the landing: a cinematic intro, scroll rooms at the top, and a calm readable close.
+The landing has one job: to show a visitor, in one scroll, a booking moving from a stall to a signed SPA. The owner approved a design for it (#714) with its own typeface, full coral sections and scenes that move with the scroll. The app's calm grey cards and short motion are made for daily work and do not carry that story. The FAQ and sign-in lead into the app, so they need to look like it.
 
 ## Decision
 
-The landing (`/`), FAQ (`/faq`) and sign-in (`/sign-in`) use v2 Soft Ledger tokens, Inter for text and Geist Mono for codes. The landing alone dynamically imports GSAP 3.15.1 with ScrollTrigger and SplitText, and Lenis 1.3.30 for smooth scroll, after idle. The import is skipped under reduced motion, and the gate stays unchanged: no `matchMedia`, or reduced motion, means no GSAP and no Lenis. Lenis runs on `/` only, on desktop only, with `duration: 0.8`, expo-out easing, `autoRaf: false` driven by `gsap.ticker` with `lagSmoothing(0)`, `anchors: true`, and `lenis.on('scroll', ScrollTrigger.update)`. Touch keeps native scrolling, which is the Lenis default. The desktop hero and story use CSS sticky rooms that scrub with `scrub: 0.4`; below 900 px there are no pins, only one-shot reveals. Cleanup destroys Lenis, reverts the SplitText splits, and reverts every timeline.
+The landing (`/`) stands outside `SiteShell` with its own bar, footer, thin scroll line, fixed palette and Manrope, and it alone imports GSAP (ScrollTrigger, SplitText) and Lenis, in one lazy chunk that is never requested under reduced motion. From 900 px the scroll drives pinned scenes; below 900 px nothing is pinned, blocks fade in once and touch scrolling stays native. The FAQ (`/faq`) and sign-in (`/sign-in`) use v2 Soft Ledger tokens, Inter and Geist Mono.
 
 ## Consequences
 
-- The public routes share the app's type scale, surfaces and controls. Public-specific palette tokens and the separate public type scale leave the design system.
-- GSAP, SplitText and Lenis add weight after first paint on the landing. FAQ, sign-in and app routes never download them, because only the lazy landing motion chunk imports them and a scope test keeps `gsap` and `lenis` inside `components/landing/motion/`.
-- Reduced motion uses the finished hero and stacked story panels immediately, with no GSAP or Lenis request and instant anchor jumps. On desktop, Lenis `anchors: true` keeps anchor links working.
-- The hero photo push-in and the desk avatar parallax are the named parallax exceptions, each under 20 percent drift. The h1 is painted at first paint; the intro hides words only from JS after hydration.
+- `/` shows the landing to everyone, signed in or not, and looks the same in light and dark mode, so its photos and colours have one version.
+- Lenis also runs below 900 px, for the bar's links and the round button's trip to the top; a wheel or a finger takes over from it.
+- GSAP, SplitText and Lenis add weight on the landing only. A scope test keeps `gsap` and `lenis` inside `components/landing/motion/`.
+- Every section is complete without motion, and reveals fade with opacity alone, so the Tab key and screen readers reach text that has not been scrolled to.
 - GSAP uses the GreenSock standard no-charge licence, which is outside the OSI-approved licences. Its terms are acceptable for this prototype. Lenis is MIT.
 
 ## Alternatives
 
-| Option                        | Why Not                                                                                      |
-| ----------------------------- | -------------------------------------------------------------------------------------------- |
-| Native Scroll Only            | The heavy, smooth feel the owner asked for on #446 comes from Lenis synced to ScrollTrigger. |
-| framer-motion Only            | ScrollTrigger groups the reversible room timelines and desktop scrub.                        |
-| CSS `animation-timeline` Only | The case, tower and stage track need coordinated beats across viewports.                     |
-| fal Hero Video                | A WebP and AVIF still keeps first paint lighter and follows the product's image policy.      |
+| Option                                | Why Not                                                                                              |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| v2 tokens and Inter on the landing    | The page read as another app screen, and the approved design needs its own type and coral sections.  |
+| `SiteShell` around the landing        | The bar turns to glass, gives up its Sign In near the end, and the footer is part of the last scene. |
+| Native scroll only                    | The smooth, heavy feel the owner asked for comes from Lenis synced to ScrollTrigger.                 |
+| Pinned scenes on phones               | They fight the browser's own bars and a finger's momentum, and the approved phone design stacks.     |
+| framer-motion or CSS scroll timelines | The scenes need one reversible timeline across several elements, which ScrollTrigger gives directly. |
 
 ## References
 
-- #437 covers public-page art direction, scroll research and motion.
-- #446 covers the motion-led landing rebuild.
-- [Landing And Sign-In Revamp](/.claude/specs/landing-auth-revamp.md)
+- #714: the landing design and its build.
+- #437 and #446: the scroll research and the motion the owner asked for.
 - [Mortar Design Specification](/docs/DESIGN.md#public-pages)
 - [GreenSock Standard Licence](https://gsap.com/standard-license/)
