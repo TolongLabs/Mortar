@@ -343,7 +343,10 @@ describe.skipIf(!TEST_DATABASE_URL)('saved threads', () => {
     ['5142.3456.7891', '3456'],
     ['RM514234567891', '514234567891'],
     ['12 Kampung Contoh, Ipoh', 'Contoh'],
-    ['12 example road, testville', 'example road']
+    ['12 example road, testville', 'example road'],
+    ['12 Example Rd, Ipoh', 'Example Rd'],
+    ['012/345-6789', '6789'],
+    ['900101/14/5566', '5566']
   ])('a private detail the masker does not know is not stored: %s', async (text, secret) => {
     const id = await dayThread()
     const action = { id: 'A-8', bookingId: await booking(), title: text, summary: text, owner: `Nurul ${text}` }
@@ -356,8 +359,12 @@ describe.skipIf(!TEST_DATABASE_URL)('saved threads', () => {
 
   test('ordinary words, dates, units and amounts are stored as written', async () => {
     const id = await dayThread()
-    const answer =
-      'There are a lot of papers waiting on BK-9009, A-09-06, since 2026-12-19 and 23/12/2026. RM 12,550,000.50 and RM 612800; 22, 22, 13 and 3.'
+    const answer = [
+      'There are a lot of papers waiting on BK-9009, A-09-06, since 2026-12-19 and 23/12/2026.',
+      '1. 2026-12-19: SPA signed (2026-12-20)',
+      'RM 12,550,000, up from RM 612800; MYR 550,000.00. RM 12,550,000.50 and 22, 22, 13 and 3.',
+      'We have 5 main road facing units left for BK-9009.'
+    ].join('\n')
     await chats.saveTurn(OWNER, id, turn([], { answer }), clock)
     const [row] = await sql`select answer from assistant_turns where chat_id = ${id}`
     expect(row.answer).toBe(answer)

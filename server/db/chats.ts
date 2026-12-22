@@ -79,28 +79,40 @@ export interface ChatStore {
 const textList = (sql: SQL, values: string[]) =>
   sql`array(select jsonb_array_elements_text(${JSON.stringify(values)}::text::jsonb))`
 
-/** Kept as written: a booking ID, a unit, a date, an amount in RM. Then any other run of 8 digits or more, however it is parted. */
-const LONG_NUMBER =
-  /(\bBK-\d{3,6}\b|\b[A-Z]-\d{1,3}[A-Z]?-\d{1,3}[A-Z]?\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{4}\b|\bRM ?\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?(?![\d,])|\bRM ?\d{1,8}(?:\.\d{1,2})?(?![\d.,]*\d))|\+?\(?\d(?:(?:[ ().\u2010-\u2015\u2212-]|,(?=\d))*\d){7,}/gi
+/** Read as written, whatever digits surround it: a booking ID, a unit, a date, an amount in ringgit. */
+const KEPT =
+  /\bBK-\d{3,6}\b|\b[A-Z]-\d{1,3}[A-Z]?-\d{1,3}[A-Z]?\b|\b(?:19|20)\d{2}-\d{2}-\d{2}\b|\b(?:0?[1-9]|[12]\d|3[01])[/-](?:0?[1-9]|1[0-2])[/-](?:19|20)\d{2}\b|\b(?:RM|MYR) ?(?:\d{1,3}(?:,\d{3})+|\d{1,8})(?:\.\d{1,2})?(?![.,]?\d)/gi
+/** Any other run of 8 digits or more, however it is parted. */
+const LONG_NUMBER = /\+?\(?\d(?:(?:[ ()./\u2010-\u2015\u2212-]|,(?=\d))*\d){7,}/g
 /** A house number and its street, which the masker knows only by some street words. */
 const STREET =
-  /\b\d{1,4}[A-Z]?,? +(?:(?:kampung|kg|taman|jalan|jln|lorong|persiaran|lebuh|lebuhraya)\b|(?:\p{L}+ ){1,2}(?:road|street|avenue|lane)\b)[^\n]*/giu
+  /\b\d{1,4}[A-Z]?,? +(?:(?:kampung|kg|taman|jalan|jln|lorong|persiaran|lebuh|lebuhraya)\b|(?:\p{L}+ ){1,2}(?:road|rd|street|st|avenue|ave|lane)\b(?=\.?\s*(?:,|\d|$)))[^\n]*/gimu
+/** The first private-use character: stands in for a kept piece while the text around it is read. */
+const HELD = 0xe000
 
 /**
  * What a thread may store: names and amounts come back through mask-turn's `restore`, as on the page, and nothing
  * else does. A saved text outlives its question, so it is also read for numbers and streets the masker cannot tell.
  */
 function scrubWith(mask: ReturnType<typeof createTurnMask>) {
-  const clean = (text: string) =>
-    mask
-      .mask(text)
-      .replace(TOKEN, (t) => mask.restore(t) ?? '[hidden]')
-      .replace(STREET, '[hidden]')
-      .replace(LONG_NUMBER, (_, kept?: string) => kept ?? '[hidden]')
+  const clean = (text: string) => {
+    const kept: string[] = []
+    return (
+      mask
+        .mask(text)
+        .replace(TOKEN, (t) => mask.restore(t) ?? '[hidden]')
+        .replace(STREET, '[hidden]')
+        .replace(KEPT, (piece) => String.fromCharCode(HELD + kept.push(piece) - 1))
+        .replace(LONG_NUMBER, '[hidden]')
+        // The masker can take the front of a number and leave its tail.
+        .replace(/\[hidden\](?:[./-]\d+)+/g, '[hidden]')
+        .replace(/[\ue000-\uf8ff]/g, (c) => kept[c.charCodeAt(0) - HELD] ?? '')
+    )
+  }
   // The masker reads "lot" and what follows as an address.
   return (text: string) =>
     text
-      .split(/(\s*\ba lot of\b\s*)/i)
+      .split(/(\s?\ba lot of\b\s?)/i)
       .map((part, i) => (i % 2 ? part : clean(part)))
       .join('')
 }
