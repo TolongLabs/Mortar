@@ -1,5 +1,5 @@
 /** The turns of one chat, with the answer being written, for the modal and the page. */
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import type { AskAction, AskContext, Booking, DocumentKind } from '@mortar/core'
 import { useSnapshot } from '@/lib/data'
@@ -35,7 +35,8 @@ export function ChatThread({
   sessions,
   context,
   onRetry,
-  onNavigate
+  onNavigate,
+  after
 }: {
   chat: Chat
   sessions: ChatSessions
@@ -43,6 +44,8 @@ export function ChatThread({
   /** Asks a turn's question again, as a new turn. */
   onRetry: (turn: Turn) => void
   onNavigate?: () => void
+  /** Drawn at the foot of the newest turn, inside the room that lets its question reach the top. */
+  after?: ReactNode
 }) {
   const { snapshot, refresh } = useSnapshot()
   const [working, setWorking] = useState(false)
@@ -224,6 +227,7 @@ export function ChatThread({
                 )}
               </div>
             )}
+            {turn === shown[shown.length - 1] && after}
           </motion.div>
         )
       })}

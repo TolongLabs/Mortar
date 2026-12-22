@@ -2,7 +2,8 @@
  * The Ask Mortar AI request, answer and approve flow, shared by the dashboard's
  * modal and the Mortar AI page. A chat holds its own turns, its request in
  * flight and its decisions, so a late answer can only land in the chat that
- * asked. Chats live in memory and belong to one profile.
+ * asked. Chats live in memory and belong to one profile: Today first, then one
+ * thread for each booking the person started one for, newest activity first.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AskReply, AskContext, Persona } from '@mortar/core'
@@ -46,6 +47,8 @@ export type Decision = { state: 'saving' | 'approved' | 'dismissed' | 'expired' 
 export type Chat = {
   /** Also the conversation id the server knows it by. */
   id: string
+  /** The booking a thread is about. Today has none. */
+  bookingId?: string
   turns: Turn[]
   /** The turn being answered now: it becomes the last of `turns` under the same id. */
   pending: Turn | null
@@ -108,6 +111,31 @@ export function useChatSessions() {
     setStore((s) => (s.dashboard === dashboard ? s : { ...s, dashboard }))
   }, [])
 
+  const openToday = useCallback(() => {
+    setStore((s) => ({ ...s, activeId: s.chats[0]!.id }))
+  }, [])
+
+  /** Opens the booking's thread, and starts it first where there is none. */
+  const openThread = useCallback((bookingId: string) => {
+    setStore((s) => {
+      const had = s.chats.find((c) => c.bookingId === bookingId)
+      if (had) return { ...s, activeId: had.id }
+      const thread = { ...newChatEntry(), bookingId }
+      return { ...s, chats: [s.chats[0]!, thread, ...s.chats.slice(1)], activeId: thread.id }
+    })
+  }, [])
+
+  /** Drops a thread and stops its request, so nothing late can reach it. */
+  const deleteThread = useCallback((chatId: string) => {
+    controllers.current.get(chatId)?.controller.abort()
+    controllers.current.delete(chatId)
+    setStore((s) => ({
+      ...s,
+      chats: s.chats.filter((c) => c.id !== chatId),
+      activeId: s.activeId === chatId ? s.chats[0]!.id : s.activeId
+    }))
+  }, [])
+
   /** Sends a question into `chat`. Resolves `true` once its turn has been added. */
   const send = useCallback(
     async (chat: Chat, input: AskInput): Promise<boolean> => {
@@ -150,10 +178,15 @@ export function useChatSessions() {
         update(chat.id, (c) => (c.pending ? { ...c, pending: { ...c.pending, ...written } } : c))
       }
       controllers.current.set(chat.id, { controller, stop })
-      update(chat.id, (c) => ({
-        ...c,
-        pending: { ...asked, answer: { text: '', citations: [] }, live: true, tools: [] }
-      }))
+      const pending: Turn = { ...asked, answer: { text: '', citations: [] }, live: true, tools: [] }
+      // Asking is a thread's activity: it moves to the top, under Today.
+      setStore((s) => {
+        const [today, ...threads] = s.chats
+        const asking = (c: Chat) => (c.id === chat.id ? { ...c, pending } : c)
+        const newest = threads.filter((c) => c.id === chat.id)
+        const rest = threads.filter((c) => c.id !== chat.id)
+        return { ...s, chats: [today!, ...newest, ...rest].map(asking) }
+      })
       const handleEvent = (event: AssistantStreamEvent) => {
         if (controller.signal.aborted) return
         if (event.type === 'action') actions.push(event.action)
@@ -246,6 +279,11 @@ export function useChatSessions() {
 
   return {
     active,
+    today: store.chats[0]!,
+    threads: store.chats.slice(1),
+    openToday,
+    openThread,
+    deleteThread,
     dashboard: store.dashboard,
     send,
     stop,
