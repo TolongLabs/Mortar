@@ -312,7 +312,7 @@ it('switches scope only after a change is saved, and stays when one fails', asyn
 
     // Slow, then refused: the page and its message stay.
     let answer: 'refuse' | 'save' = 'refuse'
-    for (const path of ['**/api/external/options', '**/api/gateway/mute']) {
+    for (const path of ['**/api/external/options', '**/api/gateway/mute', '**/api/gateway/command']) {
       await page.route(path, async (route) => {
         if (route.request().method() === 'GET') return route.continue()
         await new Promise((resolve) => setTimeout(resolve, 600))
@@ -321,7 +321,14 @@ it('switches scope only after a change is saved, and stays when one fails', asyn
           : route.continue()
       })
     }
-    for (const change of [() => replies.getByRole('button', { name: 'Short' }).click(), () => mute.click()]) {
+    const help = page
+      .getByRole('region', { name: 'External group' })
+      .getByRole('switch', { name: '/help', exact: true })
+    for (const change of [
+      () => replies.getByRole('button', { name: 'Short' }).click(),
+      () => mute.click(),
+      () => help.click()
+    ]) {
       await change()
       await internal.click()
       await page.waitForTimeout(1200)
@@ -335,6 +342,179 @@ it('switches scope only after a change is saved, and stays when one fails', asyn
     await internal.click()
     await expect(internal).toHaveAttribute('aria-pressed', 'true')
     await expect(mute).toHaveAttribute('aria-checked', 'true')
+  } finally {
+    await browser.close()
+  }
+})
+
+it('reaches both groups on a phone, and keeps true values and focus', async () => {
+  const stub = await startAgentBookingsStub()
+  const { origin } = await startAgentDashboard({ mortarUrl: stub.url })
+  const browser = await chromium.launch()
+  try {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    const page = await context.newPage()
+    await signIn(page, origin)
+    await expect(page.getByRole('region', { name: 'Replies' })).toBeVisible()
+    await shot(page, 'phone-chats')
+
+    // A refused number leaves the value in use.
+    const recent = page.getByRole('spinbutton', { name: 'Recent Messages' })
+    for (const bad of ['-1', '101', '1.5', '']) {
+      await recent.fill(bad)
+      await recent.press('Enter')
+      await expect(page.getByRole('region', { name: 'Replies' }).getByRole('alert')).toBeVisible()
+      await expect(recent).toHaveValue('40')
+    }
+
+    // A failed refresh after a clash offers to try again.
+    const options = '**/api/external/options'
+    await page.route(options, (route) =>
+      route.fulfill(
+        route.request().method() === 'GET'
+          ? { status: 502, json: { error: 'child_unavailable' } }
+          : { status: 409, json: { error: 'stale_revision' } }
+      )
+    )
+    const replies = page.getByRole('region', { name: 'Replies' })
+    await replies.getByRole('button', { name: 'Deep' }).click()
+    await expect(replies.getByRole('button', { name: 'Try Again' })).toBeVisible()
+    await page.unroute(options)
+
+    await page.getByRole('group', { name: 'Scope' }).first().getByRole('button', { name: 'Internal' }).click()
+    const stage = page.getByRole('combobox', { name: 'Stage' })
+    await stage.focus()
+    await stage.press('Enter')
+    await page.getByRole('option', { name: 'Booked', exact: true }).press('Enter')
+    await expect(page.getByText('1 of 1')).toBeVisible()
+    await expect(stage).toBeFocused()
+
+    // Muted in another tab: this one shows it once it is looked at again.
+    const other = await context.newPage()
+    await other.goto(origin + '/chats')
+    const muteIn = (tab: Page) =>
+      tab.getByRole('region', { name: 'External group' }).getByRole('switch', { name: 'Mute', exact: true })
+    await muteIn(other).click()
+    await expect(muteIn(other)).toHaveAttribute('aria-checked', 'true')
+    await page.evaluate("window.dispatchEvent(new Event('focus'))")
+    await expect(muteIn(page)).toHaveAttribute('aria-checked', 'true')
+
+    await page
+      .getByRole('button', { name: /menu|navigation/i })
+      .first()
+      .click()
+    await expect(page.getByRole('link', { name: 'Memory' }).first()).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Chat Defaults' })).toHaveCount(0)
+  } finally {
+    await browser.close()
+  }
+})
+
+it('keeps the newest state when reads, saves and tabs overlap', async () => {
+  const { origin } = await startAgentDashboard()
+  const browser = await chromium.launch()
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 810 } })
+    const page = await context.newPage()
+    await signIn(page, origin)
+    const replies = page.getByRole('region', { name: 'Replies' })
+    const short = replies.getByRole('button', { name: 'Short' })
+    await expect(short).toBeVisible()
+    const external = page.getByRole('region', { name: 'External group' })
+    const mute = external.getByRole('switch', { name: 'Mute', exact: true })
+    const internal = page.getByRole('group', { name: 'Scope' }).first().getByRole('button', { name: 'Internal' })
+    const focus = () => page.evaluate("window.dispatchEvent(new Event('focus'))")
+    /** Holds the next request to a path. The returned function lets it go, or refuses it. */
+    const hold = async (path: string, method: string) => {
+      let settle: (refuse: boolean) => void = () => undefined
+      const settled = new Promise<boolean>((resolve) => {
+        settle = resolve
+      })
+      let seen: () => void = () => undefined
+      const arrived = new Promise<void>((resolve) => {
+        seen = resolve
+      })
+      let used = false
+      await page.route(path, async (route) => {
+        if (used || route.request().method() !== method) return route.fallback()
+        used = true
+        // Answered now and delivered later, as a slow network does.
+        const answer = method === 'GET' ? await route.fetch() : undefined
+        seen()
+        if (await settled) return route.fulfill({ status: 502, json: { error: 'child_unavailable' } })
+        return answer ? route.fulfill({ response: answer }) : route.continue()
+      })
+      return { arrived, settle }
+    }
+
+    // An older read that ends after a mute does not undo it.
+    const read = await hold('**/api/gateway/groups', 'GET')
+    await focus()
+    await read.arrived
+    await mute.click()
+    await expect(page.getByText('Group muted.')).toBeVisible()
+    read.settle(false)
+    await page.waitForTimeout(500)
+    await expect(mute).toHaveAttribute('aria-checked', 'true')
+
+    // A slow save of a setting holds back neither the groups nor a command.
+    const save = await hold('**/api/external/options', 'PUT')
+    await short.click()
+    await save.arrived
+    const auth = { 'x-tolongai-token': OWNER_TOKEN, 'content-type': 'application/json' }
+    await fetch(`${origin}/api/gateway/mute`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ chat: 'external', on: false })
+    })
+    await focus()
+    await expect(mute).toHaveAttribute('aria-checked', 'false')
+    const help = external.getByRole('switch', { name: '/help', exact: true })
+    await help.click()
+    await expect(help).toHaveAttribute('aria-checked', 'false')
+    save.settle(false)
+    await expect(page.getByText('Saved Reply Length.')).toBeVisible()
+
+    // A failed read says so, keeps the controls and can be tried again.
+    const failed = await hold('**/api/gateway/groups', 'GET')
+    failed.settle(true)
+    await focus()
+    await expect(page.getByText('The groups could not be read again.')).toBeVisible()
+    await expect(mute).toBeVisible()
+    await page.getByRole('alert').filter({ hasText: 'The groups could not be read again.' }).getByRole('button').click()
+    await expect(page.getByText('The groups could not be read again.')).toHaveCount(0)
+
+    // A switch of group in another tab leaves this page's controls on its own group.
+    const other = await context.newPage()
+    await other.goto(origin + '/chats')
+    await other.getByRole('group', { name: 'Scope' }).first().getByRole('button', { name: 'Internal' }).click()
+    await expect(other.getByRole('region', { name: 'Bookings This Group Can See' }).getByLabel('Stage')).toBeVisible()
+    await other.close()
+    const asked: string[] = []
+    page.on('request', (request) => asked.push(request.url()))
+    await focus()
+    await expect.poll(() => asked.length).toBeGreaterThan(0)
+    await replies.getByRole('button', { name: 'Long' }).click()
+    await expect(replies.getByRole('button', { name: 'Long' })).toHaveAttribute('aria-pressed', 'true')
+    await page.waitForTimeout(300)
+    expect(asked.filter((url) => url.includes('/api/internal/'))).toEqual([])
+    await expect(internal).toHaveAttribute('aria-pressed', 'false')
+
+    // A change made while the switch already waits is waited for too, and stops it when it fails.
+    const first = await hold('**/api/external/options', 'PUT')
+    const second = await hold('**/api/gateway/mute', 'POST')
+    await short.click()
+    await first.arrived
+    await internal.click()
+    await mute.click()
+    await second.arrived
+    first.settle(false)
+    await page.waitForTimeout(500)
+    second.settle(true)
+    await expect(page.getByText('Not saved. Try again.')).toBeVisible()
+    await page.waitForTimeout(500)
+    await expect(internal).toHaveAttribute('aria-pressed', 'false')
+    await expect(page).toHaveURL(/\/chats$/)
   } finally {
     await browser.close()
   }

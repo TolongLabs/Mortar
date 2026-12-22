@@ -42,12 +42,16 @@ function track(save: Promise<boolean>) {
   })
 }
 
+/** Read once: a switch made in another tab must not turn this page's controls to the other group. */
+let pageScope: Scope | undefined
 export function agentScope(): Scope {
+  if (pageScope) return pageScope
   try {
-    return localStorage.getItem(scopeKey) === 'internal' ? 'internal' : 'external'
+    pageScope = localStorage.getItem(scopeKey) === 'internal' ? 'internal' : 'external'
   } catch {
-    return 'external'
+    pageScope = 'external'
   }
+  return pageScope
 }
 
 export const agentDestinations = [
@@ -71,7 +75,7 @@ export function ScopeSwitch() {
         labels={{ external: 'External', internal: 'Internal' }}
         onChange={async (scope) => {
           // A change that failed keeps the page, and its message, where they are.
-          if (saving > 0 && !(await saves)) return
+          while (saving > 0) if (!(await saves)) return
           try {
             localStorage.setItem(scopeKey, scope)
           } catch {
@@ -378,13 +382,11 @@ function RecentMessagesField({
 
   function commit() {
     const trimmed = draft.trim()
-    if (!/^-?\d+$/.test(trimmed)) {
-      setError('Enter a whole number from 0 to 100.')
-      return
-    }
     const parsed = Number(trimmed)
-    if (!Number.isInteger(parsed) || parsed < 0 || parsed > 100) {
-      setError('Enter a whole number from 0 to 100.')
+    if (!/^\d+$/.test(trimmed) || parsed > 100) {
+      // The box always shows the value in use.
+      setDraft(String(value))
+      setError('Not saved. Enter a whole number from 0 to 100.')
       return
     }
     setError(null)
@@ -666,7 +668,6 @@ function AgentBookings({ scope }: { scope: Scope }) {
                 label="Stage"
                 value={stage}
                 options={STAGE_OPTIONS}
-                disabled={loading}
                 onChange={(next) => {
                   setOpenId(null)
                   setStage(next)
@@ -800,14 +801,37 @@ function AgentLocked({
 
 function AgentChats() {
   const scope = agentScope()
-  const groups = useLoad(loadGroups)
   const [groupList, setGroupList] = useState<AgentGroup[] | null>(null)
+  const [groupsFailed, setGroupsFailed] = useState(false)
+  const groupsRead = useRef(0)
   const [muting, setMuting] = useState<Record<string, boolean>>({})
   const captureMuteFocus = useRestoreFocus(muting)
 
+  /** Only the newest read counts. */
+  const readGroups = useCallback(async () => {
+    const read = ++groupsRead.current
+    try {
+      const list = await loadGroups()
+      if (read !== groupsRead.current) return
+      setGroupList(list)
+      setGroupsFailed(false)
+    } catch {
+      if (read === groupsRead.current) setGroupsFailed(true)
+    }
+  }, [])
+  /** A mute or a command: a read that began before its end may be old, so a new one takes its place. */
+  function trackGroup(save: Promise<boolean>) {
+    track(save)
+    void save.then(readGroups)
+  }
+
+  // Mute and commands can change in the group itself, or in another tab.
   useEffect(() => {
-    if (groups.data) setGroupList(groups.data)
-  }, [groups.data])
+    const refresh = () => void readGroups()
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [readGroups])
 
   const [optionsData, setOptionsData] = useState<OptionsResponse | null>(null)
   const [optionsLoading, setOptionsLoading] = useState(true)
@@ -934,11 +958,19 @@ function AgentChats() {
     }
   }
 
-  if (groups.failed) return <p role="alert">Chats unavailable.</p>
+  if (groupsFailed && !groupList) return <p role="alert">Chats unavailable.</p>
   if (!groupList) return <Loading>Loading…</Loading>
   return (
     <div className="agent-chats-page">
       <Toaster />
+      {groupsFailed && (
+        <div className="agent-inline-alert" role="alert">
+          <p>The groups could not be read again.</p>
+          <Button size="sm" onClick={() => void readGroups()}>
+            Try Again
+          </Button>
+        </div>
+      )}
       <div className="agent-chats">
         {groupList.map((group) => (
           <section className="dashboard-pane" key={group.chat} aria-label={words(group.scope) + ' group'}>
@@ -948,7 +980,7 @@ function AgentChats() {
                 label="Mute"
                 checked={group.muted}
                 disabled={Boolean(muting[group.chat])}
-                onChange={(on) => track(toggleMute(group, on))}
+                onChange={(on) => trackGroup(toggleMute(group, on))}
               />
             </div>
             <dl className="system-facts">
@@ -999,8 +1031,7 @@ function AgentChats() {
                               return false
                             }
                           )
-                          track(save)
-                          void save.then(groups.reload)
+                          trackGroup(save)
                         }}
                       />
                     </td>
