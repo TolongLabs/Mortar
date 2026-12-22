@@ -72,7 +72,7 @@ node bridge/bridge.js --port 3010 --session <folder> --allowed <file>
 | `POST /link/start`, `POST /link/stop` | One press. JSON content type only                                      |
 
 `state` is `not_linked`, `waiting_for_scan`, `connected`, `disconnected`, `refused` or `stopped`. `qr` is the raw text,
-given only while waiting for a scan.
+given only while waiting for a scan, until `qrExpiresAt`.
 
 - **With no session** it opens no connection until `POST /link/start`.
 - **It tries again** only after close reason 408, 428, 503 or 515, and waits 3, 10, 30, then 60 seconds. After a scan, 515 reconnects once with the new
@@ -92,10 +92,10 @@ given only while waiting for a scan.
   before it is reported and before the socket is let go. Only `POST /link/start` clears it.
 - **Attempts are counted** in `link-attempts.json` before each one, so a container that restarts in a loop makes five
   at most. A press of start begins the count again.
-- **A logged out or unpaired session** is moved to `set-aside-<time>/` in the session folder at the next start, and a
-  new link begins. Nothing is deleted.
-- **Allowed senders** come from `--allowed`, `{ groups, senders }`, read again when it changes. Missing or unreadable
-  means nobody. Of anyone else in a listed group the queue gets `{ unknown: true, chatId, senderId, senderName }`, with
+- **A logged out session** is moved to `set-aside-<time>/` in the session folder at the next start, and a new link
+  begins. Nothing is deleted. After any other stop the saved session is used again.
+- **Allowed senders** come from `--allowed`, `{ groups: [{ id, senders }] }`, read again when it changes. Missing or
+  unreadable means nobody, and nothing outside those groups is read. Of anyone else in a listed group the queue gets `{ unknown: true, chatId, senderId, senderName }`, with
   no words and no file.
 - **Logs** hold no QR code, number, id, name or message. Baileys and its libraries are silent.
 

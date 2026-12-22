@@ -38,7 +38,10 @@ describe('the states', () => {
     const first = bridge.link.status()
     expect(first).toMatchObject({ state: 'waiting_for_scan', qr: 'first' })
     expect(Date.parse(first.qrExpiresAt as string) - bridge.clock.now()).toBe(LIMITS.firstQrMs)
-    await bridge.clock.advance(LIMITS.firstQrMs)
+    await bridge.clock.advance(LIMITS.firstQrMs - 1)
+    expect(bridge.link.status().qr).toBe('first')
+    await bridge.clock.advance(1)
+    expect(bridge.link.status()).toEqual({ state: 'waiting_for_scan', since: first.since })
     await bridge.qr('second')
     expect(bridge.link.status()).toMatchObject({ qr: 'second', since: first.since })
     await bridge.open()
@@ -190,7 +193,7 @@ describe('every way to a stop', () => {
     await arrive(bridge)
     expect(bridge.link.status()).toMatchObject({ state, reason })
     expect(bridge.link.status().qr).toBeUndefined()
-    expect(bridge.sockets.every((socket) => socket.ended || socket !== bridge.link.socket())).toBe(true)
+    if (bridge.sockets.length > 0) expect(bridge.sockets.at(-1)?.ended).toBe(true)
     const made = bridge.sockets.length
     await bridge.clock.advance(24 * 3_600_000)
     expect(bridge.sockets).toHaveLength(made)
@@ -367,11 +370,14 @@ describe('the two presses', () => {
     expect(bridge.sockets).toHaveLength(1)
   })
 
-  it('uses the same session after any stop but a logout, and clears the stop before it connects', async () => {
+  it.each<[string, (bridge: Life) => unknown]>([
+    ['a refusal', (b) => b.close(403)],
+    ['a QR code for a saved session', (b) => b.qr()]
+  ])('uses the same session after %s, and clears the stop before it connects', async (_name, act) => {
     const dir = paired()
     const bridge = life(dir)
     await connected(bridge)
-    await bridge.close(403)
+    await act(bridge)
     const next = await restarted(dir)
     next.link.start()
     expect(existsSync(join(dir, 'link-stop.json'))).toBe(false)

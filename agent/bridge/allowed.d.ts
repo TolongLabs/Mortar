@@ -1,1 +1,1 @@
-export function createAllowed(file: string): () => { senders: Set<string>; groups: Set<string> }
+export function createAllowed(file: string): () => Map<string, Set<string>>
