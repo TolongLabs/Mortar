@@ -27,7 +27,7 @@ The move, S0 to S5, is done when all of these hold. The dashboard has [its own p
 
 1.  `agent/` on `main` equals the private repository's `main` except for the files S2 lists, by a manifest of hashes, and its full test suite passes in this repository's CI.
 1.  A wording change to one file in `agent/prompts/`, merged to `main`, runs on the host within 20 minutes of the merge, with nobody touching the host. The proof is the commit in the image tag and the hash of the prompt file inside both running children.
-1.  Three planted failures each leave the previous version running, on a test copy of the host setup and never on the live groups: a commit whose agent tests fail; that same commit followed by one that does not touch `agent/`; and a commit that passes its tests and starts unhealthy.
+1.  Four planted failures each leave the previous version running, on a test copy of the host setup and never on the live groups: a commit whose agent tests fail; that same commit followed by one that does not touch `agent/`; that same commit followed by a wording edit; and a commit that passes its tests and starts unhealthy.
 1.  A merge that touches only `agent/` leaves the commit in the live site's `/api/health` as it was. A merge that does not touch `agent/` leaves the children's start times as they were.
 1.  The bridge has the same process and start time before and after the whole move, and its health still answers `connected`.
 
@@ -99,7 +99,7 @@ Write [Editing Without Code](#editing-without-code) as the first section of `age
 ## The Agent Check
 
 - **Its own workflow,** `.github/workflows/agent.yml`, on pull requests and on pushes to `main`, with no path filter: a filtered workflow would leave a required check waiting for ever. Its concurrency group holds the commit, so a later merge never cancels the run of an earlier one.
-- **Three lanes,** picked by what changed. _Nothing of the agent:_ report success. _Only the files a teammate edits:_ the prompt, persona, scope, guard and gateway tests and the image, in about 10 minutes. _Anything else:_ the old CI's typecheck, lint, format, full suite, dashboard browser tests, Python tests and an amd64 image that starts.
+- **Three lanes,** picked by what changed. _Nothing of the agent:_ report success. _Only the files a teammate edits,_ and on `main` only when the agent commit before it passed: the prompt, persona, scope, guard and gateway tests and the image, in about 10 minutes. _Anything else:_ the old CI's typecheck, lint, format, full suite, dashboard browser tests, Python tests and an amd64 image that starts.
 - **One final job, `Agent`,** always runs. It succeeds only when the jobs of the picked lane succeeded, or when the detector succeeded and found nothing. A cancelled or skipped job is a failure.
 - Render waits for every check on `main`, so a flaky agent test would hold the site back. Raise the tests' time limits for shared runners.
 
@@ -159,6 +159,7 @@ It looks and behaves like AIRA's dashboard: the same layout, components, words a
 
 ### Decisions
 
+- **Chats lists the bookings each group may see,** read only, so the owner can prepare a demo from it: the one booking of the buyer's group, and every booking of the staff profile. Each row has the booking ID, unit, stage and missing papers, and no name. The child asks Mortar with its own key, so the list is what the bot can really read. The gateway still holds no key that reads Mortar.
 - **One card for both groups.** The default is `agent/characters/mortar/` in this repository. Nothing copies it at the first start, because a stored copy always wins and GitHub edits would then never show. D2 adds two operations to the studio: copy the default under the same id, and remove the copy. The first save makes the copy, which records the default's revision. The gateway writes one child, then the other, and undoes the first on a failure. At its start it compares both; if they differ, the page says so and offers Save Again or Back To Default. A saved card that no longer loads falls back to the default, and the page says so.
 - **The page always says which card is in use:** "Default, from GitHub" or "Edited here". While an edited card is in use and the default has changed since, it says so. **Back To Default** removes the copy, after a confirmation.
 - **What each group may do stays in `agent/prompts/`,** which the dashboard shows but does not edit. The card is the voice only. The studio hides private instructions and fixed lines, and the server refuses changes to them: one card serves the buyer's group too.
@@ -206,29 +207,32 @@ One pull request each, in this order. D3 to D6 collect on the branch `agent-setu
 
 | Step | What | Where | Waits for |
 | ---- | ---- | ----- | --------- |
-| D1 | Settings split into open and locked, a new effort setting, controls on Chats | `main` | S5 |
+| D1 | Settings split into open and locked, a new effort setting, controls and the list of bookings on Chats | `main` | S5 |
 | D2 | The card: default, edited copy, Back To Default, the studio page | `main` | D1 |
 | D3 | The bridge in `agent/bridge/`: states, allowed senders file, group list, written stop, the Phone page | `agent-setup` | D2 |
 | D4 | Groups, members, roles and names on Chats, with fixed member keys | `agent-setup` | D3 |
 | D5 | The Compose file, the not-set-up-yet mode, `setup.sh`, `doctor` and `login`, and the empty-machine proof in CI | `agent-setup` | D4 |
 | D6 | `setup.ps1`, `update`, `backup` and `restore`, and `agent/README.md` | `agent-setup` | D5 |
-| D7 | The live host moves to the new bridge and Compose file | `main` | D6, the owner |
+| D7 | The live host moves to the new bridge and Compose file | `main` | D6 |
 
 - **Tests plant the failure:** a locked key in a request, a stale revision, a save that fails in the second child, a removed member's history, a stranger in the group, a refused login followed by a restart, a QR code in a log.
 - **macOS and Windows** count as supported only after `setup` and `doctor` have run on a real one. Until then the README says "not tested".
 
 ### On The Live Host
 
-- **D1 and D2 merge under `HOLD`.** The owner tries them on a test copy, then removes `HOLD`, so nothing new reaches the live groups overnight.
-- **D7 waits until after the interview,** unless the owner asks for it sooner. Until then, linking the phone and changing members stay as they are on the live host.
-- D7 merges `agent-setup`, with the owner present. It keeps the same session and needs one reconnect of the bot's number. It never links again. If WhatsApp refuses, everything stops and nobody retries.
+The owner has said not to wait for them here.
+
+- **D1 and D2 merge under `HOLD`.** Test workers try both on a test copy, in a browser, against a stub of Mortar. `r2-agent` removes `HOLD` when every check passes, and sets it again when one does not.
+- **D7 needs no person, because it needs no new scan.** It copies the session first, merges `agent-setup`, and makes one reconnect with the saved login. Before that, D3 to D6 have passed on a test copy with a stand-in for WhatsApp.
+- **If that one reconnect is refused, everything stops** and nobody retries or links again. The owner is told at once, because the bot is then offline until they decide.
+- D7 is done by the evening of 26 December, or waits until after the interview.
 - D7 replaces the updater with one that switches only the gateway and the children.
 
 ## Overnight Rules
 
 - `r2-agent` orchestrates and decides. Workers are those in [How We Build It](second-interview-refinement.md#how-we-build-it), with the same roles and fallbacks.
 - The scan, the updater's review and every command on the host stay with the orchestrator. A worker never gets the host, an env file, the bridge's log or the group config.
-- **Stop, and leave the running bot alone,** when S0 finds something unexplained; the suite does not pass in this repository's CI after three attempts; a planted failure is not undone; the bridge's unit is tied to the gateway; or the bridge is not `connected`. Never start or pair the bridge.
+- **Stop, and leave the running bot alone,** when S0 finds something unexplained; the suite does not pass in this repository's CI after three attempts; a planted failure is not undone; the bridge's unit is tied to the gateway; or the bridge is not `connected`. Never start or pair the bridge; D7's one reconnect is the only exception.
 - To check the bridge, read its health and the unit's start time. Its log holds real numbers, so copy nothing out of it.
 - Nothing is sent to a WhatsApp group during the night.
 - By morning, one comment on the issue says what is merged, what runs on the host and what is left.
