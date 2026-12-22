@@ -56,6 +56,8 @@ The no-em-dash, no-emoji rule covers what Mortar writes, and `bun run check` enf
 - `emilkowalski/skills` (10), `figma/mcp-server-guide` (15) and `nextlevelbuilder/ui-ux-pro-max-skill` (1): every skill the three sections below name.
 - `pbakaus/impeccable`: `impeccable` and its `.claude/agents/impeccable-*.md` subagents.
 
+The WhatsApp agent under `agent/` is exempt too: its code came from another repository and its tests hold emoji on purpose. New text in `agent/README.md` and `agent/prompts/` follows the rule.
+
 ## obra/superpowers
 
 Process skills by Jesse Vincent (`obra`), at https://www.skills.sh/obra/superpowers. They define how work flows rather than what to build: `using-superpowers` loads at the start of a session and routes to the others.

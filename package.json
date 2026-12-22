@@ -39,7 +39,7 @@
     "prepare": "husky"
   },
   "lint-staged": {
-    "*.{ts,tsx,mjs,mts}": "eslint --fix",
+    "*.{ts,tsx,mjs,mts}": "eslint --fix --no-warn-ignored",
     "*": "prettier --write --ignore-unknown"
   },
   "devDependencies": {

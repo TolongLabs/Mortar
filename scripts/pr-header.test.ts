@@ -381,6 +381,15 @@ describe('checkPrHeader', () => {
     ).toEqual([])
   })
 
+  it("lets a change to the WhatsApp agent's wording through, and its revert, but nothing beside it", () => {
+    const wording = ['agent/prompts/mortar.md', 'agent/characters/mortar/card.yml']
+    expect(check({ body: '', files: wording })).toEqual([])
+    expect(check({ title: 'Revert "Update mortar.md"', body: '', files: wording })).toEqual([])
+    expect(check({ body: '', files: [...wording, 'agent/src/agent/guard.ts'] })).not.toEqual([])
+    // A rename lists both names.
+    expect(check({ body: '', files: ['agent/prompts/mortar.md', 'agent/prompts/harness.md'] })).not.toEqual([])
+  })
+
   it('holds a change to docs/agents/ or agent files to the header', () => {
     for (const file of [
       'AGENTS.md',

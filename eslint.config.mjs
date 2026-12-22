@@ -30,6 +30,7 @@ export default [
       '**/generated/**',
       '**/*.d.ts',
       'graphify-out/**',
+      'agent/**',
       'docs/**',
       'tests/**',
       '.*/**'
