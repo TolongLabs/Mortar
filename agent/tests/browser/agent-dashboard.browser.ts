@@ -312,7 +312,7 @@ it('switches scope only after a change is saved, and stays when one fails', asyn
 
     // Slow, then refused: the page and its message stay.
     let answer: 'refuse' | 'save' = 'refuse'
-    for (const path of ['**/api/external/options', '**/api/gateway/mute']) {
+    for (const path of ['**/api/external/options', '**/api/gateway/mute', '**/api/gateway/command']) {
       await page.route(path, async (route) => {
         if (route.request().method() === 'GET') return route.continue()
         await new Promise((resolve) => setTimeout(resolve, 600))
@@ -321,7 +321,14 @@ it('switches scope only after a change is saved, and stays when one fails', asyn
           : route.continue()
       })
     }
-    for (const change of [() => replies.getByRole('button', { name: 'Short' }).click(), () => mute.click()]) {
+    const help = page
+      .getByRole('region', { name: 'External group' })
+      .getByRole('switch', { name: '/help', exact: true })
+    for (const change of [
+      () => replies.getByRole('button', { name: 'Short' }).click(),
+      () => mute.click(),
+      () => help.click()
+    ]) {
       await change()
       await internal.click()
       await page.waitForTimeout(1200)
@@ -335,6 +342,69 @@ it('switches scope only after a change is saved, and stays when one fails', asyn
     await internal.click()
     await expect(internal).toHaveAttribute('aria-pressed', 'true')
     await expect(mute).toHaveAttribute('aria-checked', 'true')
+  } finally {
+    await browser.close()
+  }
+})
+
+it('reaches both groups on a phone, and keeps true values and focus', async () => {
+  const stub = await startAgentBookingsStub()
+  const { origin } = await startAgentDashboard({ mortarUrl: stub.url })
+  const browser = await chromium.launch()
+  try {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    const page = await context.newPage()
+    await signIn(page, origin)
+    await expect(page.getByRole('region', { name: 'Replies' })).toBeVisible()
+    await shot(page, 'phone-chats')
+
+    // A refused number leaves the value in use.
+    const recent = page.getByRole('spinbutton', { name: 'Recent Messages' })
+    for (const bad of ['-1', '101', '1.5', '']) {
+      await recent.fill(bad)
+      await recent.press('Enter')
+      await expect(page.getByText('Not saved. Enter a whole number from 0 to 100.')).toBeVisible()
+      await expect(recent).toHaveValue('40')
+    }
+
+    // A failed refresh after a clash offers to try again.
+    const options = '**/api/external/options'
+    await page.route(options, (route) =>
+      route.fulfill(
+        route.request().method() === 'GET'
+          ? { status: 502, json: { error: 'child_unavailable' } }
+          : { status: 409, json: { error: 'stale_revision' } }
+      )
+    )
+    const replies = page.getByRole('region', { name: 'Replies' })
+    await replies.getByRole('button', { name: 'Deep' }).click()
+    await expect(replies.getByRole('button', { name: 'Try Again' })).toBeVisible()
+    await page.unroute(options)
+
+    await page.getByRole('group', { name: 'Scope' }).first().getByRole('button', { name: 'Internal' }).click()
+    const stage = page.getByRole('combobox', { name: 'Stage' })
+    await stage.focus()
+    await stage.press('Enter')
+    await page.getByRole('option', { name: 'Booked', exact: true }).press('Enter')
+    await expect(page.getByText('1 of 1')).toBeVisible()
+    await expect(stage).toBeFocused()
+
+    // Muted in another tab: this one shows it once it is looked at again.
+    const other = await context.newPage()
+    await other.goto(origin + '/chats')
+    const muteIn = (tab: Page) =>
+      tab.getByRole('region', { name: 'External group' }).getByRole('switch', { name: 'Mute', exact: true })
+    await muteIn(other).click()
+    await expect(muteIn(other)).toHaveAttribute('aria-checked', 'true')
+    await page.evaluate("window.dispatchEvent(new Event('focus'))")
+    await expect(muteIn(page)).toHaveAttribute('aria-checked', 'true')
+
+    await page
+      .getByRole('button', { name: /menu|navigation/i })
+      .first()
+      .click()
+    await expect(page.getByRole('link', { name: 'Memory' }).first()).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Chat Defaults' })).toHaveCount(0)
   } finally {
     await browser.close()
   }
