@@ -119,7 +119,8 @@ describe('ProposalCard due date', () => {
     expect(await screen.findByRole('button', { name: 'Due, 24 Sep 2026' })).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
-    await waitFor(() => expect(mocks.decide).toHaveBeenCalledWith('act-1', 'approve'))
+    // The server refuses if the date it holds is not the one on the card.
+    await waitFor(() => expect(mocks.decide).toHaveBeenCalledWith('act-1', 'approve', '2026-09-24'))
     expect(await screen.findByText('Approved')).toBeTruthy()
   })
 
@@ -138,6 +139,10 @@ describe('ProposalCard due date', () => {
 
     const approve = screen.getByRole('button', { name: 'Approve' }) as HTMLButtonElement
     await waitFor(() => expect(approve.disabled).toBe(true))
+    // The date button waits too, but can still take the focus the calendar hands back.
+    const due = screen.getByRole('button', { name: /^Due, / }) as HTMLButtonElement
+    expect(due.getAttribute('aria-disabled')).toBe('true')
+    expect(due.disabled).toBe(false)
     fireEvent.click(approve)
     expect(mocks.decide).not.toHaveBeenCalled()
 
@@ -146,6 +151,18 @@ describe('ProposalCard due date', () => {
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'This action expired. Ask again.')
     expect(screen.getByRole('button', { name: 'Due, 21 Sep 2026' })).toBeTruthy()
     expect(approve.disabled).toBe(false)
+  })
+
+  it.each([
+    [410, 'Expired'],
+    [409, 'Failed']
+  ])('ends the card when the date is refused with %i', async (status, outcome) => {
+    mocks.updateDue.mockRejectedValueOnce(Object.assign(new Error('No longer waiting.'), { status }))
+    renderCard(taskAction())
+    fireEvent.click(await screen.findByRole('button', { name: 'Due, 21 Sep 2026' }))
+    fireEvent.click(screen.getByRole('button', { name: /September 25th, 2026/i }))
+    expect(await screen.findByText(outcome)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
   })
 
   it('renders the date as plain text for complete-task, review-update, and non-open cards', () => {

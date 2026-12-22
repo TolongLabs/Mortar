@@ -410,8 +410,9 @@ export const updateAssistantActionDue = (id: string, dueOn: string) =>
     body: JSON.stringify({ dueOn })
   })
 
-export const decideAssistantAction = (id: string, decision: 'approve' | 'cancel') =>
-  post<unknown>(`/api/assistant/actions/${encodeURIComponent(id)}/${decision}`)
+/** `dueOn` is the date on the card, so a task is never made for a day the person did not see. */
+export const decideAssistantAction = (id: string, decision: 'approve' | 'cancel', dueOn?: string) =>
+  post<unknown>(`/api/assistant/actions/${encodeURIComponent(id)}/${decision}`, dueOn && { dueOn })
 
 export interface AssistantAnswer {
   actions?: AssistantAction[]

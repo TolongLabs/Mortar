@@ -187,7 +187,15 @@ export function ChatThread({
                     due={chat.due[action.id]}
                     stale={thinking || turn.id !== turns.length - 1}
                     onChangeDue={(dueOn) => void sessions.changeDue(chat.id, action.id, dueOn)}
-                    onDecide={(decision) => void sessions.decide(chat.id, action.id, decision, refresh)}
+                    onDecide={(decision) =>
+                      void sessions.decide(
+                        chat.id,
+                        action.id,
+                        decision,
+                        refresh,
+                        action.kind === 'propose_add_task' ? action.dueOn : undefined
+                      )
+                    }
                     onNavigate={onNavigate}
                   />
                 ))}

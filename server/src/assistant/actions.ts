@@ -200,13 +200,24 @@ export function createActions(db: Database, now: () => Date, dispatch: Dispatch)
     id: string,
     actor: StaffProfile,
     decision: 'approved' | 'cancelled',
-    slackConversation?: string
+    slackConversation?: string,
+    /** The due date on the card the person approved. */
+    shownDue?: string
   ) {
     const time = now()
-    const row = await db.actions.decide(id, actor.id, decision, time, new Date(time.getTime() - TTL), slackConversation)
+    const row = await db.actions.decide(
+      id,
+      actor.id,
+      decision,
+      time,
+      new Date(time.getTime() - TTL),
+      slackConversation,
+      ...(shownDue === undefined ? [] : [shownDue])
+    )
     if (row.status === 'missing') return error(404, 'Action not found.')
     if (row.status === 'forbidden') return error(403, 'Only the requester can decide this action.')
     if (row.status === 'expired') return error(410, 'This action expired. Ask again.')
+    if (row.status === 'changed') return error(409, 'The due date changed. Ask again.')
     if (!('kind' in row)) return json({ error: 'This action was already decided.', code: 'already_decided' }, 409)
     if (row.status === 'cancelled') return json({ status: 'cancelled' })
     const { kind, args } = row
@@ -241,7 +252,8 @@ export function createActions(db: Database, now: () => Date, dispatch: Dispatch)
   return {
     begin,
     setDueOn,
-    approve: (id: string, actor: StaffProfile, conversation?: string) => decide(id, actor, 'approved', conversation),
+    approve: (id: string, actor: StaffProfile, conversation?: string, shownDue?: string) =>
+      decide(id, actor, 'approved', conversation, shownDue),
     cancel: (id: string, actor: StaffProfile, conversation?: string) => decide(id, actor, 'cancelled', conversation)
   }
 }

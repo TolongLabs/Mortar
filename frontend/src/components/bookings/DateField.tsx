@@ -66,16 +66,17 @@ export function DateField({
   if (max) disabled.push({ after: toDate(max) })
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(next) => setOpen(next && !isDisabled)}>
       <PopoverTrigger asChild>
         <button
           type="button"
           id={id}
-          disabled={isDisabled}
+          // Not `disabled`: the calendar hands focus back here as the choice is being saved.
+          aria-disabled={isDisabled || undefined}
           aria-label={`${label}, ${value ? formatDate(value) : 'not set'}`}
           className={
             inline
-              ? 'inline-flex items-center gap-1 rounded-v2-sm text-v2-text underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-v2-focus disabled:opacity-50'
+              ? 'relative inline-flex items-center gap-1 rounded-v2-sm text-v2-text underline underline-offset-2 after:absolute after:inset-x-0 after:-inset-y-[3px] outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus aria-disabled:opacity-50'
               : 'v2-body flex h-10 w-full items-center justify-between gap-2 rounded-v2-sm border border-v2-strong bg-v2-surface px-3 text-left text-v2-text outline-none focus-visible:border-v2-focus focus-visible:shadow-[inset_0_0_0_1px_var(--v2-focus)] motion-safe:transition-colors motion-safe:duration-[var(--motion-fast)] disabled:opacity-50'
           }
         >

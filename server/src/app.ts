@@ -1071,7 +1071,14 @@ export function createApp(options: AppOptions): App {
         return actions.setDueOn(params.id, profile, input.dueOn)
       }
     ],
-    ['POST', '/api/assistant/actions/:id/approve', ({ params, profile }) => actions.approve(params.id, profile)],
+    [
+      'POST',
+      '/api/assistant/actions/:id/approve',
+      async ({ req, params, profile }) => {
+        const shown = (await body(req))?.dueOn
+        return actions.approve(params.id, profile, undefined, typeof shown === 'string' ? shown : undefined)
+      }
+    ],
     ['POST', '/api/assistant/actions/:id/cancel', ({ params, profile }) => actions.cancel(params.id, profile)],
     ['POST', '/api/assistant', (ctx) => assistant(ctx)],
     ['POST', '/api/assistant/analyse', (ctx) => analyse(ctx)],

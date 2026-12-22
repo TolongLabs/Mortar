@@ -289,8 +289,14 @@ export function useChatSessions() {
           due: { ...c.due, [actionId]: { saving: false } }
         }))
       } catch (e) {
-        const error = e instanceof Error ? e.message : 'Could not save the due date.'
-        setDue({ saving: false, error })
+        const reason = e instanceof Error ? e.message : 'Could not save the due date.'
+        const status = (e as { status?: number } | null)?.status
+        // Decided or expired elsewhere: the card is over, not waiting.
+        if (status === 409 || status === 410) {
+          decided.current.add(actionId)
+          const over: Decision = { state: status === 410 ? 'expired' : 'failed', reason }
+          update(chatId, (c) => ({ ...c, decisions: { ...c.decisions, [actionId]: over } }))
+        } else setDue({ saving: false, error: reason })
       } finally {
         dueBusy.current.delete(actionId)
       }
@@ -300,7 +306,13 @@ export function useChatSessions() {
 
   /** One click decides one proposal; `refresh` reads the records again afterwards. */
   const decide = useCallback(
-    async (chatId: string, actionId: string, decision: 'approve' | 'cancel', refresh: () => Promise<void>) => {
+    async (
+      chatId: string,
+      actionId: string,
+      decision: 'approve' | 'cancel',
+      refresh: () => Promise<void>,
+      shownDue?: string
+    ) => {
       if (decided.current.has(actionId)) return
       if (decision === 'approve' && dueBusy.current.has(actionId)) return
       decided.current.add(actionId)
@@ -308,7 +320,9 @@ export function useChatSessions() {
         update(chatId, (c) => ({ ...c, decisions: { ...c.decisions, [actionId]: next } }))
       mark({ state: 'saving' })
       try {
-        await decideAssistantAction(actionId, decision)
+        await (decision === 'approve' && shownDue
+          ? decideAssistantAction(actionId, decision, shownDue)
+          : decideAssistantAction(actionId, decision))
         mark({ state: decision === 'approve' ? 'approved' : 'dismissed' })
       } catch (e) {
         const reason = e instanceof Error ? e.message : 'Could not save your decision.'

@@ -74,7 +74,7 @@ export function ProposalCard({
     >
       <div className="flex flex-col gap-1">
         <p className="text-[17px] font-medium leading-6 tracking-[-0.01em] [overflow-wrap:anywhere]">{action.title}</p>
-        <dl className="flex flex-wrap text-[13px] leading-[18px] text-v2-text-secondary">
+        <dl className="flex flex-wrap gap-y-1.5 text-[13px] leading-[18px] text-v2-text-secondary">
           {action.owner && <Fact label="For">{action.owner}</Fact>}
           <Fact label="Booking">
             <Link

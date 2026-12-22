@@ -202,6 +202,12 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
       const updated = await db.actions.setDueOn(addId, 'manager', '2026-12-25', cutoff)
       expect(updated).toMatchObject({ status: 'updated', args: { ...baseArgs, dueOn: '2026-12-25' } })
 
+      // The person approved a card that still showed the old date: nothing is decided.
+      const stale = await db.actions.decide(addId, 'manager', 'approved', now, cutoff, undefined, '2026-12-24')
+      expect(stale).toEqual({ status: 'changed' })
+      const [waiting] = await sql`select status from assistant_actions where id=${addId}`
+      expect(waiting.status).toBe('pending')
+
       // Concurrent date change and approval: either the update lands first (and approval sees it),
       // or approval wins first (and the update is refused with used). Never a post-approval write.
       const [dueResult, decideResult] = await Promise.all([
@@ -213,7 +219,8 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
         expect(decideResult).toMatchObject({ args: { dueOn: '2026-12-29' } })
       } else {
         expect(dueResult.status).toBe('used')
-        expect(decideResult.status === 'used' && 'args' in decideResult).toBe(false)
+        expect(decideResult).toMatchObject({ args: { dueOn: '2026-12-25' } })
+        expect('args' in dueResult).toBe(false)
         const [stored] = await sql`select args from assistant_actions where id=${addId}`
         expect(stored.args.dueOn).toBe('2026-12-25')
       }

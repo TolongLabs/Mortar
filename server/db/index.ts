@@ -196,10 +196,12 @@ export interface Database extends DocumentStore {
       decision: 'approved' | 'cancelled',
       now: Date,
       cutoff: Date,
-      slackConversation?: string
+      slackConversation?: string,
+      /** Decides only while the stored due date is still this one. */
+      shownDue?: string
     ): Promise<
       | { status: 'approved' | 'cancelled' | 'expired'; kind: ActionRecord['kind']; args: ActionRecord['args'] }
-      | { status: 'missing' | 'forbidden' | 'used' | 'expired' }
+      | { status: 'missing' | 'forbidden' | 'used' | 'expired' | 'changed' }
     >
     finish(id: string, ok: boolean, result: string): Promise<void>
   }
@@ -833,7 +835,7 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
           return { status: 'expired' }
         return { status: 'used' }
       },
-      async decide(id, actor, decision, now, cutoff, slackConversation) {
+      async decide(id, actor, decision, now, cutoff, slackConversation, shownDue) {
         const [row] = await sql`update assistant_actions set
           status=case when created_at <= ${cutoff} then 'expired' else ${decision} end,
           decided_at=${now}, decided_by=case when created_at <= ${cutoff} then null else ${actor} end
@@ -843,12 +845,14 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
                 ? sql`channel='slack' and conversation=${slackConversation}
               and exists(select 1 from slack_links where member_id=split_part(conversation,':',2) and profile_id=${actor})`
                 : sql`channel='web'`
-            } returning status,kind,args`
+            } ${shownDue === undefined ? sql`` : sql`and args->>'dueOn'=${shownDue}`} returning status,kind,args`
         if (row) return { status: row.status, kind: row.kind, args: jsonb<Record<string, string>>(row.args) }
-        const [existing] = await sql`select status,requested_by from assistant_actions where id=${id}`
+        const [existing] = await sql`select status,requested_by,channel,args->>'dueOn' as due
+          from assistant_actions where id=${id}`
         if (!existing) return { status: 'missing' }
         if (existing.requested_by !== actor) return { status: 'forbidden' }
-        if (existing.status === 'pending') return { status: 'forbidden' }
+        if (existing.status === 'pending')
+          return { status: shownDue !== undefined && existing.channel === 'web' ? 'changed' : 'forbidden' }
         return { status: existing.status === 'expired' ? 'expired' : 'used' }
       },
       async finish(id, ok, result) {
