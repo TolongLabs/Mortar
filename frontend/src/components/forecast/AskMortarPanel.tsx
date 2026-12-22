@@ -6,19 +6,10 @@ import { cn } from '@/lib/utils'
 
 export const MAX_QUESTION = 300
 export const UNAVAILABLE = 'Mortar AI is not available right now. The charts above still work.'
-export const SAMPLE_LABEL = 'Sample data, not real figures'
 const TRY = [
   'Which unit types sell fastest nearby?',
   'How many Bumiputera units have we sold compared with competitors within 5 km?'
 ]
-
-export function SampleBadge({ children = SAMPLE_LABEL }: { children?: string }) {
-  return (
-    <span className="rounded-full bg-v2-tint-warm px-2.5 py-0.5 text-[12px] leading-4 font-semibold text-v2-text">
-      {children}
-    </span>
-  )
-}
 
 export interface AskState {
   asked: string
@@ -62,10 +53,7 @@ export function AskMortarPanel({ state, ask }: ReturnType<typeof useAsk>) {
   const top = Math.max(1, ...(answer?.chart.map((c) => c.value) ?? [1]))
   return (
     <section aria-label="Ask Mortar AI" className="space-y-4 px-2 @3xl:px-6">
-      <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[34px] leading-10 tracking-[-0.04em]">Ask Mortar AI</h2>
-        <SampleBadge>Worked example, sample data</SampleBadge>
-      </header>
+      <h2 className="text-[34px] leading-10 tracking-[-0.04em]">Ask Mortar AI</h2>
       <form onSubmit={submit} className={cn(CARD, 'flex flex-wrap items-center gap-3 p-4')}>
         <input
           aria-label="Your question"
@@ -158,7 +146,6 @@ export function AskMortarPanel({ state, ask }: ReturnType<typeof useAsk>) {
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-v2-text-secondary">
                   <span>Mortar AI worked this out</span>
                   <span>Data used: {answer.dataUsed}</span>
-                  {answer.sample ? <SampleBadge /> : null}
                 </div>
               </>
             ) : null}
