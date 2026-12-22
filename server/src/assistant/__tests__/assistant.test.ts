@@ -529,6 +529,37 @@ describe('get_my_queue', () => {
     expect(await runTool('get_my_queue', { desk: 'sales-admin' }, manager, db as never)).toBe(result)
   })
 
+  test("a person's queue has the cards' order, and leaves out a booking put off to a later day", async () => {
+    const db = new FakeDb()
+    db.applications = []
+    db.events = ['BK-9101', 'BK-9102', 'BK-9103'].map((id) =>
+      event(id, 'buyer_hesitant', '2026-09-02T10:00:00+08:00', { track: 'sales' })
+    )
+    db.bookings = [
+      { ...BOOKING, id: 'BK-9101', bookingDate: '2026-08-01', priceRm: 300000 },
+      { ...BOOKING, id: 'BK-9102', bookingDate: '2026-08-10', priceRm: 900000 },
+      { ...BOOKING, id: 'BK-9103', bookingDate: '2026-07-01', priceRm: 400000 }
+    ]
+    db.tasks = [
+      {
+        id: 'TSK-LATER',
+        bookingId: 'BK-9103',
+        action: 'call_buyer',
+        title: 'Call the buyer',
+        ownerRole: 'sales_admin',
+        ownerName: 'Nurul Aina',
+        dueOn: '2026-12-31',
+        status: 'open',
+        origin: 'staff',
+        createdAt: `${TODAY}T09:00:00+08:00`,
+        completedAt: null
+      }
+    ]
+    const queue = (await runTool('get_my_queue', {}, sales, db as never)).split('Open tasks')[0]!
+    // The oldest booking no longer leads: same urgency, so the dearer unit does.
+    expect(queue.match(/^BK-\d+/gm)).toEqual(['BK-9102', 'BK-9101'])
+  })
+
   test('reports none when there are no provisional events', async () => {
     const result = await runTool('get_my_queue', {}, manager, new FakeDb() as never)
     expect(result.split('\n').pop()).toBe('Proposals waiting for a person to confirm: none.')
@@ -748,7 +779,7 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
     // the numbers behind it come from `summarizeCases`, which another test file
     // in this process mocks in place (see docs/agents/notes.md).
     const result = provider.toolResults(gemini.seen[1].body)
-    expect(result).toContain('The loan admin desk owns')
+    expect(result).toContain('The loan admin desk has')
     expect(result).toMatch(/BK-900\d: A-12-0\d \(Aster Heights\)/)
     expect(result).toContain('stalled:')
   })
