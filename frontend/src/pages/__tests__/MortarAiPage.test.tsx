@@ -399,6 +399,11 @@ describe('Mortar AI search', () => {
     }) as unknown as typeof window.matchMedia
     await open()
     expect(screen.queryByRole('button', { name: 'Search bookings' })).toBeNull()
+    // The key works while the drawer is closed.
+    slash(document.body)
+    expect(dialog()).toBeTruthy()
+    fireEvent.keyDown(dialog()!, { key: 'Escape' })
+    await waitFor(() => expect(dialog()).toBeNull())
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
     const drawer = await screen.findByRole('dialog', { name: 'Menu' })
     fireEvent.click(within(drawer).getByRole('button', { name: 'Search bookings' }))

@@ -7,7 +7,8 @@ import { useNavigate } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { FindBooking } from './FindBooking'
 
-export function SidebarSearch({ onNavigate }: { onNavigate?: () => void }) {
+/** `keyOnly` draws no button: below `lg` it keeps `/` working while the drawer, and the button in it, is closed. */
+export function SidebarSearch({ onNavigate, keyOnly }: { onNavigate?: () => void; keyOnly?: boolean }) {
   const navigate = useNavigate()
   const [finding, setFinding] = useState(false)
   /** What had focus when search opened. In a collapsed rail that is never the button. */
@@ -19,7 +20,8 @@ export function SidebarSearch({ onNavigate }: { onNavigate?: () => void }) {
       if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
       if (
         (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]')) ||
-        document.querySelector('[role="dialog"], [role="menu"]')
+        // The dashboard's closed drawer stays in the page, inert.
+        [...document.querySelectorAll('[role="dialog"], [role="menu"]')].some((open) => !open.closest('[inert]'))
       )
         return
       e.preventDefault()
@@ -32,27 +34,29 @@ export function SidebarSearch({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <>
-      <button
-        type="button"
-        data-tour="header-search"
-        onClick={(e) => {
-          opener.current = e.currentTarget
-          setFinding(true)
-        }}
-        aria-label="Search bookings"
-        aria-keyshortcuts="/"
-        className="flex h-9 w-full items-center gap-2 rounded-v2-sm bg-v2-hover px-3 text-left outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-surface-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-v2-focus"
-      >
-        <Search aria-hidden="true" className="size-3.5 text-v2-text-muted" />
-        <span className="flex-1 text-[13px] leading-[18px] text-v2-text-muted">Search</span>
-        <span
-          aria-hidden="true"
-          // The drawer is closed when the key is pressed, so it has no key to show.
-          className="rounded-v2-xs bg-v2-surface px-1.5 max-lg:hidden py-0.5 font-v2-mono text-[12px] leading-4 text-v2-text-muted"
+      {!keyOnly && (
+        <button
+          type="button"
+          data-tour="header-search"
+          onClick={(e) => {
+            opener.current = e.currentTarget
+            setFinding(true)
+          }}
+          aria-label="Search bookings"
+          aria-keyshortcuts="/"
+          className="flex h-9 w-full items-center gap-2 rounded-v2-sm bg-v2-hover px-3 text-left outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-surface-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-v2-focus"
         >
-          /
-        </span>
-      </button>
+          <Search aria-hidden="true" className="size-3.5 text-v2-text-muted" />
+          <span className="flex-1 text-[13px] leading-[18px] text-v2-text-muted">Search</span>
+          <span
+            aria-hidden="true"
+            // The drawer is closed when the key is pressed, so it has no key to show.
+            className="rounded-v2-xs bg-v2-surface px-1.5 max-lg:hidden py-0.5 font-v2-mono text-[12px] leading-4 text-v2-text-muted"
+          >
+            /
+          </span>
+        </button>
+      )}
       <FindBooking
         open={finding}
         onOpenChange={setFinding}

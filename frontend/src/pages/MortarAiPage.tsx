@@ -320,6 +320,7 @@ export function MortarAiPage() {
             <span className="flex-1" />
             <NotificationPopover />
           </div>
+          <SidebarSearch keyOnly />
           <Sheet open={railOpen} onOpenChange={setRailOpen}>
             <SheetContent
               side="left"

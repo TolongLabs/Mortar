@@ -507,23 +507,26 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
     )
 
   return (
-    <div
-      className={`fixed inset-0 z-[70] ${mobileOpen ? '' : 'pointer-events-none'}`}
-      aria-hidden={!mobileOpen}
-      inert={!mobileOpen}
-    >
-      <div onClick={onMobileClose} className="sidebar-scrim drawer-scrim" data-open={mobileOpen} />
-      <aside
-        ref={drawerRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Navigation"
-        className={`relative h-full w-[264px] max-w-[85vw] overflow-hidden bg-v2-sidebar shadow-v2-overlay transition-transform duration-[var(--motion-slow)] ease-out ${
-          mobileOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+    <>
+      <SidebarSearch keyOnly />
+      <div
+        className={`fixed inset-0 z-[70] ${mobileOpen ? '' : 'pointer-events-none'}`}
+        aria-hidden={!mobileOpen}
+        inert={!mobileOpen}
       >
-        {mobileOpen && <SidebarBody expanded withAsk={false} onClose={onMobileClose} onNavigate={onMobileClose} />}
-      </aside>
-    </div>
+        <div onClick={onMobileClose} className="sidebar-scrim drawer-scrim" data-open={mobileOpen} />
+        <aside
+          ref={drawerRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation"
+          className={`relative h-full w-[264px] max-w-[85vw] overflow-hidden bg-v2-sidebar shadow-v2-overlay transition-transform duration-[var(--motion-slow)] ease-out ${
+            mobileOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          {mobileOpen && <SidebarBody expanded withAsk={false} onClose={onMobileClose} onNavigate={onMobileClose} />}
+        </aside>
+      </div>
+    </>
   )
 }
