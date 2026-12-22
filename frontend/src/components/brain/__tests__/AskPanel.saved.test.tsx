@@ -4,7 +4,7 @@
  * initialQuestion waiting and repeat sends, and unsaved turn notices.
  */
 import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SEED, REFERENCE_DATE, STORIES, todayInMalaysia, type Snapshot } from '@mortar/core'
 import type { AssistantStreamEvent, SavedChat, SavedChats, SavedTurn } from '@/lib/api'
@@ -278,6 +278,124 @@ describe('AskPanel shared saved chats', () => {
     act(() => askMortarAI('Same question'))
     await waitFor(() => expect(mocks.ask).toHaveBeenCalledTimes(2))
     expect(within(screen.getByRole('log')).getAllByText('Same question')).toHaveLength(2)
+  })
+
+  const trigger = (path = '/forecast') =>
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <PersonaProvider initialPersona="sales-admin">
+          <ChatProvider>
+            <AskTrigger />
+            <Where />
+          </ChatProvider>
+        </PersonaProvider>
+      </MemoryRouter>
+    )
+  const shortcut = () => act(async () => void fireEvent.keyDown(window, { key: 'k', ctrlKey: true }))
+
+  it('never sends a passed question again when the window is closed by the shortcut and opened again', async () => {
+    trigger()
+    act(() => askMortarAI('Asked by a page'))
+    await waitFor(() => expect(mocks.ask).toHaveBeenCalledTimes(1))
+    await shortcut()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await shortcut()
+    expect(await screen.findByText('Reply: Asked by a page')).toBeTruthy()
+    await act(async () => {})
+    expect(mocks.ask).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops a passed question the window was closed on before it could be sent', async () => {
+    const slow = held<SavedChats>()
+    mocks.chats.mockImplementation(slow.call)
+    trigger()
+    act(() => askMortarAI('Too late'))
+    await screen.findByText('Loading Thread')
+    await shortcut()
+    await shortcut()
+    await act(async () => slow.resolve[0]!(list()))
+    expect(mocks.ask).not.toHaveBeenCalled()
+  })
+
+  it('keeps what the person typed while a passed question waited', async () => {
+    const slow = held<SavedChats>()
+    mocks.chats.mockImplementation(slow.call)
+    trigger()
+    act(() => askMortarAI('First this'))
+    await screen.findByText('Loading Thread')
+    fireEvent.change(askInput(), { target: { value: 'And then this' } })
+    await act(async () => slow.resolve[0]!(list()))
+    await waitFor(() => expect(mocks.ask).toHaveBeenCalledTimes(1))
+    expect(mocks.ask.mock.calls[0]![0].question).toBe('First this')
+    expect((askInput() as HTMLInputElement).value).toBe('And then this')
+  })
+
+  it('does not send a passed question into a booking opened since', async () => {
+    const slow = held<SavedChats>()
+    mocks.chats.mockImplementation(slow.call)
+    const Nav = () => {
+      const go = useNavigate()
+      return <button onClick={() => go(`/bookings/${BK}`)}>Back</button>
+    }
+    render(
+      <MemoryRouter initialEntries={['/forecast']}>
+        <PersonaProvider initialPersona="sales-admin">
+          <ChatProvider>
+            <AskTrigger />
+            <Nav />
+          </ChatProvider>
+        </PersonaProvider>
+      </MemoryRouter>
+    )
+    act(() => askMortarAI('About the forecast'))
+    await screen.findByText('Loading Thread')
+    await act(async () => void fireEvent.click(screen.getByText('Back')))
+    await act(async () => slow.resolve[0]!(list()))
+    await waitFor(() => expect(screen.queryByText('Loading Thread')).toBeNull())
+    expect(mocks.ask).not.toHaveBeenCalled()
+  })
+
+  it('keeps Open In Mortar AI waiting until a passed question is sent', async () => {
+    const slow = held<SavedChats>()
+    mocks.chats.mockImplementation(slow.call)
+    trigger()
+    act(() => askMortarAI('First this'))
+    const go = async () => (await screen.findByRole('button', { name: 'Open In Mortar AI' })) as HTMLButtonElement
+    expect((await go()).disabled).toBe(true)
+    await act(async () => slow.resolve[0]!(list()))
+    await waitFor(() => expect(mocks.ask).toHaveBeenCalledTimes(1))
+    expect((await go()).disabled).toBe(false)
+  })
+
+  it.each(['/forecast', `/bookings/${BK}`])('opens with the focus in the question box on %s', async (path) => {
+    trigger(path)
+    await shortcut()
+    await waitFor(() => expect(document.activeElement).toBe(askInput()))
+  })
+
+  it('asks in the booking thread from the booking flow page too', async () => {
+    trigger(`/bookings/${BK}/flow`)
+    fireEvent.click(screen.getByRole('button', { name: 'Ask Mortar AI' }))
+    await waitFor(() => expect(screen.queryByText('Loading Thread')).toBeNull())
+    send('From the flow')
+    await waitFor(() => expect(mocks.ask).toHaveBeenCalledTimes(1))
+    expect(mocks.ask.mock.calls[0]![0]).toMatchObject({ bookingId: BK, page: { name: 'Case', bookingId: BK } })
+    expect(screen.getByTestId('today-count').textContent).toBe('0')
+  })
+
+  it('starts no thread for a booking the person may not open, and says so', async () => {
+    renderWithStore('/bookings/BK-0000', 'BK-0000')
+    expect(await screen.findByText('You can no longer open this booking.')).toBeTruthy()
+    expect(screen.queryByLabelText('Ask about your bookings')).toBeNull()
+    expect((screen.getByRole('button', { name: 'Open In Mortar AI' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('stops at a booking the server says is gone, without starting its thread again', async () => {
+    renderWithStore(`/bookings/${BK}`, BK)
+    mocks.ask.mockRejectedValue(Object.assign(new Error('gone'), { status: 404 }))
+    await waitFor(() => expect(screen.queryByText('Loading Thread')).toBeNull())
+    send('Still there?')
+    expect(await screen.findByText('You can no longer open this booking.')).toBeTruthy()
   })
 
   it('shows Not Saved when the server did not confirm saving, and hides it when saved', async () => {

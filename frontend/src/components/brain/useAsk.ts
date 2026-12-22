@@ -108,10 +108,13 @@ export function useAsk(
     [submit, context, chat.pending, image]
   )
 
+  /** A question the person did not type, leaving what they typed or attached alone. */
+  const pass = useCallback((question: string) => void submit(question), [submit])
+
   /** The same question and photo as a new turn, leaving what is typed or attached since alone. */
   const retry = useCallback((turn: Turn) => void submit(turn.question, turn.image), [submit])
 
-  return { draft, setDraft, image, imageError, attach, dropImage, fileRef, fieldRef, context, chips, ask, retry }
+  return { draft, setDraft, image, imageError, attach, dropImage, fileRef, fieldRef, context, chips, ask, pass, retry }
 }
 
 export type Ask = ReturnType<typeof useAsk>

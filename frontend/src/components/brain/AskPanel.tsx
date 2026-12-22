@@ -35,13 +35,15 @@ function AskPanelBody({
   sessions,
   onNavigate,
   bookingId,
-  initialQuestion
+  initialQuestion,
+  onAsked
 }: {
   chat: Chat
   sessions: ChatSessions
   onNavigate: () => void
   bookingId?: string
   initialQuestion?: string
+  onAsked?: () => void
 }) {
   const { snapshot, loading } = useSnapshot()
   const { profile } = usePersona()
@@ -49,9 +51,11 @@ function AskPanelBody({
   const page = useMemo(() => assistantPage(pathname), [pathname])
   const pageLabel = page?.name === 'Case' && page.bookingId ? `Case ${page.bookingId}` : page?.name
   const composer = useAsk(sessions, chat, { bookingId, page })
-  const { context, chips, ask, retry } = composer
+  const { context, chips, ask, pass, retry, fieldRef } = composer
   const { turns } = chat
   const { load, closed } = sessions
+  // Typing starts in the field, not on the header's first button.
+  useEffect(() => fieldRef.current?.focus(), [fieldRef])
   const thinking = chat.pending !== null
   const retrying = chat.history === 'retrying'
   const failed = chat.history === 'failed' || retrying
@@ -70,12 +74,13 @@ function AskPanelBody({
     queueMicrotask(() => {
       if (cancelled || initialSent.current) return
       initialSent.current = true
-      void ask(initialQuestion)
+      pass(initialQuestion)
+      onAsked?.()
     })
     return () => {
       cancelled = true
     }
-  }, [initialQuestion, context, ready, thinking, ask])
+  }, [initialQuestion, context, ready, thinking, pass, onAsked])
 
   const lastMissed = turns.length > 0 && !turns[turns.length - 1].answer && !turns[turns.length - 1].reply
 
@@ -147,24 +152,35 @@ function AskPanelBody({
 export function AskPanel({
   onNavigate,
   bookingId,
-  initialQuestion
+  initialQuestion,
+  onAsked
 }: {
   onNavigate: () => void
   bookingId?: string
   /** Sent as soon as the panel is ready, when a page opened it with a question. */
   initialQuestion?: string
+  /** `initialQuestion` was sent. */
+  onAsked?: () => void
 }) {
   const { snapshot } = useSnapshot()
   const { persona, profile } = usePersona()
   const navigate = useNavigate()
   const sessions = useChatStore()!
-  const { reopen, startThread } = sessions
+  const { reopen, startThread, lost } = sessions
   useEffect(() => reopen(), [reopen])
 
-  const chat = bookingId ? sessions.threads.find((c) => c.bookingId === bookingId) : sessions.today
+  // A booking handed to another desk closes its thread, so none is started for it again.
+  const openable =
+    !bookingId || !snapshot || (!lost.includes(bookingId) && snapshot.bookings.some((b) => b.id === bookingId))
+  const chat = !openable
+    ? undefined
+    : bookingId
+      ? sessions.threads.find((c) => c.bookingId === bookingId)
+      : sessions.today
+  const missing = !!bookingId && !!snapshot && openable && !chat
   useEffect(() => {
-    if (bookingId && !chat) startThread(bookingId)
-  }, [bookingId, chat, startThread])
+    if (missing) startThread(bookingId)
+  }, [missing, bookingId, startThread])
 
   const contextLine = [
     profile?.name,
@@ -191,7 +207,8 @@ export function AskPanel({
             type="button"
             variant="ghost"
             size="sm"
-            disabled={!chat}
+            // A page's question goes first, or leaving would lose it.
+            disabled={!chat || !!initialQuestion}
             onClick={() => {
               if (!chat) return
               sessions.openChat(chat.id)
@@ -201,7 +218,7 @@ export function AskPanel({
             className="h-9 shrink-0 rounded-full px-3 text-[14px] font-medium leading-5 text-v2-text hover:bg-v2-hover"
           >
             <ArrowUpRight aria-hidden="true" className="size-4" />
-            Open In Mortar AI
+            <span className="max-sm:sr-only">Open In Mortar AI</span>
           </Button>
           <DialogClose asChild>
             <Button
@@ -224,11 +241,18 @@ export function AskPanel({
           onNavigate={onNavigate}
           bookingId={bookingId}
           initialQuestion={initialQuestion}
+          onAsked={onAsked}
         />
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto px-6">
           <div className="mx-auto w-full max-w-[640px] pt-6">
-            <ThreadStatus loading failed={false} retrying={false} busy={false} onRetry={() => {}} />
+            {openable ? (
+              <ThreadStatus loading failed={false} retrying={false} busy={false} onRetry={() => {}} />
+            ) : (
+              <p role="status" className="text-[14px] leading-5 text-v2-text">
+                You can no longer open this booking.
+              </p>
+            )}
           </div>
         </div>
       )}
