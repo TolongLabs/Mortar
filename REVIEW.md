@@ -20,6 +20,7 @@ A finding is **Important** only when the diff can cause one of these. Name which
 - **A lost or wrong booking event:** a race on a booking update, application submission, proposal review, task close-out or import without the per-booking or advisory lock, an out-of-order or duplicate event, or an event created past `REFERENCE_DATE`.
 - **Delete Demo Data touching a visitor-created booking:** `deleteDemoData` removing a visitor-created booking or any record attached to one.
 - **A check that cannot fail:** a new or changed test, lint rule, hook or gate that still passes when the mistake it guards against is planted.
+- **A broken layout:** a screen that breaks the clean, minimal layout in `docs/DESIGN.md`, such as a second coral button in one view, extra captions or labels, a new sidebar item with no design entry, or a separate layout per role.
 - **Needless code:** a fallback that hides a failure, an abstraction or error path nothing needs yet, a second helper for one job, a test that pins wording, a check on a check, or far more code than the task needs. Say what to cut.
 
 A missing part of the spec counts as Important when it is one of these, or when the issue's pass rule cannot be met without it.

@@ -94,7 +94,7 @@ Every ticket serves this walk. Run the three parts in order, on fresh demo data,
 | 1   | Landing   | Clicks **Sign In**                      | The sign-in page                                                  |
 | 2   | Sign-in   | Picks Nurul Aina                        | Mortar AI, her queue as cards above suggested questions           |
 | 3   | Mortar AI | Clicks "What needs me today?"           | An answer naming the bookings that need her, each one a link      |
-| 4   | Mortar AI | Types "Add a task to call Gin's banker tomorrow" | A proposal card with **Approve** and **Dismiss**; nothing has changed yet |
+| 4   | Mortar AI | Types "Add a task to call Gin about the missing papers tomorrow" | A proposal card with **Approve** and **Dismiss**; nothing has changed yet |
 | 5   | Mortar AI | Clicks **Approve**                      | The card reads Approved, and the task joins her queue cards       |
 | 6   | Mortar AI | Clicks **Dashboard**                    | Today (`/chase`), with the new task in her queue                  |
 | 7   | Dashboard | Opens Ask Mortar AI and asks it to mark that task done | The same proposal card in the modal; **Approve** closes the task |
