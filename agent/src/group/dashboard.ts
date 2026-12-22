@@ -6,13 +6,14 @@ import { LOCKED_SETTINGS, OWNER_SETTINGS } from '../agent/scope.js'
 import { siteFile } from '../api/server.js'
 import { CARD_ID, holdsReservedKey, moodsVoiceOf, voiceOf } from '../api/studio-card.js'
 import { hostAllowed, originAllowed } from '../api/writes.js'
+import { createBridge } from './clients.js'
 import { COMMANDS, type CommandName } from './commands.js'
 import { type Group, type GroupGatewayConfig, idKey } from './config.js'
 import type { GroupState } from './state.js'
 
 // One dashboard for both children (docs/trd/agent.md#dashboard). It listens on 127.0.0.1 only.
 
-const PAGES = /^\/(overview|chats|characters|memory|system(\/(health|settings|appearance))?)$/
+const PAGES = /^\/(overview|phone|chats|characters|memory|system(\/(health|settings|appearance))?)$/
 /** What the dashboard may ask of a child's owner API. Everything else there stays closed. */
 const CHILD_READS = new Set([
   'health',
@@ -28,6 +29,7 @@ const MAX_BODY = 4 * 1024
 const MAX_CARD_BODY = 64 * 1024
 
 const names = Object.keys(COMMANDS) as [CommandName, ...CommandName[]]
+const pressBody = z.strictObject({ since: z.string().max(40).optional() })
 const forgetBody = z.strictObject({ chat: z.string() })
 const commandBody = z.strictObject({ chat: z.string(), command: z.enum(names), on: z.boolean() })
 const muteBody = z.strictObject({ chat: z.string(), on: z.boolean() })
@@ -71,6 +73,7 @@ const lastFour = (id: string) => `…${idKey(id).slice(-4)}`
 
 export function createDashboard(options: DashboardOptions): Server {
   const { config, state } = options
+  const bridge = createBridge(config.bridge)
 
   const authorized = (request: IncomingMessage): boolean => {
     const token = Buffer.from(String(request.headers['x-tolongai-token'] ?? ''))
@@ -271,6 +274,28 @@ export function createDashboard(options: DashboardOptions): Server {
     return reply(result.status, result.body)
   }
 
+  /** The phone's link. Only here: no child route reaches it, and the QR code is never cached. */
+  async function phone(request: IncomingMessage, response: ServerResponse, route: string): Promise<void> {
+    const action = route === 'start' || route === 'stop' ? route : undefined
+    if (route !== '' && !action) return json(response, 404, { error: 'not_found' })
+    if (request.method !== (action ? 'POST' : 'GET')) return json(response, 405, { error: 'method_not_allowed' })
+    // A start names the state it was pressed on, and so may a stop: an old page must not try again after a refusal it has
+    // not shown, nor cancel a code that was just scanned.
+    const pressed = action && pressBody.safeParse(await readBody(request))
+    if (pressed && (!pressed.success || (action === 'start' && !pressed.data.since)))
+      return json(response, 400, { error: 'invalid_body' })
+    try {
+      const since = pressed?.data?.since
+      if (since) {
+        const now = await bridge.link()
+        if ('since' in now && now.since !== since) return json(response, 409, { error: 'state_changed' })
+      }
+      return json(response, 200, await bridge.link(action))
+    } catch {
+      return json(response, 502, { error: 'bridge_unavailable' })
+    }
+  }
+
   async function api(request: IncomingMessage, response: ServerResponse, url: URL): Promise<void> {
     const reply = (status: number, body: unknown) => json(response, status, body)
     if (
@@ -284,6 +309,7 @@ export function createDashboard(options: DashboardOptions): Server {
     const [, , target = '', route = '', ...rest] = url.pathname.split('/')
     if (rest.length > 0) return reply(404, { error: 'not_found' })
     if (target === 'card' && route === '') return card(request, response)
+    if (target === 'phone') return phone(request, response, route)
 
     if (target === 'gateway') {
       if (request.method === 'GET' && route === 'groups') return reply(200, { groups: groups() })

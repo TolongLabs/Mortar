@@ -6,6 +6,7 @@
 !tsconfig.json
 !tsconfig.build.json
 !src/
+!bridge/
 !scripts/
 !prompts/
 !characters/example/

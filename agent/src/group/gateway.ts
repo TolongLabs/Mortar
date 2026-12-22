@@ -2,6 +2,7 @@ import { realpathSync } from 'node:fs'
 import { readFile, stat, unlink } from 'node:fs/promises'
 import { basename, extname, sep } from 'node:path'
 import type { Logger } from '../records/logger.js'
+import { writeAllowed } from './allowed.js'
 import {
   askChild,
   type BridgeMessage,
@@ -9,7 +10,8 @@ import {
   createBridge,
   type IntakeAnswer,
   type IntakeItem,
-  sendToMortar
+  sendToMortar,
+  type UnknownSender
 } from './clients.js'
 import { createGroupCommands, readCommand } from './commands.js'
 import { type Group, type GroupGatewayConfig, idKey, type Member } from './config.js'
@@ -34,6 +36,8 @@ export interface GatewayOptions {
   /** W10's hook after the model: the reply to post, or undefined to fall back. `facts` is what Mortar just said. */
   checkReply?: (input: { reply: string; group: Group; facts?: IntakeAnswer['facts'] }) => string | undefined
   timing?: Partial<typeof TIMING>
+  /** Where the bridge reads its allowed senders. */
+  allowedFile?: string
 }
 
 export const TIMING = {
@@ -53,6 +57,9 @@ interface Entry {
   text: string
   mention: boolean
 }
+
+/** How many unknown senders are kept for each group, to be offered as members. */
+const MAX_STRANGERS = 5
 
 const NO_ANSWER = 'Sorry, I could not answer that one. Could you ask it another way?'
 
@@ -84,6 +91,25 @@ export function createGroupGateway(options: GatewayOptions) {
   const seen = new Set<string>()
   const botKeys = new Map<string, Set<string>>()
   const mediaRoots = config.mediaDirs.map((dir) => realpathSync(dir) + sep)
+  /** Per group, id to display name, newest last. In memory only. */
+  const strangers = new Map<string, Map<string, string>>()
+  const meet = ({ chatId, senderId, senderName }: UnknownSender) => {
+    if (!groups.has(chatId)) return
+    const known = strangers.get(chatId) ?? new Map<string, string>()
+    known.delete(senderId)
+    known.set(senderId, senderName)
+    if (known.size > MAX_STRANGERS) known.delete(known.keys().next().value as string)
+    strangers.set(chatId, known)
+  }
+  const allow = () => {
+    if (!options.allowedFile) return
+    try {
+      writeAllowed(options.allowedFile, config.groups)
+    } catch {
+      // The old bridge does not read it, so the gateway runs on.
+      logger.error('group.allowed_not_written')
+    }
+  }
 
   /** One thing at a time per group, so a clear never meets a running turn. */
   const queues = new Map<string, Promise<void>>()
@@ -377,10 +403,11 @@ export function createGroupGateway(options: GatewayOptions) {
 
   const poll = async (): Promise<void> => {
     try {
-      const { messages, unread } = await bridge.messages()
+      const { messages, strangers: unknown, unread } = await bridge.messages()
       if (bridgeDown) logger.info('group.bridge_back')
       bridgeDown = false
       if (unread > 0) logger.warn('group.unread_messages', { count: unread })
+      for (const stranger of unknown) meet(stranger)
       for (const message of messages) {
         // Reading emptied the bridge's queue, so one bad message must not lose the rest.
         await receive(message).catch(() => logger.error('group.receive_failed'))
@@ -397,7 +424,14 @@ export function createGroupGateway(options: GatewayOptions) {
   }
 
   return {
-    start: run,
+    start: () => {
+      allow()
+      run()
+    },
+    /** Call after the members or the chosen groups change. */
+    writeAllowed: allow,
+    /** The newest unknown senders of a group. */
+    strangers: (groupId: string) => [...(strangers.get(groupId) ?? [])].map(([id, name]) => ({ id, name })),
     /** Clears one group's memory from the dashboard, after whatever is running in that group. */
     clear: (group: Group) =>
       new Promise<void>((resolve, reject) => {
