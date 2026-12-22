@@ -221,7 +221,7 @@ export function ValueRows({ title, rows }: { title: string; rows: { label: strin
         {rows.map(({ label, value }) => (
           <div key={label} className="flex items-baseline justify-between gap-2">
             <dt className="text-[13px] text-v2-text-muted">{label}</dt>
-            <dd className="text-sm font-semibold text-v2-text tabular-nums">{value}</dd>
+            <dd className="text-sm font-normal text-v2-text tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>

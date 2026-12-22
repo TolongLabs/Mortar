@@ -68,7 +68,7 @@ export function WhatToDo({
   return (
     <section aria-label="What To Do" className="mt-1 grid gap-3 border-t border-v2-hairline pt-4">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-        <p className="text-[11px] font-semibold tracking-[0.08em] text-v2-text-secondary uppercase">What To Do</p>
+        <p className="text-[11px] font-medium tracking-[0.08em] text-v2-text-secondary uppercase">What To Do</p>
         <span className="rounded-full bg-v2-warning-bg px-2.5 py-0.5 text-[12px] leading-4 font-medium text-v2-warning-fg">
           {action.why}
         </span>
@@ -79,7 +79,7 @@ export function WhatToDo({
           </span>
         )}
       </div>
-      <p className="max-w-[46ch] text-[19px] leading-[1.35] font-semibold">{action.sentence}</p>
+      <p className="max-w-[46ch] text-[19px] leading-[1.35] font-medium">{action.sentence}</p>
       {action.whyKind === 'buyer_doubt' && said && (
         <p className="text-[14px] leading-5 text-v2-text-secondary wrap-anywhere">
           <span className="font-medium text-v2-text">What they said:</span> {said}

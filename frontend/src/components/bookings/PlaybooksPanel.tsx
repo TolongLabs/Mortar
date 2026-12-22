@@ -136,7 +136,7 @@ export function PlaybooksPanel({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {bare ? null : (
-          <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-v2-text-muted">What To Do</h2>
+          <h2 className="text-[11px] font-medium uppercase tracking-[0.08em] text-v2-text-muted">What To Do</h2>
         )}
         {result?.ranking && <JevTag meta={result.ranking.meta} />}
       </div>

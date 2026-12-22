@@ -71,7 +71,7 @@ export function AskMortarPanel({ state, ask }: ReturnType<typeof useAsk>) {
           {text.length} / {MAX_QUESTION}
         </p>
         {tooLong ? (
-          <p role="alert" className="basis-full text-[14px] font-semibold text-v2-danger-fg">
+          <p role="alert" className="basis-full text-[14px] font-medium text-v2-danger-fg">
             Keep the question to {MAX_QUESTION} characters or fewer.
           </p>
         ) : null}
@@ -94,13 +94,13 @@ export function AskMortarPanel({ state, ask }: ReturnType<typeof useAsk>) {
       <div aria-live="polite">
         {state ? (
           <div className={cn(CARD, 'space-y-4 p-5')}>
-            <p className="text-[12px] font-semibold tracking-wide text-v2-text-secondary uppercase">Your question</p>
-            <h3 className="text-[20px] leading-7 font-semibold">{state.asked}</h3>
+            <p className="text-[12px] font-medium tracking-wide text-v2-text-secondary uppercase">Your question</p>
+            <h3 className="text-[20px] leading-7 font-medium">{state.asked}</h3>
             {state.busy ? <p className="text-v2-text-secondary">Mortar AI is working this out.</p> : null}
             {state.error ? <p role="alert">{state.error}</p> : null}
             {answer ? (
               <>
-                <p className="rounded-v2-lg bg-v2-hover px-4 py-3 whitespace-pre-line text-[17px] leading-6 font-semibold">
+                <p className="rounded-v2-lg bg-v2-hover px-4 py-3 whitespace-pre-line text-[17px] leading-6 font-medium">
                   {answer.takeaway}
                 </p>
                 <div className="grid grid-cols-1 gap-5 @3xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
@@ -109,7 +109,7 @@ export function AskMortarPanel({ state, ask }: ReturnType<typeof useAsk>) {
                       <thead>
                         <tr className="text-left text-[12.5px] text-v2-text-secondary">
                           {answer.table.columns.map((c) => (
-                            <th key={c} scope="col" className="px-2 py-2 font-semibold">
+                            <th key={c} scope="col" className="px-2 py-2 font-medium">
                               {c}
                             </th>
                           ))}
@@ -119,7 +119,7 @@ export function AskMortarPanel({ state, ask }: ReturnType<typeof useAsk>) {
                         {answer.table.rows.map((row, ri) => (
                           <tr key={ri} className="border-t border-v2-hairline">
                             {row.map((cell, i) => (
-                              <td key={i} className={cn('px-2 py-2', i === 0 && 'font-semibold')}>
+                              <td key={i} className={cn('px-2 py-2', i === 0 && 'font-medium')}>
                                 {cell}
                               </td>
                             ))}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ALLOWLIST, dataLabels, findings, isBinary, isExempt } from './house-style'
+import { ALLOWLIST, dataLabels, heavyWeights, findings, isBinary, isExempt } from './house-style'
 
 const EM_DASH = String.fromCodePoint(0x2014)
 const EN_DASH = String.fromCodePoint(0x2013)
@@ -87,6 +87,24 @@ describe('dataLabels', () => {
       expect(dataLabels(shown, fine), fine).toEqual([])
     expect(dataLabels('frontend/src/pages/__tests__/Page.test.tsx', 'Sample data')).toEqual([])
     expect(dataLabels('docs/PRD.md', 'Sample data')).toEqual([])
+  })
+})
+
+describe('heavyWeights', () => {
+  const page = 'frontend/src/pages/Page.tsx'
+
+  it('finds a weight above Medium in a class, a style or a stylesheet', () => {
+    for (const heavy of ['"font-semibold"', '"sm:font-bold"', '"font-[650]"', "fontWeight: 'bold'", 'fontWeight: 600'])
+      expect(heavyWeights(page, heavy), heavy).toHaveLength(1)
+    expect(heavyWeights('frontend/src/page.css', 'a {\n  font-weight: 700;\n}')).toMatchObject([{ line: 2, column: 3 }])
+  })
+
+  it('keeps Bold for the wordmark, and leaves the landing page and spreadsheet alone', () => {
+    expect(heavyWeights(page, '"text-[17px] font-bold leading-[22px]"')).toEqual([])
+    expect(heavyWeights(page, '"text-[17px] font-semibold leading-[22px]"')).toHaveLength(1)
+    expect(heavyWeights(page, '"font-medium" fontWeight: 500')).toEqual([])
+    expect(heavyWeights('frontend/src/components/landing/landing.css', 'font-weight: 700')).toEqual([])
+    expect(heavyWeights('frontend/src/components/bookings/closedExport.ts', "fontWeight: 'bold'")).toEqual([])
   })
 })
 

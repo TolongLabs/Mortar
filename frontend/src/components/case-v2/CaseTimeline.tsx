@@ -41,7 +41,7 @@ function TimelineEntry({ at, who, tour, children }: { at: string; who: string; t
         dateTime={at}
         className="col-start-1 row-span-2 row-start-1 hidden pr-3 pt-0.5 text-[12px] leading-4 text-v2-text-muted tabular-nums sm:block"
       >
-        <b className="block text-[14px] leading-5 font-semibold text-v2-text">{formatDate(at.slice(0, 10))}</b>
+        <b className="block text-[14px] leading-5 font-medium text-v2-text">{formatDate(at.slice(0, 10))}</b>
         <span className="block">{at.slice(11, 16)}</span>
       </time>
       <span aria-hidden="true" className="relative col-start-2 row-span-2 row-start-1 mt-1.5 flex justify-center">

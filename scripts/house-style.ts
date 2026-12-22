@@ -35,7 +35,19 @@ export const DATA_LABEL = {
   fix: 'delete it and write nothing in its place'
 } as const
 
-export type Finding = { rule: (typeof RULES)[number]['rule'] | typeof DATA_LABEL.rule; line: number; column: number }
+/** A weight above Medium. docs/DESIGN.md keeps Inter Bold for the wordmark alone. */
+export const HEAVY_WEIGHT = {
+  rule: 'heavy weight',
+  pattern:
+    /\bfont-(?:semibold|bold|extrabold|black)\b|\bfont-\[(?:[6-9]\d\d|bold)\]|\bfont-?weight['"]?\s*:\s*['"]?(?:[6-9]\d\d|bold)/gi,
+  fix: 'use 500 for a title, name, label or key phrase, and 400 for reading and figures'
+} as const
+
+export type Finding = {
+  rule: (typeof RULES)[number]['rule'] | typeof DATA_LABEL.rule | typeof HEAVY_WEIGHT.rule
+  line: number
+  column: number
+}
 
 const isShown = (file: string) =>
   /^(?:frontend|server|packages\/[^/]+)\/src\/.*\.tsx?$/.test(file) && !/__tests__|\.test\.|\.fixture\./.test(file)
@@ -50,6 +62,23 @@ export function dataLabels(path: string, text: string): Finding[] {
       .filter(([label]) => label !== 'Demo Data')
       .map((match) => ({ rule: DATA_LABEL.rule, line: index + 1, column: match.index + 1 }))
   )
+}
+
+/** The landing page keeps its own type, and closedExport.ts sets a spreadsheet's header row. */
+const OWN_WEIGHTS = /^frontend\/src\/components\/(?:landing\/|bookings\/closedExport\.ts$)/
+/** The wordmark, v2/Brand: Inter Bold at 17 / 22. */
+const isWordmark = (line: string) => line.includes('text-[17px]') && line.includes('leading-[22px]')
+
+export function heavyWeights(path: string, text: string): Finding[] {
+  if (!/^frontend\/src\/.*\.(?:tsx?|css)$/.test(path) || /__tests__|\.test\./.test(path) || OWN_WEIGHTS.test(path))
+    return []
+  return text
+    .split('\n')
+    .flatMap((line, index) =>
+      [...line.matchAll(HEAVY_WEIGHT.pattern)]
+        .filter(([weight]) => !(weight === 'font-bold' && isWordmark(line)))
+        .map((match) => ({ rule: HEAVY_WEIGHT.rule, line: index + 1, column: match.index + 1 }))
+    )
 }
 
 export const ALLOWLIST: readonly string[] = []
@@ -80,7 +109,7 @@ export function isExempt(path: string): boolean {
 
 export const isBinary = (bytes: Uint8Array): boolean => bytes.subarray(0, 8000).includes(0)
 
-const fixFor = (rule: Finding['rule']) => [...RULES, DATA_LABEL].find((each) => each.rule === rule)?.fix
+const fixFor = (rule: Finding['rule']) => [...RULES, DATA_LABEL, HEAVY_WEIGHT].find((each) => each.rule === rule)?.fix
 
 function main(): void {
   const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
@@ -97,13 +126,13 @@ function main(): void {
     const bytes = readFileSync(path)
     if (isBinary(bytes)) continue
     const text = bytes.toString('utf8')
-    for (const { rule, line, column } of [...findings(text), ...dataLabels(file, text)]) {
+    for (const { rule, line, column } of [...findings(text), ...dataLabels(file, text), ...heavyWeights(file, text)]) {
       console.log(`${file}:${line}:${column} ${rule}, ${fixFor(rule)}`)
       count++
     }
   }
   if (count === 0) {
-    console.log('house-style: no em dash, emoji or data label')
+    console.log('house-style: no em dash, emoji, data label or heavy weight')
     return
   }
   console.log(`house-style: ${count} to fix`)

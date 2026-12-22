@@ -56,13 +56,13 @@ export function UpdateAssistPanel({
             <p className={AI}>Mortar AI offers a clearer note</p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="rounded-v2-md bg-v2-surface p-3 text-[14px] leading-5">
-                <small className="block text-[11px] font-semibold tracking-[0.05em] text-v2-text-muted uppercase">
+                <small className="block text-[11px] font-medium tracking-[0.05em] text-v2-text-muted uppercase">
                   Yours
                 </small>
                 {note}
               </div>
               <div className="rounded-v2-md bg-v2-surface p-3 text-[14px] leading-5 ring-2 ring-v2-text">
-                <small className="block text-[11px] font-semibold tracking-[0.05em] text-v2-text-muted uppercase">
+                <small className="block text-[11px] font-medium tracking-[0.05em] text-v2-text-muted uppercase">
                   Rewrite
                 </small>
                 {rewrite}
@@ -99,10 +99,10 @@ export function UpdateAssistPanel({
           {nextSentence && (
             <div className="grid gap-1 text-[14px] leading-5">
               {nowSentence && <p className="text-v2-text-muted line-through">Now: {nowSentence}</p>}
-              <p className="font-semibold">Next: {nextSentence}</p>
+              <p className="font-medium">Next: {nextSentence}</p>
             </div>
           )}
-          <h3 className="text-[16px] leading-6 font-semibold">Follow-up: {followUp.title}</h3>
+          <h3 className="text-[16px] leading-6 font-medium">Follow-up: {followUp.title}</h3>
           <p className="text-[13px] leading-[18px] text-v2-text-secondary">
             {followUp.reason} Nothing is set until you press Keep.
           </p>
@@ -114,7 +114,7 @@ export function UpdateAssistPanel({
                 {chips.map(([value, label]) => (
                   <label
                     key={value}
-                    className="flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border-2 border-v2-strong bg-v2-surface px-3.5 text-[14px] font-semibold has-checked:border-v2-text"
+                    className="flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border-2 border-v2-strong bg-v2-surface px-3.5 text-[14px] font-medium has-checked:border-v2-text"
                   >
                     <input
                       type="radio"

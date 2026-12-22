@@ -81,7 +81,7 @@ export function BookingPipelineFlow({ counts, selection, onSelect, onClear, clas
           onClick={() => setExpanded((value) => !value)}
         >
           <ChevronDown aria-hidden="true" className={cn('size-4 transition-transform', expanded && 'rotate-180')} />
-          <h2 className="text-sm font-semibold text-v2-text">Who Holds Each Booking</h2>
+          <h2 className="text-sm font-medium text-v2-text">Who Holds Each Booking</h2>
         </Button>
         <div className="flex flex-wrap items-center gap-2">
           <InfoTooltip text="Click A Holder To Filter The Bookings Below." />
@@ -160,13 +160,13 @@ export function BookingPipelineFlow({ counts, selection, onSelect, onClear, clas
                   >
                     <Icon className="size-4" aria-hidden="true" />
                   </div>
-                  <span className="block text-xs font-semibold leading-tight text-v2-text">{step.title}</span>
+                  <span className="block text-xs font-medium leading-tight text-v2-text">{step.title}</span>
                 </div>
 
                 {/* Middle: Big Figure and Label */}
                 <div className="my-3">
                   <div className="flex items-baseline gap-2">
-                    <p className="text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-v2-text tabular-nums">
+                    <p className="text-3xl sm:text-4xl font-normal tracking-[-0.03em] text-v2-text tabular-nums">
                       {totalCount}
                     </p>
                     <span className="text-xs text-v2-text-muted font-medium">{isSpa ? 'signed' : 'bookings'}</span>

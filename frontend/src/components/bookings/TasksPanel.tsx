@@ -62,7 +62,7 @@ export function TasksPanel({
   return (
     <Card>
       <CardContent className="flex flex-col gap-3 p-4">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-v2-text-muted">Tasks</h2>
+        <h2 className="text-[11px] font-medium uppercase tracking-[0.08em] text-v2-text-muted">Tasks</h2>
         {ordered.length === 0 ? (
           <p className="text-sm text-v2-text-muted">No Tasks Yet.</p>
         ) : (

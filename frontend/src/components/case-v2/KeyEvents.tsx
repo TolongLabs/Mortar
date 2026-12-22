@@ -169,7 +169,7 @@ function Row({
   const summary = (
     <>
       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        <strong className="text-[15px] leading-5 font-semibold">{title}</strong>
+        <strong className="text-[15px] leading-5 font-medium">{title}</strong>
         <span className="sr-only">{word}</span>
       </span>
       <span className="block text-[13px] leading-5 text-v2-text-secondary">
@@ -185,7 +185,7 @@ function Row({
         dateTime={item.at}
         className="col-start-1 row-span-2 row-start-1 hidden pr-3 pt-0.5 text-[12px] leading-4 text-v2-text-muted tabular-nums sm:block"
       >
-        <b className="block text-[14px] leading-5 font-semibold text-v2-text">{formatDate(item.at.slice(0, 10))}</b>
+        <b className="block text-[14px] leading-5 font-medium text-v2-text">{formatDate(item.at.slice(0, 10))}</b>
         {item.at.slice(11, 16)}
       </time>
       <span aria-hidden="true" className="relative col-start-2 row-span-2 row-start-1 flex justify-center">

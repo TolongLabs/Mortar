@@ -63,7 +63,7 @@ export const AnswerText = memo(function AnswerText({
         )
       })
       return run.bold ? (
-        <strong key={run.at} className="font-semibold">
+        <strong key={run.at} className="font-medium">
           {parts}
         </strong>
       ) : (

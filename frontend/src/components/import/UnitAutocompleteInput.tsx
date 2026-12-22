@@ -157,7 +157,7 @@ export function UnitAutocompleteInput({
               <Search className="size-3 text-v2-text" />
               <span>{query ? `Matching "${query}"` : 'Unsold Units'}</span>
             </div>
-            <span className="rounded border border-v2-hairline bg-v2-hover px-1.5 py-0.5 font-v2-mono text-[10px] font-semibold text-v2-text">
+            <span className="rounded border border-v2-hairline bg-v2-hover px-1.5 py-0.5 font-v2-mono text-[10px] font-medium text-v2-text">
               {filteredUnits.length} available
             </span>
           </div>
@@ -187,7 +187,7 @@ export function UnitAutocompleteInput({
                     className={cn(
                       'flex h-auto w-full items-center justify-between rounded px-2 py-1.5 text-left text-xs font-normal transition-colors cursor-pointer',
                       isHighlighted ? 'bg-v2-hover text-v2-text' : 'hover:bg-v2-hover text-v2-text',
-                      isSelected && 'font-bold text-v2-text'
+                      isSelected && 'font-medium text-v2-text'
                     )}
                   >
                     <div className="flex items-center gap-1.5">
@@ -196,7 +196,7 @@ export function UnitAutocompleteInput({
                       ) : (
                         <span className="size-1.5 shrink-0 rounded-full bg-v2-positive-fg" />
                       )}
-                      <span className="font-v2-mono font-semibold">{unit}</span>
+                      <span className="font-v2-mono font-medium">{unit}</span>
                     </div>
 
                     <span className="font-sans text-[10px] text-v2-text-muted">Unsold</span>

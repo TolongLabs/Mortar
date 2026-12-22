@@ -451,7 +451,7 @@ export function MessagesPanel({
   return (
     <Card>
       <CardContent className="flex flex-col gap-3 p-4">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-v2-text-muted">
+        <h2 className="text-[11px] font-medium uppercase tracking-[0.08em] text-v2-text-muted">
           Messages · {messages.length}
         </h2>
         {messages.length === 0 ? (
