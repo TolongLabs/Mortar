@@ -432,6 +432,27 @@ describe.skipIf(!TEST_DATABASE_URL)('saved threads', () => {
     expect(shown.map((a) => a.status)).toEqual(['approved', 'cancelled', 'failed', 'expired', 'pending', 'expired'])
   })
 
+  test('a proposal opens with the due date it holds now, not the one saved with the turn', async () => {
+    const mine = await booking()
+    const id = await dayThread()
+    const actionId = crypto.randomUUID()
+    await db.actions.insert({
+      id: actionId,
+      kind: 'propose_add_task',
+      args: { dueOn: '2026-12-18' },
+      bookingId: mine,
+      requestedBy: OWNER,
+      channel: 'web',
+      conversation: id,
+      createdAt: clock
+    })
+    const expiresAt = new Date(clock.getTime() + 600_000).toISOString()
+    const action = { id: actionId, bookingId: mine, title: 'Call', summary: 'Call', dueOn: '2026-12-18', expiresAt }
+    await chats.saveTurn(OWNER, id, turn([], { actions: [action] }), clock)
+    await db.actions.setDueOn(actionId, OWNER, '2026-12-22', new Date(clock.getTime() - 600_000))
+    expect((await open(id)).body.turns[0]!.actions![0]).toMatchObject({ dueOn: '2026-12-22', status: 'pending' })
+  })
+
   test('deleting a booking or undoing its import deletes its threads and every dependent turn', async () => {
     const single = await booking()
     const { ids, importId } = await importBookings(2)
@@ -540,12 +561,14 @@ describe.skipIf(!TEST_DATABASE_URL)('saved threads', () => {
     expect((await list('manager')).today).not.toBeNull()
   })
 
-  test('100 turns for each thread, and no more', async () => {
+  test('100 turns for each thread, the oldest making room', async () => {
     const id = await dayThread()
-    for (let i = 0; i < 99; i++) await chats.saveTurn(OWNER, id, turn(), clock)
+    for (let i = 0; i < 99; i++) await chats.saveTurn(OWNER, id, turn([], { question: `Question ${i}` }), clock)
     const last = await Promise.all(Array.from({ length: 3 }, () => chats.saveTurn(OWNER, id, turn(), clock)))
-    expect(last.filter(Boolean)).toHaveLength(1)
-    expect(await turnCount(id)).toBe(100)
+    expect(last).toEqual([true, true, true])
+    const kept = (await chats.get(OWNER, id, clock))!.turns
+    expect(kept).toHaveLength(100)
+    expect(kept[0]!.question).toBe('Question 2')
   })
 
   test('a failed save does not log the raw database error or question text', async () => {

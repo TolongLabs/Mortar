@@ -4,12 +4,13 @@
  * the first question the composer sits in the middle, between a heading and the
  * suggested questions and queue; after it the composer is pinned under the thread
  * and the queue is one scroll up. It runs the same request, answer and approve
- * flow as the Ask Mortar AI modal. Every thread lives in memory only.
+ * flow as the Ask Mortar AI modal. Threads are saved by the server, one Today
+ * for each day, and an earlier day is read only.
  */
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ChevronRight, Menu } from 'lucide-react'
-import { QUEUE_QUESTION, type Booking } from '@mortar/core'
+import { QUEUE_QUESTION, todayInMalaysia, type Booking } from '@mortar/core'
 import { ChatThread } from '@/components/brain/ChatThread'
 import { Composer } from '@/components/brain/Composer'
 import { QueueCards } from '@/components/brain/QueueCards'
@@ -22,11 +23,13 @@ import type { Chat, ChatSessions } from '@/components/brain/chatSessions'
 import { useChatStore } from '@/components/brain/chatStore'
 import { useAsk } from '@/components/brain/useAsk'
 import { useBrief } from '@/components/brain/useBrief'
+import { dayName } from '@/components/brain/dayName'
 import { BrandRow, SidebarShell, useIsDesktop, useSidebarCollapsed } from '@/components/layout/AppSidebar'
 import { ModeSwitch } from '@/components/layout/ModeSwitch'
 import { ProfileMenu } from '@/components/layout/ProfileMenu'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { useWorkspaceSync } from '@/components/layout/useWorkspaceSync'
+import { Button } from '@/components/ui/button'
 import { NotificationPopover } from '@/components/ui/NotificationPopover'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { useSnapshot } from '@/lib/data'
@@ -39,12 +42,13 @@ const QUESTIONS = 3
 
 /**
  * One chat. Today has its composer in the middle until the first question and under the thread
- * after it. A booking's thread has it under the thread from the start.
+ * after it. A booking's thread has it under the thread from the start. An earlier day has none.
  */
 function ChatPane({
   chat,
   sessions,
   booking,
+  earlierDay,
   threads,
   brief,
   onToday,
@@ -54,6 +58,8 @@ function ChatPane({
   sessions: ChatSessions
   /** The booking a thread is about. Today has none. */
   booking?: Booking
+  /** The day of a Today that is over. */
+  earlierDay?: string
   /** The threads Today links to. */
   threads: Thread[]
   brief: ReturnType<typeof useBrief>
@@ -66,9 +72,13 @@ function ChatPane({
   const reduce = useReducedMotion()
 
   const thinking = chat.pending !== null
-  const started = !!booking || chat.turns.length > 0 || thinking
+  const failed = chat.history === 'failed'
+  // A booking thread not read yet may hold turns, and so may a Today the list counts some for.
+  const loading = chat.history === undefined && (!!chat.unread || !!booking)
+  const started = !!booking || !!earlierDay || failed || loading || chat.turns.length > 0 || thinking
   const last = chat.turns[chat.turns.length - 1]
-  const missed = !thinking && !!last && !last.answer && !last.reply
+  const missed = !thinking && !!last && !last.restored && !last.answer && !last.reply
+  const today = !booking && !earlierDay
   const suggestions = (
     <SuggestionChips
       questions={[QUEUE_QUESTION, ...chips].slice(0, QUESTIONS)}
@@ -77,7 +87,7 @@ function ChatPane({
     />
   )
 
-  const rows = !booking && <ThreadRows threads={threads} onThread={onThread} />
+  const rows = today && <ThreadRows threads={threads} onThread={onThread} />
 
   // The composer keeps its place among these children, so it stays the same element before and after.
   return (
@@ -87,7 +97,7 @@ function ChatPane({
         !started && 'overflow-y-auto pb-[60px] pt-[76px] lg:pb-6 lg:pt-4 lg:[justify-content:safe_center]'
       )}
     >
-      {booking && (
+      {!today && (
         <nav aria-label="Breadcrumb" className="flex shrink-0 items-center gap-2 px-6 pb-2 pt-5 text-[14px] leading-5">
           <button
             type="button"
@@ -98,7 +108,7 @@ function ChatPane({
           </button>
           <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-v2-text-muted" />
           <h2 aria-current="page" className="flex min-w-0 text-v2-text">
-            <ThreadName booking={booking} />
+            {booking ? <ThreadName booking={booking} /> : dayName(earlierDay!)}
           </h2>
         </nav>
       )}
@@ -110,8 +120,25 @@ function ChatPane({
               // The room above the newest question is its own, so nothing before it shows there.
               className="mx-auto flex w-full max-w-[720px] flex-col gap-6 py-6 [&_[data-turn]:last-child]:min-h-[calc(100cqh-3rem)] [&_[data-turn]:last-child]:pt-4"
             >
-              {!booking && <QueueCards brief={brief} />}
+              {today && <QueueCards brief={brief} />}
+              {loading && <p className="text-[13px] leading-[18px] text-v2-text-secondary">Loading Thread</p>}
+              {failed && (
+                <div role="alert" className="flex flex-wrap items-center gap-3 text-[14px] leading-5 text-v2-text">
+                  <p>Could not load this thread.</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="rounded-full"
+                    disabled={thinking}
+                    onClick={() => void sessions.load(chat)}
+                  >
+                    Try Again
+                  </Button>
+                </div>
+              )}
               <ChatThread
+                readOnly={!!earlierDay}
                 chat={chat}
                 sessions={sessions}
                 context={context}
@@ -132,24 +159,26 @@ function ChatPane({
         </h2>
       )}
       {/* It moves by transform only, from the middle to the bottom, on the first question. */}
-      <motion.div
-        layout={reduce ? false : 'position'}
-        layoutDependency={started}
-        transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
-        className="shrink-0"
-      >
-        <Composer
-          composer={composer}
-          busy={thinking}
-          onStop={() => sessions.stop(chat.id)}
-          multiline
-          // The sides leave the Guided Tour button its corner.
-          className={cn(
-            'transition-[padding-right] duration-300 motion-reduce:transition-none lg:px-16',
-            started ? 'pb-4 pl-4 pr-[60px] pt-3 lg:pb-6' : 'px-4'
-          )}
-        />
-      </motion.div>
+      {!earlierDay && (
+        <motion.div
+          layout={reduce ? false : 'position'}
+          layoutDependency={started}
+          transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
+          className="shrink-0"
+        >
+          <Composer
+            composer={composer}
+            busy={thinking}
+            onStop={() => sessions.stop(chat.id)}
+            multiline
+            // The sides leave the Guided Tour button its corner.
+            className={cn(
+              'transition-[padding-right] duration-300 motion-reduce:transition-none lg:px-16',
+              started ? 'pb-4 pl-4 pr-[60px] pt-3 lg:pb-6' : 'px-4'
+            )}
+          />
+        </motion.div>
+      )}
       {!started && (
         <div className="mx-auto flex w-full max-w-[720px] shrink-0 flex-col gap-6 px-5 pt-5">
           {suggestions}
@@ -173,7 +202,17 @@ export function MortarAiPage() {
     return booking ? [{ chat, booking }] : []
   })
   const open = threads.find((t) => t.chat.id === sessions.active.id)
-  const chat = open?.chat ?? sessions.today
+  const earlier = sessions.days.find((c) => c.id === sessions.active.id)
+  const chat = open?.chat ?? earlier ?? sessions.today
+  // A thread's turns are read when it is opened; the first read brings the rail's list with it.
+  const { load, reopen, closed } = sessions
+  // Opening the page again after a sign-out reads the threads again.
+  useEffect(() => reopen(), [reopen])
+  const unread = !closed && chat.history === undefined
+  useEffect(() => {
+    if (unread) void load(chat)
+  }, [chat, unread, load])
+  const usedToday = threads.filter((t) => todayInMalaysia(new Date(t.chat.at)) === todayInMalaysia())
   const main = useRef<HTMLElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
   const desktop = useIsDesktop()
@@ -208,15 +247,21 @@ export function MortarAiPage() {
       <ThreadRail
         expanded={expanded}
         threads={threads}
+        days={sessions.days}
         activeId={chat.id}
         onToday={openToday}
         onThread={openThread}
+        onDay={(id) => {
+          sessions.openChat(id)
+          setRailOpen(false)
+        }}
         onPick={openThread}
         // Below `lg` the drawer closes and keeps focus on its button, so no keyboard opens.
         onPicked={desktop ? () => main.current?.querySelector('textarea')?.focus() : undefined}
-        onDelete={(id) => {
-          sessions.deleteThread(id)
-          sessions.openToday()
+        onDelete={async (thread) => {
+          const deleted = await sessions.deleteThread(thread)
+          if (deleted) sessions.openToday()
+          return deleted
         }}
       />
       <ProfileMenu compact={!expanded} />
@@ -277,7 +322,8 @@ export function MortarAiPage() {
           chat={chat}
           sessions={sessions}
           booking={open?.booking}
-          threads={threads}
+          earlierDay={open ? undefined : earlier?.day}
+          threads={usedToday}
           brief={brief}
           onToday={goTo(sessions.openToday)}
           onThread={(id) => goTo(() => sessions.openThread(id))()}

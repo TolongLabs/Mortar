@@ -1,11 +1,12 @@
 /**
- * The Mortar AI rail: the Today tab with its new-thread picker, and the booking
- * threads indented under it, each with its two options.
+ * The Mortar AI rail: the Today tab with its new-thread picker, the booking
+ * threads used today indented under it, each with its two options, and then the
+ * older threads and earlier days under Earlier.
  */
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, Calendar, EllipsisVertical, Plus, Trash2 } from 'lucide-react'
-import type { Booking } from '@mortar/core'
+import { todayInMalaysia, type Booking } from '@mortar/core'
 import { FocusScrim } from '@/components/layout/FocusScrim'
 import { Reveal } from '@/components/layout/AppSidebar'
 import { searchBookings } from '@/components/layout/searchBookings'
@@ -22,10 +23,12 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/DropdownMenu'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { notify } from '@/components/ui/toastConfig'
 import { useSnapshot } from '@/lib/data'
 import { cn } from '@/lib/utils'
 import type { Chat } from './chatSessions'
 import { useChatStore } from './chatStore'
+import { dayName } from './dayName'
 import { ThreadName } from './ThreadName'
 import { useQueue } from './useQueue'
 
@@ -33,6 +36,9 @@ export type Thread = { chat: Chat; booking: Booking }
 
 /** The focus ring of the rail's controls. */
 const RING = 'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-v2-focus'
+
+/** Rows shown under Earlier before Show All. */
+const EARLIER_SHOWN = 10
 
 /** The bookings to start a thread on: those that need the person today, or what the search finds. */
 function PickerList({ onPick }: { onPick: (bookingId: string) => void }) {
@@ -293,62 +299,125 @@ function ThreadTab({
   )
 }
 
+function DayTab({ chat, current, onOpen }: { chat: Chat; current: boolean; onOpen: () => void }) {
+  return (
+    <li>
+      <Link
+        to="/ai"
+        onClick={onOpen}
+        aria-current={current ? 'page' : undefined}
+        className={cn(
+          'flex h-8 items-center rounded-v2-sm pl-2 text-[13px] leading-[18px] text-v2-text',
+          current ? 'bg-v2-nav-active shadow-v2-raised' : 'hover:bg-v2-hover',
+          RING
+        )}
+      >
+        {dayName(chat.day!)}
+      </Link>
+    </li>
+  )
+}
+
+const LIST = 'ml-[17px] flex shrink-0 flex-col gap-0.5 border-l border-v2-hairline py-0.5 pl-[5px] pr-0.5'
+
 /** Today and, while the rail is open, the threads under it, newest activity first. */
 export function ThreadRail({
   expanded,
   threads,
+  days,
   activeId,
   onToday,
   onThread,
+  onDay,
   onPick,
   onPicked,
   onDelete
 }: {
   expanded: boolean
   threads: Thread[]
-  /** The open chat; Today's when it is no thread's. */
+  /** Earlier days' chats. */
+  days: Chat[]
+  /** The open chat; Today's when it is none of the others. */
   activeId: string
   onToday: () => void
   onThread: (bookingId: string) => void
+  onDay: (chatId: string) => void
   /** A booking picked for a thread. */
   onPick: (bookingId: string) => void
   onPicked?: () => void
-  onDelete: (chatId: string) => void
+  /** `false` when the thread could not be deleted, and stays. */
+  onDelete: (chat: Chat) => Promise<boolean>
 }) {
+  const [deleting, setDeleting] = useState(false)
+  const [all, setAll] = useState(false)
+  const earlierList = useRef<HTMLUListElement>(null)
+  useLayoutEffect(() => {
+    // Show All goes away, so the keyboard lands on the first row it brought.
+    if (all) earlierList.current?.children[EARLIER_SHOWN]?.querySelector<HTMLElement>('a')?.focus()
+  }, [all])
+  const day = todayInMalaysia()
+  const isToday = (t: Thread) => todayInMalaysia(new Date(t.chat.at)) === day
+  const todays = threads.filter(isToday)
+  const earlier = [
+    ...threads.filter((t) => !isToday(t)).map((thread) => ({ chat: thread.chat, thread })),
+    ...days.map((chat) => ({ chat, thread: undefined }))
+  ].sort((a, b) => b.chat.at.localeCompare(a.chat.at))
   const [asked, setAsked] = useState<Thread | null>(null)
   /** The control to hand focus back to when the dialog closes. */
   const back = useRef<HTMLElement | null>(null)
   const rail = useRef<HTMLDivElement>(null)
 
+  const row = (thread: Thread) => (
+    <ThreadTab
+      key={thread.chat.id}
+      thread={thread}
+      current={thread.chat.id === activeId}
+      onOpen={() => onThread(thread.booking.id)}
+      onDelete={(dots) => {
+        back.current = dots
+        setAsked(thread)
+      }}
+    />
+  )
+
   return (
     <div ref={rail} className="flex min-h-0 flex-1 flex-col">
       <TodayTab
         expanded={expanded}
-        current={!threads.some((t) => t.chat.id === activeId)}
+        current={!threads.some((t) => t.chat.id === activeId) && !days.some((c) => c.id === activeId)}
         onOpen={onToday}
         onPick={onPick}
         onPicked={onPicked}
       />
-      {expanded && threads.length > 0 && (
-        <ul
-          aria-label="Booking threads"
-          className="ml-[17px] mt-1 flex min-h-0 flex-col gap-0.5 overflow-y-auto border-l border-v2-hairline py-0.5 pl-[5px] pr-0.5"
-        >
-          {threads.map((thread) => (
-            <ThreadTab
-              key={thread.chat.id}
-              thread={thread}
-              current={thread.chat.id === activeId}
-              onOpen={() => onThread(thread.booking.id)}
-              onDelete={(dots) => {
-                back.current = dots
-                setAsked(thread)
-              }}
-            />
-          ))}
-        </ul>
+      {expanded && (
+        <div className="mt-1 flex min-h-0 flex-col overflow-y-auto">
+          {todays.length > 0 && (
+            <ul aria-label="Booking threads" className={LIST}>
+              {todays.map(row)}
+            </ul>
+          )}
+          {earlier.length > 0 && (
+            <>
+              <h2 className="px-2.5 pb-1 pt-3 text-[12px] leading-4 text-v2-text-muted">Earlier</h2>
+              <ul ref={earlierList} aria-label="Earlier threads" className={LIST}>
+                {(all ? earlier : earlier.slice(0, EARLIER_SHOWN)).map(({ chat, thread }) =>
+                  thread ? (
+                    row(thread)
+                  ) : (
+                    <DayTab key={chat.id} chat={chat} current={chat.id === activeId} onOpen={() => onDay(chat.id)} />
+                  )
+                )}
+              </ul>
+              {!all && earlier.length > EARLIER_SHOWN && (
+                <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => setAll(true)}>
+                  Show All
+                </Button>
+              )}
+            </>
+          )}
+        </div>
       )}
-      <Dialog open={asked !== null} onOpenChange={(open) => !open && setAsked(null)}>
+      <Dialog open={asked !== null} onOpenChange={(open) => !open && !deleting && setAsked(null)}>
         <DialogContent
           // Above the drawer (z-[71]), so below `lg` it dims too.
           overlayClassName="z-[72]"
@@ -375,13 +444,18 @@ export function ThreadRail({
             <Button
               type="button"
               variant="destructive"
-              onClick={() => {
-                if (asked) onDelete(asked.chat.id)
-                back.current = null
+              disabled={deleting}
+              onClick={async () => {
+                if (!asked) return
+                setDeleting(true)
+                const deleted = await onDelete(asked.chat)
+                setDeleting(false)
+                if (deleted) back.current = null
+                else notify.error('Could Not Delete The Thread. Try Again.')
                 setAsked(null)
               }}
             >
-              Delete Thread
+              {deleting ? 'Deleting…' : 'Delete Thread'}
             </Button>
           </DialogFooter>
         </DialogContent>

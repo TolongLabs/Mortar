@@ -22,6 +22,9 @@ const mocks = vi.hoisted(() => ({
   signOut: vi.fn(),
   deleteDemoData: vi.fn(),
   brief: vi.fn(),
+  chats: vi.fn(),
+  chat: vi.fn(),
+  deleteChat: vi.fn(),
   snapshot: { current: null as unknown },
   error: { current: null as string | null }
 }))
@@ -45,7 +48,10 @@ vi.mock('@/lib/api', async (actual) => ({
   decideAssistantAction: mocks.decide,
   deleteDemoData: mocks.deleteDemoData,
   fetchTellContext: () => new Promise(() => {}),
-  fetchBrief: mocks.brief
+  fetchBrief: mocks.brief,
+  fetchChats: mocks.chats,
+  fetchChat: mocks.chat,
+  deleteChat: mocks.deleteChat
 }))
 vi.mock('@/lib/session', async (actual) => ({
   ...(await actual<typeof import('@/lib/session')>()),
@@ -100,8 +106,9 @@ function Probe() {
   return <output data-testid="location">{useLocation().pathname}</output>
 }
 
-function open(path = '/ai', beside: ReactNode = null) {
-  return render(
+/** Renders, and lets the saved threads arrive. */
+async function open(path = '/ai', beside: ReactNode = null) {
+  const view = render(
     <MemoryRouter initialEntries={[path]}>
       <ThemeProvider>
         <PersonaProvider initialPersona="sales-admin">
@@ -114,6 +121,8 @@ function open(path = '/ai', beside: ReactNode = null) {
       </ThemeProvider>
     </MemoryRouter>
   )
+  await act(async () => {})
+  return view
 }
 
 const at = () => screen.getByTestId('location').textContent
@@ -145,23 +154,26 @@ beforeEach(() => {
   mocks.signOut.mockReset().mockResolvedValue(undefined)
   mocks.deleteDemoData.mockReset().mockResolvedValue({ ok: true })
   mocks.brief.mockReset().mockResolvedValue({ first: false, rows: [] })
+  mocks.chats.mockReset().mockResolvedValue({ today: null, earlierDays: [], bookings: [] })
+  mocks.chat.mockReset().mockResolvedValue({ turns: [] })
+  mocks.deleteChat.mockReset().mockResolvedValue({ ok: true })
 })
 
 describe('Mortar AI route', () => {
   it('sends /app to /ai', async () => {
-    open('/app')
+    await open('/app')
     await waitFor(() => expect(at()).toBe('/ai'))
     expect(screen.getByRole('heading', { level: 1, name: 'Mortar AI' })).toBeTruthy()
   })
 
   it('sends a sign-in to /ai', async () => {
-    open('/sign-in')
+    await open('/sign-in')
     fireEvent.click(screen.getByRole('button', { name: /^Continue As/ }))
     await waitFor(() => expect(at()).toBe('/ai'))
   })
 
   it('switches to the dashboard and back to the same chat and dashboard page', async () => {
-    open()
+    await open()
     send('What is stuck?')
     await answered('Here it is.')
     expect(screen.getByText('Here it is.')).toBeTruthy()
@@ -176,7 +188,7 @@ describe('Mortar AI route', () => {
 
 describe('Mortar AI announcements', () => {
   it('announces a new answer, and does not read it out again on coming back', async () => {
-    open()
+    await open()
     const said = () => thread().querySelector('[data-announcer]')!.textContent
     send('What is stuck?')
     await waitFor(() => expect(said()).toBe('Here it is.'))
@@ -201,9 +213,9 @@ describe('Mortar AI queue', () => {
     completedAt: null
   }
 
-  it('shows the person their cards, and suggested questions under them', () => {
+  it('shows the person their cards, and suggested questions under them', async () => {
     mocks.snapshot.current = { ...base, tasks: [task] }
-    open()
+    await open()
     const queue = screen.getByRole('region', { name: 'Needs You Today' })
     expect(
       within(queue)
@@ -216,18 +228,18 @@ describe('Mortar AI queue', () => {
     expect(mocks.ask.mock.calls[0]![0]).toMatchObject({ question: 'What Needs Me Today?' })
   })
 
-  it('says calmly when there is nothing to do', () => {
+  it('says calmly when there is nothing to do', async () => {
     mocks.snapshot.current = { ...base, bookings: [], applications: [], events: [], messages: [] }
-    open()
+    await open()
     expect(screen.getByText('Nothing to act on today.')).toBeTruthy()
   })
 })
 
 describe('Mortar AI on a phone and without data', () => {
-  it('offers another try when the bookings do not load', () => {
+  it('offers another try when the bookings do not load', async () => {
     mocks.snapshot.current = null
     mocks.error.current = 'offline'
-    open()
+    await open()
     mocks.refresh.mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
     expect(mocks.refresh).toHaveBeenCalledTimes(1)
@@ -239,7 +251,7 @@ describe('Mortar AI on a phone and without data', () => {
       addEventListener: () => {},
       removeEventListener: () => {}
     }) as unknown as typeof window.matchMedia
-    open()
+    await open()
     expect(screen.queryByRole('link', { name: 'Today' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
     fireEvent.click(await screen.findByRole('link', { name: 'Today' }))
@@ -253,7 +265,7 @@ const chips = () => screen.queryAllByRole('button', { name: /\?$/ })
 
 describe('Mortar AI opening', () => {
   it('shows Today only: no New Chat and no past chats', async () => {
-    open()
+    await open()
     send('What is stuck?')
     await answered('Here it is.')
     expect(screen.queryByRole('button', { name: 'New Chat' })).toBeNull()
@@ -261,8 +273,8 @@ describe('Mortar AI opening', () => {
     expect(screen.getByRole('link', { name: 'Today' }).getAttribute('aria-current')).toBe('page')
   })
 
-  it('opens on the heading, the composer, three questions, then the queue', () => {
-    open()
+  it('opens on the heading, the composer, three questions, then the queue', async () => {
+    await open()
     const heading = screen.getByRole('heading', { level: 2, name: 'What do you need, Nurul?' })
     expect(chips()).toHaveLength(3)
     expect(before(heading, field())).toBe(true)
@@ -271,14 +283,14 @@ describe('Mortar AI opening', () => {
     expect(screen.queryByText('Try Asking')).toBeNull()
   })
 
-  it.each(DEMO_PROFILES.map((p) => p.id))('offers What Needs Me Today? to %s', (id) => {
-    open()
+  it.each(DEMO_PROFILES.map((p) => p.id))('offers What Needs Me Today? to %s', async (id) => {
+    await open()
     act(() => setProfile(DEMO_PROFILES.find((p) => p.id === id)!))
     expect(screen.getByRole('button', { name: 'What Needs Me Today?' })).toBeTruthy()
   })
 
   it('keeps the same composer on the first question, with its focus, and puts the queue above the thread', async () => {
-    open()
+    await open()
     const before_ = field()
     before_.focus()
     send('What is stuck?')
@@ -293,8 +305,8 @@ describe('Mortar AI opening', () => {
     expect(chips()).toHaveLength(0)
   })
 
-  it('offers the Guided Tour', () => {
-    open()
+  it('offers the Guided Tour', async () => {
+    await open()
     expect(screen.getByRole('button', { name: 'Take A Guided Tour' })).toBeTruthy()
   })
 })
@@ -303,8 +315,8 @@ describe('Mortar AI sidebar', () => {
   const aside = () => screen.getByRole('complementary', { name: 'Sidebar' })
   const inert = (el: Element) => el.closest('[inert]') !== null
 
-  it('collapses to one button that goes to the dashboard, and stores it for both views', () => {
-    open()
+  it('collapses to one button that goes to the dashboard, and stores it for both views', async () => {
+    await open()
     expect(inert(screen.getByRole('link', { name: 'Go To Dashboard' }))).toBe(true)
     const today = screen.getByRole('link', { name: 'Today' })
     fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
@@ -319,9 +331,9 @@ describe('Mortar AI sidebar', () => {
     expect(at()).toBe('/chase')
   })
 
-  it('opens collapsed when the stored value says so', () => {
+  it('opens collapsed when the stored value says so', async () => {
     localStorage.setItem('mortar.sidebar.collapsed', '1')
-    open()
+    await open()
     expect(aside().getAttribute('data-state')).toBe('collapsed')
     expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeTruthy()
   })
@@ -329,7 +341,7 @@ describe('Mortar AI sidebar', () => {
 
 describe('Mortar AI composer and thread', () => {
   it('sends on Enter, not on Shift+Enter, and keeps focus in the field', async () => {
-    open()
+    await open()
     fireEvent.change(field(), { target: { value: 'One line' } })
     fireEvent.keyDown(field(), { key: 'Enter', shiftKey: true })
     expect(mocks.ask).not.toHaveBeenCalled()
@@ -350,7 +362,7 @@ describe('Mortar AI composer and thread', () => {
           }
         })
     )
-    open()
+    await open()
     expect(screen.queryByRole('log')).toBeNull()
     send('Slow one')
     expect(thread().getAttribute('aria-busy')).toBe('true')
@@ -361,7 +373,7 @@ describe('Mortar AI composer and thread', () => {
 
   it('draws each cited booking as a card', async () => {
     mocks.ask.mockImplementation(answers('One booking.', [], ['BK-9001']))
-    open()
+    await open()
     send('Which?')
     await answered('One booking.')
     const card = within(thread()).getByRole('link', { name: /BK-9001/ })
@@ -380,7 +392,7 @@ describe('Mortar AI composer and thread', () => {
           }
         })
     )
-    open()
+    await open()
     const node = field()
     fireEvent.click(screen.getByRole('button', { name: 'What Needs Me Today?' }))
     fireEvent.change(document.querySelector('input[type="file"]')!, {
@@ -394,7 +406,7 @@ describe('Mortar AI composer and thread', () => {
 
   it('offers questions again inside the unanswered turn, which holds the room that keeps it at the top', async () => {
     mocks.ask.mockRejectedValue(new Error('offline'))
-    open()
+    await open()
     send('zzz')
     const chip = await screen.findByRole('button', { name: 'What Needs Me Today?' })
     expect(chip.closest('[data-turn]')).toBe(document.querySelector('[data-turn]'))
@@ -410,7 +422,7 @@ describe('Mortar AI composer and thread', () => {
         }
       })
     mocks.ask.mockImplementation(late)
-    open()
+    await open()
     const attach = async (name: string) => {
       fireEvent.change(document.querySelector('input[type="file"]')!, {
         target: { files: [new File([new Uint8Array([0xff, 0xd8])], name, { type: 'image/jpeg' })] }
@@ -438,7 +450,7 @@ describe('Mortar AI composer and thread', () => {
           }
         })
     )
-    open()
+    await open()
     send('First question')
     fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
     await act(async () => finish())
@@ -458,7 +470,7 @@ describe('Mortar AI composer and thread', () => {
             }
           })
     )
-    open()
+    await open()
     send('Private question')
     await answered('Private answer.')
     send('Still running')
@@ -482,7 +494,7 @@ describe('Mortar AI composer and thread', () => {
 describe('Mortar AI proposals', () => {
   async function propose(...actions: ReturnType<typeof action>[]) {
     mocks.ask.mockImplementation(answers('Please review.', actions))
-    open()
+    await open()
     send('Add a task')
     await answered('Please review.')
   }
@@ -605,10 +617,12 @@ describe('Mortar AI booking threads', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }))
   }
   const menu = (b: (typeof mine)[number]) => fireEvent.keyDown(dots(b), { key: 'ArrowDown' })
-  function confirmDelete(b: (typeof mine)[number]) {
+  async function confirmDelete(b: (typeof mine)[number]) {
     menu(b)
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Thread' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete Thread' }))
+    await act(async () =>
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete Thread' }))
+    )
   }
   /** Holds each request until its answer is given. */
   function slow() {
@@ -625,10 +639,10 @@ describe('Mortar AI booking threads', () => {
     return finish
   }
 
-  it('lists what needs the person today first, and opens one thread for each booking', () => {
+  it('lists what needs the person today first, and opens one thread for each booking', async () => {
     // Few enough that the list could hold them all.
     mocks.snapshot.current = { ...base, bookings: [other, quiet, due], tasks: [dueTask] }
-    open()
+    await open()
     fireEvent.click(screen.getByRole('button', { name: 'New booking thread' }))
     expect(within(picker()).getByText('Needs You Today')).toBeTruthy()
     expect(within(picker()).queryByRole('button', { name: name(quiet) })).toBeNull()
@@ -640,8 +654,8 @@ describe('Mortar AI booking threads', () => {
     expect(crumb()!.textContent).toContain(name(due))
   })
 
-  it('searches every booking the person may open, those due today first', () => {
-    open()
+  it('searches every booking the person may open, those due today first', async () => {
+    await open()
     fireEvent.click(screen.getByRole('button', { name: 'New booking thread' }))
     const find = within(picker()).getByLabelText('Find a booking')
     fireEvent.change(find, { target: { value: quiet.buyer.name } })
@@ -656,7 +670,7 @@ describe('Mortar AI booking threads', () => {
     mocks.ask.mockImplementation(async (input: { question: string }, onEvent: OnEvent) =>
       answers(`About ${input.question}`)(input, onEvent)
     )
-    open()
+    await open()
     send('Today question')
     await answered('About Today question')
     start(due)
@@ -667,7 +681,9 @@ describe('Mortar AI booking threads', () => {
     const [todays, , second] = mocks.ask.mock.calls.map((call) => call[0])
     expect(todays.bookingId).toBeUndefined()
     expect(second.bookingId).toBe(due.id)
-    expect(second.history).toEqual([{ question: 'First here', answer: 'About First here' }])
+    // The server reads the earlier turns from the saved thread.
+    expect(second).toMatchObject({ save: true })
+    expect(second.history).toBeUndefined()
     expect(second.conversation).not.toBe(todays.conversation)
     fireEvent.click(within(crumb()!).getByRole('button', { name: 'Today' }))
     expect(crumb()).toBeNull()
@@ -675,7 +691,7 @@ describe('Mortar AI booking threads', () => {
   })
 
   it('orders threads by activity, and links each from Today with its question count', async () => {
-    open()
+    await open()
     start(due)
     start(other)
     expect(tabs().map((t) => t.textContent)).toEqual([name(other), name(due)])
@@ -696,7 +712,7 @@ describe('Mortar AI booking threads', () => {
 
   it('lands an answer in the thread that asked while another is open', async () => {
     const finish = slow()
-    open()
+    await open()
     start(due)
     send('Slow one')
     fireEvent.click(today())
@@ -709,7 +725,7 @@ describe('Mortar AI booking threads', () => {
   })
 
   it('dims for either menu, and gives focus back on Esc and on Cancel', async () => {
-    open()
+    await open()
     const plus = screen.getByRole('button', { name: 'New booking thread' })
     plus.focus()
     fireEvent.click(plus)
@@ -735,14 +751,16 @@ describe('Mortar AI booking threads', () => {
 
   it('asks before deleting, stops the answer, and returns to Today for good', async () => {
     const finish = slow()
-    open()
+    await open()
     start(due)
     send('Slow one')
     const signal = mocks.ask.mock.calls[0]![2] as AbortSignal
     menu(due)
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Thread' }))
     expect(signal.aborted).toBe(false)
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete Thread' }))
+    await act(async () =>
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete Thread' }))
+    )
     expect(signal.aborted).toBe(true)
     expect(crumb()).toBeNull()
     await waitFor(() => expect(document.activeElement).toBe(today()))
@@ -751,18 +769,18 @@ describe('Mortar AI booking threads', () => {
     expect(screen.queryByText('Too late.')).toBeNull()
   })
 
-  it('returns to Today when the deleted thread was not the open one', () => {
-    open()
+  it('returns to Today when the deleted thread was not the open one', async () => {
+    await open()
     start(due)
     start(other)
-    confirmDelete(due)
+    await confirmDelete(due)
     expect(crumb()).toBeNull()
     expect(tabs()).toHaveLength(1)
   })
 
-  it('closes a thread when the person may no longer open its booking', () => {
+  it('closes a thread when the person may no longer open its booking', async () => {
     slow()
-    open()
+    await open()
     start(other)
     start(due)
     send('Slow one')
@@ -777,8 +795,8 @@ describe('Mortar AI booking threads', () => {
     expect(tabs()).toHaveLength(1)
   })
 
-  it('keeps every thread while the records are not loaded', () => {
-    open()
+  it('keeps every thread while the records are not loaded', async () => {
+    await open()
     start(due)
     const all = mocks.snapshot.current
     reread(null)
@@ -790,7 +808,7 @@ describe('Mortar AI booking threads', () => {
   it.each(['profile switch', 'Delete Demo Data'])('clears every thread on a %s', async (how) => {
     const finish = slow()
     const manager = DEMO_PROFILES.find((p) => p.persona === 'manager')!
-    open(
+    await open(
       '/ai',
       how === 'Delete Demo Data' && (
         <PersonaProvider initialPersona="manager">
@@ -816,8 +834,8 @@ describe('Mortar AI booking threads', () => {
     expect(crumb()).toBeNull()
   })
 
-  it('shows only Today on a collapsed rail', () => {
-    open()
+  it('shows only Today on a collapsed rail', async () => {
+    await open()
     start(due)
     fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
     expect(screen.queryByRole('list', { name: 'Booking threads' })).toBeNull()
@@ -831,7 +849,7 @@ describe('Mortar AI booking threads', () => {
       addEventListener: () => {},
       removeEventListener: () => {}
     }) as unknown as typeof window.matchMedia
-    open()
+    await open()
     const button = screen.getByRole('button', { name: 'Open menu' })
     const drawer = () => screen.queryByRole('dialog', { name: 'Menu' })
     fireEvent.click(button)
@@ -845,7 +863,7 @@ describe('Mortar AI booking threads', () => {
 
   it('closes a lost thread while the dashboard is open, before access comes back', async () => {
     const finish = slow()
-    open()
+    await open()
     start(due)
     send('Slow one')
     const signal = mocks.ask.mock.calls[0]![2] as AbortSignal
@@ -866,7 +884,7 @@ describe('Mortar AI booking threads', () => {
 
   it('closes the thread on a 404, with no scripted answer from old records', async () => {
     mocks.ask.mockImplementation(() => refusal(404))
-    open()
+    await open()
     start(due)
     await act(async () => send('Which Documents Are We Still Chasing?'))
     expect(crumb()).toBeNull()
@@ -876,7 +894,7 @@ describe('Mortar AI booking threads', () => {
 
   it('keeps a refused booking out of the picker until the records agree, then follows them', async () => {
     mocks.ask.mockImplementation(() => refusal(404))
-    open()
+    await open()
     start(due)
     await act(async () => send('Which Documents Are We Still Chasing?'))
     // The records here are still the old ones.
@@ -896,7 +914,7 @@ describe('Mortar AI booking threads', () => {
     ['Today on a 404', 404, false]
   ])('keeps the scripted answer for %s', async (_case, status, inThread) => {
     mocks.ask.mockImplementation(() => refusal(status))
-    open()
+    await open()
     if (inThread) start(due)
     await act(async () => send('Which Documents Are We Still Chasing?'))
     expect(within(thread()).getByText('Counted From Your Bookings')).toBeTruthy()
@@ -905,7 +923,7 @@ describe('Mortar AI booking threads', () => {
 
   it('counts a scripted answer in a thread from its booking only', async () => {
     mocks.ask.mockImplementation(() => refusal(500))
-    open()
+    await open()
     const cited = () =>
       within(thread())
         .queryAllByRole('link', { name: /BK-\d{4}/ })
@@ -920,7 +938,7 @@ describe('Mortar AI booking threads', () => {
   })
 
   it('moves to the composer after a pick, and back to + after Esc', async () => {
-    open()
+    await open()
     const plus = screen.getByRole('button', { name: 'New booking thread' })
     start(due)
     await waitFor(() => expect(document.activeElement).toBe(field()))
@@ -936,7 +954,7 @@ describe('Mortar AI booking threads', () => {
       addEventListener: () => {},
       removeEventListener: () => {}
     }) as unknown as typeof window.matchMedia
-    open()
+    await open()
     const button = screen.getByRole('button', { name: 'Open menu' })
     fireEvent.click(button)
     start(due)
@@ -954,7 +972,7 @@ describe('Mortar AI booking threads', () => {
   })
 
   it('keeps the dashboard page to come back to when Delete Demo Data clears the chats', async () => {
-    open(
+    await open(
       '/bookings/BK-9001?kept=1',
       <PersonaProvider initialPersona="manager">
         <DemoDataCard snapshot={base} referenceDate={REFERENCE_DATE} jevAnswers={0} onChange={async () => {}} />
@@ -981,7 +999,7 @@ describe('Mortar AI brief', () => {
   const listed = () => links().map((link) => link.getAttribute('href'))
 
   it('shows nothing at all when nothing changed', async () => {
-    open()
+    await open()
     await act(async () => {})
     expect(mocks.brief).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('heading', { name: /^Since/ })).toBeNull()
@@ -989,7 +1007,7 @@ describe('Mortar AI brief', () => {
 
   it('heads a first visit Since Yesterday, above Needs You Today, each row linked to its booking', async () => {
     mocks.brief.mockResolvedValue({ first: true, rows: rows.slice(0, 1) })
-    open()
+    await open()
     const region = await screen.findByRole('region', { name: 'Since Yesterday' })
     expect(before(region, queue())).toBe(true)
     const link = within(region).getByRole('link')
@@ -1000,7 +1018,7 @@ describe('Mortar AI brief', () => {
 
   it('shows three rows, then opens the rest in place and moves focus to the first of them', async () => {
     mocks.brief.mockResolvedValue({ first: false, rows })
-    open()
+    await open()
     await screen.findByRole('region', { name: 'Since You Last Looked' })
     expect(links()).toHaveLength(3)
     fireEvent.click(within(brief()!).getByRole('button', { name: 'Show All' }))
@@ -1012,7 +1030,7 @@ describe('Mortar AI brief', () => {
 
   it('leaves focus where the person is typing when the open brief changes', async () => {
     mocks.brief.mockResolvedValue({ first: false, rows })
-    open()
+    await open()
     await screen.findByRole('region', { name: 'Since You Last Looked' })
     fireEvent.click(within(brief()!).getByRole('button', { name: 'Show All' }))
     const typing = field()
@@ -1030,7 +1048,7 @@ describe('Mortar AI brief', () => {
 
   it('puts the queue order first, then the newest as sent', async () => {
     const task = (id: string, bookingId: string) => ({ bookingId, line: id, at: '2026-09-18T10:00:00+08:00' })
-    open()
+    await open()
     await act(async () => {})
     const urgent = within(queue())
       .getAllByRole('link')
@@ -1051,7 +1069,7 @@ describe('Mortar AI brief', () => {
 
   it('counts one visit for the page, and reads again without one when the records change', async () => {
     mocks.brief.mockResolvedValue({ first: false, rows: rows.slice(0, 1) })
-    const view = open()
+    const view = await open()
     await screen.findByRole('region', { name: 'Since You Last Looked' })
     send('What is stuck?')
     await answered('Here it is.')
@@ -1067,7 +1085,7 @@ describe('Mortar AI brief', () => {
 
   it('leaves it out of a booking thread', async () => {
     mocks.brief.mockResolvedValue({ first: false, rows: rows.slice(0, 1) })
-    open()
+    await open()
     await screen.findByRole('region', { name: 'Since You Last Looked' })
     fireEvent.click(screen.getByRole('button', { name: 'New booking thread' }))
     const find = within(screen.getByRole('dialog')).getByLabelText('Find a booking')
@@ -1080,7 +1098,7 @@ describe('Mortar AI brief', () => {
   it('says so and offers another try when the brief does not load', async () => {
     mocks.brief.mockRejectedValueOnce(new Error('offline'))
     mocks.brief.mockResolvedValue({ first: false, rows: rows.slice(0, 1) })
-    open()
+    await open()
     await screen.findByText('Could not load what changed.')
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
     await screen.findByRole('region', { name: 'Since You Last Looked' })
@@ -1089,7 +1107,7 @@ describe('Mortar AI brief', () => {
 
   it('keeps the brief already shown when a later read fails', async () => {
     mocks.brief.mockResolvedValue({ first: false, rows: rows.slice(0, 1) })
-    open()
+    await open()
     await screen.findByRole('region', { name: 'Since You Last Looked' })
     mocks.brief.mockRejectedValue(new Error('offline'))
     mocks.snapshot.current = { ...base }

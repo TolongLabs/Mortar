@@ -1,0 +1,465 @@
+import { useEffect } from 'react'
+import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Snapshot } from '@mortar/core'
+import { canAccessBooking, DEFAULT_SEED, DEMO_PROFILES, REFERENCE_DATE, STORIES, todayInMalaysia } from '@mortar/core'
+import { App } from '@/App'
+import { AskPanel } from '@/components/brain/AskPanel'
+import { ChatProvider } from '@/components/brain/ChatProvider'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { ThemeProvider } from '@/hooks/useTheme'
+import type { SavedChat, SavedTurn } from '@/lib/api'
+import { PersonaProvider, usePersona } from '@/lib/persona'
+
+configure({ defaultIgnore: 'script, style, [data-announcer]' })
+
+const mocks = vi.hoisted(() => ({
+  ask: vi.fn(),
+  decide: vi.fn(),
+  due: vi.fn(),
+  chats: vi.fn(),
+  chat: vi.fn(),
+  deleteChat: vi.fn(),
+  signOut: vi.fn(),
+  error: vi.fn(),
+  snapshot: { current: null as unknown }
+}))
+
+vi.mock('@/lib/data', () => ({
+  useSnapshot: () => ({
+    snapshot: mocks.snapshot.current,
+    loading: false,
+    error: null,
+    refresh: async () => {},
+    refreshQuietly: async () => {}
+  }),
+  useCases: () => []
+}))
+vi.mock('@/lib/api', async (actual) => ({
+  ...(await actual<typeof import('@/lib/api')>()),
+  askAssistantStream: mocks.ask,
+  decideAssistantAction: mocks.decide,
+  updateAssistantActionDue: mocks.due,
+  fetchChats: mocks.chats,
+  fetchChat: mocks.chat,
+  deleteChat: mocks.deleteChat,
+  fetchTellContext: () => new Promise(() => {}),
+  fetchBrief: async () => ({ first: false, rows: [] })
+}))
+vi.mock('@/lib/session', async (actual) => ({
+  ...(await actual<typeof import('@/lib/session')>()),
+  signOut: mocks.signOut
+}))
+vi.mock('@/components/ui/toastConfig', async (actual) => {
+  const real = await actual<typeof import('@/components/ui/toastConfig')>()
+  return { ...real, notify: { ...real.notify, error: mocks.error } }
+})
+
+const nurul = DEMO_PROFILES.find((p) => p.id === 'sales-nurul-aina')!
+const manager = DEMO_PROFILES.find((p) => p.persona === 'manager')!
+const mine = STORIES.map((s) => s.booking).filter((b) => canAccessBooking(b, nurul))
+const [first, second] = mine as [(typeof mine)[number], (typeof mine)[number]]
+const name = (b: (typeof mine)[number]) => `${b.buyer.name} · ${b.unit}`
+const base: Snapshot = {
+  bookings: mine,
+  applications: [],
+  events: [],
+  messages: [],
+  playbooks: [],
+  tasks: [],
+  extractions: [],
+  signals: [],
+  nextActions: [],
+  meta: { seed: DEFAULT_SEED, referenceDate: REFERENCE_DATE, resetAt: null }
+}
+
+const DAY = 86_400_000
+const ago = (days: number) => new Date(Date.now() - days * DAY)
+const todayRow = (questionCount = 1): SavedChat => ({
+  id: 'c-today',
+  day: todayInMalaysia(),
+  updatedAt: new Date().toISOString(),
+  questionCount
+})
+const dayRow = (days: number): SavedChat => ({
+  id: `c-day-${days}`,
+  day: todayInMalaysia(ago(days)),
+  updatedAt: ago(days).toISOString(),
+  questionCount: 1
+})
+const bookingRow = (bookingId: string, days: number): SavedChat => ({
+  id: `c-${bookingId}`,
+  bookingId,
+  updatedAt: ago(days).toISOString(),
+  questionCount: 1
+})
+const list = (rows: { today?: SavedChat; earlierDays?: SavedChat[]; bookings?: SavedChat[] } = {}) => ({
+  today: rows.today ?? null,
+  earlierDays: rows.earlierDays ?? [],
+  bookings: rows.bookings ?? []
+})
+const turn = (question: string, more: Partial<Exclude<SavedTurn, { withheld: true }>> = {}): SavedTurn => ({
+  id: question,
+  question,
+  answer: `About ${question}`,
+  status: 'complete',
+  citations: [],
+  blocks: [],
+  actions: [],
+  ...more
+})
+const card = (id: string, status: 'pending' | 'approved' | 'cancelled' | 'expired' | 'failed') => ({
+  id,
+  status,
+  bookingId: first.id,
+  kind: 'propose_add_task' as const,
+  title: `Call ${id}`,
+  summary: `Call ${id}`,
+  dueOn: REFERENCE_DATE,
+  expiresAt: new Date(Date.now() + 600_000).toISOString()
+})
+
+/** Each call waits until the test answers it. */
+function held<T>() {
+  const resolve: ((value: T) => void)[] = []
+  const call = () => new Promise<T>((done) => resolve.push(done))
+  return { resolve, call }
+}
+
+let setProfile: ReturnType<typeof usePersona>['setProfile']
+let go: ReturnType<typeof useNavigate>
+function Probe() {
+  const persona = usePersona()
+  const navigate = useNavigate()
+  useEffect(() => {
+    setProfile = persona.setProfile
+    go = navigate
+  })
+  return null
+}
+
+async function open() {
+  const view = render(
+    <MemoryRouter initialEntries={['/ai']}>
+      <ThemeProvider>
+        <PersonaProvider initialPersona="sales-admin">
+          <ChatProvider>
+            <App />
+            <Probe />
+          </ChatProvider>
+        </PersonaProvider>
+      </ThemeProvider>
+    </MemoryRouter>
+  )
+  await act(async () => {})
+  return view
+}
+
+const field = () => screen.getByLabelText('Ask about your bookings') as HTMLTextAreaElement
+async function send(question: string) {
+  fireEvent.change(field(), { target: { value: question } })
+  await act(async () => fireEvent.keyDown(field(), { key: 'Enter' }))
+}
+const click = async (el: Element) => act(async () => void fireEvent.click(el))
+const log = () => screen.getByRole('log', { name: 'Chat with Mortar AI' })
+const todaysThreads = () => screen.queryByRole('list', { name: 'Booking threads' })
+const earlier = () => screen.queryByRole('list', { name: 'Earlier threads' })
+const links = (list: HTMLElement) =>
+  within(list)
+    .getAllByRole('link')
+    .map((a) => a.textContent)
+const said = () => log().querySelector('[data-announcer]')!.textContent
+
+beforeEach(() => {
+  localStorage.clear()
+  window.matchMedia = vi.fn().mockReturnValue({
+    matches: true,
+    addEventListener: () => {},
+    removeEventListener: () => {}
+  }) as unknown as typeof window.matchMedia
+  mocks.snapshot.current = base
+  mocks.ask.mockReset().mockImplementation(async (_input, onEvent) => {
+    onEvent({ type: 'answer', answer: { answer: 'Here it is.', citations: [] } })
+  })
+  mocks.decide.mockReset().mockResolvedValue({})
+  mocks.due.mockReset().mockResolvedValue({ dueOn: REFERENCE_DATE, summary: 'Call a' })
+  mocks.chats.mockReset().mockResolvedValue(list())
+  mocks.chat.mockReset().mockResolvedValue({ turns: [] })
+  mocks.deleteChat.mockReset().mockResolvedValue({ ok: true })
+  mocks.signOut.mockReset().mockResolvedValue(undefined)
+  mocks.error.mockReset()
+})
+afterEach(() => vi.useRealTimers())
+
+describe('saved threads come back', () => {
+  it('restores Today, and reads a booking thread only when it is opened', async () => {
+    mocks.chats.mockResolvedValue(list({ today: todayRow(), bookings: [bookingRow(first.id, 0)] }))
+    mocks.chat.mockImplementation(async (id: string) => ({
+      turns: [turn(id === 'c-today' ? 'Today one' : 'Booking one')]
+    }))
+    await open()
+    expect(within(log()).getByText('About Today one')).toBeTruthy()
+    expect(mocks.chat.mock.calls).toEqual([['c-today']])
+    expect(links(todaysThreads()!)).toEqual([name(first)])
+    expect(screen.getByRole('list', { name: 'Threads' }).textContent).toContain('1 Question')
+    await click(within(todaysThreads()!).getByRole('link'))
+    expect(within(log()).getByText('About Booking one')).toBeTruthy()
+    expect(mocks.chat).toHaveBeenCalledTimes(2)
+    // A restored answer is not read out as new.
+    expect(said()).toBe('')
+  })
+
+  it('shows the page at once, keeps what is typed, and adds a question after the saved turns', async () => {
+    const lists = held<ReturnType<typeof list>>()
+    mocks.chats.mockImplementation(lists.call)
+    mocks.chat.mockResolvedValue({ turns: [turn('Saved one')] })
+    await open()
+    expect(screen.getByRole('heading', { name: /What do you need/ })).toBeTruthy()
+    const node = field()
+    await send('Early one')
+    fireEvent.change(field(), { target: { value: 'half typed' } })
+    expect(mocks.ask).not.toHaveBeenCalled()
+    await act(async () => lists.resolve[0]!(list({ today: todayRow() })))
+    expect(field()).toBe(node)
+    expect(field().value).toBe('half typed')
+    const asked = [...log().querySelectorAll('[data-turn] p.self-end')].map((p) => p.textContent)
+    expect(asked).toEqual(['Saved one', 'Early one'])
+    expect(mocks.ask).toHaveBeenCalledTimes(1)
+    expect(mocks.ask.mock.calls[0]![0]).toMatchObject({ question: 'Early one', save: true })
+    expect(mocks.ask.mock.calls[0]![0].bookingId).toBeUndefined()
+    expect(mocks.chats).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a thread asked before the list arrived among today’s', async () => {
+    const lists = held<ReturnType<typeof list>>()
+    mocks.chats.mockImplementation(lists.call)
+    await open()
+    await click(screen.getByRole('button', { name: 'New booking thread' }))
+    fireEvent.change(screen.getByLabelText('Find a booking'), { target: { value: first.id } })
+    await act(async () => void fireEvent.keyDown(screen.getByLabelText('Find a booking'), { key: 'Enter' }))
+    await send('About this booking')
+    await act(async () => lists.resolve[0]!(list({ bookings: [bookingRow(first.id, 3)] })))
+    expect(links(todaysThreads()!)).toEqual([name(first)])
+    expect(earlier()).toBeNull()
+    expect(mocks.ask.mock.calls[0]![0]).toMatchObject({ bookingId: first.id, save: true })
+  })
+
+  it('says when a thread does not load, and never shows it as new', async () => {
+    mocks.chats.mockResolvedValue(list({ bookings: [bookingRow(first.id, 0)] }))
+    mocks.chat.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ turns: [turn('Booking one')] })
+    await open()
+    await click(within(todaysThreads()!).getByRole('link'))
+    expect(screen.getByRole('alert').textContent).toContain('Could not load this thread.')
+    await click(screen.getByRole('button', { name: 'Try Again' }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(within(log()).getByText('About Booking one')).toBeTruthy()
+  })
+
+  it('does not repeat a question sent while the saved turns could not be read', async () => {
+    mocks.chats.mockRejectedValue(new Error('offline'))
+    await open()
+    expect(screen.getByRole('alert')).toBeTruthy()
+    await send('Blind one')
+    expect(within(log()).getByText('Here it is.')).toBeTruthy()
+    mocks.chats.mockResolvedValue(list({ today: todayRow() }))
+    mocks.chat.mockResolvedValue({ turns: [turn('Blind one')] })
+    await click(within(screen.getByRole('alert')).getByRole('button', { name: 'Try Again' }))
+    expect(within(log()).getAllByText('Blind one')).toHaveLength(1)
+  })
+
+  it('draws saved marks, a drawing, and only one line for a withheld turn', async () => {
+    mocks.chats.mockResolvedValue(list({ today: todayRow(4) }))
+    mocks.chat.mockResolvedValue({
+      turns: [
+        { id: 'w', withheld: true },
+        turn('Stopped one', { status: 'stopped', answer: 'Half' }),
+        turn('Failed one', { status: 'failed', answer: '' }),
+        turn('Drawn one', {
+          status: 'cut_short',
+          answer: 'Words. This answer was cut short.',
+          blocks: [{ kind: 'buyer_message', bookingId: first.id, en: 'Please send it', ms: 'Sila hantar' }]
+        })
+      ]
+    })
+    await open()
+    const turns = [...log().querySelectorAll<HTMLElement>('[data-turn]')]
+    expect(turns[0]!.textContent).toBe('Question 1This answer names a booking you can no longer open.')
+    expect(within(turns[1]!).getByText('Stopped')).toBeTruthy()
+    expect(within(turns[2]!).getByText('Failed')).toBeTruthy()
+    expect(turns[2]!.textContent).not.toContain('do not hold the answer')
+    expect(within(turns[3]!).getByText(/This answer was cut short/)).toBeTruthy()
+    expect(within(turns[3]!).getByText(/Please send it/)).toBeTruthy()
+  })
+
+  it('opens each proposal in its real state, with buttons only on one still waiting', async () => {
+    mocks.chats.mockResolvedValue(list({ today: todayRow(2) }))
+    mocks.chat.mockResolvedValue({
+      turns: [
+        turn('Old one', { actions: [card('a', 'pending')] }),
+        turn('New one', {
+          actions: [card('b', 'approved'), card('c', 'cancelled'), card('d', 'expired'), card('e', 'failed')]
+        })
+      ]
+    })
+    await open()
+    const of = (id: string) => screen.getByText(`Call ${id}`).closest<HTMLElement>('[data-proposal]')!
+    for (const [id, outcome] of [
+      ['b', 'Approved'],
+      ['c', 'Dismissed'],
+      ['d', 'Expired'],
+      ['e', 'Failed']
+    ] as const) {
+      expect(within(of(id)).getByText(outcome)).toBeTruthy()
+      expect(within(of(id)).queryByRole('button')).toBeNull()
+    }
+    expect(within(of('a')).getByRole('button', { name: /Due/ })).toBeTruthy()
+    expect(within(of('a')).getByRole('button', { name: 'Dismiss' })).toBeTruthy()
+    await click(within(of('a')).getByRole('button', { name: 'Approve' }))
+    expect(mocks.decide).toHaveBeenCalledWith('a', 'approve', REFERENCE_DATE)
+    expect(within(of('a')).getByText('Approved')).toBeTruthy()
+  })
+})
+
+describe('the rail', () => {
+  it('lists today’s threads, then the rest under Earlier, ten before Show All', async () => {
+    const days = Array.from({ length: 11 }, (_, i) => dayRow(i + 2))
+    mocks.chats.mockResolvedValue(
+      list({ earlierDays: days, bookings: [bookingRow(first.id, 0), bookingRow(second.id, 1)] })
+    )
+    mocks.chat.mockResolvedValue({ turns: [turn('Long ago', { actions: [] })] })
+    await open()
+    expect(links(todaysThreads()!)).toEqual([name(first)])
+    expect(screen.getByRole('heading', { name: 'Earlier' })).toBeTruthy()
+    const label = (days: number) =>
+      new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Kuala_Lumpur' })
+        .format(ago(days))
+        .replace('Sept', 'Sep')
+    expect(links(earlier()!)).toHaveLength(10)
+    expect(links(earlier()!).slice(0, 2)).toEqual([name(second), label(2)])
+    await click(screen.getByRole('button', { name: 'Show All' }))
+    expect(links(earlier()!)).toHaveLength(12)
+    expect(document.activeElement).toBe(within(earlier()!).getAllByRole('link')[10])
+
+    await click(within(earlier()!).getByRole('link', { name: label(2) }))
+    expect(within(log()).getByText('About Long ago')).toBeTruthy()
+    expect(screen.queryByLabelText('Ask about your bookings')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Try Again|Retry/ })).toBeNull()
+    const crumb = screen.getByRole('navigation', { name: 'Breadcrumb' })
+    expect(crumb.textContent).toContain(label(2))
+    await click(within(crumb).getByRole('button', { name: 'Today' }))
+    expect(field()).toBeTruthy()
+
+    await click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    expect(earlier()).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Earlier' })).toBeNull()
+  })
+
+  it('has no Earlier heading with nothing under it', async () => {
+    mocks.chats.mockResolvedValue(list({ bookings: [bookingRow(first.id, 0)] }))
+    await open()
+    expect(screen.queryByRole('heading', { name: 'Earlier' })).toBeNull()
+  })
+
+  it('leaves out a thread that holds no question', async () => {
+    mocks.chats.mockResolvedValue(
+      list({
+        today: todayRow(0),
+        earlierDays: [{ ...dayRow(1), questionCount: 0 }],
+        bookings: [{ ...bookingRow(first.id, 0), questionCount: 0 }]
+      })
+    )
+    await open()
+    expect(screen.getByRole('heading', { name: /What do you need/ })).toBeTruthy()
+    expect(todaysThreads()).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Earlier' })).toBeNull()
+  })
+
+  async function confirmDelete() {
+    fireEvent.keyDown(screen.getByRole('button', { name: `Thread options for ${name(first)}` }), { key: 'ArrowDown' })
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Thread' }))
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete Thread' }))
+  }
+
+  it('deletes on the server first, and keeps the thread when that fails', async () => {
+    mocks.chats.mockResolvedValue(list({ bookings: [bookingRow(first.id, 0)] }))
+    mocks.deleteChat.mockRejectedValueOnce(Object.assign(new Error('no'), { status: 500 }))
+    await open()
+    await confirmDelete()
+    expect(mocks.error).toHaveBeenCalledWith('Could Not Delete The Thread. Try Again.')
+    expect(links(todaysThreads()!)).toEqual([name(first)])
+    await confirmDelete()
+    expect(mocks.deleteChat).toHaveBeenLastCalledWith(`c-${first.id}`)
+    expect(todaysThreads()).toBeNull()
+  })
+})
+
+describe('whose threads', () => {
+  it.each(['profile switch', 'sign-out'])('drops a list that arrives after a %s', async (how) => {
+    const lists = held<ReturnType<typeof list>>()
+    mocks.chats.mockImplementationOnce(lists.call)
+    await open()
+    if (how === 'profile switch') act(() => setProfile(manager))
+    else {
+      fireEvent.keyDown(screen.getByRole('button', { name: new RegExp(nurul.name) }), { key: 'ArrowDown' })
+      await click(screen.getByRole('menuitem', { name: 'Sign Out' }))
+      // Nothing is read again while signed out, which would open a session once more.
+      expect(mocks.chats).toHaveBeenCalledTimes(1)
+    }
+    await act(async () => lists.resolve[0]!(list({ today: todayRow(), bookings: [bookingRow(first.id, 0)] })))
+    if (how === 'sign-out') await act(async () => go('/ai'))
+    expect(screen.queryByRole('list', { name: 'Booking threads' })).toBeNull()
+    expect(mocks.chat).not.toHaveBeenCalled()
+  })
+
+  it('drops saved turns that arrive after a profile switch', async () => {
+    const turns = held<{ turns: SavedTurn[] }>()
+    mocks.chats.mockResolvedValueOnce(list({ today: todayRow() }))
+    mocks.chat.mockImplementationOnce(turns.call)
+    await open()
+    await act(async () => setProfile(manager))
+    await act(async () => turns.resolve[0]!({ turns: [turn('Theirs')] }))
+    expect(screen.queryByText('About Theirs')).toBeNull()
+  })
+
+  it('never saves from the Ask window', async () => {
+    render(
+      <MemoryRouter>
+        <PersonaProvider initialPersona="sales-admin">
+          <Dialog open>
+            <DialogContent>
+              <AskPanel onNavigate={() => {}} initialQuestion="What is stuck?" />
+            </DialogContent>
+          </Dialog>
+        </PersonaProvider>
+      </MemoryRouter>
+    )
+    await waitFor(() => expect(mocks.ask).toHaveBeenCalled())
+    expect(mocks.ask.mock.calls[0]![0].save).toBeUndefined()
+    expect(mocks.chats).not.toHaveBeenCalled()
+  })
+})
+
+describe('midnight in Malaysia', () => {
+  it('starts a new Today at the next question and moves the old one under Earlier', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-22T23:59:00+08:00'))
+    mocks.chats.mockResolvedValue(list({ today: todayRow() }))
+    mocks.chat.mockResolvedValue({ turns: [turn('Yesterday one'), turn('Yesterday two')] })
+    await open()
+    expect(earlier()).toBeNull()
+    // Back from the dashboard, the page opens over the turns already there.
+    await act(async () => go('/chase?midnight'))
+    await act(async () => go('/ai'))
+    vi.setSystemTime(new Date('2026-12-23T00:01:00+08:00'))
+    const node = field()
+    await send('New day')
+    expect(field()).toBe(node)
+    expect(within(log()).queryByText('Yesterday one')).toBeNull()
+    expect(within(log()).getByRole('heading', { name: 'Question 1' })).toBeTruthy()
+    expect(said()).toBe('Here it is.')
+    expect(links(earlier()!)).toEqual(['22 Dec'])
+    await click(within(earlier()!).getByRole('link'))
+    expect(within(log()).getByText('Yesterday one')).toBeTruthy()
+  })
+})

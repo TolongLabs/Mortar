@@ -184,9 +184,13 @@ The page opens on **Today**, your one thread: a question box, suggested question
 
 Above the queue, `Since You Last Looked` (`Since Yesterday` on your first visit) lists what changed on your bookings, one row each, the most urgent first. It shows three rows, and `Show All` opens the rest. A Manager's covers every booking. Opening the page again within 30 minutes shows the same brief. With no change, nothing shows.
 
-The bookings an answer names are listed under it, each opening its case. Threads are cleared when you sign out or switch profile, and by Delete Demo Data. A refresh also clears them.
+The bookings an answer names are listed under it, each opening its case.
 
-For a thread about one booking, select the + beside **Today** and pick the booking. Those that need you today come first, and the search finds any booking you may open. The thread sits under Today, and Today shows a row for it with its number of questions. In a thread, ask without naming the booking. The line at the top, `Today > buyer and unit`, goes back. The three dots on a thread give `Open Booking` and `Delete Thread`; delete asks first, and the booking and its approved tasks stay. A thread closes when you may no longer open its booking. A collapsed sidebar shows only Today.
+Your threads on this page stay after a refresh or a new sign-in as the same profile. Nobody else's profile shows them, and Delete Demo Data clears them for everyone. A thread not used for 90 days is deleted. The `Ask Mortar AI` panel keeps nothing.
+
+Today starts again each day. Under **Today** are the booking threads you asked in today, then `Earlier`: your older booking threads and the earlier days, such as `22 Dec`. It shows ten, then `Show All`. An earlier day is for reading: it has no question box, and `Today` in the line at the top goes back. A card still waiting can be approved after a refresh until it expires. An answer about a booking you can no longer open shows only a line saying so. If a thread does not load, select `Try Again`.
+
+For a thread about one booking, select the + beside **Today** and pick the booking. Those that need you today come first, and the search finds any booking you may open. The thread sits under Today, and Today shows a row for it with its number of questions. In a thread, ask without naming the booking. The line at the top, `Today > buyer and unit`, goes back. The three dots on a thread give `Open Booking` and `Delete Thread`; delete asks first, removes the saved thread, and keeps the booking and its approved tasks. A thread closes when you may no longer open its booking. A collapsed sidebar shows only Today.
 
 1. On a dashboard page, select `Ask Mortar AI` in the top bar (or press its shortcut). The panel opens with the current case as context when opened from a case page.
 2. Type into `Ask about your bookings` and send. Suggested questions offer starting points; the conversation is grounded in the signed-in profile's scoped snapshot, so it answers only from bookings that profile can open.

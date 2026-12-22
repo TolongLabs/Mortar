@@ -54,8 +54,8 @@ export interface ChatStore {
   /** Makes or finds the profile's thread for a Malaysian day or a booking. Null when the booking is gone. */
   ensure(profileId: string, target: ThreadTarget, now: Date): Promise<string | null>
   /**
-   * One turn in one transaction. False, with nothing saved, when the thread or a booking it depends on is gone,
-   * the thread is another profile's, or it already holds `MAX_TURNS`.
+   * One turn in one transaction; at `MAX_TURNS` the oldest makes room. False, with nothing saved, when the thread
+   * or a booking it depends on is gone, or the thread is another profile's.
    */
   saveTurn(profileId: string, chatId: string, turn: TurnInput, now: Date): Promise<boolean>
   list(profileId: string): Promise<ChatRow[]>
@@ -71,8 +71,11 @@ export interface ChatStore {
   ): Promise<(ChatRow & { turns: TurnRow[] }) | null>
   /** Deletes the thread if owned (and accessible if `allowedBookings` is given). */
   remove(profileId: string, id: string, allowedBookings?: ReadonlySet<string>): Promise<boolean>
-  /** The status of each of these proposals that `profileId` asked for and that still has a row. */
-  actionStatuses(profileId: string, ids: string[]): Promise<Map<string, string>>
+  /**
+   * The status of each of these proposals that `profileId` asked for and that still has a row, with the due date
+   * it holds now: a person can change it after the turn was saved.
+   */
+  actionStatuses(profileId: string, ids: string[]): Promise<Map<string, { status: string; dueOn?: string }>>
   /** Every profile's threads unused for `CHAT_UNUSED_DAYS`. It never waits: one in use now is left for the next run. */
   purgeUnused(now: Date): Promise<void>
 }
@@ -250,8 +253,9 @@ export function createChatStore(sql: SQL): ChatStore {
           const owned = await tx`select id from assistant_chats where id = ${chatId} and profile_id = ${profileId}
               and used_at >= ${cutoffAt(now)} for update`
           if (owned.length === 0) return false
-          const [{ n }] = await tx`select count(*)::int as n from assistant_turns where chat_id = ${chatId}`
-          if (n >= MAX_TURNS) return false
+          // A full thread makes room by losing its oldest turn.
+          await tx`delete from assistant_turns where id in (
+            select id from assistant_turns where chat_id = ${chatId} order by id desc offset ${MAX_TURNS - 1})`
           const scrub = scrubWith(mask)
           // Mortar wrote a block's message, so it is kept as drawn: with no name taught, "Hi Test," stays a first name.
           const scrubDrawn = scrubWith(createTurnMask())
@@ -316,9 +320,14 @@ export function createChatStore(sql: SQL): ChatStore {
 
     async actionStatuses(profileId, ids) {
       if (ids.length === 0) return new Map()
-      const rows = await sql`select id, status from assistant_actions
+      const rows = await sql`select id, status, args->>'dueOn' as due_on from assistant_actions
         where requested_by = ${profileId} and id in ${sql(ids)}`
-      return new Map(rows.map((r: { id: string; status: string }) => [r.id, r.status]))
+      return new Map(
+        rows.map((r: { id: string; status: string; due_on: string | null }) => [
+          r.id,
+          { status: r.status, ...(r.due_on ? { dueOn: r.due_on } : {}) }
+        ])
+      )
     },
 
     async purgeUnused(now) {

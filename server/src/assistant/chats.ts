@@ -115,10 +115,10 @@ export function chatRoutes(db: Database, now: () => Date, today: () => IsoDate):
             ...turn,
             // A card whose row is gone is not shown; a pending one past its time has expired.
             actions: actions.flatMap((action) => {
-              const status = statuses.get(action.id)
-              if (!status) return []
-              const lapsed = status === 'pending' && Date.parse(action.expiresAt) <= at
-              return [{ ...action, status: lapsed ? 'expired' : status }]
+              const row = statuses.get(action.id)
+              if (!row) return []
+              const lapsed = row.status === 'pending' && Date.parse(action.expiresAt) <= at
+              return [{ ...action, ...row, status: lapsed ? 'expired' : row.status }]
             })
           }
         })

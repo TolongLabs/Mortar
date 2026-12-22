@@ -22,7 +22,7 @@ Contents:
 1.  `ThemeProvider` (`frontend/src/hooks/useTheme.tsx`): manages `'light'`, `'dark'`, and `'system'` themes under the `theme` `localStorage` key, defaulting to `'light'`.
 1.  `PersonaProvider` (`frontend/src/lib/persona.tsx`): provides the active `StaffProfile` and `persona`.
 1.  `ProfileWorkspace` (in `main.tsx`): mounts `<SnapshotProvider key={profile.id}>` around `<App />` and `<Toaster position="bottom-center" />`. Keying `SnapshotProvider` by `profile.id` clears client workspace state and unmounts Ask Mortar AI streams whenever the active profile switches.
-1.  `ChatProvider` (`frontend/src/components/brain/ChatProvider.tsx`, above the router): holds the Mortar AI page's chats in memory, for one profile, and clears them on a profile switch or sign-out. The request, answer and approve flow it shares with the Ask Mortar AI panel is `useChatSessions` (`chatSessions.ts`).
+1.  `ChatProvider` (`frontend/src/components/brain/ChatProvider.tsx`, above the router): holds the Mortar AI page's chats for one profile, and clears them on a profile switch or sign-out. The server saves them: the page reads the list when it opens and a thread's turns when that thread is opened, and sends `save: true` with each question. The panel's chats are never saved. The request, answer and approve flow it shares with the Ask Mortar AI panel is `useChatSessions` (`chatSessions.ts`).
 
 `main.tsx` also installs global `error` and `unhandledrejection` listeners to suppress benign `ResizeObserver loop` warnings and `null` rejections from Recharts and Radix dropdown pointer tracking.
 
