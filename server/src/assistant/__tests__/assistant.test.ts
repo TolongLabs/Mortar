@@ -897,7 +897,7 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
           id,
           bookingId: BOOKING.id,
           action: 'call_buyer',
-          title: 'Call the buyer',
+          title: 'Review',
           ownerRole: 'sales_admin',
           ownerName: 'Nurul Aina',
           dueOn: '2026-12-23',
@@ -907,7 +907,9 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       ] as never
       const mask = createTurnMask()
       const text = await runTool('get_case', { bookingId: BOOKING.id }, actor, store, true)
-      const read = mask.mask(`Paid 123 45 678 today\n${text}`, true)
+      const read = mask.mask(`Paid 123 45 678 today\n${text}`)
+      // Named as the title, or the model takes the kind for it. Quotes would make the masker read a name.
+      expect(read).toContain('title: Review (sales_admin)')
       const seen = /(TSK-\S+): /.exec(read)![1]!
       const turn = await actions.begin({ actor, channel: 'web', conversation: 'c1' })
       const done = await turn.propose('propose_complete_task', mask.restoreProposal({ taskId: seen })!)
