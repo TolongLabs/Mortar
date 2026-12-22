@@ -35,17 +35,17 @@ export function ChatThread({
   sessions,
   context,
   onRetry,
-  onNavigate,
-  after
+  after,
+  onNavigate
 }: {
   chat: Chat
   sessions: ChatSessions
   context: AskContext | null
   /** Asks a turn's question again, as a new turn. */
   onRetry: (turn: Turn) => void
-  onNavigate?: () => void
-  /** Drawn at the foot of the newest turn, inside the room that lets its question reach the top. */
+  /** Shown under the newest answer, inside its turn. */
   after?: ReactNode
+  onNavigate?: () => void
 }) {
   const { snapshot, refresh } = useSnapshot()
   const [working, setWorking] = useState(false)
