@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { render } from '@testing-library/react'
 import { REFERENCE_DATE, STORIES, summarizeCases, type CaseEvent } from '@mortar/core'
-import { bookingJourney } from '@/components/bookings/bookingJourney'
+import { bookingJourney } from '@mortar/core'
 import { journeyDetails, stopStatus } from '@/components/bookings/journey/details'
 import { MilestoneIllustration } from '@/components/bookings/journey/MilestoneIllustrations'
 

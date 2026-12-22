@@ -3,7 +3,7 @@
  * sentence, composed from the journey model. Copy only: the model owns which
  * facts exist, so a missing fact reads "—" and nothing is inferred here.
  */
-import type { BookingJourneyModel, JourneyDuration, JourneyStop, JourneyStopId } from '../bookingJourney'
+import type { BookingJourneyModel, JourneyDuration, JourneyStop, JourneyStopId } from '@mortar/core'
 import { DOCUMENT_LABELS } from '../labels'
 
 export interface JourneyDetailCopy {

@@ -8,7 +8,7 @@
  */
 import { useRef, useState, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
-import type { BookingJourneyModel, JourneyStop, JourneyStopId } from './bookingJourney'
+import type { BookingJourneyModel, JourneyStop, JourneyStopId } from '@mortar/core'
 import { journeyDetails } from './journey/details'
 import { MilestoneIllustration } from './journey/MilestoneIllustrations'
 import { ROAD_BED, routePaths } from './journey/journeyRoute'

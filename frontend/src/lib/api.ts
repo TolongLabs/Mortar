@@ -29,6 +29,7 @@ import type {
   DocumentKind,
   PassDesk,
   Extraction,
+  JourneyStep,
   LoanApplication,
   Message,
   NextActionSuggestion,
@@ -38,7 +39,9 @@ import type {
   SenderRole,
   SimulationMeta,
   Snapshot,
-  Task
+  Task,
+  UsualPaper,
+  WeeklySigning
 } from '@mortar/core'
 
 /** Jev-backed routes run a live model call and can take much longer than a plain read or write. */
@@ -422,7 +425,32 @@ export type BuyerMessageBlock = {
   ms: string
 }
 
-export type AssistantBlock = BuyerMessageBlock
+export type BookingProgressBlock = {
+  kind: 'booking_progress'
+  bookingId: string
+  steps: JourneyStep[]
+  closed: 'cancelled' | 'lapsed' | null
+  papers: UsualPaper[]
+  drawnAt: string
+}
+
+export type ForecastChartBlock =
+  | {
+      kind: 'forecast_chart'
+      supported: true
+      expectedSignings: number
+      rangeLow: number
+      rangeHigh: number
+      weekly: WeeklySigning[]
+      drawnAt: string
+    }
+  | {
+      kind: 'forecast_chart'
+      supported: false
+      drawnAt: string
+    }
+
+export type AssistantBlock = BuyerMessageBlock | BookingProgressBlock | ForecastChartBlock
 
 export interface AssistantAnswer {
   actions?: AssistantAction[]

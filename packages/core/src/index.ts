@@ -10,8 +10,8 @@ export * from './projectSettings'
 export * from './units'
 export * from './manager'
 export * from './sim'
-export { forecastInsights } from './sim/insights'
-export type { ForecastInsights, InsightBooking } from './sim/insights'
+export { forecastInsights, weeklySignings } from './sim/insights'
+export type { ForecastInsights, InsightBooking, WeeklySigning } from './sim/insights'
 export { cohortResult, defaultCohortWindow } from './sim/cohort'
 export {
   LIFT_POINTS,
@@ -26,6 +26,7 @@ export {
 export type { BookedAgainstExpected, SecondBankScenario, SensitivityRow, WeeklySummary } from './sim/planning'
 export type { CohortResult } from './sim/cohort'
 export * from './ball'
+export * from './bookingJourney'
 export * from './passTo'
 export * from './followUp'
 export * from './usualPapers'

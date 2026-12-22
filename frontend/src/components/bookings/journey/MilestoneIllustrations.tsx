@@ -6,7 +6,7 @@
  * name, node and caption carry the meaning.
  */
 import type { ReactNode } from 'react'
-import type { JourneyStopId } from '../bookingJourney'
+import type { JourneyStopId } from '@mortar/core'
 
 const PAPER = 'journey-art-paper journey-art-line'
 const SHADE = 'journey-art-shade journey-art-line'

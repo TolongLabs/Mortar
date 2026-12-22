@@ -479,3 +479,23 @@ export function forecastInsights(
     }
   }
 }
+
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+export interface WeeklySigning {
+  label: string
+  value: number
+}
+
+/** Expected SPA signings grouped into five weekly day-30 deadline buckets starting at `asOf`. */
+export function weeklySignings({ asOf, outlook }: Pick<ForecastInsights, 'asOf' | 'outlook'>): WeeklySigning[] {
+  return Array.from({ length: 5 }, (_, index) => {
+    const start = addDays(asOf, index * 7)
+    const end = addDays(start, 7)
+    const value = outlook
+      .filter(({ deadline }) => deadline >= start && deadline < end)
+      .reduce((expected, { probability }) => expected + (probability ?? 0), 0)
+    const label = `${Number(start.slice(8, 10))} ${SHORT_MONTHS[Number(start.slice(5, 7)) - 1]}`
+    return { label, value }
+  })
+}
