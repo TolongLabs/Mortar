@@ -355,6 +355,27 @@ describe('AskPanel shared saved chats', () => {
     expect(mocks.ask).not.toHaveBeenCalled()
   })
 
+  it('leaves a draft behind when the page moves to another thread', async () => {
+    const Nav = () => {
+      const go = useNavigate()
+      return <button onClick={() => go('/chase')}>Back</button>
+    }
+    render(
+      <MemoryRouter initialEntries={[`/bookings/${BK}`]}>
+        <PersonaProvider initialPersona="sales-admin">
+          <ChatProvider>
+            <AskTrigger />
+            <Nav />
+          </ChatProvider>
+        </PersonaProvider>
+      </MemoryRouter>
+    )
+    await shortcut()
+    fireEvent.change(await screen.findByLabelText('Ask about your bookings'), { target: { value: 'About Gin' } })
+    await act(async () => void fireEvent.click(screen.getByText('Back')))
+    expect((askInput() as HTMLInputElement).value).toBe('')
+  })
+
   it('keeps Open In Mortar AI waiting until a passed question is sent', async () => {
     const slow = held<SavedChats>()
     mocks.chats.mockImplementation(slow.call)
