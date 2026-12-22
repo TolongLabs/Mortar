@@ -18,7 +18,7 @@ import { usePersonaSafe } from '@/lib/persona'
 import { AskPanel } from './AskPanel'
 import { ASK_EVENT, type AskRequest } from './askBus'
 
-/** `children` replaces the round icon button as the trigger, as the sidebar's Ask AI button does. */
+/** `children` replaces the round icon button as the trigger, as the sidebar's Ask button does. */
 export function AskTrigger({ children }: { children?: ReactElement } = {}) {
   const { profile } = usePersonaSafe()
   const [open, setOpen] = useState(false)
