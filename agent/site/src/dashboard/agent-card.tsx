@@ -117,9 +117,10 @@ export default function AgentCard() {
   }
 
   function read() {
-    setFailed(false)
     load().then(
       (card) => {
+        // Only now: until then the page would show the card it had before.
+        setFailed(false)
         adopt(card)
         moods.setSelectedMood(card.moods.default)
         moods.setRenameKey(card.moods.default)

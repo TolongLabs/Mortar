@@ -297,6 +297,8 @@ describe('the voice card', () => {
     chmodSync(join(copy, 'stickers'), 0o500)
     expect(() => deleteCard(deps, getCard(deps).revision)).toThrow()
     expect(existsSync(copy)).toBe(false)
+    // While the volume still refuses, the default is in use and the owner is told.
+    expect(getCard(deps)).toMatchObject({ inUse: 'default', stuck: true })
     const parent = join(root, '.studio-stage', 'mortar.backup')
     for (const name of readdirSync(parent)) {
       rmSync(join(parent, name, 'card.yml'), { force: true })

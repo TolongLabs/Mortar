@@ -666,8 +666,21 @@ it('saves nothing while an edit is left to choose, and names unknown files and c
     await page.unroute('**/api/card')
     // The replaced card is not left on the page.
     await expect(inUse(page)).toHaveCount(0)
+    // Nor while the retry is on its way.
+    let release: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route('**/api/card', async (route) => {
+      await held
+      await route.fallback()
+    })
     await page.getByRole('button', { name: 'Try Again' }).click()
+    await page.waitForTimeout(300)
+    await expect(inUse(page)).toHaveCount(0)
+    release()
     await expect(inUse(page)).toBeVisible()
+    await page.unroute('**/api/card')
 
     // An interrupted change that only a person can finish is named, and the draft stays.
     await page.route('**/api/card', (route) =>

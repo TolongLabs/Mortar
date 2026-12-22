@@ -1514,7 +1514,8 @@ export function settlePack(deps: RecoverDeps, id: string): boolean {
     finishPack(deps, id)
     return true
   } catch (error) {
-    if (!(error instanceof StudioPackError)) throw error
+    // A volume that refuses a write needs the same person as a copy that nobody expected.
+    if (!(error instanceof StudioPackError) && !(error instanceof Error && 'syscall' in error)) throw error
     return false
   }
 }
