@@ -38,16 +38,23 @@ export function isWriteRoute(pathname: string): boolean {
   )
 }
 
-/** `Host` must be an IP address or localhost with a port, so a rebound name cannot reach the API. */
-export function hostAllowed(host: string | undefined): boolean {
+const AGENT_HOSTNAMES = new Set(['external', 'internal'])
+
+/** `Host` must be an IP address or localhost with a port, or the child's own AGENT_HOSTNAME when set. */
+export function hostAllowed(host: string | undefined, agentHostname = process.env['AGENT_HOSTNAME']): boolean {
   if (host === undefined) return false
-  return /^(localhost|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-fA-F:]+\]):\d{1,5}$/.test(host)
+  if (/^(localhost|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-fA-F:]+\]):\d{1,5}$/.test(host)) return true
+  if (agentHostname !== undefined && AGENT_HOSTNAMES.has(agentHostname)) {
+    const match = /^([a-z]+):(\d{1,5})$/.exec(host)
+    return match !== null && match[1] === agentHostname
+  }
+  return false
 }
 
-/** A request with `Origin` is accepted from the API's own origin or a listed one. A request from a server sends none. */
+/** A request with `Origin` is accepted from the API's own loopback origin or a listed one. A request from a server sends none. */
 export function originAllowed(origin: string | undefined, allowed: readonly string[], host?: string): boolean {
   if (origin === undefined) return true
-  if (host !== undefined && origin === `http://${host}`) return true
+  if (host !== undefined && hostAllowed(host, '') && origin === `http://${host}`) return true
   return allowed.some((entry) => new URL(entry).origin === origin)
 }
 

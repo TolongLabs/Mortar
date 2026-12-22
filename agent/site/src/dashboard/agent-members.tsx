@@ -40,6 +40,7 @@ const NO_ANSWER_MESSAGE = 'No answer, so it may be saved or not. Try again.'
 const KEEP_OPEN_MESSAGE = 'Press Cancel to drop what you entered.'
 const UNSUPPORTED_MESSAGE = 'Members can be changed here after the move to the new setup.'
 const SWITCH_WARNING = "The bot forgets this group's chat and starts muted in the new one."
+const CHOOSE_WARNING = "The bot clears this scope's memory before saving the group."
 const NOT_CLEARED_MESSAGE = 'Nothing was changed. Try again.'
 const SWITCH_NOT_SAVED_MESSAGE = 'Not saved. The bot is muted and has forgotten this chat. Try again.'
 const GROUP_IN_USE_MESSAGE = 'Used by the other group. Pick another group.'
@@ -377,12 +378,14 @@ function focusFirstError(errors: DraftErrors, rows: DraftRow[], refs: Map<string
 export function AgentMembers({
   chat,
   scope,
+  needsGroup = false,
   fallbackMembers,
   onRefreshGroups,
   onGroupChanged
 }: {
   chat: string
   scope: Scope
+  needsGroup?: boolean
   fallbackMembers: FallbackMember[]
   onRefreshGroups: () => Promise<void>
   onGroupChanged: () => Promise<void>
@@ -900,7 +903,7 @@ export function AgentMembers({
       if (code === 'not_cleared') setSwitchStatus(NOT_CLEARED_MESSAGE)
       else if (code === 'group_in_use') setSwitchStatus(GROUP_IN_USE_MESSAGE)
       else if (code === 'not_saved') {
-        setSwitchStatus(SWITCH_NOT_SAVED_MESSAGE)
+        setSwitchStatus(pendingGroup ? 'Not saved. Memory was cleared. Try again.' : SWITCH_NOT_SAVED_MESSAGE)
         await onRefreshGroups()
       } else if (code && code !== 'stale_revision' && code !== 'same_group') setSwitchStatus(NOT_SAVED_MESSAGE)
       else ok = await recheckSwitch(targetHandle, targetRoster, code !== '')
@@ -912,6 +915,8 @@ export function AgentMembers({
     return ok
   }
 
+  const pendingGroup = needsGroup || Boolean(roster?.needsGroup)
+  const groupActionLabel = pendingGroup ? 'Choose Group' : 'Change Group'
   const editUnadded = roster ? unaddedPeople(roster.people, draft) : []
   const switchUnadded = targetRoster ? unaddedPeople(targetRoster.people, switchDraft) : []
   const readUnadded = roster ? roster.people.filter((person) => !person.bot && person.memberKey === null) : []
@@ -923,13 +928,17 @@ export function AgentMembers({
       <div className="agent-members-head">
         <div>
           <h2 className="dashboard-pane-title">Members</h2>
-          {!unsupported && roster?.group.name && <p className="agent-members-group-name">{roster.group.name}</p>}
+          {!unsupported && !pendingGroup && roster?.group.name && (
+            <p className="agent-members-group-name">{roster.group.name}</p>
+          )}
         </div>
         {!loading && !loadFailed && !unsupported && roster && !editing && (
           <div className="agent-members-actions">
-            <Button ref={editButtonRef} size="sm" disabled={refreshing} onClick={() => startEdit()}>
-              Edit Members
-            </Button>
+            {!pendingGroup && (
+              <Button ref={editButtonRef} size="sm" disabled={refreshing} onClick={() => startEdit()}>
+                Edit Members
+              </Button>
+            )}
             <Dialog.Root
               open={dialogOpen}
               onOpenChange={(open) => {
@@ -937,8 +946,13 @@ export function AgentMembers({
               }}
             >
               <Dialog.Trigger asChild>
-                <Button size="sm" disabled={refreshing} onClick={openDialog}>
-                  Change Group
+                <Button
+                  size="sm"
+                  variant={pendingGroup ? 'primary' : undefined}
+                  disabled={refreshing}
+                  onClick={openDialog}
+                >
+                  {groupActionLabel}
                 </Button>
               </Dialog.Trigger>
               {/* Inside the shell, whose theme colours the fields. */}
@@ -949,7 +963,7 @@ export function AgentMembers({
                   onEscapeKeyDown={holdOpen}
                   onPointerDownOutside={holdOpen}
                 >
-                  <Dialog.Title>Change Group</Dialog.Title>
+                  <Dialog.Title>{groupActionLabel}</Dialog.Title>
                   {step === 1 ? (
                     <>
                       <Dialog.Description>Pick a group the bot is in.</Dialog.Description>
@@ -1077,7 +1091,7 @@ export function AgentMembers({
                                 {switchErrors.form}
                               </p>
                             )}
-                            <p className="agent-inline-note">{SWITCH_WARNING}</p>
+                            <p className="agent-inline-note">{pendingGroup ? CHOOSE_WARNING : SWITCH_WARNING}</p>
                           </div>
                         )
                       )}
@@ -1105,7 +1119,7 @@ export function AgentMembers({
                           disabled={switching || targetLoading || targetFailed || !targetRoster}
                           onClick={startSwitchGroup}
                         >
-                          {switching ? 'Saving…' : 'Change Group'}
+                          {switching ? 'Saving…' : groupActionLabel}
                         </Button>
                       </div>
                     </>
@@ -1152,6 +1166,8 @@ export function AgentMembers({
             ))}
           </ul>
         </div>
+      ) : pendingGroup ? (
+        <p className="agent-inline-note">No group yet.</p>
       ) : (
         roster && (
           <div>

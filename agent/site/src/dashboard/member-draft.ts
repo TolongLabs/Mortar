@@ -22,10 +22,11 @@ export interface RosterMember {
 
 export interface RosterData {
   revision: string
-  group: { handle: string; name: string | null }
+  group: { handle: string | null; name: string | null }
   people: RosterPerson[]
   members: RosterMember[]
   exact: boolean
+  needsGroup?: boolean
 }
 
 export interface DraftRow {
