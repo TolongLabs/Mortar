@@ -39,6 +39,8 @@ export interface McpServerState {
 export interface McpHost {
   /** One entry per configured server. */
   states(): McpServerState[]
+  /** Calls one registered allowlisted tool directly through the existing MCP connection. */
+  callTool(serverId: string, tool: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<string>
   /** Closes every connection and stops every server process. */
   close(): Promise<void>
 }
@@ -73,7 +75,16 @@ export async function connectMcpServers(
   const clients = new Set<Client>()
   const retries = new Set<ReturnType<typeof setTimeout>>()
   const seenIds = new Set<string>()
+  const serverById = new Map<string, McpServerConfig>()
+  const invokers = new Map<string, (args: Record<string, unknown>, signal: AbortSignal) => Promise<string>>()
   let closed = false
+
+  const clearInvokers = (serverId: string) => {
+    const prefix = `${serverId}.`
+    for (const key of invokers.keys()) {
+      if (key.startsWith(prefix)) invokers.delete(key)
+    }
+  }
 
   const transportFor = (server: McpServerConfig): Transport => {
     if (server.transport === 'http') {
@@ -123,9 +134,35 @@ export async function connectMcpServers(
       }
 
       const registeredTools: string[] = []
+      clearInvokers(server.id)
       for (const tool of listed.tools) {
         if (!allowlist.has(tool.name)) continue
         const fullName = `${server.id}.${tool.name}`
+        const invoke = async (toolArgs: unknown, signal: AbortSignal): Promise<string> => {
+          if (state.status !== 'connected') {
+            throw new Error(`mcp server ${server.id} is unavailable`)
+          }
+          const res = await client.callTool(
+            { name: tool.name, arguments: toolArgs as Record<string, unknown> },
+            undefined,
+            // The registry owns the time limit and aborts through the signal. The client's own timer is set later,
+            // so one slow call always ends as a timeout, never as a failure of the server.
+            { signal, timeout: server.timeoutMs + 5000 }
+          )
+          if (res.isError) {
+            throw new Error(`mcp tool ${fullName} returned an error`)
+          }
+          const parts: string[] = []
+          if (Array.isArray(res.content)) {
+            for (const item of res.content) {
+              if (item.type === 'text' && typeof item.text === 'string') {
+                parts.push(item.text)
+              }
+            }
+          }
+          const text = parts.join('\n')
+          return options.mapResult ? options.mapResult(text) : text
+        }
         registry.registerExternal({
           name: fullName,
           // One line: a server's description must not be able to add a line to the prompt.
@@ -134,32 +171,9 @@ export async function connectMcpServers(
           feature: `mcp.${server.id}`,
           chats: server.chats,
           timeoutMs: server.timeoutMs,
-          invoke: async (toolArgs: unknown, signal: AbortSignal): Promise<string> => {
-            if (state.status !== 'connected') {
-              throw new Error(`mcp server ${server.id} is unavailable`)
-            }
-            const res = await client.callTool(
-              { name: tool.name, arguments: toolArgs as Record<string, unknown> },
-              undefined,
-              // The registry owns the time limit and aborts through the signal. The client's own timer is set later,
-              // so one slow call always ends as a timeout, never as a failure of the server.
-              { signal, timeout: server.timeoutMs + 5000 }
-            )
-            if (res.isError) {
-              throw new Error(`mcp tool ${fullName} returned an error`)
-            }
-            const parts: string[] = []
-            if (Array.isArray(res.content)) {
-              for (const item of res.content) {
-                if (item.type === 'text' && typeof item.text === 'string') {
-                  parts.push(item.text)
-                }
-              }
-            }
-            const text = parts.join('\n')
-            return options.mapResult ? options.mapResult(text) : text
-          }
+          invoke
         })
+        invokers.set(fullName, invoke)
         registeredTools.push(fullName)
       }
 
@@ -167,6 +181,7 @@ export async function connectMcpServers(
       state.tools = registeredTools
       delete state.error
     } catch (err) {
+      clearInvokers(server.id)
       state.status = 'unavailable'
       state.tools = []
       state.error = shortError(err)
@@ -197,6 +212,7 @@ export async function connectMcpServers(
       continue
     }
     seenIds.add(server.id)
+    serverById.set(server.id, server)
 
     const state: McpServerState = { id: server.id, status: 'unavailable', tools: [] }
     serverStates.push(state)
@@ -207,9 +223,22 @@ export async function connectMcpServers(
     states(): McpServerState[] {
       return serverStates.map((s) => ({ ...s, tools: [...s.tools] }))
     },
+    async callTool(
+      serverId: string,
+      tool: string,
+      args: Record<string, unknown>,
+      signal?: AbortSignal
+    ): Promise<string> {
+      const invoke = invokers.get(`${serverId}.${tool}`)
+      const server = serverById.get(serverId)
+      if (!invoke || !server) throw new Error(`mcp tool ${serverId}.${tool} is unavailable`)
+      const timeout = AbortSignal.timeout(server.timeoutMs)
+      return invoke(args, signal ? AbortSignal.any([signal, timeout]) : timeout)
+    },
     async close(): Promise<void> {
       if (closed) return
       closed = true
+      invokers.clear()
       for (const retry of retries) clearTimeout(retry)
       for (const state of serverStates) {
         if (state.status === 'connected') {

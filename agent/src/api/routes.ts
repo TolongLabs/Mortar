@@ -34,6 +34,8 @@ export interface SiteApiDeps {
   installationMode?: InstallationMode
   /** A Mortar child: its memory answer also holds the conversation it remembers, which is tokenised. */
   showConversation?: boolean
+  /** A Mortar child's single chat id; locks settings writes to OWNER_SETTINGS for that chat only. */
+  scopedChatId?: string
   standaloneReadiness?: () => StandaloneReadiness
   outboundPhotosReady?: () => boolean
   registry: ToolRegistry

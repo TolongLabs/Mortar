@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { OWNER_SETTINGS } from '../agent/scope.js'
 import { writeUnavailableLine } from '../character/unavailable.js'
 import { setChatLabel, setChatStatus } from '../settings/chats.js'
 import { definitionFor } from '../settings/keys.js'
@@ -58,6 +59,14 @@ function writeSetting(deps: SiteApiDeps, body: unknown): RouteResult {
   const parsed = settingBody.safeParse(body)
   if (!parsed.success || !('value' in (body as object))) return { status: 400, body: { error: 'invalid_body' } }
   const { level, scope, key, value } = parsed.data
+  if (deps.scopedChatId !== undefined) {
+    if (level !== 'chat' || scope !== deps.scopedChatId || !Object.hasOwn(OWNER_SETTINGS, key)) {
+      return { status: 403, body: { error: 'locked_setting' } }
+    }
+    if (!OWNER_SETTINGS[key]!.schema.safeParse(value).success) {
+      return { status: 400, body: { error: 'invalid_setting' } }
+    }
+  }
   if (!definitionFor(key)) return { status: 400, body: { error: 'invalid_setting' } }
   if (level === 'chat' && !chatExists(deps, scope)) return { status: 404, body: { error: 'not_found' } }
   if (key === 'character' && value !== null && !(typeof value === 'string' && deps.packs().packs.has(value))) {

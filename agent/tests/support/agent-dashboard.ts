@@ -18,8 +18,8 @@ afterEach(() => {
 })
 
 /** The gateway's dashboard over two running children, each with one answered message. */
-export async function startAgentDashboard(options: { siteDir?: string; childToken?: string } = {}) {
-  const mortar = await startMortarStub()
+export async function startAgentDashboard(options: { siteDir?: string; childToken?: string; mortarUrl?: string } = {}) {
+  const mortarUrl = options.mortarUrl ?? (await startMortarStub()).url
   const start = async (scope: 'external' | 'internal', said: string, answer: string) => {
     const child = await startApp(queueModel([{ text: answer }]), {
       env: {
@@ -27,7 +27,7 @@ export async function startAgentDashboard(options: { siteDir?: string; childToke
         OWNER_TOKEN: options.childToken ?? OWNER_TOKEN
       },
       config: (config) => {
-        config.agent = { scope, chat: scope, mortarUrl: mortar.url, booking: scope === 'external' ? 'BK-9009' : '' }
+        config.agent = { scope, chat: scope, mortarUrl, booking: scope === 'external' ? 'BK-9009' : '' }
       }
     })
     const site = (await child.app.listenSite(0, '127.0.0.1')) as AddressInfo

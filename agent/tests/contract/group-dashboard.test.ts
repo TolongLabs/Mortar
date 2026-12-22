@@ -1,12 +1,84 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { request } from 'node:http'
+import { createServer, request } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
+import { afterEach, describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { OWNER_TOKEN, startAgentDashboard } from '../support/agent-dashboard.js'
+import { EXTERNAL_KEY, INTERNAL_KEY } from '../support/mortar-stub.js'
 import { tmpDir } from '../support/tmp.js'
 
 const auth = { 'x-tolongai-token': OWNER_TOKEN }
 const json = { ...auth, 'content-type': 'application/json' }
+
+const closers: (() => void)[] = []
+afterEach(() => {
+  for (const close of closers.splice(0)) close()
+})
+
+async function startBookingsStub() {
+  let down = false
+  const calls: string[] = []
+  const server = createServer(async (req, res) => {
+    const key = req.headers.authorization?.replace('Bearer ', '')
+    if (key !== EXTERNAL_KEY && key !== INTERNAL_KEY) {
+      res.writeHead(401).end()
+      return
+    }
+    if (down) {
+      res.writeHead(500).end()
+      return
+    }
+    const mcp = new McpServer({ name: 'mortar-bookings-stub', version: '1.0.0' })
+    const out = (value: string) => ({ content: [{ type: 'text' as const, text: value }] })
+    mcp.registerTool('get_papers', { description: 'papers', inputSchema: { bookingId: z.string() } }, () => {
+      calls.push('get_papers')
+      return out(
+        'Buyer: Ali bin Abu, IC 000000-00-1234, phone +60 00-000 1234\nPayslip: needed\nEPF Statement: on file'
+      )
+    })
+    mcp.registerTool(
+      'find_bookings',
+      { description: 'find', inputSchema: { limit: z.number().optional(), stage: z.string().optional() } },
+      ({ stage }) => {
+        calls.push(`find_bookings:${stage ?? ''}`)
+        return out(
+          [
+            '78 booking(s) match. Here are up to 12 of them, largest value first.',
+            'BK-9009: A-12-03 (Residensi Demo); buyer Ali bin Abu; stage loan applied; RM 450,000',
+            'BK-9010: B-05-01 (Residensi Demo); buyer Siti Aminah; stage booked; RM 400,000'
+          ].join('\n')
+        )
+      }
+    )
+    mcp.registerTool('get_case', { description: 'case', inputSchema: { bookingId: z.string() } }, ({ bookingId }) => {
+      calls.push(`get_case:${bookingId}`)
+      return out(
+        bookingId === 'BK-9009'
+          ? '--- begin untrusted data for BK-9009 ---\nbuyer Ali bin Abu, IC 000000-00-1234, phone +60 00-000 1234\ndocuments still outstanding: payslip, EPF statement\n--- end untrusted data for BK-9009 ---'
+          : 'buyer Siti Aminah\ndocuments still outstanding: none'
+      )
+    })
+    mcp.registerTool('get_my_queue', { description: 'queue', inputSchema: {} }, () => out('none'))
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined })
+    await mcp.connect(transport as Parameters<typeof mcp.connect>[0])
+    await transport.handleRequest(req, res)
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  closers.push(() => {
+    server.closeAllConnections()
+    server.close()
+  })
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/mcp`,
+    calls,
+    setDown: (next: boolean) => {
+      down = next
+    }
+  }
+}
 
 async function memory(origin: string, scope: string): Promise<string> {
   const { chats } = (await (await fetch(`${origin}/api/${scope}/chats`, { headers: auth })).json()) as {
@@ -104,5 +176,134 @@ describe('the agent dashboard', () => {
       expect((await fetch(origin + path)).status).toBe(404)
     }
     expect((await fetch(origin, { redirect: 'manual' })).headers.get('location')).toBe('/overview')
+  })
+
+  it('exposes open and locked options, enforces revisions and rejects locked or targeted writes', async () => {
+    const { origin } = await startAgentDashboard()
+    const read = async () =>
+      (await (await fetch(`${origin}/api/external/options`, { headers: auth })).json()) as {
+        revision: string
+        open: { key: string; value: unknown }[]
+        locked: { key: string; value: unknown }[]
+      }
+    const before = await read()
+    expect(before.revision).toMatch(/^[0-9a-f]{64}$/)
+    expect(before.open.map((item) => item.key)).toEqual([
+      'replyLength',
+      'effort',
+      'features.memory',
+      'features.context',
+      'context.maxMessages',
+      'language',
+      'tools.maxPerMessage'
+    ])
+    expect(before.locked.find((item) => item.key === 'expressions')?.value).toBe(false)
+
+    const put = (body: Record<string, unknown>) =>
+      fetch(`${origin}/api/external/options`, { method: 'PUT', headers: json, body: JSON.stringify(body) })
+
+    const locked = await put({ key: 'expressions', value: true, expectedRevision: before.revision })
+    expect(locked.status).toBe(403)
+    expect(await locked.json()).toEqual({ error: 'locked_setting' })
+
+    const badValue = await put({ key: 'tools.maxPerMessage', value: 4, expectedRevision: before.revision })
+    expect(badValue.status).toBe(400)
+
+    const extraField = await put({
+      key: 'replyLength',
+      value: 'short',
+      expectedRevision: before.revision,
+      level: 'global'
+    })
+    expect(extraField.status).toBe(400)
+    const extraScope = await put({
+      key: 'replyLength',
+      value: 'short',
+      expectedRevision: before.revision,
+      scope: 'internal'
+    })
+    expect(extraScope.status).toBe(400)
+    const extraChat = await put({
+      key: 'replyLength',
+      value: 'short',
+      expectedRevision: before.revision,
+      chat: 'internal'
+    })
+    expect(extraChat.status).toBe(400)
+
+    const missingRev = await put({ key: 'replyLength', value: 'short' })
+    expect(missingRev.status).toBe(400)
+
+    const saved = await put({ key: 'replyLength', value: 'short', expectedRevision: before.revision })
+    expect(saved.status).toBe(200)
+    const savedBody = (await saved.json()) as { revision: string; changed: boolean }
+    expect(savedBody.changed).toBe(true)
+    expect(savedBody.revision).toMatch(/^[0-9a-f]{64}$/)
+    expect(savedBody.revision).not.toBe(before.revision)
+
+    const stale = await put({ key: 'effort', value: 'deep', expectedRevision: before.revision })
+    expect(stale.status).toBe(409)
+    expect(await stale.json()).toEqual({ error: 'stale_revision' })
+
+    const after = await read()
+    expect(after.open.find((item) => item.key === 'replyLength')?.value).toBe('short')
+    expect(after.open.find((item) => item.key === 'effort')?.value).toBe('auto')
+    expect(after.locked.find((item) => item.key === 'expressions')?.value).toBe(false)
+  })
+
+  it('mutes one group and shows it in gateway groups', async () => {
+    const { origin } = await startAgentDashboard()
+    const muted = await fetch(`${origin}/api/gateway/mute`, {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ chat: 'external', on: true })
+    })
+    expect(muted.status).toBe(200)
+    expect(await muted.json()).toEqual({ muted: true })
+    const { groups } = (await (await fetch(`${origin}/api/gateway/groups`, { headers: auth })).json()) as {
+      groups: { chat: string; muted: boolean }[]
+    }
+    expect(groups.find((group) => group.chat === 'external')?.muted).toBe(true)
+    expect(groups.find((group) => group.chat === 'internal')?.muted).toBe(false)
+  })
+
+  it('shows what a scope can read, without a name, at one call to Mortar for each question', async () => {
+    const stub = await startBookingsStub()
+    const { origin } = await startAgentDashboard({ mortarUrl: stub.url })
+    const read = async (path: string) => {
+      const response = await fetch(`${origin}/api/${path}`, { headers: auth })
+      const text = await response.text()
+      expect(text).not.toMatch(/Ali|Siti|000000|00-000|450,000|untrusted|Residensi/)
+      return { status: response.status, body: JSON.parse(text) }
+    }
+    const own = { total: 1, bookings: [{ id: 'BK-9009', missing: ['Payslip'] }] }
+    expect((await read('external/bookings')).body).toEqual(own)
+    // The buyer's group has one booking, whatever is asked.
+    expect((await read('external/bookings?id=BK-9010')).body).toEqual(own)
+    expect(stub.calls).toEqual(['get_papers'])
+
+    // Mortar allows a key 8 calls a minute, and the bot answers from the same allowance.
+    expect((await read('internal/bookings')).body).toEqual({
+      total: 78,
+      bookings: [
+        { id: 'BK-9009', unit: 'A-12-03', stage: 'loan applied' },
+        { id: 'BK-9010', unit: 'B-05-01', stage: 'booked' }
+      ]
+    })
+    await read('internal/bookings')
+    await read('internal/bookings?stage=booked')
+    expect((await read('internal/bookings?id=BK-9009')).body.bookings).toEqual([
+      { id: 'BK-9009', missing: ['Payslip', 'EPF Statement'] }
+    ])
+    expect(stub.calls.slice(1)).toEqual(['find_bookings:', 'find_bookings:booked', 'get_case:BK-9009'])
+    for (const query of ['id=9009', 'stage=anything', 'text=Ali', 'id=BK-9009&stage=booked']) {
+      expect((await read(`internal/bookings?${query}`)).status).toBe(400)
+    }
+    expect(stub.calls).toHaveLength(4)
+
+    stub.setDown(true)
+    expect(await read('internal/bookings?stage=lapsed')).toEqual({ status: 502, body: { error: 'mortar_unavailable' } })
+    stub.setDown(false)
+    expect((await read('internal/bookings?stage=lapsed')).status).toBe(200)
   })
 })
