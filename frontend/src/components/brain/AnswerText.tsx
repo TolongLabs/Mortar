@@ -4,13 +4,13 @@
  */
 import { Fragment, memo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { boldRuns, parseAnswer, type Span } from './answerText'
+import { boldRuns, parseAnswer, type Span } from './parseAnswer'
 
 /** Any letter case and any hyphen a model may write, as the server's gate reads an id. */
 const BOOKING_ID = /(BK[-\u2010-\u2013]\d{3,})/i
 const FADE = 'motion-safe:animate-[ask-words-in_200ms_ease-out]'
 /** A column keeps a readable width, so a wide table scrolls instead of squeezing its words. */
-const CELL = 'w-max max-w-56'
+const CELL = 'w-max max-w-56 [overflow-wrap:break-word]'
 
 export const AnswerText = memo(function AnswerText({
   text,

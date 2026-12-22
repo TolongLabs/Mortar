@@ -2,7 +2,7 @@ import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { AnswerText } from '../AnswerText'
-import { readableAnswer } from '../answerText'
+import { readableAnswer } from '../parseAnswer'
 
 const LINKABLE = ['BK-9001', 'BK-9009']
 
@@ -113,6 +113,17 @@ describe('the three shapes', () => {
     ])
     expect(container.textContent!.match(/BK-7777/g)).toHaveLength(3)
   })
+
+  it.each(['See BK-**0999**.', 'See BK-0**999**.', 'See **BK-**0999.', 'See **BK**-0999.', 'See B**K-0999**.'])(
+    'never joins a booking id that the server saw broken: %s',
+    (text) => {
+      const { container } = render(view(text))
+      expect(container.textContent).not.toContain('BK-0999')
+      expect(readableAnswer(text)).not.toContain('BK-0999')
+      for (let end = 1; end < text.length; end += 1)
+        expect(readableAnswer(text.slice(0, end), true)).not.toContain('BK-0999')
+    }
+  )
 
   it('fades the newest words wherever they land, and a new row whole', () => {
     const text = '- One\n- Two more'

@@ -10,7 +10,7 @@ import { notify } from '@/components/ui/toastConfig'
 import { Button } from '@/components/ui/button'
 import { AnswerActions } from './AnswerActions'
 import { AnswerText } from './AnswerText'
-import { readableAnswer } from './answerText'
+import { readableAnswer } from './parseAnswer'
 import { CitedBookings } from './CitedBookings'
 import { ProposalCard } from './ProposalCard'
 import type { Chat, ChatSessions, Turn } from './chatSessions'
@@ -46,10 +46,15 @@ export function ChatThread({
 }) {
   const { snapshot, refresh } = useSnapshot()
   const [working, setWorking] = useState(false)
-  // Said once by the announcer after a copy, until the next question.
-  const [copiedAt, setCopiedAt] = useState<number>()
+  // The announcer says a copy, then falls silent until the next question, so the answer is not read again.
+  const [said, setSaid] = useState<{ turns: number; text: string }>()
   const reduceMotion = useReducedMotion()
   const { turns } = chat
+  const onCopied = useCallback(
+    (copied: boolean) =>
+      setSaid((last) => (copied ? { turns: turns.length, text: 'Copied' } : last && { ...last, text: '' })),
+    [turns.length]
+  )
   const thinking = chat.pending !== null
   // The turn being written sits in the same list under the same key, so finishing does not remount it.
   const shown = chat.pending ? [...turns, chat.pending] : turns
@@ -127,7 +132,7 @@ export function ChatThread({
       className="flex flex-col gap-[26px]"
     >
       <p role="status" data-announcer="" className="sr-only">
-        {copiedAt === turns.length && !thinking ? 'Copied' : announced}
+        {said?.turns === turns.length && !thinking ? said.text : announced}
       </p>
       {shown.map((turn) => {
         const text = turn.answer?.text ?? turn.reply?.text
@@ -208,7 +213,7 @@ export function ChatThread({
                     )}
                     <AnswerActions
                       text={readableAnswer(text ?? '', turn.stopped)}
-                      onCopied={() => setCopiedAt(turns.length)}
+                      onCopied={onCopied}
                       onRetry={newest ? () => onRetry(turn) : undefined}
                       notes={[
                         ...(text && turn.source === 'scripted' ? ['Counted From Your Bookings'] : []),
