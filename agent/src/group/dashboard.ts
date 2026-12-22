@@ -13,7 +13,7 @@ import type { GroupState } from './state.js'
 
 // One dashboard for both children (docs/trd/agent.md#dashboard). It listens on 127.0.0.1 only.
 
-const PAGES = /^\/(overview|chats|characters|memory|system(\/(health|settings|appearance))?)$/
+const PAGES = /^\/(overview|phone|chats|characters|memory|system(\/(health|settings|appearance))?)$/
 /** What the dashboard may ask of a child's owner API. Everything else there stays closed. */
 const CHILD_READS = new Set([
   'health',

@@ -1,9 +1,16 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { AxeBuilder } from '@axe-core/playwright'
-import { chromium, expect, type Page } from 'playwright/test'
+import { chromium, expect, type Locator, type Page } from 'playwright/test'
 import { it } from 'vitest'
-import { OWNER_TOKEN, startAgentBookingsStub, startAgentDashboard } from '../support/agent-dashboard.js'
+// The page's own drawing library, installed only for the site.
+import { encode } from '../../site/node_modules/uqr/dist/index.mjs'
+import {
+  OWNER_TOKEN,
+  startAgentBookingsStub,
+  startAgentDashboard,
+  startStubBridge
+} from '../support/agent-dashboard.js'
 
 // The dashboard of the two Mortar children, through the gateway's own server and the built site.
 
@@ -33,7 +40,7 @@ it('walks the agent dashboard, switches scope and forgets a chat', async () => {
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page.getByText('Needs Attention')).toBeVisible()
     const nav = page.getByRole('navigation', { name: 'Main navigation' }).first()
-    await expect(nav.getByRole('link')).toHaveText(['Overview', 'Chats', 'Characters', 'Memory', 'System'])
+    await expect(nav.getByRole('link')).toHaveText(['Overview', 'Phone', 'Chats', 'Characters', 'Memory', 'System'])
     await expect(page.locator('body')).not.toContainText('AIRA')
     await shot(page, 'overview')
 
@@ -1315,4 +1322,416 @@ it('says why a name was not added, and wraps long names on a phone', async () =>
       await shot(page, `card-long-${name.split(' ')[0]!.toLowerCase()}-390`)
     }
   })
+})
+
+// The Phone page, against a stub bridge: nothing here reaches WhatsApp.
+
+const QR = '2@SECRET-QR-TEXT,made+up/key==,and=one'
+const scanning = (seconds = 60, qr = QR) => ({
+  state: 'waiting_for_scan',
+  qr,
+  qrExpiresAt: new Date(Date.now() + seconds * 1000).toISOString()
+})
+
+async function openPhone(width = 1440, height = 810) {
+  const bridge = await startStubBridge()
+  const dashboard = await startAgentDashboard({ bridgeUrl: bridge.url })
+  const browser = await chromium.launch()
+  const page = await (await browser.newContext({ viewport: { width, height } })).newPage()
+  const errors: string[] = []
+  const logged: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => logged.push(message.text()))
+  const card = page.getByRole('region', { name: 'Phone link' })
+  return { bridge, browser, page, card, errors, logged, origin: dashboard.origin }
+}
+
+const button = (card: Locator, name: string) => card.getByRole('button', { name, exact: true })
+const qrImage = (page: Page) => page.getByRole('img', { name: "QR code to link the bot's phone" })
+
+/** Makes the page read now, by hiding the tab and showing it again. */
+async function visibility(page: Page, hidden: boolean) {
+  await page.evaluate(`
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => ${hidden} })
+    document.dispatchEvent(new Event('visibilitychange'))
+  `)
+}
+async function readNow(page: Page) {
+  await visibility(page, true)
+  await visibility(page, false)
+}
+
+async function axe(page: Page) {
+  const audit = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze()
+  expect(audit.violations.map((row) => `${row.id}: ${row.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+}
+
+it('phone: says each state and reason, offers one action, and never presses by itself', async () => {
+  const { bridge, browser, page, card, errors, origin } = await openPhone()
+  try {
+    const caution = 'Do not try again and again: WhatsApp can restrict the number.'
+    const unlinked = 'This phone is no longer linked. Trying again shows a new code.'
+    const unsaved = 'The stop could not be saved. After a restart the bot may connect again.'
+    const states: [string, string | undefined, string, string, string[]][] = [
+      ['not_linked', undefined, 'Not Linked', 'Link', []],
+      ['not_linked', 'qr_expired', 'Not Linked', 'Link', ['The code ran out.']],
+      ['connected', undefined, 'Connected', 'Stop', []],
+      ['disconnected', undefined, 'Connecting', 'Stop', []],
+      ['disconnected', 'too_many_drops', 'Disconnected', 'Try Again', ['The connection dropped too many times.']],
+      ['disconnected', 'too_many_attempts', 'Disconnected', 'Try Again', ['Too many tries did not hold a connection.']],
+      [
+        'disconnected',
+        'attempt_not_counted',
+        'Disconnected',
+        'Try Again',
+        ['The last try could not be recorded, so none was made.']
+      ],
+      ['disconnected', 'new_raw_reason', 'Disconnected', 'Try Again', []],
+      ['disconnected', 'stop_not_saved', 'Disconnected', 'Try Again', [unsaved]],
+      ['refused', 'logged_out', 'Refused By WhatsApp', 'Try Again', [unlinked]],
+      ['refused', 'session_not_paired', 'Refused By WhatsApp', 'Try Again', [unlinked]],
+      ['refused', 'refused_403', 'Refused By WhatsApp', 'Try Again', [caution]],
+      ['refused', 'stop_not_saved', 'Refused By WhatsApp', 'Try Again', [unsaved, caution]],
+      ['stopped', 'stopped_by_owner', 'Stopped', 'Try Again', []],
+      [
+        'stopped',
+        'stop_file_unreadable',
+        'Stopped',
+        'Try Again',
+        ['The saved state could not be read, so the bot stays offline.']
+      ],
+      ['stopped', 'stop_not_saved', 'Stopped', 'Try Again', [unsaved]],
+      ['not_linked', 'stop_not_saved', 'Not Linked', 'Link', [unsaved]]
+    ]
+    await signIn(page, origin, '/phone')
+    await expect(card.getByRole('heading')).toHaveText('Not Linked')
+    await expect(page.getByRole('group', { name: 'Scope' })).toHaveCount(0)
+    for (const [state, reason, label, action, sentences] of states) {
+      bridge.set({ state, ...(reason ? { reason } : {}) })
+      await readNow(page)
+      const status = card.getByRole('status')
+      await expect(status.locator('p'), `${state} ${reason}`).toHaveText(sentences)
+      await expect(status.getByRole('heading')).toHaveText(label)
+      await expect(card.getByRole('button')).toHaveText([action])
+      await expect(card.locator('.agent-phone-state > svg')).toHaveCount(1)
+      await expect(card.locator('time')).toHaveAttribute('datetime', '2030-01-01T00:00:00.000Z')
+      await expect(card).not.toContainText('raw_reason')
+      await shot(page, `phone-${state}-${reason ?? 'plain'}-1440`)
+    }
+    bridge.set('unsupported')
+    await readNow(page)
+    await expect(card).toContainText("This bot's phone is linked on its host. This page works after the move")
+    await expect(card.getByRole('button')).toHaveCount(0)
+
+    // No answer: an error whose one button only reads.
+    bridge.set('down')
+    await readNow(page)
+    await expect(card.getByRole('alert')).toContainText('Phone unavailable.')
+    await expect(card.getByRole('button')).toHaveText(['Reload'])
+    await shot(page, 'phone-down-1440')
+    await button(card, 'Reload').click()
+    await expect(card.getByRole('button')).toHaveText(['Reload'])
+    bridge.set({ state: 'stopped' })
+    await button(card, 'Reload').click()
+    await expect(card.getByRole('heading')).toHaveText('Stopped')
+
+    await page.reload()
+    await expect(card.getByRole('heading')).toHaveText('Stopped')
+    expect(bridge.presses()).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    await browser.close()
+  }
+})
+
+it('phone: draws the code, keeps its text nowhere, and drops it on scan, cancel, leaving and time', async () => {
+  const { bridge, browser, page, card, errors, logged, origin } = await openPhone()
+  try {
+    const { size, data } = encode(QR, { border: 4 })
+    const expected = data.flatMap((row, y) => row.flatMap((dark, x) => (dark ? [`${x},${y}`] : [])))
+    const drawn = async () => {
+      const path = (await qrImage(page).locator('path').getAttribute('d')) ?? ''
+      return [...path.matchAll(/M(\d+) (\d+)h1v1h-1z/g)].map((m) => `${m[1]},${m[2]}`)
+    }
+    const nowhere = async () => {
+      const held = await page.evaluate(
+        `[document.documentElement.outerHTML, document.title, location.href, JSON.stringify(history.state),
+          JSON.stringify(localStorage), JSON.stringify(sessionStorage), document.cookie].join(' ')`
+      )
+      expect(held).not.toContain('SECRET-QR')
+      expect(logged.join(' ')).not.toContain('SECRET-QR')
+    }
+
+    bridge.set(scanning())
+    await signIn(page, origin, '/phone')
+    await expect(qrImage(page)).toBeVisible()
+    await expect(card.getByRole('heading')).toHaveText('Waiting For Scan')
+    await expect(card).toContainText("On the bot's phone, open WhatsApp, Linked Devices, Link A Device.")
+    await expect(card).toContainText(/This code has (60|5\d) seconds left\./)
+    await expect(card.getByRole('button')).toHaveText(['Cancel'])
+    await expect(qrImage(page)).toHaveAttribute('viewBox', `0 0 ${size} ${size}`)
+    expect(await drawn()).toEqual(expected)
+    await expect(qrImage(page).locator('rect')).toHaveAttribute('fill', '#fff')
+    await expect(qrImage(page).locator('path')).toHaveAttribute('fill', '#000')
+    expect((await qrImage(page).boundingBox())!.width).toBeGreaterThanOrEqual(240)
+    // The countdown is outside what is announced.
+    await expect(card.getByRole('status')).toHaveText('Waiting For Scan')
+    await nowhere()
+    await shot(page, 'phone-qr-1440')
+    await axe(page)
+    await page.evaluate("localStorage.setItem('tolongai-theme', 'dark')")
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.reload()
+    await expect(qrImage(page)).toBeVisible()
+    const box = (await qrImage(page).boundingBox())!
+    expect(box.width).toBeGreaterThanOrEqual(240)
+    expect(box.x + box.width).toBeLessThanOrEqual(390)
+    expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390)
+    await expect(qrImage(page).locator('rect')).toHaveAttribute('fill', '#fff')
+    await shot(page, 'phone-qr-390-dark')
+    await axe(page)
+    await page.evaluate("localStorage.setItem('tolongai-theme', 'light')")
+    await page.setViewportSize({ width: 1440, height: 810 })
+    await page.reload()
+    await expect(qrImage(page)).toBeVisible()
+
+    // Scanned.
+    bridge.set({ state: 'connected' })
+    await expect(card.getByRole('heading')).toHaveText('Connected')
+    await expect(qrImage(page)).toHaveCount(0)
+    await nowhere()
+
+    // Cancelled: gone before the answer comes.
+    bridge.set(scanning())
+    await readNow(page)
+    await expect(qrImage(page)).toBeVisible()
+    let release = bridge.hold()
+    await button(card, 'Cancel').click()
+    await expect(qrImage(page)).toHaveCount(0)
+    await expect(button(card, 'Cancel')).toBeDisabled()
+    release()
+    await expect(card.getByRole('heading')).toHaveText('Stopped')
+    await expect(card.getByRole('heading')).toBeFocused()
+
+    // Left.
+    bridge.set(scanning())
+    await readNow(page)
+    await expect(qrImage(page)).toBeVisible()
+    release = bridge.hold()
+    await page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+    await expect(qrImage(page)).toHaveCount(0)
+    release()
+    await readNow(page)
+    await expect(qrImage(page)).toBeVisible()
+    await page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .first()
+      .getByRole('link', { name: 'Overview' })
+      .click()
+    await expect(page.getByText('Service Health')).toBeVisible()
+    await expect(qrImage(page)).toHaveCount(0)
+    await nowhere()
+
+    // Ran out, with the same code still served: it is not drawn again.
+    bridge.set(scanning(4))
+    await page.getByRole('link', { name: 'WhatsApp bridge' }).click()
+    await expect(qrImage(page)).toBeVisible()
+    // No answer comes meanwhile: the page's own clock drops it.
+    const answer = bridge.hold()
+    await expect(qrImage(page)).toHaveCount(0, { timeout: 7_000 })
+    await expect(card).toContainText('A new code is coming.')
+    answer()
+    await readNow(page)
+    await expect(card).toContainText('A new code is coming.')
+    await expect(qrImage(page)).toHaveCount(0)
+    await shot(page, 'phone-qr-over-1440')
+    bridge.set(scanning(60, QR + '-next'))
+    await expect(qrImage(page)).toBeVisible()
+    expect(await drawn()).not.toEqual(expected)
+
+    // The token is refused: the code goes, and the page asks to sign in.
+    await page.evaluate("localStorage.setItem('tolongai-token', 'b'.repeat(64))")
+    await expect(page.getByLabel('Owner token')).toBeVisible()
+    await expect(qrImage(page)).toHaveCount(0)
+    await nowhere()
+    expect(bridge.presses()).toEqual(['POST /link/stop'])
+    expect(errors).toEqual([])
+  } finally {
+    await browser.close()
+  }
+})
+
+it('phone: polls one at a time, rests while hidden, and never shows an older answer', async () => {
+  const { bridge, browser, page, card, errors, origin } = await openPhone()
+  try {
+    bridge.set({ state: 'disconnected' })
+    await signIn(page, origin, '/phone')
+    await expect(card.getByRole('heading')).toHaveText('Connecting')
+    const count = async (ms: number) => {
+      const before = bridge.reads()
+      await page.waitForTimeout(ms)
+      return bridge.reads() - before
+    }
+    const fast = await count(5_000)
+    expect(fast).toBeGreaterThanOrEqual(2)
+    expect(fast).toBeLessThanOrEqual(3)
+
+    // Hidden while a read is on its way: its end must not start the timer again.
+    let release = bridge.hold()
+    const asked = bridge.reads()
+    await readNow(page)
+    await expect.poll(() => bridge.reads()).toBeGreaterThan(asked)
+    await visibility(page, true)
+    release()
+    await page.waitForTimeout(200)
+    expect(await count(4_500)).toBe(0)
+    await visibility(page, false)
+
+    // Slower once nothing is about to change.
+    bridge.set({ state: 'connected' })
+    await expect(card.getByRole('heading')).toHaveText('Connected')
+    expect(await count(5_000)).toBe(0)
+
+    // One at a time: a read that does not come back holds the next one.
+    release = bridge.hold()
+    const before = bridge.reads()
+    await readNow(page)
+    await readNow(page)
+    await page.waitForTimeout(2_500)
+    expect(bridge.reads() - before).toBe(1)
+
+    // That read began before the press and ends after it: it is thrown away.
+    const free = release
+    release = bridge.hold()
+    bridge.onPress({ state: 'stopped' })
+    await button(card, 'Stop').click()
+    release()
+    await page.getByRole('dialog').getByRole('button', { name: 'Stop' }).click()
+    await expect(card.getByRole('heading')).toHaveText('Stopped')
+    const seen: string[] = []
+    await page.exposeFunction('seen', (text: string) => seen.push(text))
+    await page.evaluate(`new MutationObserver(() => window.seen(document.querySelector('.agent-phone h2')?.textContent))
+      .observe(document.querySelector('#workspace'), { subtree: true, childList: true, characterData: true })`)
+    free()
+    await page.waitForTimeout(1_000)
+    await expect(card.getByRole('heading')).toHaveText('Stopped')
+    expect(seen).not.toContain('Connected')
+    expect(bridge.presses()).toEqual(['POST /link/stop'])
+    expect(errors).toEqual([])
+  } finally {
+    await browser.close()
+  }
+})
+
+it('phone: confirms stop and a refused retry, sends a double press once, and says when a press failed', async () => {
+  const { bridge, browser, page, card, errors, origin } = await openPhone(390, 844)
+  try {
+    const dialog = page.getByRole('dialog')
+    bridge.set({ state: 'connected' })
+    await signIn(page, origin, '/phone')
+    await expect(card.getByRole('heading')).toHaveText('Connected')
+    await shot(page, 'phone-connected-390')
+    await axe(page)
+
+    // Stop, by keyboard: Cancel first, and focus returns.
+    await button(card, 'Stop').focus()
+    await page.keyboard.press('Enter')
+    await expect(dialog).toContainText('The bot stops answering in both groups until you press Try Again.')
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    await shot(page, 'phone-stop-dialog-390')
+    await axe(page)
+    await page.keyboard.press('Enter')
+    await expect(dialog).toHaveCount(0)
+    await expect(button(card, 'Stop')).toBeFocused()
+    expect(await page.evaluate('getComputedStyle(document.activeElement).outlineStyle')).not.toBe('none')
+    expect(bridge.presses()).toEqual([])
+
+    // A dialog left open over a changed state closes.
+    await button(card, 'Stop').click()
+    await expect(dialog).toBeVisible()
+    bridge.set({ state: 'refused', reason: 'refused_403' })
+    await readNow(page)
+    await expect(dialog).toHaveCount(0)
+
+    await button(card, 'Try Again').click()
+    await expect(dialog).toContainText('Do not try again and again: WhatsApp can restrict the number.')
+    await shot(page, 'phone-retry-dialog-390')
+    await axe(page)
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    expect(bridge.presses()).toEqual([])
+    await button(card, 'Try Again').click()
+    await dialog.getByRole('button', { name: 'Try Again' }).dblclick()
+    await expect(card.getByRole('heading')).toHaveText('Connecting')
+    await expect(card.getByRole('heading')).toBeFocused()
+    expect(bridge.presses()).toEqual(['POST /link/start'])
+
+    // A double click on Link sends one request, and its second click presses nothing that appears under it.
+    bridge.set({ state: 'not_linked' })
+    await readNow(page)
+    await expect(card.getByRole('heading')).toHaveText('Not Linked')
+    const release = bridge.hold()
+    await button(card, 'Link').dblclick()
+    await expect(button(card, 'Link')).toBeDisabled()
+    release()
+    await expect(card.getByRole('heading')).toHaveText('Connecting')
+    expect(bridge.presses()).toEqual(['POST /link/start', 'POST /link/start'])
+    bridge.set(scanning())
+    await readNow(page)
+    await button(card, 'Cancel').click({ clickCount: 1 })
+    await expect(card.getByRole('heading')).toHaveText('Stopped')
+    await button(card, 'Try Again').dispatchEvent('click', { detail: 2 })
+    await page.waitForTimeout(500)
+    expect(bridge.presses()).toHaveLength(3)
+
+    // A failed press says so, reads the true state, and is not sent again.
+    bridge.onPress('fail')
+    const reads = bridge.reads()
+    await button(card, 'Try Again').click()
+    await expect(card.getByRole('alert')).toHaveText('Not done. Try again.')
+    await expect(card.getByRole('heading')).toHaveText('Stopped')
+    await expect.poll(() => bridge.reads()).toBeGreaterThan(reads)
+    await shot(page, 'phone-failed-390')
+    await page.waitForTimeout(2_500)
+    expect(bridge.presses()).toHaveLength(4)
+    await axe(page)
+    expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390)
+
+    // A press refused for its token is not sent again after signing in.
+    bridge.onPress(undefined)
+    await page.evaluate("localStorage.setItem('tolongai-token', 'b'.repeat(64))")
+    await button(card, 'Try Again').click()
+    await page.getByLabel('Owner token').fill(OWNER_TOKEN)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(card.getByRole('alert')).toHaveText('Not done. Try again.')
+    await page.waitForTimeout(1_000)
+    expect(bridge.presses()).toHaveLength(4)
+
+    // Overview leads here from the bridge's health, and to System from the rest of the card.
+    await page.goto(origin + '/overview')
+    await expect(page.getByText('Needs Attention').or(page.getByText('Healthy', { exact: true }))).toBeVisible()
+    await shot(page, 'phone-overview-390')
+    await axe(page)
+    await page.getByRole('link', { name: 'WhatsApp bridge' }).click()
+    await expect(card.getByRole('heading')).toHaveText('Stopped')
+    await page.getByRole('button', { name: 'Open navigation' }).click()
+    await expect(page.getByRole('dialog').getByRole('link')).toHaveText([
+      'Overview',
+      'Phone',
+      'Chats',
+      'Characters',
+      'Memory',
+      'System'
+    ])
+    await shot(page, 'phone-menu-390')
+    await page.keyboard.press('Escape')
+    await page.goto(origin + '/overview')
+    const ring = (await page.locator('.insight-health .readiness-ring').boundingBox())!
+    await page.mouse.click(ring.x + ring.width / 2, ring.y + ring.height / 2)
+    await expect(page).toHaveURL(origin + '/system/health')
+    expect(errors).toEqual([])
+  } finally {
+    await browser.close()
+  }
 })

@@ -9,7 +9,8 @@ import {
   MessagesSquare,
   Palette,
   Radio,
-  Settings
+  Settings,
+  Smartphone
 } from 'lucide-react'
 import { Fragment, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Button, ConfirmAction, Input, Segmented, Toggle } from '@/components/ui'
@@ -57,6 +58,7 @@ export function agentScope(): Scope {
 
 export const agentDestinations = [
   { key: 'overview', label: 'Overview', href: dashboardHref('overview'), Icon: LayoutDashboard },
+  { key: 'phone', label: 'Phone', href: dashboardHref('phone'), Icon: Smartphone },
   { key: 'chats', label: 'Chats', href: dashboardHref('chats'), Icon: MessagesSquare },
   { key: 'characters', label: 'Characters', href: dashboardHref('characters'), Icon: Palette },
   { key: 'memory', label: 'Memory', href: dashboardHref('memory'), Icon: BookOpen },
@@ -211,9 +213,12 @@ const words = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 // The studio's editor is large, so only its own page loads it.
 const AgentCard = lazy(() => import('./agent-card'))
+// Its QR code library is only needed here.
+const AgentPhone = lazy(() => import('./phone'))
 
 export function AgentView({ path }: { path: string }) {
   if (path === 'characters') return <AgentCard />
+  if (path === 'phone') return <AgentPhone />
   if (path === 'overview') return <AgentOverview />
   if (path === 'chats') return <AgentChats />
   if (path === 'memory') return <AgentMemory />
@@ -229,14 +234,17 @@ function AgentOverview() {
   const online = units.filter(([, state]) => state === 'active').length
   return (
     <div className="operations-board agent-board">
-      <a
+      <div
         className="insight insight-health"
         data-tone={!units.length ? 'unknown' : online === units.length ? 'healthy' : 'attention'}
-        href={dashboardHref('system/health')}
       >
         <div className="insight-heading">
           <Radio aria-hidden="true" />
-          <h2>Service Health</h2>
+          <h2>
+            <a className="agent-card-link" href={dashboardHref('system/health')}>
+              Service Health
+            </a>
+          </h2>
           <ArrowUpRight aria-hidden="true" />
         </div>
         {services.failed ? (
@@ -270,7 +278,13 @@ function AgentOverview() {
                 <li key={name} data-state={state}>
                   {state === 'active' ? <CircleCheck aria-hidden="true" /> : <CirclePause aria-hidden="true" />}
                   <span>
-                    {words(name)}
+                    {name === 'WhatsApp bridge' ? (
+                      <a className="agent-phone-link" href={dashboardHref('phone')}>
+                        {words(name)}
+                      </a>
+                    ) : (
+                      words(name)
+                    )}
                     <small>{state === 'active' ? 'Online' : 'Down'}</small>
                   </span>
                 </li>
@@ -278,7 +292,7 @@ function AgentOverview() {
             </ul>
           </>
         )}
-      </a>
+      </div>
       <a className="insight insight-chats" href={dashboardHref('chats')}>
         <div className="insight-heading">
           <MessagesSquare aria-hidden="true" />

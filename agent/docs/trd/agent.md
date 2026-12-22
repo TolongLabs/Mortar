@@ -150,11 +150,12 @@ A live host still runs the Hermes bridge, started by `scripts/bridge-once.mjs`.
 ## Dashboard
 
 The gateway serves one dashboard for both children on `127.0.0.1`, port 9980 unless `DASHBOARD_PORT` says otherwise.
-It is the owner site ([Site](site.md)) in agent mode: the same shell, theme and components, with five destinations.
+It is the owner site ([Site](site.md)) in agent mode: the same shell, theme and components, with six destinations.
 
 | Page       | Shows                                                                                              |
 | ---------- | -------------------------------------------------------------------------------------------------- |
 | Overview   | Which services answer, the groups, and the inbound activity of the scope                           |
+| Phone      | The bot's [WhatsApp link](#phone-page): its state, the QR code to scan, Link, Stop and Try Again   |
 | Chats      | Each group's scope, booking or staff profile, members with roles, and the switch for each command  |
 | Characters | The one [card](#card) both groups share, in the studio's editor, and each scope's rules, read only |
 | Memory     | What the scope's child remembers of its chat, and Forget                                           |
@@ -162,7 +163,7 @@ It is the owner site ([Site](site.md)) in agent mode: the same shell, theme and 
 
 The dashboard may change each command switch, mute, the owner settings below, the [card](#card), and Forget.
 
-- A switch in the header picks the scope, on every page but Characters. `/api/external/` and `/api/internal/` pass a fixed list of reads to that
+- A switch in the header picks the scope, on every page but Phone and Characters. `/api/external/` and `/api/internal/` pass a fixed list of reads to that
   child's owner API.
 - `GET /api/<scope>/bookings` answers `{ total, bookings }` with id, unit and stage, read with the child's own Mortar
   key, so it is what the bot can really read. `?stage=` narrows it and `?id=` adds one booking's missing papers. No name
@@ -182,6 +183,19 @@ The dashboard may change each command switch, mute, the owner settings below, th
 - Every `/api/` request needs `OWNER_TOKEN`, 64 hex characters, which the gateway and both children share. A request
   from another site or under another host name is refused.
 - WhatsApp ids show their last 4 digits only. Memory shows tokens, as the child stores them.
+
+### Phone Page
+
+- One card: the state in words with its own icon, since when, and the one action that fits. A reason the page does not
+  know shows no sentence. A bridge without the link routes shows that the phone is linked on its host, with no button.
+- Start is sent only by a press: Link, or Try Again, which asks first after a refusal. It is not sent again after an
+  error or a new sign-in. Stop asks first; Cancel on a QR code stops at once. A dialog closes when the state under it
+  changes.
+- The page reads every 2 seconds while waiting for a scan or connecting, else every 10, one read at a time, and none
+  while the tab is hidden. A read that began before a press is thrown away.
+- The QR text is held by the page component only and drawn as SVG modules. It is dropped on a scan, a cancel, a failed
+  or refused read, leaving the page and at its expiry, counted against the host's clock from the answer's `Date`.
+- Overview links the bridge's health to this page.
 
 ## Card
 

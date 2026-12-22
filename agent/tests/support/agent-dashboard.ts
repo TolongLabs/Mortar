@@ -91,8 +91,71 @@ export async function startAgentBookingsStub() {
   }
 }
 
+type StubLink = { state: string; qr?: string; qrExpiresAt?: string; reason?: string; since?: string }
+
+/** A bridge whose link state a test sets. It opens no connection to anything, and counts every press. */
+export async function startStubBridge() {
+  const since = '2030-01-01T00:00:00.000Z'
+  let link: StubLink | 'unsupported' | 'down' = { state: 'not_linked' }
+  /** What a press answers and leaves behind, or `fail`. */
+  let pressed: StubLink | 'fail' | undefined
+  let held: Promise<void> | undefined
+  const calls: { call: string; at: number }[] = []
+  const server = createServer(async (req, res) => {
+    const call = `${req.method} ${req.url}`
+    const send = (status: number, body: unknown) => res.writeHead(status).end(JSON.stringify(body))
+    if (call === 'GET /health') return send(200, { status: 'connected' })
+    if (!req.url?.startsWith('/link')) return send(404, { error: 'not_found' })
+    calls.push({ call, at: Date.now() })
+    // The answer is taken now and may be sent late.
+    let answer = link
+    if (req.method === 'POST') {
+      if (pressed === 'fail') {
+        await held
+        return send(500, { error: 'internal' })
+      }
+      answer = pressed ?? { state: req.url === '/link/stop' ? 'stopped' : 'disconnected' }
+      link = answer
+    }
+    await held
+    if (answer === 'unsupported') return send(404, { error: 'not_found' })
+    if (answer === 'down') return send(500, { error: 'internal' })
+    return send(200, { since, ...answer })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  closers.push(() => {
+    server.closeAllConnections()
+    server.close()
+  })
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    calls,
+    reads: () => calls.filter(({ call }) => call === 'GET /link').length,
+    presses: () => calls.map(({ call }) => call).filter((call) => call.startsWith('POST')),
+    set: (next: StubLink | 'unsupported' | 'down') => {
+      link = next
+    },
+    onPress: (next: StubLink | 'fail' | undefined) => {
+      pressed = next
+    },
+    /** Answers wait until the returned function is called. */
+    hold(): () => void {
+      let release!: () => void
+      held = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      return () => {
+        held = undefined
+        release()
+      }
+    }
+  }
+}
+
 /** The gateway's dashboard over two running children, each with one answered message. */
-export async function startAgentDashboard(options: { siteDir?: string; childToken?: string; mortarUrl?: string } = {}) {
+export async function startAgentDashboard(
+  options: { siteDir?: string; childToken?: string; mortarUrl?: string; bridgeUrl?: string } = {}
+) {
   const mortarUrl = options.mortarUrl ?? (await startMortarStub()).url
   const start = async (scope: 'external' | 'internal', said: string, answer: string) => {
     const model = queueModel([{ text: answer }])
@@ -126,7 +189,7 @@ export async function startAgentDashboard(options: { siteDir?: string; childToke
   const internal = await start('internal', 'What needs me today?', 'BK-9009 needs a payslip.')
 
   const config: GroupGatewayConfig = {
-    bridge: 'http://127.0.0.1:9',
+    bridge: options.bridgeUrl ?? 'http://127.0.0.1:9',
     mortar: 'https://mortar.example/api/intake/whatsapp',
     mediaDirs: ['/tmp'],
     stateFile: join(tmpDir(), 'state.json'),

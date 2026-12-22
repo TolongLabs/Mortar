@@ -252,3 +252,73 @@
   opacity: 0.6;
   cursor: default;
 }
+/* The whole card opens System, and the bridge's name in it opens Phone. */
+.agent-board > .insight-health {
+  position: relative;
+}
+.agent-card-link,
+.agent-phone-link {
+  color: inherit;
+  text-decoration: none;
+}
+.agent-card-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 20px;
+}
+.agent-phone-link {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  text-decoration: underline;
+}
+.agent-phone {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  width: 100%;
+  max-width: 560px;
+}
+.agent-phone p {
+  margin: 0;
+}
+.agent-phone .agent-inline-alert {
+  justify-self: stretch;
+  margin: 0;
+}
+.agent-phone-state {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.agent-phone-state > svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.agent-phone-state[data-state='connected'] > svg {
+  color: var(--accent);
+}
+.agent-phone-state[data-state='refused'] > svg {
+  color: var(--down);
+}
+.agent-phone-state h2 {
+  margin: 0;
+}
+.agent-phone-code {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  min-width: 0;
+  max-width: 100%;
+}
+.agent-qr {
+  width: 280px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
