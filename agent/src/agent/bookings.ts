@@ -32,7 +32,6 @@ const DEFAULT_CACHE_MS = 5 * 60_000
 const FIND_LIMIT = 12
 const BOOKING_ID = /^BK-\d{3,6}$/
 const UNIT_PATTERN = /^[A-Za-z0-9][A-Za-z0-9./ -]{0,31}$/
-const BLOCKED_UNIT = /^(?:buyer|stage|rm\b|booked\b|no update|waiting|next step|stalled)/i
 const STAGE_KEYS = [
   'booked',
   'loan_applied',
@@ -53,10 +52,11 @@ const PAPER_LABELS = new Map<string, string>([
   ['tax form', 'Tax Form']
 ])
 
+/** `A-12-03 (Project)`. A unit has a digit, and too few of them for a phone number or an IC. */
 function safeUnit(segment: string): string | undefined {
-  const unit = segment.split(' (', 1)[0]?.trim() ?? ''
-  if (!unit || BLOCKED_UNIT.test(unit) || /\d{6}/.test(unit) || !UNIT_PATTERN.test(unit)) return undefined
-  return unit
+  const unit = /^(.+?) \(/.exec(segment)?.[1]?.trim() ?? ''
+  const digits = unit.replace(/\D/g, '').length
+  return UNIT_PATTERN.test(unit) && digits > 0 && digits < 6 ? unit : undefined
 }
 
 function safeStage(segments: string[]): string | undefined {
@@ -69,38 +69,34 @@ function safeStage(segments: string[]): string | undefined {
   return undefined
 }
 
-function uniquePapers(values: string[]): string[] {
-  const out: string[] = []
-  for (const raw of values) {
+// An answer without the expected shape is an error, never "no papers missing": the owner would act on it.
+
+function papersIn(values: string[]): string[] {
+  return values.map((raw) => {
     const label = PAPER_LABELS.get(raw.trim().toLowerCase())
-    if (label && !out.includes(label)) out.push(label)
-  }
-  return out
+    if (!label) throw new Error('mortar named an unknown paper')
+    return label
+  })
 }
 
-function parseNeededLines(text: string): string[] {
-  const found: string[] = []
-  for (const line of text.split(/\r?\n/)) {
-    const match = /^([^:\n]{1,48}):\s*needed$/i.exec(line.trim())
-    if (match?.[1]) found.push(match[1])
-  }
-  return uniquePapers(found)
+/** `get_papers`: one `Paper: state` line for each paper. */
+function missingFromPapers(text: string): string[] {
+  if (/^No papers apply to BK-\d+\.$/.test(text.trim())) return []
+  const rows = [...text.matchAll(/^([A-Za-z ]{1,48}): (needed|to send|on file)$/gm)]
+  if (rows.length === 0) throw new Error('mortar answered in another form')
+  return papersIn(rows.filter((row) => row[2] === 'needed').map((row) => row[1]!))
 }
 
-function parseCaseMissing(text: string): string[] {
-  for (const line of text.split(/\r?\n/)) {
-    const match = /^documents still outstanding:\s*(.+)$/i.exec(line.trim())
-    if (!match?.[1]) continue
-    const rest = match[1].trim()
-    if (rest.toLowerCase() === 'none') return []
-    return uniquePapers(rest.split(','))
-  }
-  return parseNeededLines(text)
+/** `get_case`: one line that lists them, or `none`. */
+function missingFromCase(text: string): string[] {
+  const list = /^documents still outstanding: (.+)$/im.exec(text)?.[1]?.trim()
+  if (!list) throw new Error('mortar answered in another form')
+  return list === 'none' ? [] : papersIn(list.split(','))
 }
 
 function parseFindBookings(text: string): { total: number; rows: Omit<BookingSummary, 'missing'>[] } {
-  const totalMatch = /^(\d+)\s+booking\(s\)\s+match\b/im.exec(text)
-  const total = totalMatch?.[1] ? Number(totalMatch[1]) : 0
+  if (/^No booking matches that\b/.test(text)) return { total: 0, rows: [] }
+  const total = Number(/^(\d+) booking\(s\) match\b/m.exec(text)?.[1] ?? Number.NaN)
   const rows: Omit<BookingSummary, 'missing'>[] = []
   for (const line of text.split(/\r?\n/)) {
     const match = /^(BK-\d{3,6}):\s+(.+)$/.exec(line.trim())
@@ -114,6 +110,7 @@ function parseFindBookings(text: string): { total: number; rows: Omit<BookingSum
       ...(stage !== undefined ? { stage } : {})
     })
   }
+  if (!(rows.length > 0 && total >= rows.length)) throw new Error('mortar answered in another form')
   return { total, rows }
 }
 
@@ -128,8 +125,8 @@ export function createBookingsReader(
   const papers = async (id: string): Promise<BookingsResult> => {
     const external = options.scope === 'external'
     const text = await options.callTool(external ? 'get_papers' : 'get_case', { bookingId: id })
-    if (/is not in mortar/i.test(text)) return { total: 0, bookings: [] }
-    return { total: 1, bookings: [{ id, missing: external ? parseNeededLines(text) : parseCaseMissing(text) }] }
+    if (text.trim() === `${id} is not in Mortar.`) return { total: 0, bookings: [] }
+    return { total: 1, bookings: [{ id, missing: external ? missingFromPapers(text) : missingFromCase(text) }] }
   }
   const list = async (stage?: string): Promise<BookingsResult> => {
     const text = await options.callTool('find_bookings', { limit: FIND_LIMIT, ...(stage ? { stage } : {}) })

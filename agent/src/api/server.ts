@@ -294,6 +294,15 @@ export function createSiteApiServer(options: SiteApiServerOptions): Server {
       if (dashboard) target = '/api/' + target.slice('/owner-api/core/'.length)
     }
     const path = target.split('?')[0] ?? '/'
+    // A scoped child takes one write, a setting. Checked before any route, so none can answer first.
+    if (
+      options.scopedChatId !== undefined &&
+      request.method !== 'GET' &&
+      request.method !== 'HEAD' &&
+      path.startsWith('/api/') &&
+      path !== '/api/settings'
+    )
+      return json(response, 403, { error: 'setting_locked' })
     if (dashboard) {
       if (path === '/api/standalone-config' || path === '/api/standalone-config/activate') {
         const store = options.standaloneModels

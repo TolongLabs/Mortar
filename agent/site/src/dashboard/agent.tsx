@@ -31,6 +31,8 @@ import './agent.css'
 
 type Scope = 'external' | 'internal'
 const scopeKey = 'mortar-agent-scope'
+/** Ends when no change is on its way, so a switch of scope drops none. */
+let savesDone: Promise<void> = Promise.resolve()
 
 export function agentScope(): Scope {
   try {
@@ -66,7 +68,7 @@ export function ScopeSwitch() {
             return
           }
           // Every open view reads from the other child, so the page starts again.
-          location.reload()
+          void savesDone.finally(() => location.reload())
         }}
       />
     </div>
@@ -422,7 +424,8 @@ function AgentReplies({
   loading,
   loadFailed,
   values,
-  saving,
+  saving: savingKeys,
+  busy,
   conflictMessage,
   onReload,
   onChange
@@ -431,6 +434,8 @@ function AgentReplies({
   loadFailed: boolean
   values: Record<string, unknown>
   saving: Record<string, boolean>
+  /** Reading the options again after a clash: nothing may change meanwhile. */
+  busy: boolean
   conflictMessage: string | null
   onReload: () => void
   onChange: (key: string, value: unknown, label: string, focusEl?: Element | null) => void
@@ -475,7 +480,7 @@ function AgentReplies({
                 options={['auto', 'short', 'default', 'long'] as const}
                 labels={{ auto: 'Auto', short: 'Short', default: 'Default', long: 'Long' }}
                 value={replyLength}
-                disabled={Boolean(saving['replyLength'])}
+                disabled={busy || Boolean(savingKeys['replyLength'])}
                 onChange={(next) => onChange('replyLength', next, 'Reply Length')}
               />
             </div>
@@ -488,7 +493,7 @@ function AgentReplies({
                 options={['auto', 'light', 'normal', 'deep'] as const}
                 labels={{ auto: 'Auto', light: 'Light', normal: 'Normal', deep: 'Deep' }}
                 value={effort}
-                disabled={Boolean(saving['effort'])}
+                disabled={busy || Boolean(savingKeys['effort'])}
                 onChange={(next) => onChange('effort', next, 'Effort')}
               />
             </div>
@@ -502,7 +507,7 @@ function AgentReplies({
                 label="Language"
                 value={language}
                 options={languageOptions}
-                disabled={Boolean(saving['language'])}
+                disabled={busy || Boolean(savingKeys['language'])}
                 onChange={(next) => {
                   if (next !== language)
                     onChange('language', next, 'Language', document.getElementById('agent-language'))
@@ -515,7 +520,7 @@ function AgentReplies({
             <Toggle
               label="Memory"
               checked={memoryOn}
-              disabled={Boolean(saving['features.memory'])}
+              disabled={busy || Boolean(savingKeys['features.memory'])}
               onChange={(next) => onChange('features.memory', next, 'Memory')}
             />
           </div>
@@ -524,7 +529,7 @@ function AgentReplies({
             <Toggle
               label="Recent Chat"
               checked={contextOn}
-              disabled={Boolean(saving['features.context'])}
+              disabled={busy || Boolean(savingKeys['features.context'])}
               onChange={(next) => onChange('features.context', next, 'Recent Chat')}
             />
           </div>
@@ -534,7 +539,7 @@ function AgentReplies({
               <span className="agent-option-label">Recent Messages</span>
               <RecentMessagesField
                 value={maxMessages}
-                disabled={Boolean(saving['context.maxMessages'])}
+                disabled={busy || Boolean(savingKeys['context.maxMessages'])}
                 onSave={(next) => onChange('context.maxMessages', next, 'Recent Messages')}
               />
             </div>
@@ -546,7 +551,7 @@ function AgentReplies({
               <Segmented<'1' | '2' | '3'>
                 options={['1', '2', '3'] as const}
                 value={maxTools}
-                disabled={Boolean(saving['tools.maxPerMessage'])}
+                disabled={busy || Boolean(savingKeys['tools.maxPerMessage'])}
                 onChange={(next) => onChange('tools.maxPerMessage', Number(next), 'Tools Per Message')}
               />
             </div>
@@ -613,8 +618,9 @@ function AgentBookings({ scope }: { scope: Scope }) {
       setPapers((prev) => ({ ...prev, [id]: { status: 'loading' } }))
       try {
         const result = await call<BookingsResponse>(`${scope}/bookings?id=${encodeURIComponent(id)}`)
-        const found = result.bookings.find((item) => item.id === id)
-        setPapers((prev) => ({ ...prev, [id]: { status: 'ready', missing: found?.missing ?? [] } }))
+        const missing = result.bookings.find((item) => item.id === id)?.missing
+        if (!missing) throw new Error('not_found')
+        setPapers((prev) => ({ ...prev, [id]: { status: 'ready', missing } }))
       } catch {
         requestedRef.current.delete(id)
         setPapers((prev) => ({ ...prev, [id]: { status: 'error' } }))
@@ -675,7 +681,7 @@ function AgentBookings({ scope }: { scope: Scope }) {
       ) : scope === 'external' ? (
         <div className="agent-external-booking">
           <p className="m-0 font-medium">{data.bookings[0]!.id}</p>
-          <MissingPapers missing={data.bookings[0]!.missing ?? []} />
+          {data.bookings[0]!.missing && <MissingPapers missing={data.bookings[0]!.missing} />}
         </div>
       ) : (
         <table className="agent-table">
@@ -799,6 +805,7 @@ function AgentChats() {
   const [optionValues, setOptionValues] = useState<Record<string, unknown>>({})
   const [savingOptions, setSavingOptions] = useState<Record<string, boolean>>({})
   const [conflictMessage, setConflictMessage] = useState<string | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
   const captureOptionFocus = useRestoreFocus(savingOptions)
 
   const revisionRef = useRef('')
@@ -844,6 +851,7 @@ function AgentChats() {
           if (item.epoch !== epochRef.current) continue
           revisionRef.current = result.revision
           confirmedRef.current[item.key] = item.value
+          setOptionValues((prev) => ({ ...prev, [item.key]: item.value }))
           setConflictMessage(null)
           setSavingOptions((prev) => ({ ...prev, [item.key]: false }))
           toast(result.changed ? `Saved ${item.label}.` : 'No change.')
@@ -852,6 +860,7 @@ function AgentChats() {
           if (error instanceof ApiError && error.status === 409) {
             epochRef.current += 1
             const dropped = queueRef.current.splice(0)
+            setRefreshing(true)
             setConflictMessage(STALE_MESSAGE)
             toast(STALE_MESSAGE, false)
             try {
@@ -863,8 +872,9 @@ function AgentChats() {
               setOptionValues(map)
               setOptionsFailed(false)
             } catch {
-              setOptionValues((prev) => ({ ...prev, [item.key]: item.revertTo }))
+              setOptionValues({ ...confirmedRef.current })
             }
+            setRefreshing(false)
             setSavingOptions((prev) => {
               const next = { ...prev, [item.key]: false }
               for (const entry of dropped) next[entry.key] = false
@@ -888,7 +898,7 @@ function AgentChats() {
     setOptionValues((prev) => ({ ...prev, [key]: value }))
     setSavingOptions((prev) => ({ ...prev, [key]: true }))
     queueRef.current.push({ key, value, label, revertTo, epoch: epochRef.current })
-    void drainQueue()
+    savesDone = Promise.all([savesDone, drainQueue()]).then(() => undefined)
   }
 
   async function toggleMute(group: AgentGroup, on: boolean) {
@@ -984,6 +994,7 @@ function AgentChats() {
         loadFailed={optionsFailed}
         values={optionValues}
         saving={savingOptions}
+        busy={refreshing}
         conflictMessage={conflictMessage}
         onReload={() => {
           setConflictMessage(null)

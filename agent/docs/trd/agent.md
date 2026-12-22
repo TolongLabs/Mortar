@@ -49,8 +49,8 @@ Both children mount the same `config.yml`, which holds no `agent` block: an olde
 
 The tools reach Mortar through the MCP client over Streamable HTTP ([Tools](tools.md#external-tool-servers)).
 
-`config.yml` sets `llm.main.lightEffort` to `'low'` so the `light` effort route differs from `normal` (`'medium'`) and
-`deep` (`'high'`).
+The host's own `config.yml` sets `llm.main.lightEffort` to `'low'`. Without it, the `light` effort route equals `normal`
+([Models](models.md)).
 
 ## Gateway
 

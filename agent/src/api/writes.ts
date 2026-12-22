@@ -95,13 +95,14 @@ function writeSetting(deps: SiteApiDeps, body: unknown): RouteResult {
     if (error instanceof SettingError) return { status: 400, body: { error: 'invalid_setting' } }
     throw error
   }
-  if (!changed) return { status: 200, body: { level, scope, key, value, changed: false } }
+  const revision = deps.storage.read((db) => scopeSnapshot(db, level, scope).revision)
+  if (!changed) return { status: 200, body: { level, scope, key, value, changed: false, revision } }
   if (level === 'global' && key === 'character' && typeof value === 'string') {
     const pack = deps.packs().packs.get(value)
     if (pack) writeUnavailableLine(deps.paths.root, pack)
   }
   deps.onWrite?.()
-  return { status: 200, body: { level, scope, key, value, changed: true } }
+  return { status: 200, body: { level, scope, key, value, changed: true, revision } }
 }
 
 function parseChatWrite<T>(

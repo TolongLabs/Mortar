@@ -216,10 +216,8 @@ export function createDashboard(options: DashboardOptions): Server {
       })
       if (!written) return reply(502, { error: 'child_unavailable' })
       if (written.status !== 200) return reply(written.status, written.body)
-      const updated = await childChat(group)
-      if (!updated) return reply(502, { error: 'child_unavailable' })
-      const changed = (written.body as { changed?: unknown })?.changed === true
-      return reply(200, { revision: updated.revision, changed })
+      const saved = written.body as { changed?: unknown; revision?: unknown }
+      return reply(200, { revision: saved.revision, changed: saved.changed === true })
     }
     if (!CHILD_READS.has(route)) return reply(404, { error: 'not_found' })
     if (request.method !== 'GET') return reply(405, { error: 'method_not_allowed' })

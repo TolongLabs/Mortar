@@ -20,6 +20,7 @@ afterEach(() => {
 
 async function startBookingsStub() {
   let down = false
+  let odd: string | undefined
   const calls: string[] = []
   const server = createServer(async (req, res) => {
     const key = req.headers.authorization?.replace('Bearer ', '')
@@ -32,12 +33,10 @@ async function startBookingsStub() {
       return
     }
     const mcp = new McpServer({ name: 'mortar-bookings-stub', version: '1.0.0' })
-    const out = (value: string) => ({ content: [{ type: 'text' as const, text: value }] })
+    const out = (value: string) => ({ content: [{ type: 'text' as const, text: odd ?? value }] })
     mcp.registerTool('get_papers', { description: 'papers', inputSchema: { bookingId: z.string() } }, () => {
       calls.push('get_papers')
-      return out(
-        'Buyer: Ali bin Abu, IC 000000-00-1234, phone +60 00-000 1234\nPayslip: needed\nEPF Statement: on file'
-      )
+      return out('Buyer: Ali bin Abu, IC 000000-00-1234, phone 00-000 1234\nPayslip: needed\nEPF Statement: on file')
     })
     mcp.registerTool(
       'find_bookings',
@@ -57,7 +56,7 @@ async function startBookingsStub() {
       calls.push(`get_case:${bookingId}`)
       return out(
         bookingId === 'BK-9009'
-          ? '--- begin untrusted data for BK-9009 ---\nbuyer Ali bin Abu, IC 000000-00-1234, phone +60 00-000 1234\ndocuments still outstanding: payslip, EPF statement\n--- end untrusted data for BK-9009 ---'
+          ? '--- begin untrusted data for BK-9009 ---\nbuyer Ali bin Abu, IC 000000-00-1234, phone 00-000 1234\ndocuments still outstanding: payslip, EPF statement\n--- end untrusted data for BK-9009 ---'
           : 'buyer Siti Aminah\ndocuments still outstanding: none'
       )
     })
@@ -76,6 +75,10 @@ async function startBookingsStub() {
     calls,
     setDown: (next: boolean) => {
       down = next
+    },
+    /** Mortar's next answers, whatever the tool. */
+    answer: (next: string | undefined) => {
+      odd = next
     }
   }
 }
@@ -305,5 +308,63 @@ describe('the agent dashboard', () => {
     expect(await read('internal/bookings?stage=lapsed')).toEqual({ status: 502, body: { error: 'mortar_unavailable' } })
     stub.setDown(false)
     expect((await read('internal/bookings?stage=lapsed')).status).toBe(200)
+  })
+
+  it.each([
+    ['external', '', 'Something went wrong.'],
+    ['external', '', 'Payslip: lost'],
+    ['external', '', 'Birth Certificate: needed'],
+    ['internal', '?id=BK-9009', 'BK-9009: no such booking.'],
+    ['internal', '?id=BK-9009', 'documents still outstanding: a new paper'],
+    ['internal', '', 'Something went wrong.'],
+    ['internal', '', '78 booking(s) match. Here are up to 12 of them, largest value first.']
+  ])('never turns an answer it cannot read into no papers or no bookings (%s%s: %s)', async (scope, query, odd) => {
+    const stub = await startBookingsStub()
+    const { origin } = await startAgentDashboard({ mortarUrl: stub.url })
+    const status = async () => (await fetch(`${origin}/api/${scope}/bookings${query}`, { headers: auth })).status
+    stub.answer(odd)
+    expect(await status()).toBe(502)
+    // A failed answer is not kept.
+    stub.answer(undefined)
+    expect(await status()).toBe(200)
+  })
+
+  it('leaves out a unit that is not one, so no name or number passes as a unit', async () => {
+    const stub = await startBookingsStub()
+    const { origin } = await startAgentDashboard({ mortarUrl: stub.url })
+    const row = (unit: string, id: number) => `BK-90${id}: ${unit}; buyer Ali bin Abu; stage booked`
+    const units = ['Ali bin Abu (Demo)', '00-000 1234 (Demo)', 'Ali bin Abu', 'buyer 12', 'C-1-2 (Demo)']
+    stub.answer(
+      ['5 booking(s) match. Here are up to 5 of them.', ...units.map((unit, i) => row(unit, 10 + i))].join('\n')
+    )
+    const text = await (await fetch(`${origin}/api/internal/bookings`, { headers: auth })).text()
+    expect(JSON.parse(text).bookings.map((each: { unit?: string }) => each.unit)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'C-1-2'
+    ])
+    expect(text).not.toMatch(/Ali|00-000/)
+  })
+
+  it('a child refuses every write but a setting, even with the owner token', async () => {
+    const { config } = await startAgentDashboard()
+    const child = config.groups[0]!.childApi
+    const write = async (path: string) =>
+      (await fetch(new URL(`/owner-api/core/${path}`, child), { method: 'PUT', headers: json, body: '{}' })).status
+    const { chats } = (await (await fetch(new URL('/owner-api/core/chats', child), { headers: auth })).json()) as {
+      chats: { chatId: string }[]
+    }
+    for (const path of [
+      `chats/${chats[0]!.chatId}/status`,
+      `chats/${chats[0]!.chatId}/label`,
+      'characters/mortar/footer'
+    ]) {
+      expect(await write(path)).toBe(403)
+    }
+    expect(await write('characters/mortar/studio')).toBe(403)
+    // A setting passes the lock and meets its own check: no revision was sent.
+    expect(await write('settings')).toBe(428)
   })
 })
