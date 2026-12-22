@@ -1,0 +1,8 @@
+[Unit]
+Description=Installs the agent's newest tested commit
+
+[Service]
+Type=oneshot
+Environment=DOCKER_HOST=unix://%t/docker.sock
+ExecStart=/usr/bin/flock --nonblock --conflict-exit-code 0 %h/mortar-agent/updater/lock %h/node/bin/node %h/mortar-agent/updater/update.mjs
+TimeoutStartSec=50min

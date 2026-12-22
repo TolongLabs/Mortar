@@ -179,6 +179,17 @@ class FakeDb implements Database {
     insert: async (record) => {
       this.records.set(record.id, { ...record, status: 'pending' })
     },
+    setDueOn: async (id, actor, dueOn, cutoff) => {
+      const row = this.records.get(id)
+      if (!row) return { status: 'missing' }
+      if (row.requestedBy !== actor || row.channel !== 'web') return { status: 'forbidden' }
+      if (row.kind !== 'propose_add_task') return { status: 'wrong_kind' }
+      if (row.status === 'expired' || (row.status === 'pending' && row.createdAt <= cutoff))
+        return { status: 'expired' }
+      if (row.status !== 'pending') return { status: 'used' }
+      row.args = { ...row.args, dueOn }
+      return { status: 'updated', args: row.args }
+    },
     expire: async (scope) => {
       for (const row of this.records.values())
         if (
@@ -2563,6 +2574,80 @@ describe('Ask Mortar AI approvals', () => {
     expect(db.records.get(id)).toMatchObject({ status: 'failed', result: 'booking BK-9001 not found' })
     expect(await ask(add)).toEqual([])
     expect(db.tasks).toHaveLength(0)
+  })
+  test('changes the due date on a waiting add-task action only, then approves with the new date', async () => {
+    const { db, ask, decide, app, advance } = setup()
+    const [id] = await ask(add)
+    const patch = (actionId: string, payload: unknown, target: App = app, profileId = 'sales-nurul-aina') =>
+      call(target, `/api/assistant/actions/${actionId}`, { method: 'PATCH', body: JSON.stringify(payload) }, profileId)
+    const path = `/api/assistant/actions/${id}`
+
+    // Session required.
+    expect(
+      (
+        await app.fetch(
+          new Request('http://test' + path, { method: 'PATCH', body: JSON.stringify({ dueOn: '2026-09-25' }) })
+        )
+      )?.status
+    ).toBe(401)
+    // Only the requester can change it.
+    expect((await patch(id, { dueOn: '2026-09-25' }, makeApp(db), 'manager'))?.status).toBe(403)
+    // Any extra or missing field is refused.
+    expect((await patch(id, { dueOn: '2026-09-25', title: 'Hijack' }))?.status).toBe(400)
+    expect((await patch(id, { dueOn: '2026-09-25', ownerName: 'Other' }))?.status).toBe(400)
+    expect((await patch(id, { title: 'Hijack' }))?.status).toBe(400)
+    expect((await patch(id, {}))?.status).toBe(400)
+    // Only a real ISO date that is today or later in Malaysia (2026-09-18).
+    expect((await patch(id, { dueOn: '2026-11-31' }))?.status).toBe(400)
+    expect((await patch(id, { dueOn: '2026-09-17' }))?.status).toBe(400)
+    expect(db.records.get(id)?.args.dueOn).toBe('2026-09-21')
+
+    // Valid change updates args and returns the updated date and summary.
+    const ok = await patch(id, { dueOn: '2026-09-25' })
+    expect(ok?.status).toBe(200)
+    expect(await ok?.json()).toEqual({
+      dueOn: '2026-09-25',
+      summary: `Add task "Call buyer" for ${BOOKING.salesOwner} on ${BOOKING.id}, due 25 Sep 2026`
+    })
+    expect((await decide(id))?.status).toBe(200)
+    expect(db.tasks[0].dueOn).toBe('2026-09-25')
+    // Already decided cannot be edited.
+    expect((await patch(id, { dueOn: '2026-09-26' }))?.status).toBe(409)
+
+    // Non-add-task actions cannot change their due date.
+    const [complete] = await ask({ name: 'propose_complete_task', args: { taskId: db.tasks[0].id } })
+    expect((await patch(complete, { dueOn: '2026-09-27' }))?.status).toBe(400)
+
+    // Expired actions cannot change their due date.
+    const [expiring] = await ask(add)
+    advance()
+    expect((await patch(expiring, { dueOn: '2026-09-28' }))?.status).toBe(410)
+  })
+  test('uses Malaysia calendar day for the due date lower bound', async () => {
+    const db = new FakeDb()
+    // 2026-09-18T17:00:00Z is 2026-09-19T01:00:00+08:00 in Malaysia.
+    const app = createApp({
+      db,
+      jev: fakeJev(),
+      now: () => new Date('2026-09-18T17:00:00Z'),
+      assistant: {
+        apiKey: 'test',
+        fetchImpl: (async () =>
+          Response.json({
+            candidates: [{ content: { parts: [{ functionCall: add }] } }]
+          })) as unknown as typeof fetch
+      }
+    })
+    const res = await call(app, '/api/assistant/stream', post({ question: 'Add task', conversation: 'tz' }))
+    const id = (await res!.text())
+      .split('\n\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line.slice(6)))
+      .find((e) => e.type === 'action').action.id as string
+    const patch = (dueOn: string) =>
+      call(app, `/api/assistant/actions/${id}`, { method: 'PATCH', body: JSON.stringify({ dueOn }) })
+    expect((await patch('2026-09-18'))?.status).toBe(400)
+    expect((await patch('2026-09-19'))?.status).toBe(200)
   })
 })
 

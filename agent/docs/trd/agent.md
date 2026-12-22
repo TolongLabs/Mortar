@@ -169,3 +169,25 @@ The gateway reads commands in `src/group/commands.ts`, before any model call. A 
 - In a muted group only a staff command is answered.
 - `/forget confirm` counts for the staff member who sent `/forget` in that chat, within 60 seconds. When a memory could
   not be cleared, the reply says so.
+
+## Updates
+
+`deploy/updater/update.mjs` keeps a host on the newest commit of `main` that changed `agent/` and passed the `Agent`
+workflow. A user timer runs it each minute. It holds no GitHub credential, because the repository is public.
+
+| Step   | What it does                                                                                                                   |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Pick   | Finds the last commit that changed `agent/`, and asks GitHub about that commit, not about the tip of `main`                    |
+| Build  | Builds the image, and copies the gateway's files out of it into `releases/<commit>`                                            |
+| Try    | Reads the live config and a copy of the token map with the new code, and starts both children with made-up keys and no network |
+| Switch | Stops the gateway, starts the children on the new image, points `app` at the new release and starts the gateway                |
+| Check  | Needs the gateway, the bridge and both children active, twice. If not, it puts the version before back and refuses the commit  |
+
+- **It never touches** the bridge, the token map or a memory volume.
+- **A missing, running or cancelled check, or no answer from GitHub, means wait.** A build or trial has three tries.
+- **A person installs** a commit that changes the group config, the token map's format, the config schema or a migration.
+- **To stop it,** create the file `HOLD` in the agent's home folder. A switch that was cut short is still undone.
+- **It does not update itself.** After a change to the script, a person copies it to `updater/` on the host.
+
+`updater/update.log` has one line for each decision. `updater/state.json` holds the running commit, which a person sets
+once, before the first update.

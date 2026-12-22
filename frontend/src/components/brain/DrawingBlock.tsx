@@ -112,7 +112,11 @@ export function BookingProgressBlock({
 }) {
   return (
     <BlockFrame kind="booking_progress" label={`Progress For ${block.bookingId}`}>
-      {block.closed && <StatusPill tone="danger">{block.closed === 'cancelled' ? 'Cancelled' : 'Lapsed'}</StatusPill>}
+      {block.closed && (
+        <StatusPill tone="danger" className="self-start">
+          {block.closed === 'cancelled' ? 'Cancelled' : 'Lapsed'}
+        </StatusPill>
+      )}
       <Steps steps={block.steps} />
       {block.papers.length > 0 && <PapersStatusBar title="Usual Papers" papers={paperItems(block.papers)} embedded />}
       <BlockFooter
