@@ -181,8 +181,8 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     return ((await res.json()) as { bookings: { id: string }[] }).bookings.map((b) => b.id)
   }
   const booking = async (buyerName?: string) => (await bookings(1, buyerName))[0]!
-  const reassign = async (id: string) => {
-    await sql`update bookings set sales_owner = 'Farah Izzati' where id = ${id}`
+  const reassign = async (id: string, to = 'Farah Izzati') => {
+    await sql`update bookings set sales_owner = ${to} where id = ${id}`
     db.forgetSnapshot()
   }
   const task = (bookingId: string): Call => [
@@ -311,8 +311,6 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     })
     // Booking ids come round again, and proposals outlive their booking.
     await sql`delete from assistant_actions where booking_id = ${id}`
-    // Booking ids come round again, and proposals outlive their booking.
-    await sql`delete from assistant_actions where booking_id = ${id}`
     replies = [calls(task(id)), says('It is on the card.')]
     const reader = (await stream({ conversation: 'c1' }, slow)).body!.getReader()
     while (!saving) await reader.read()
@@ -333,6 +331,93 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     const events = await ask()
     expect(events.map((e) => e.type)).not.toContain('block')
     expect((await turnRows())[0]!.booking_ids).toEqual([id])
+  })
+
+  test.each([['get_case'], ['show_buyer_message']])(
+    'a booking handed over while the model works is a dependency of what %s read',
+    async (tool) => {
+      const id = await booking()
+      await reassign(id)
+      replies = [
+        async (signal) => {
+          await reassign(id, 'Nurul Aina')
+          return calls([tool, { bookingId: id }])(signal)
+        },
+        says('It waits.')
+      ]
+      await ask()
+      expect((await turnRows())[0]!.booking_ids).toEqual([id])
+      const chat = (await threads())[0]!.id
+      await reassign(id)
+      expect((await readThread(chat))[0]).toMatchObject({ withheld: true })
+    }
+  )
+
+  test('a page closed while the records are read saves nothing', async () => {
+    await booking()
+    let reading = false
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    let settled!: () => void
+    const ended = new Promise<void>((resolve) => (settled = resolve))
+    const slow = appOn({
+      ...db,
+      snapshot: async () => {
+        reading = true
+        await gate
+        setTimeout(settled, 50)
+        return db.snapshot()
+      }
+    })
+    const res = await stream({ question: 'Why was Test Buyer rejected?' }, slow)
+    while (!reading) await Bun.sleep(5)
+    await res.body!.cancel()
+    release()
+    await ended
+    expect(await turnRows()).toEqual([])
+  })
+
+  test('two words of a name are a dependency even when many buyers share each word', async () => {
+    const wanted = await booking('Zorbex Quillor Ming')
+    const nora = await booking('Nora Lina Fixture')
+    await bookings(6, 'Zorbex Demo')
+    await bookings(6, 'Quillor Demo')
+    replies = [says('They differ.')]
+    await ask({ question: 'Compare Nora Lina Fixture with Zorbex Quillor' })
+    expect((await turnRows())[0]!.booking_ids).toEqual(expect.arrayContaining([wanted, nora]))
+  })
+
+  test('a two-letter name in a question is a dependency', async () => {
+    const id = await booking('Xq Su Lin')
+    replies = [says('The bank said no.')]
+    await ask({ question: 'Why was Xq rejected?' })
+    expect((await turnRows())[0]!.booking_ids).toContain(id)
+  })
+
+  test('every buyer, unit and loosely written ID in a question is a dependency, with no tool called', async () => {
+    const siti = await booking('Siti Sample Binti Example')
+    const raj = await booking('Raj Demo')
+    const [byUnit, byId] = await bookings(2)
+    const [{ unit: named }] = await sql`select unit from bookings where id = ${byUnit!}`
+    replies = [says('They differ.')]
+    await ask({
+      question: `Compare siti sample binti example with Raj, ${String(named).toLowerCase()} and ${byId!.replace('-', ' ')}`
+    })
+    // Demo buyers another file left behind may match too.
+    expect((await turnRows())[0]!.booking_ids).toEqual(expect.arrayContaining([siti, raj, byUnit!, byId!]))
+  })
+
+  test('a question whose records were never read is not saved: nobody can tell whom it names', async () => {
+    const log = spyOn(console, 'error').mockImplementation(() => {})
+    let broken = false
+    const failing = appOn({
+      ...db,
+      snapshot: () => (broken ? Promise.reject(new Error('no records')) : db.snapshot())
+    })
+    broken = true
+    await ask({ question: 'Why was Test Buyer rejected?' }, failing)
+    log.mockRestore()
+    expect(await turnRows()).toEqual([])
   })
 
   test('the model reads the last 6 openable turns of the saved thread, never the request history', async () => {
@@ -419,6 +504,49 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     const [turn] = await readThread(chat)
     expect(turn!.answer).toBe('Call Test Buyer on [hidden] about [hidden].')
     expect(turn!.blocks).toEqual([{ kind: 'buyer_message', bookingId: id, en: turn!.answer, ms: turn!.answer }])
+  })
+
+  test('a drawn block keeps its project and paper, and no number typed into a bank', async () => {
+    const id = await booking()
+    const chat = (await chats.ensure(OWNER, { kind: 'day', day: '2026-12-16' }, CLOCK))!
+    const text = 'Hi Test, for your unit A-12-03 at Taman Test, please send your Payslip.'
+    const progress = {
+      kind: 'booking_progress' as const,
+      bookingId: id,
+      steps: [],
+      closed: null,
+      papers: [
+        {
+          document: 'payslip' as const,
+          state: 'needed' as const,
+          banks: ['Test Bank 012-000 0000', 'Test Bank, 12 Jalan Contoh', 'Sri Muda Bank']
+        }
+      ],
+      drawnAt: CLOCK.toISOString()
+    }
+    await chats.saveTurn(
+      OWNER,
+      chat,
+      {
+        question: 'What is waiting?',
+        answer: 'See below.',
+        status: 'complete',
+        citations: [],
+        bookingIds: [],
+        actions: [],
+        blocks: [
+          { kind: 'buyer_message', bookingId: id, en: text, ms: 'Unit Lot 12 di 88 Taman Test, sila hantar Payslip.' },
+          progress
+        ]
+      },
+      CLOCK
+    )
+    expect((await turnRows())[0]!.booking_ids).toEqual([id])
+    const [message, drawing] = (await readThread(chat))[0]!.blocks!
+    expect(message).toMatchObject({ en: text, ms: 'Unit Lot 12 di 88 Taman Test, sila hantar Payslip.' })
+    expect(drawing).toMatchObject({
+      papers: [{ banks: ['Test Bank [hidden]', 'Test Bank, 12 [hidden]', 'Sri Muda Bank'] }]
+    })
   })
 
   describe('a delete and a save, in both orders', () => {
