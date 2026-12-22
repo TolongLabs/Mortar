@@ -588,7 +588,7 @@ Five stages from booking to signed SPA. Each stage needs its own confirmed evide
 
 `v2/Ask Mortar AI Modal` is a centred modal with states Start, Thinking, Answer and Unavailable. It is opaque, `radius/xl`, `v2/Shadow/Overlay`, 960 x 680 at 1440 x 900 (up to about 16:9), over the Modal Scrim. The pattern is adapted from Kotak's Ask Kopi.
 
-- **Header:** the Mortar AI mascot, the title, a mono context line (`<name> · Your Permitted Bookings · Data To 18 Sep 2026`; Manager `All Departments`), New Chat and a round close button.
+- **Header:** the Mortar AI mascot, the title, a mono context line (`<name> · Your Permitted Bookings · Data To 18 Sep 2026`; Manager `All Departments`), Open In Mortar AI and a round close button.
 - **Column:** a centred 640 px reading column.
 - **Start:** a greeting in `v2/Lead`, one line saying it never changes a booking, and Try Asking as a 2 x 2 grid of role-specific suggestions.
 - **Turn:** the question as a right-aligned bubble, then the answer as plain text on the page at 16 / 26, with no box, mascot or source pill. It draws paragraphs, bulleted and numbered lists, bold and tables with hairline rows; other markup shows as text, and a wide table scrolls inside itself. A booking ID the answer may name is a link. Under the words come any typed block (a ready-to-copy message to the buyer with language switch and Copy button, a booking progress step line with usual papers, or the compact forecast figures and weekly bars, each on the same white card with a hairline border and drawings carrying `As Of ...` plus a link to the live page), then any Proposal Card, then Bookings Cited as one list with hairlines (ID, buyer, unit), then an optional action (for example `Chase All 6`) with a caption saying what it does (`Adds 6 tasks to your Overview. Nothing is sent.`).
@@ -599,7 +599,7 @@ Five stages from booking to signed SPA. Each stage needs its own confirmed evide
 - **Following:** the thread follows new words only while the person is at the bottom. Scrolling up stops it and shows `Jump To Latest` over the foot of the thread.
 - **Composer:** one rounded field with Attach on the left and a round Accent send button on the right, which is `Stop` (a square) from the moment a question is sent until its answer ends. Opened from a case, it shows a context chip (`About BK-9001 · ...`). Hints read `Enter to send · Shift+Enter for a new line · Esc to close`.
 - **Unavailable:** a calm banner, and the suggestions still work.
-- **Behaviour:** it opens from the sidebar Ask button and from other Ask buttons with the question prefilled. Focus starts in the field and returns to the trigger. The modal's chat lives until it closes. A proposal is the [Proposal Card](#mortar-ai-page). On phones it fills the screen less 16 px. Answers never change once given, and when nothing matches the modal says so and re-offers the suggestions rather than guessing.
+- **Behaviour:** it opens from the sidebar Ask button and from other Ask buttons with the question prefilled. Focus starts in the field and returns to the trigger. It shows the booking's saved thread on a booking page and Today anywhere else, at the newest message, and a turn the server could not save reads `Not Saved`. A proposal is the [Proposal Card](#mortar-ai-page). On phones it fills the screen less 16 px. Answers never change once given, and when nothing matches the modal says so and re-offers the suggestions rather than guessing.
 
 ## Mortar AI Page
 

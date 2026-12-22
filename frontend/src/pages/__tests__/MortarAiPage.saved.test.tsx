@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,6 +11,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { ThemeProvider } from '@/hooks/useTheme'
 import type { SavedChat, SavedTurn } from '@/lib/api'
 import { PersonaProvider, usePersona } from '@/lib/persona'
+import { MortarAiPage } from '../MortarAiPage'
 
 configure({ defaultIgnore: 'script, style, [data-announcer]' })
 
@@ -484,21 +485,59 @@ describe('whose threads', () => {
     expect(screen.queryByText('About Theirs')).toBeNull()
   })
 
-  it('never saves from the Ask window', async () => {
+  it('saves from the Ask window into Today', async () => {
+    mocks.chats.mockResolvedValueOnce(list())
     render(
       <MemoryRouter>
         <PersonaProvider initialPersona="sales-admin">
-          <Dialog open>
-            <DialogContent>
-              <AskPanel onNavigate={() => {}} initialQuestion="What is stuck?" />
-            </DialogContent>
-          </Dialog>
+          <ChatProvider>
+            <Dialog open>
+              <DialogContent>
+                <AskPanel onNavigate={() => {}} initialQuestion="What is stuck?" />
+              </DialogContent>
+            </Dialog>
+          </ChatProvider>
         </PersonaProvider>
       </MemoryRouter>
     )
     await waitFor(() => expect(mocks.ask).toHaveBeenCalled())
-    expect(mocks.ask.mock.calls[0]![0].save).toBeUndefined()
-    expect(mocks.chats).not.toHaveBeenCalled()
+    expect(mocks.ask.mock.calls[0]![0].save).toBe(true)
+    expect(mocks.chats).toHaveBeenCalledTimes(1)
+  })
+
+  it('lists a thread Ask started only once it was asked in or opened', async () => {
+    mocks.chats.mockResolvedValue(list())
+    const window = (bookingId: string) => (
+      <Dialog open>
+        <DialogContent>
+          <AskPanel onNavigate={() => {}} bookingId={bookingId} />
+        </DialogContent>
+      </Dialog>
+    )
+    const at = (body: ReactNode) => (
+      <MemoryRouter initialEntries={['/ai']}>
+        <PersonaProvider initialPersona="sales-admin">
+          <ThemeProvider>
+            <ChatProvider>{body}</ChatProvider>
+          </ThemeProvider>
+        </PersonaProvider>
+      </MemoryRouter>
+    )
+    const view = render(at(window(first.id)))
+    await screen.findByLabelText('Ask about your bookings')
+    view.rerender(at(<MortarAiPage />))
+    await screen.findByRole('heading', { name: 'Mortar AI' })
+    expect(todaysThreads()).toBeNull()
+    view.rerender(at(window(first.id)))
+    fireEvent.change(field(), { target: { value: 'Which papers are missing?' } })
+    await click(screen.getByRole('button', { name: 'Ask' }))
+    view.rerender(at(<MortarAiPage />))
+    await waitFor(() => expect(links(todaysThreads()!)).toHaveLength(1))
+    // Open In Mortar AI lists one that was never asked in.
+    view.rerender(at(window(second.id)))
+    await click(await screen.findByRole('button', { name: 'Open In Mortar AI' }))
+    view.rerender(at(<MortarAiPage />))
+    await waitFor(() => expect(links(todaysThreads()!)).toHaveLength(2))
   })
 })
 

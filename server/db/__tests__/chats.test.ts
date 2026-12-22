@@ -108,6 +108,14 @@ describe.skipIf(!TEST_DATABASE_URL)('saved threads', () => {
   }
   const list = async (profileId = OWNER) => (await call<ListBody>(profileId, 'GET', '/api/assistant/chats')).body
   const open = (id: string, profileId = OWNER) => call<ThreadBody>(profileId, 'GET', `/api/assistant/chats/${id}`)
+  const openJsonl = async (id: string, profileId = OWNER) => {
+    const res = await app.fetch(
+      new Request(`http://test/api/assistant/chats/${id}/jsonl`, {
+        headers: { cookie: await signIn(profileId) }
+      })
+    )
+    return { status: res!.status, headers: res!.headers, text: await res!.text() }
+  }
 
   const ensureThread = async (target: ThreadTarget, profileId = OWNER, now = clock) => {
     const id = await chats.ensure(profileId, target, now)
@@ -600,8 +608,86 @@ describe.skipIf(!TEST_DATABASE_URL)('saved threads', () => {
     await chats.saveTurn(OWNER, id, turn(), clock)
     await call(OWNER, 'GET', '/api/assistant/chats')
     await call(OWNER, 'GET', `/api/assistant/chats/${id}`)
+    await openJsonl(id)
     await call(OWNER, 'DELETE', `/api/assistant/chats/${id}`)
     expect(db.snapshotVersion!()).toBe(before)
+  })
+
+  test('jsonl exports a thread one turn per line oldest first with matching headers, access, masking and action states', async () => {
+    const mine = await booking('Test Buyer')
+    const hidden = await booking('Other Buyer')
+    const dayId = await dayThread()
+    const bookId = await bookingThread(mine)
+
+    // Empty thread has no blank line.
+    const empty = await openJsonl(bookId)
+    expect(empty.status).toBe(200)
+    expect(empty.headers.get('content-type')).toBe('application/x-ndjson; charset=utf-8')
+    expect(empty.headers.get('content-disposition')).toBe(`attachment; filename="mortar-chat-${mine}.jsonl"`)
+    expect(empty.text).toBe('')
+
+    const actionId = crypto.randomUUID()
+    const goneActionId = crypto.randomUUID()
+    await db.actions.insert({
+      id: actionId,
+      kind: 'propose_add_task',
+      args: { dueOn: '2026-12-18' },
+      bookingId: mine,
+      requestedBy: OWNER,
+      channel: 'web',
+      conversation: dayId,
+      createdAt: clock
+    })
+    await db.actions.setDueOn(actionId, OWNER, '2026-12-22', new Date(clock.getTime() - 600_000))
+    const expiresAt = new Date(clock.getTime() + 600_000).toISOString()
+
+    await chats.saveTurn(
+      OWNER,
+      dayId,
+      turn([mine], {
+        question: 'First?\nSecond line 000000-00-0009 +60 00-000 0001',
+        answer: 'Line 1\nLine 2 RM 550,000',
+        actions: [
+          { id: actionId, bookingId: mine, title: 'Call', summary: 'Call', dueOn: '2026-12-18', expiresAt },
+          { id: goneActionId, bookingId: mine, title: 'Gone', summary: 'Gone', expiresAt }
+        ]
+      }),
+      clock
+    )
+    await chats.saveTurn(OWNER, dayId, turn([hidden], { question: 'Hidden?', answer: 'Secret turn.' }), clock)
+
+    await sql`update bookings set sales_owner = 'Farah Izzati' where id = ${hidden}`
+    const res = await openJsonl(dayId)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('application/x-ndjson; charset=utf-8')
+    expect(res.headers.get('content-disposition')).toBe(`attachment; filename="mortar-chat-${TODAY_MY}.jsonl"`)
+    expect(res.text).not.toContain('000000-00-0009')
+    expect(res.text).not.toContain('00-000 0001')
+    expect(res.text).not.toContain('Secret turn.')
+    expect(res.text).not.toContain(hidden)
+
+    const lines = res.text.split('\n')
+    expect(lines).toHaveLength(2)
+    expect(lines.every((line) => line.length > 0)).toBe(true)
+    const parsed = lines.map((line) => JSON.parse(line) as Record<string, unknown>)
+    const fromGet = (await open(dayId)).body.turns
+    expect(parsed).toEqual(fromGet)
+    expect(parsed[0]!.actions).toMatchObject([{ id: actionId, dueOn: '2026-12-22', status: 'pending' }])
+    expect(parsed[1]).toEqual({ id: expect.any(String), createdAt: clock.toISOString(), withheld: true })
+
+    // Anonymous, other profiles (manager included), unknown ID, lost booking access, and expired thread.
+    const anonymous = await app.fetch(new Request(`http://test/api/assistant/chats/${dayId}/jsonl`))
+    expect(anonymous!.status).toBe(401)
+    expect((await openJsonl(dayId, 'manager')).status).toBe(404)
+    expect((await openJsonl(dayId, 'sales-farah-izzati')).status).toBe(404)
+    expect((await openJsonl(crypto.randomUUID())).status).toBe(404)
+
+    await sql`update bookings set sales_owner = 'Farah Izzati' where id = ${mine}`
+    expect((await openJsonl(bookId)).status).toBe(404)
+
+    const old = new Date(clock.getTime() - 91 * DAY)
+    const expired = await dayThread('2026-09-02', OWNER, old)
+    expect((await openJsonl(expired)).status).toBe(404)
   })
 
   describe('a save and a delete at the same time, in both orders', () => {

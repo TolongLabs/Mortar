@@ -33,6 +33,47 @@ function Waiting({ check }: { check?: string }) {
   )
 }
 
+/** Shown while a saved thread is loading or after it failed to load, shared by the page and Ask. */
+export function ThreadStatus({
+  loading,
+  failed,
+  retrying,
+  busy,
+  onRetry
+}: {
+  loading: boolean
+  failed: boolean
+  retrying: boolean
+  busy: boolean
+  onRetry: () => void
+}) {
+  return (
+    <>
+      {loading && (
+        <p role="status" className="text-[13px] leading-[18px] text-v2-text-secondary">
+          Loading Thread
+        </p>
+      )}
+      {failed && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-[14px] leading-5 text-v2-text">
+          <p>Could not load this thread.</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="rounded-full"
+            disabled={busy}
+            aria-disabled={retrying}
+            onClick={onRetry}
+          >
+            {retrying ? 'Loading' : 'Try Again'}
+          </Button>
+        </div>
+      )}
+    </>
+  )
+}
+
 export function ChatThread({
   chat,
   sessions,
@@ -205,6 +246,9 @@ export function ChatThread({
                 )}
                 {turn.stopped && <p className="text-[12px] leading-4 text-v2-text-secondary">Stopped</p>}
                 {turn.failed && <p className="text-[12px] leading-4 text-v2-text-secondary">Failed</p>}
+                {!turn.live && !turn.restored && !turn.stopped && !turn.withheld && turn.kept === false && (
+                  <p className="text-[12px] leading-4 text-v2-text-secondary">Not Saved</p>
+                )}
                 {turn.blocks?.map((block) =>
                   block.kind === 'buyer_message' ? (
                     <BuyerMessageBlock key={`${block.kind}:${block.bookingId}`} block={block} />

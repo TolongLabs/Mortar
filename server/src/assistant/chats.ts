@@ -71,6 +71,35 @@ export function chatRoutes(db: Database, now: () => Date, today: () => IsoDate):
     questionCount
   })
 
+  /** Reads one thread with live booking access, withholding and proposal states. Null when not found or closed. */
+  const readThread = async (profile: StaffProfile, id: string) => {
+    const allowed = await openableBy(profile)
+    const chat = await db.chats!.get(profile.id, id, now(), allowed)
+    if (!chat) return null
+    // Read after the turns, so a booking removed or reassigned in between is already out of reach.
+    const openable = await openableBy(profile)
+    if (chat.bookingId && !openable.has(chat.bookingId)) return null
+    const statuses = await db.chats!.actionStatuses(
+      profile.id,
+      chat.turns.flatMap((t) => t.actions.map((a) => a.id))
+    )
+    const at = now().getTime()
+    const turns = chat.turns.map(({ bookingIds, actions, ...turn }) => {
+      if (!bookingIds.every((b) => openable.has(b))) return { id: turn.id, createdAt: turn.createdAt, withheld: true }
+      return {
+        ...turn,
+        // A card whose row is gone is not shown; a pending one past its time has expired.
+        actions: actions.flatMap((action) => {
+          const row = statuses.get(action.id)
+          if (!row) return []
+          const lapsed = row.status === 'pending' && Date.parse(action.expiresAt) <= at
+          return [{ ...action, ...row, status: lapsed ? 'expired' : row.status }]
+        })
+      }
+    })
+    return { chat, turns }
+  }
+
   return [
     [
       'GET',
@@ -98,32 +127,27 @@ export function chatRoutes(db: Database, now: () => Date, today: () => IsoDate):
       '/api/assistant/chats/:id',
       async ({ profile, params }) => {
         if (!db.chats) return off()
-        const allowed = await openableBy(profile)
-        const chat = await db.chats.get(profile.id, params.id!, now(), allowed)
-        if (!chat) return notFound()
-        // Read after the turns, so a booking removed or reassigned in between is already out of reach.
-        const openable = await openableBy(profile)
-        if (chat.bookingId && !openable.has(chat.bookingId)) return notFound()
-        const statuses = await db.chats.actionStatuses(
-          profile.id,
-          chat.turns.flatMap((t) => t.actions.map((a) => a.id))
-        )
-        const at = now().getTime()
-        const turns = chat.turns.map(({ bookingIds, actions, ...turn }) => {
-          if (!bookingIds.every((b) => openable.has(b)))
-            return { id: turn.id, createdAt: turn.createdAt, withheld: true }
-          return {
-            ...turn,
-            // A card whose row is gone is not shown; a pending one past its time has expired.
-            actions: actions.flatMap((action) => {
-              const row = statuses.get(action.id)
-              if (!row) return []
-              const lapsed = row.status === 'pending' && Date.parse(action.expiresAt) <= at
-              return [{ ...action, ...row, status: lapsed ? 'expired' : row.status }]
-            })
+        const read = await readThread(profile, params.id!)
+        if (!read) return notFound()
+        return json({ ...summary(read.chat), turns: read.turns })
+      }
+    ],
+    [
+      'GET',
+      '/api/assistant/chats/:id/jsonl',
+      async ({ profile, params }) => {
+        if (!db.chats) return off()
+        const read = await readThread(profile, params.id!)
+        if (!read) return notFound()
+        const label = (read.chat.day ?? read.chat.bookingId ?? 'chat').replace(/[^A-Za-z0-9_-]/g, '-')
+        return new Response(read.turns.map((turn) => JSON.stringify(turn)).join('\n'), {
+          headers: {
+            'content-type': 'application/x-ndjson; charset=utf-8',
+            'content-disposition': `attachment; filename="mortar-chat-${label}.jsonl"`,
+            'cache-control': 'private, no-store',
+            'x-content-type-options': 'nosniff'
           }
         })
-        return json({ ...summary(chat), turns })
       }
     ],
     [

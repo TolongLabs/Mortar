@@ -6,9 +6,9 @@
  * in the nav costs the closed pages nothing. The one thing it does read is the
  * case the route is on, so a person asking from a case gets an answer about
  * that case. A page can also open it with a question already sent
- * (`askMortarAI`), which starts a fresh conversation on that question.
+ * (`askMortarAI`), which goes into the same thread as any other.
  */
-import { useEffect, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useState, type ReactElement } from 'react'
 import { useMatch } from 'react-router-dom'
 import { Sparkles } from 'lucide-react'
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog'
@@ -22,39 +22,44 @@ import { ASK_EVENT, type AskRequest } from './askBus'
 export function AskTrigger({ children }: { children?: ReactElement } = {}) {
   const { profile } = usePersonaSafe()
   const [open, setOpen] = useState(false)
-  // A question a page sent, and a counter so the same question twice still
-  // starts a new conversation.
-  const [pending, setPending] = useState<{ question: string; nonce: number } | null>(null)
-  // The case page, when one is open; nothing on the other routes.
-  const caseMatch = useMatch('/bookings/:id')
+  // A question a page sent, and a counter so the same question twice
+  // is sent twice.
+  const [pending, setPending] = useState<{ question?: string; bookingId?: string; nonce: number }>({ nonce: 0 })
+  // The case page or its flow, when one is open; nothing on the other routes.
+  const caseMatch = useMatch('/bookings/:id/*')
   const bookingId = caseMatch?.params.id
+
+  /** Sent, so nothing that mounts the panel again can send it twice. */
+  const asked = useCallback(() => setPending(({ nonce }) => ({ nonce })), [])
+  // Closed before it was sent, a page's question is dropped, however the window was closed.
+  const changeOpen = useCallback(
+    (next: boolean) => {
+      setOpen(next)
+      if (!next) asked()
+    },
+    [asked]
+  )
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey)) return
       event.preventDefault()
-      setOpen((wasOpen) => !wasOpen)
+      changeOpen(!open)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [open, changeOpen])
 
   useEffect(() => {
     const onAsk = (event: Event) => {
       const question = (event as CustomEvent<AskRequest>).detail?.question?.trim()
       if (!question) return
-      setPending((previous) => ({ question, nonce: (previous?.nonce ?? 0) + 1 }))
+      setPending((previous) => ({ question, bookingId, nonce: previous.nonce + 1 }))
       setOpen(true)
     }
     window.addEventListener(ASK_EVENT, onAsk)
     return () => window.removeEventListener(ASK_EVENT, onAsk)
-  }, [])
-
-  const changeOpen = (next: boolean) => {
-    setOpen(next)
-    // Opened again from the top bar, the panel starts empty.
-    if (!next) setPending(null)
-  }
+  }, [bookingId])
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
@@ -83,9 +88,11 @@ export function AskTrigger({ children }: { children?: ReactElement } = {}) {
       )}
       <DialogContent className="flex h-[680px] max-h-[calc(100vh-3rem)] w-[960px] max-w-[calc(100vw-3rem)] flex-col gap-0 overflow-hidden p-0 [&>button]:hidden">
         <AskPanel
-          key={`${profile.id}:${pending?.nonce ?? 0}`}
+          key={`${profile.id}:${pending.nonce}`}
           bookingId={bookingId}
-          initialQuestion={pending?.question}
+          // Asked about the page it came from, so it is not sent once another booking is on screen.
+          initialQuestion={pending.bookingId === bookingId ? pending.question : undefined}
+          onAsked={asked}
           onNavigate={() => changeOpen(false)}
         />
       </DialogContent>

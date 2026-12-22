@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ChevronRight, Menu } from 'lucide-react'
 import { QUEUE_QUESTION, todayInMalaysia, type Booking } from '@mortar/core'
-import { ChatThread } from '@/components/brain/ChatThread'
+import { ChatThread, ThreadStatus } from '@/components/brain/ChatThread'
 import { Composer } from '@/components/brain/Composer'
 import { QueueCards } from '@/components/brain/QueueCards'
 import { SuggestionChips } from '@/components/brain/SuggestionChips'
@@ -30,7 +30,6 @@ import { ProfileMenu } from '@/components/layout/ProfileMenu'
 import { SidebarSearch } from '@/components/layout/SidebarSearch'
 import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { useWorkspaceSync } from '@/components/layout/useWorkspaceSync'
-import { Button } from '@/components/ui/button'
 import { NotificationPopover } from '@/components/ui/NotificationPopover'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { useSnapshot } from '@/lib/data'
@@ -135,30 +134,16 @@ function ChatPane({
               className="mx-auto flex w-full max-w-[720px] flex-col gap-6 py-6 [&_[data-turn]:last-child]:min-h-[calc(100cqh-3rem)] [&_[data-turn]:last-child]:pt-4"
             >
               {today && <QueueCards brief={brief} />}
-              {loading && (
-                <p role="status" className="text-[13px] leading-[18px] text-v2-text-secondary">
-                  Loading Thread
-                </p>
-              )}
-              {failed && (
-                <div role="alert" className="flex flex-wrap items-center gap-3 text-[14px] leading-5 text-v2-text">
-                  <p>Could not load this thread.</p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="rounded-full"
-                    disabled={thinking}
-                    aria-disabled={retrying}
-                    onClick={() => {
-                      retried.current = true
-                      void sessions.load(chat)
-                    }}
-                  >
-                    {retrying ? 'Loading' : 'Try Again'}
-                  </Button>
-                </div>
-              )}
+              <ThreadStatus
+                loading={loading}
+                failed={failed}
+                retrying={retrying}
+                busy={thinking}
+                onRetry={() => {
+                  retried.current = true
+                  void sessions.load(chat)
+                }}
+              />
               <ChatThread
                 readOnly={!!earlierDay}
                 chat={chat}
@@ -218,10 +203,11 @@ export function MortarAiPage() {
   // Read here, so one opening of the page is one visit however often its pane changes.
   const brief = useBrief()
   const bookings = useMemo(() => new Map(snapshot?.bookings.map((b) => [b.id, b])), [snapshot])
-  // Only a booking the person may still open has a thread to show.
+  // Only a booking the person may still open has a thread to show, and one Ask opened but never used is not listed.
   const threads = sessions.threads.flatMap((chat) => {
     const booking = bookings.get(chat.bookingId!)
-    return booking ? [{ chat, booking }] : []
+    const used = !chat.askOnly || chat.turns.length > 0 || chat.pending || chat.savedId
+    return booking && used ? [{ chat, booking }] : []
   })
   const open = threads.find((t) => t.chat.id === sessions.active.id)
   const earlier = sessions.days.find((c) => c.id === sessions.active.id)

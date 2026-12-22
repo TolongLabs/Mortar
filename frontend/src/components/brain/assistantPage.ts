@@ -5,6 +5,7 @@ const pageRoutes = [
   { path: '/chase', name: 'Overview' },
   { path: '/bookings', name: 'Bookings' },
   { path: '/bookings/:id', name: 'Case' },
+  { path: '/bookings/:id/flow', name: 'Case' },
   { path: '/legal', name: 'Legal' },
   { path: '/team', name: 'Team' },
   { path: '/sales-chart', name: 'Sales Chart' },

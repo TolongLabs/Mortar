@@ -188,13 +188,13 @@ Above the queue, `Since You Last Looked` (`Since Yesterday` on your first visit)
 
 The bookings an answer names are listed under it, each opening its case.
 
-Your threads on this page stay after a refresh or a new sign-in as the same profile. Nobody else's profile shows them, and Delete Demo Data clears them for everyone. A thread not used for 90 days is deleted. The `Ask Mortar AI` panel keeps nothing.
+Your threads stay after a refresh or a new sign-in as the same profile, on both the Mortar AI page and the `Ask Mortar AI` panel. On a booking page, `Ask Mortar AI` opens that booking's thread; anywhere else, it opens Today. Nobody else's profile shows them, and Delete Demo Data clears them for everyone. A thread not used for 90 days is deleted. A question the server could not save shows `Not Saved` on that turn. The Guided Tour's practice chat saves nothing and shows no real thread.
 
 Today starts again each day. Under **Today** are the booking threads you asked in today, then `Earlier`: your older booking threads and the earlier days, such as `22 Dec`. It shows ten, then `Show All`. An earlier day is for reading: it has no question box, and `Today` in the line at the top goes back. A card still waiting can be approved after a refresh until it expires. An answer about a booking you can no longer open shows only a line saying so. If a thread does not load, select `Try Again`.
 
 For a thread about one booking, select the + beside **Today** and pick the booking. Those that need you today come first, and the search finds any booking you may open. The thread sits under Today, and Today shows a row for it with its number of questions. In a thread, ask without naming the booking. The line at the top, `Today > buyer and unit`, goes back. The three dots on a thread give `Open Booking` and `Delete Thread`; delete asks first, removes the saved thread, and keeps the booking and its approved tasks. A thread closes when you may no longer open its booking. A collapsed sidebar shows only Today.
 
-1. On a dashboard page, select `Ask Mortar AI` in the top bar (or press its shortcut). The panel opens with the current case as context when opened from a case page.
+1. On a dashboard page, select `Ask Mortar AI` in the top bar (or press its shortcut). The panel opens at the newest message in Today, or in that booking's thread on a case page. Select `Open In Mortar AI` to continue in that same thread on the Mortar AI page.
 2. Type into `Ask about your bookings` and send. Suggested questions offer starting points; the conversation is grounded in the signed-in profile's scoped snapshot, so it answers only from bookings that profile can open.
 3. The answer appears as it is written. `Stop` takes the place of the send button until it ends, and keeps the words already shown, marked `Stopped`. Scroll up to read while it writes, then select `Jump To Latest` to follow again.
    Under a finished or stopped answer, the copy icon takes its words and, on the last answer, the arrows icon asks the same question again.
