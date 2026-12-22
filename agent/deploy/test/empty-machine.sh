@@ -299,6 +299,15 @@ run_setup setup > "$TEST_HOME/setup.out"
 compose up -d --no-deps --force-recreate --wait stub-gateway >/dev/null
 run_setup doctor
 
+echo "9d. Clearing both memories between two walks..."
+name_codes() {
+  compose exec -T gateway node -e "const c=JSON.parse(require('fs').readFileSync('/config/state.json')).chats;console.log(Object.values(c).reduce((n,x)=>n+Object.keys(x.tokens).length,0))"
+}
+[ "$(name_codes)" -gt 0 ] || { echo "FAIL: no name codes to clear, so this step proves nothing" >&2; exit 1; }
+[ "$(run_setup reset)" = "cleared: external, internal" ] || { echo "FAIL: reset did not clear both groups" >&2; exit 1; }
+[ "$(name_codes)" = 0 ] || { echo "FAIL: reset left name codes" >&2; exit 1; }
+run_setup doctor >/dev/null || { echo "FAIL: not healthy after a reset" >&2; exit 1; }
+
 echo "10. Writing a refusal and checking bridge makes no new attempt after restart..."
 compose exec -T bridge node -e "fetch('http://127.0.0.1:3011/_test/refuse',{method:'POST'}).then(r=>process.exit(r.ok?0:1))"
 sleep 1

@@ -445,13 +445,30 @@ cmd_doctor() {
   fi
 }
 
+# Between two walks: both memories and the name codes go, and the groups, members, settings and login stay.
+cmd_reset() {
+  if [ ! -f "$CONFIG_DIR/compose.env" ]; then
+    echo "No config found at $CONFIG_DIR. Run ./setup.sh first." >&2
+    exit 1
+  fi
+  local result=0
+  compose_cmd stop gateway >/dev/null 2>&1
+  compose_cmd run --rm --no-deps -T gateway node dist/src/group/main.js --reset 2>/dev/null || result=1
+  compose_cmd up -d --no-deps --wait gateway >/dev/null 2>&1
+  if [ "$result" -ne 0 ]; then
+    echo "Not everything was cleared. Run ./setup.sh doctor, then try again." >&2
+    exit 1
+  fi
+}
+
 cmd="${1:-setup}"
 case "$cmd" in
   setup) cmd_setup ;;
   doctor) cmd_doctor ;;
   login) print_login ;;
+  reset) cmd_reset ;;
   *)
-    echo "Usage: $0 [setup|doctor|login]" >&2
+    echo "Usage: $0 [setup|doctor|login|reset]" >&2
     exit 1
     ;;
 esac
