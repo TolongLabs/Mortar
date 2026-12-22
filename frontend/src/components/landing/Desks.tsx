@@ -1,41 +1,35 @@
 import { profileForPersona } from '@mortar/core'
-import { DESK_OF_PERSONA } from '@/components/people/RoleLabel'
-import { AvatarPhoto } from '@/components/people/StaffIdentity'
-import { RoleTag } from '@/components/landing/RoleTag'
+import { DESK_LABELS, DESK_OF_PERSONA } from '@/components/people/RoleLabel'
+import { avatarSrc } from '@/components/people/StaffIdentity'
+import { Lines } from './Compare'
 
-const desks = [
-  ['sales-admin', 'Chases buyers for documents.'],
-  ['loan-admin', 'Keeps bank decisions moving.'],
-  ['legal-admin', 'Gets the SPA signed.'],
-  ['manager', 'Sees every stall and its owner.']
+const DESKS = [
+  { persona: 'sales-admin', tint: '#ddf2ee', line: 'Keeps buyers moving and papers coming in.' },
+  { persona: 'loan-admin', tint: '#eef0d5', line: 'Gets a decision out of every bank.' },
+  { persona: 'legal-admin', tint: '#ece7fb', line: 'Brings the signing date forward.' },
+  { persona: 'manager', tint: '#f8e3ee', line: 'Sees every stall, and who owns it.' }
 ] as const
-
-function lazyAvatar(card: HTMLElement | null) {
-  card?.querySelector('img')?.setAttribute('loading', 'lazy')
-}
 
 export function Desks() {
   return (
-    <section
-      data-desks
-      className="mx-auto w-[min(100%_-_2*clamp(20px,4vw,48px),1240px)] rounded-v2-xl bg-v2-tint-lavender px-6 py-16 sm:px-10 lg:py-24"
-    >
-      <div data-reveal>
-        <h2 className="mb-6">One Record, Four Desks</h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {desks.map(([persona, line]) => {
+    <section id="the-team" className="l-team" aria-labelledby="landing-team">
+      <div className="l-team-block" data-ground="coral" data-team>
+        <h2 id="landing-team" className="l-display" data-words>
+          <Lines of={['One record.', 'Four desks.']} />
+        </h2>
+        <div className="l-desks">
+          {DESKS.map(({ persona, tint, line }) => {
             const profile = profileForPersona(persona)
             return (
-              <article
-                data-desk
-                key={persona}
-                ref={lazyAvatar}
-                className="flex flex-col items-start gap-3 rounded-v2-lg bg-v2-surface p-6 shadow-v2-card"
-              >
-                <AvatarPhoto profile={profile} size={48} />
-                <h3 className="text-[17px] leading-6 font-medium">{profile.name}</h3>
-                <RoleTag desk={DESK_OF_PERSONA[persona]} />
-                <p className="v2-body text-v2-text-secondary">{line}</p>
+              <article key={persona} className="l-desk" data-ground="light" data-desk>
+                <span className="l-face" style={{ background: tint }}>
+                  <img src={avatarSrc(profile)} alt="" loading="lazy" decoding="async" draggable={false} />
+                </span>
+                <div>
+                  <h3>{profile.name}</h3>
+                  <p className="l-desk-role">{DESK_LABELS[DESK_OF_PERSONA[persona]]}</p>
+                  <p className="l-desk-line">{line}</p>
+                </div>
               </article>
             )
           })}

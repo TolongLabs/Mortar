@@ -1,5 +1,6 @@
 /**
- * Mortar sets every line in Inter, with Geist Mono for codes. Newsreader and
+ * The app sets every line in Inter, with Geist Mono for codes, and the landing
+ * alone uses Manrope. Newsreader and
  * any serif were removed in #396; this fails if one comes back in the page
  * shell, the stylesheet, a component or a public asset.
  */

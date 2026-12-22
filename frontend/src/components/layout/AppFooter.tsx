@@ -1,11 +1,8 @@
-import { Link, useLocation } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { MortarMark } from '@/components/brand/MortarMark'
+import { DESIGN_URL, GITHUB_URL } from './siteLinks'
 
 type FooterLink = { label: string; to: string; external?: boolean }
-
-const FIGMA_URL =
-  'https://www.figma.com/design/CTy3FDK15W2QLQmB3h5f1I/Mortar-Design-System?node-id=0-1&t=BmfrHmxUj0uuvRDc-1'
-const GITHUB_URL = 'https://github.com/NexTechnologies-MY/mortar'
 
 /** The footer's link inventory, grouped into the columns it renders. */
 const LINK_COLUMNS: { heading: string; links: FooterLink[] }[] = [
@@ -23,7 +20,7 @@ const LINK_COLUMNS: { heading: string; links: FooterLink[] }[] = [
     links: [
       { label: 'FAQ', to: '/faq' },
       { label: 'Dashboard', to: '/chase' },
-      { label: 'Design', to: FIGMA_URL, external: true }
+      { label: 'Design', to: DESIGN_URL, external: true }
     ]
   },
   {
@@ -55,7 +52,6 @@ function FooterLinkItem({ link }: { link: FooterLink }) {
 /** Renders the footer's inner content: brand cell, then the link columns. */
 export function AppFooter() {
   const year = new Date().getFullYear()
-  const { pathname } = useLocation()
 
   return (
     <div className="pt-9">
@@ -83,17 +79,6 @@ export function AppFooter() {
           </nav>
         ))}
       </div>
-      {pathname === '/' ? (
-        // Only the top half of the wordmark shows: the clip box is half its line height, so the page ends mid-letter.
-        <div aria-hidden="true" className="h-[calc(24vw*0.45)] overflow-hidden">
-          <p
-            data-poster-word
-            className="text-center text-[24vw] leading-[0.9] font-bold tracking-[-0.05em] text-v2-text select-none"
-          >
-            Mortar
-          </p>
-        </div>
-      ) : null}
     </div>
   )
 }
