@@ -195,8 +195,8 @@ The dashboard may change each command switch, mute, the owner settings below, th
   unknown fields, and validate with the config schema before saving `allowed-senders.json`, then the config file
   (atomically, `0600`), then memory inside the group's queue after flushing waiting batches. A failed step rolls back
   earlier ones and answers `502 not_saved`.
-- Changing a scope's group refuses a group already used by another scope (`409 group_in_use`) and disallowed roles, mutes
-  the scope, clears the child, then the old group's tokens, and drops its waiting messages after removing their files.
+- Changing a scope's group refuses a group already used by another scope (`409 group_in_use`), the one it has already
+  (`409 same_group`) and disallowed roles, mutes the scope, clears the child, then the old group's tokens, and drops its waiting messages after removing their files.
   The new group is muted in the state file, with the same command switches, before the config names it, so a crash in
   between cannot start it unmuted. When the clearing fails nothing changes. When a later step fails the old group stays,
   muted, with its memory cleared.
@@ -235,13 +235,14 @@ Group` when absent. Unadded people show as `Not Added` with their WhatsApp name 
   Other Names (one per line, blank lines dropped, 2 to 80 each), What The Bot Calls Them (optional, 2 to 40), and
   undoable `Remove` / `Undo`. Leaving with unsaved changes warns with `beforeunload`.
 - `Save` sends `PUT /api/gateway/members` with the revision read with the draft. On `409 stale_revision` it keeps the
-  draft, reloads the server list and asks the owner to check before saving again. On `not_saved` or no answer it keeps
-  the draft. Scope switching waits for a running save and stays on the scope if the save fails.
+  draft, puts the owner's edits on the new list field by field (`member-draft.ts`) and asks the owner to check before
+  saving again. On `not_saved` it keeps the draft. When no answer comes it reads the list to learn whether it was saved. Scope switching waits for a running save and stays on the scope if the save fails.
 - `Change Group` opens a two-step dialog: pick a group from `GET /api/gateway/found` (current marked `In Use`, the
   other scope's group disabled with its scope), then review and edit its people from `GET /api/gateway/roster?group=`
   with overlapping existing members pre-filled. Confirming sends `PUT /api/gateway/group`, refreshes mute state and
   brings the scope's mute switch into view. `not_cleared` reports nothing changed; `not_saved` reports the group is
-  muted and cleared.
+  muted and cleared. Esc or a click outside keeps the dialog open while it holds entries; `Cancel` drops them.
+- A phone number in a group's title is cut to its last four digits. A WhatsApp name that holds one is not shown.
 - On an unsupported bridge, the card lists members from `gateway/groups` read only with no buttons.
 
 ## Card
