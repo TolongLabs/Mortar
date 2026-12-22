@@ -603,12 +603,12 @@ const OWN_QUESTIONS = new Set([
   ...GENERAL_FOLLOW_UPS
 ])
 
-const wordsIn = (text: string) =>
+const wordsIn = (text: string, shortest = 3) =>
   new Set(
     text
       .toLowerCase()
       .split(/[^\p{L}\p{N}]+/u)
-      .filter((w) => w.length > 2)
+      .filter((w) => w.length >= shortest)
   )
 
 /** More bookings than this share a surname, not a person, so the model searches instead. */
@@ -636,15 +636,17 @@ function namedAnywhere(text: string, bookings: readonly Booking[]): string[] {
         ?.join(' ') ?? ''
     } `
   const said = flat(text)
-  const words = wordsIn(text)
+  // Two letters are a whole name for many buyers: Ng, Su, Oh.
+  const nameWords = (value: string) => wordsIn(value, 2)
+  const words = nameWords(text)
   const byWord = [...words].flatMap((word) => {
-    const named = bookings.filter((b) => wordsIn(b.buyer.name).has(word))
+    const named = bookings.filter((b) => nameWords(b.buyer.name).has(word))
     return named.length > NAMED_LIMIT ? [] : named
   })
   const written = bookings.filter(
     (b) =>
       [b.buyer.name, b.unit, b.id].some((value) => said.includes(flat(value))) ||
-      [...wordsIn(b.buyer.name)].filter((word) => words.has(word)).length > 1
+      [...nameWords(b.buyer.name)].filter((word) => words.has(word)).length > 1
   )
   return [...byWord, ...written].map((b) => b.id)
 }

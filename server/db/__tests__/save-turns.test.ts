@@ -387,6 +387,13 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     expect([...(await turnRows())[0]!.booking_ids].sort()).toEqual([wanted, nora].sort())
   })
 
+  test('a two-letter name in a question is a dependency', async () => {
+    const id = await booking('Ng Su Lin')
+    replies = [says('The bank said no.')]
+    await ask({ question: 'Why was Ng rejected?' })
+    expect((await turnRows())[0]!.booking_ids).toEqual([id])
+  })
+
   test('every buyer, unit and loosely written ID in a question is a dependency, with no tool called', async () => {
     const siti = await booking('Siti Sample Binti Example')
     const raj = await booking('Raj Demo')
