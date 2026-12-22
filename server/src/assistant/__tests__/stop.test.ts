@@ -179,7 +179,7 @@ describe('what a proposal may hold', () => {
       'never',
       'Complete the task on BK-9001',
       (sent) => {
-        seen = /(TSK-\S+) 2026-09-21/.exec(sent)![1]!
+        seen = /(TSK-\S+): 2026-09-21/.exec(sent)![1]!
         return [{ functionCall: { name: 'propose_complete_task', args: { taskId: seen } } }]
       }
     )

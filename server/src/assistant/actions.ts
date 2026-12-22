@@ -41,6 +41,10 @@ type Dispatch = (
 ) => Promise<Response>
 const TTL = 10 * 60 * 1000
 
+/** The masker can take digits inside an id for an IC and give them back parted another way. */
+const sameId = (id: string, written: unknown) =>
+  isString(written) && id.replace(/[\s-]/g, '') === written.replace(/[\s-]/g, '')
+
 const shortDate = (date: string) =>
   new Date(date)
     .toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
@@ -86,7 +90,7 @@ function proposal(
     }
   }
   if (name === 'propose_complete_task') {
-    const task = snapshot.tasks.find((t) => t.id === input.taskId)
+    const task = snapshot.tasks.find((t) => sameId(t.id, input.taskId))
     if (!task || task.status !== 'open' || !canManageTaskStatus(task, actor)) return null
     return {
       kind: name,
@@ -98,7 +102,7 @@ function proposal(
   }
   if (name === 'propose_review_update') {
     const { decision, appointmentOn } = input
-    const event = snapshot.events.find((e) => e.id === input.eventId)
+    const event = snapshot.events.find((e) => sameId(e.id, input.eventId))
     if (!event || !isPendingProposal(event) || !isOneOf(decision, ['confirm', 'dismiss'])) return null
     const args: Record<string, string> = { eventId: event.id, decision }
     if (event.kind === 'spa_appointment_set' && decision === 'confirm') {
