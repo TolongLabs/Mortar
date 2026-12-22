@@ -112,6 +112,12 @@ export function createGroupState(file: string) {
         data.chats[toId] = { tokens: {}, muted: true, off: [...chat(fromId).off] }
       })
     },
+    /** A fresh entry for a scope's first chosen group. */
+    openFresh(toId: string): void {
+      change(() => {
+        data.chats[toId] = { tokens: {}, muted: false, off: [] }
+      })
+    },
     drop(id: string): void {
       change(() => {
         delete data.chats[id]

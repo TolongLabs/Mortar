@@ -146,13 +146,22 @@ A live host still runs the Hermes bridge, started by `scripts/bridge-once.mjs`.
   separately, in Mortar.
 - **Logs** hold booking IDs, counts and times. No id, name, text or key.
 
-| Command                                    | What it does                                                           |
-| ------------------------------------------ | ---------------------------------------------------------------------- |
-| `node dist/src/group/main.js`              | Runs the gateway                                                       |
-| `node dist/src/group/main.js --list`       | Prints the ids of whoever writes, in a terminal only                   |
-| `node dist/src/group/main.js --reset`      | Clears every child's memory and token map                              |
-| `node scripts/pair.mjs --bridge --session` | Pairs the spare number with an 8-character code                        |
-| `node scripts/bridge-once.mjs bridge.js …` | Runs the bridge, and stops it for good when WhatsApp refuses the login |
+- **Gateway to Child.** Each child's owner API listens on `9890` and accepts `AGENT_HOSTNAME` (`external` or `internal` only) as `Host`, without widening the `Origin` rule. Each child has its own `OWNER_TOKEN` (`CHILD_TOKEN_EXTERNAL` or `CHILD_TOKEN_INTERNAL` on the gateway, each falling back to `OWNER_TOKEN` when unset). The dashboard refuses child tokens.
+- **First start.** When `GROUP_CONFIG` does not exist and `MORTAR_URL` (https origin, no path), `AGENT_BOOKING` and `AGENT_PROFILE` are set, the gateway writes the initial `group.yml` atomically (`0600`) with `groups: []` and both scopes in `setup`. Existing files are never overwritten; those variables are ignored when the file exists.
+- **`setup` list.** Scopes without a WhatsApp group yet sit in `setup` (`scope`, `bookingId`/`profileId`, `chat`, `child`, `childApi`). `groups` may be empty only while `setup` is non-empty. A `chat` sits in one list only. `child` and `childApi` accept `http://127.0.0.1:<port>`, or `http://external:<port>` / `http://internal:<port>` only for their own scope and chat. While `setup` is non-empty the gateway answers in no group, files nothing and sends nothing to a child; it reads messages only to learn unknown senders' display names in chosen groups and deletes files from other messages. Answering begins without a restart when the last scope gets its group.
+- **First group pick.** `GET /api/gateway/groups` includes `setup` entries with `needsGroup: true`, `muted: true`, `members: []`. `GET /api/gateway/roster` returns `{ revision, group: { handle: null, name: null }, people: [], members: [], exact: false, needsGroup: true }` without calling the bridge when no `group` handle is given. `PUT /api/gateway/group` validates the group, clears the child's memory first (refusing on failure), writes `state.json` (unmuted: nothing is answered while a scope is in `setup`), updates `allowed-senders.json`, and moves the scope from `setup` to `groups` in one atomic `group.yml` write.
+- **Sign-in link.** `--login` (terminal or `LOGIN_TO_PIPE=1`) creates 32 random bytes, writes only the SHA-256 hash, 10-minute expiry and try counter to `login.json` beside `stateFile` (`0600`, atomic, replacing any earlier code), and prints `http://127.0.0.1:<PUBLIC_PORT|DASHBOARD_PORT>/#code=<code>`. `POST /api/login { code }` needs valid `Host` and `Origin`, no token, compares hashes in constant time, deletes `login.json` before answering `{ token }` (`no-store`), and answers `401 { error: "code_refused" }` for wrong, used, expired or malformed codes. Five wrong tries delete the code.
+- **Reset.** `--reset` clears configured groups and reports any scopes still in `setup` without a group.
+- **Bind address.** The dashboard resolves `DASHBOARD_HOST` (default `127.0.0.1`) and listens only on that resolved address.
+
+| Command                                    | What it does                                                            |
+| ------------------------------------------ | ----------------------------------------------------------------------- |
+| `node dist/src/group/main.js`              | Runs the gateway                                                        |
+| `node dist/src/group/main.js --login`      | Prints a one-use 10-minute sign-in link (terminal or `LOGIN_TO_PIPE=1`) |
+| `node dist/src/group/main.js --list`       | Prints the ids of whoever writes, in a terminal only                    |
+| `node dist/src/group/main.js --reset`      | Clears every child's memory and token map                               |
+| `node scripts/pair.mjs --bridge --session` | Pairs the spare number with an 8-character code                         |
+| `node scripts/bridge-once.mjs bridge.js …` | Runs the bridge, and stops it for good when WhatsApp refuses the login  |
 
 ## Dashboard
 

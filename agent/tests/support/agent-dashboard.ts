@@ -182,10 +182,13 @@ export async function startAgentDashboard(
   options: {
     siteDir?: string
     childToken?: string
+    childTokens?: { external?: string; internal?: string }
     mortarUrl?: string
     bridgeUrl?: string
     withGateway?: boolean
     groups?: GroupGatewayConfig['groups']
+    setup?: GroupGatewayConfig['setup']
+    loginFile?: string
   } = {}
 ) {
   const mortarUrl = options.mortarUrl ?? (await startMortarStub()).url
@@ -194,7 +197,7 @@ export async function startAgentDashboard(
     const child = await startApp(model, {
       env: {
         MORTAR_KEY: scope === 'external' ? EXTERNAL_KEY : INTERNAL_KEY,
-        OWNER_TOKEN: options.childToken ?? OWNER_TOKEN
+        OWNER_TOKEN: options.childTokens?.[scope] ?? options.childToken ?? OWNER_TOKEN
       },
       config: (config) => {
         config.agent = { scope, chat: scope, mortarUrl, booking: scope === 'external' ? 'BK-9009' : '' }
@@ -226,6 +229,7 @@ export async function startAgentDashboard(
   const stateFile = join(dir, 'state.json')
   const configFile = join(dir, 'group.yml')
   const allowedFile = join(dir, 'allowed-senders.json')
+  const loginFile = options.loginFile ?? join(dir, 'login.json')
   const defaultGroups: GroupGatewayConfig['groups'] = [
     {
       id: '1234567890123456@g.us',
@@ -253,10 +257,18 @@ export async function startAgentDashboard(
     mortar: 'https://mortar.example/api/intake/whatsapp',
     mediaDirs: [mediaDir],
     stateFile,
-    groups: (options.groups ?? defaultGroups).map((group) => ({
+    groups: (options.groups ?? (options.setup ? [] : defaultGroups)).map((group) => ({
       ...group,
       ...(group.scope === 'external' ? external.group : internal.group)
-    })) as GroupGatewayConfig['groups']
+    })) as GroupGatewayConfig['groups'],
+    ...(options.setup
+      ? {
+          setup: options.setup.map((entry) => ({
+            ...entry,
+            ...(entry.scope === 'external' ? external.group : internal.group)
+          })) as NonNullable<GroupGatewayConfig['setup']>
+        }
+      : {})
   }
   let config: GroupGatewayConfig = rawConfig
   const state = createGroupState(config.stateFile)
@@ -284,6 +296,8 @@ export async function startAgentDashboard(
     config,
     state,
     ownerToken: OWNER_TOKEN,
+    childTokens: options.childTokens,
+    loginFile,
     siteDir: options.siteDir ?? 'site/dist',
     clear: gateway
       ? gateway.clear
@@ -295,7 +309,8 @@ export async function startAgentDashboard(
       ? {
           strangers: gateway.strangers,
           applyMembers: gateway.applyMembers,
-          switchGroup: gateway.switchGroup
+          switchGroup: gateway.switchGroup,
+          chooseGroup: gateway.chooseGroup
         }
       : {})
   })
@@ -310,6 +325,7 @@ export async function startAgentDashboard(
     config,
     configFile,
     allowedFile,
+    loginFile,
     gateway,
     children: { external, internal }
   }
