@@ -29,6 +29,7 @@ const MAX_BODY = 4 * 1024
 const MAX_CARD_BODY = 64 * 1024
 
 const names = Object.keys(COMMANDS) as [CommandName, ...CommandName[]]
+const pressBody = z.strictObject({ since: z.string().max(40).optional() })
 const forgetBody = z.strictObject({ chat: z.string() })
 const commandBody = z.strictObject({ chat: z.string(), command: z.enum(names), on: z.boolean() })
 const muteBody = z.strictObject({ chat: z.string(), on: z.boolean() })
@@ -278,7 +279,17 @@ export function createDashboard(options: DashboardOptions): Server {
     const action = route === 'start' || route === 'stop' ? route : undefined
     if (route !== '' && !action) return json(response, 404, { error: 'not_found' })
     if (request.method !== (action ? 'POST' : 'GET')) return json(response, 405, { error: 'method_not_allowed' })
+    // A start names the state it was pressed on, and so may a stop: an old page must not try again after a refusal it has
+    // not shown, nor cancel a code that was just scanned.
+    const pressed = action && pressBody.safeParse(await readBody(request))
+    if (pressed && (!pressed.success || (action === 'start' && !pressed.data.since)))
+      return json(response, 400, { error: 'invalid_body' })
     try {
+      const since = pressed?.data?.since
+      if (since) {
+        const now = await bridge.link()
+        if ('since' in now && now.since !== since) return json(response, 409, { error: 'state_changed' })
+      }
       return json(response, 200, await bridge.link(action))
     } catch {
       return json(response, 502, { error: 'bridge_unavailable' })

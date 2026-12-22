@@ -93,18 +93,35 @@ async function setup(kind: 'old' | 'new') {
   return { call, calls, queue, gateway, config, logs, allowedFile }
 }
 
+const press = (since?: string) => ({
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ since })
+})
+
 describe('the Phone routes', () => {
   it("answers the link's state and QR text, uncached, and nothing else of the bridge", async () => {
     const g = await setup('new')
     const answer = await g.call('phone')
     expect(answer.headers.get('cache-control')).toBe('no-store')
     expect(await answer.json()).toEqual(LINK)
-    expect(await (await g.call('phone/start', { method: 'POST' })).json()).toMatchObject({ state: 'disconnected' })
-    const failed = await g.call('phone/stop', { method: 'POST' })
+    expect(await (await g.call('phone/start', press(LINK.since))).json()).toMatchObject({ state: 'disconnected' })
+    const failed = await g.call('phone/stop', press())
     expect(failed.status).toBe(502)
     expect(await failed.json()).toEqual({ error: 'bridge_unavailable' })
-    expect(g.calls).toEqual(['GET /link', 'POST /link/start', 'POST /link/stop'])
+    expect(g.calls).toEqual(['GET /link', 'GET /link', 'POST /link/start', 'POST /link/stop'])
     expect(g.logs.join('\n')).not.toContain('QR-SECRET')
+  })
+
+  it('presses nothing for a state that is over, or a start that names none', async () => {
+    const g = await setup('new')
+    for (const route of ['phone/start', 'phone/stop']) {
+      const late = await g.call(route, press('2029-12-31T23:59:59.000Z'))
+      expect([late.status, await late.json()]).toEqual([409, { error: 'state_changed' }])
+    }
+    expect((await g.call('phone/start', press())).status).toBe(400)
+    expect((await g.call('phone/start', { method: 'POST' })).status).toBe(400)
+    expect(g.calls.filter((call) => call.startsWith('POST'))).toEqual([])
   })
 
   it('refuses another key, another site and another method, and reaches no bridge', async () => {
@@ -131,7 +148,9 @@ describe('the Phone routes', () => {
       ['phone/start', 'POST'],
       ['phone/stop', 'POST']
     ] as const) {
-      expect(await (await g.call(path, { method })).json()).toEqual({ state: 'unsupported' })
+      expect(await (await g.call(path, method === 'GET' ? {} : press(LINK.since))).json()).toEqual({
+        state: 'unsupported'
+      })
     }
   })
 

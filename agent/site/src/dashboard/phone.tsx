@@ -44,7 +44,8 @@ const WHY: Record<string, string> = {
 }
 const UNLINKED = 'This phone is no longer linked. Trying again shows a new code.'
 const UNUSED = 'The saved link could not be used. Trying again uses it once more, or shows a new code.'
-const CAUTION = 'Do not try again and again: WhatsApp can restrict the number.'
+const CAUTION =
+  "First open WhatsApp on the bot's phone and read its notice. Do not try again and again: WhatsApp can restrict the number."
 const UNSAVED = 'The stop could not be saved. After a restart the bot may connect again.'
 
 const refusal = (reason: string | undefined) =>
@@ -59,15 +60,20 @@ function sentences({ state, reason }: Exclude<Status, { state: 'unsupported' }>)
 const connecting = (status: Status | null) => status?.state === 'disconnected' && !status.reason
 
 /** Null when the token was refused: a press is never sent a second time by itself. */
-async function ask(action?: 'start' | 'stop'): Promise<{ answer: LinkState; serverNow: number } | null> {
+async function ask(
+  action?: 'start' | 'stop',
+  since?: string
+): Promise<{ answer: LinkState; serverNow: number } | 'changed' | null> {
   const asked = Date.now()
   const response = await fetch('/api/phone' + (action ? '/' + action : ''), {
     method: action ? 'POST' : 'GET',
-    headers: authHeaders(),
+    headers: { ...authHeaders(), ...(action ? { 'content-type': 'application/json' } : {}) },
+    ...(action ? { body: JSON.stringify({ since }) } : {}),
     cache: 'no-store',
     signal: AbortSignal.timeout(15_000)
   })
   if (response.status === 401) return null
+  if (action && response.status === 409) return 'changed'
   if (!response.ok) throw new Error('phone')
   const answer = (await response.json()) as LinkState
   if (typeof answer?.state !== 'string') throw new Error('phone')
@@ -142,7 +148,7 @@ export default function AgentPhone() {
     try {
       const result = await ask()
       if (!current()) return
-      if (result) show(result.answer, result.serverNow)
+      if (result && result !== 'changed') show(result.answer, result.serverNow)
       else {
         setCode(null)
         await requestToken()
@@ -160,7 +166,8 @@ export default function AgentPhone() {
     }
   }, [show])
 
-  async function press(action: 'start' | 'stop') {
+  /** `since` names the state the owner pressed on. If the bridge has moved on, nothing is done and the page catches up. */
+  async function press(action: 'start' | 'stop', since?: string) {
     const at = poll.current
     if (at.pressing) return
     at.pressing = true
@@ -171,9 +178,9 @@ export default function AgentPhone() {
     setNotDone(false)
     setCode(null)
     try {
-      const result = await ask(action)
+      const result = await ask(action, since)
       if (!result) throw new Error('phone')
-      if (at.alive) show(result.answer, result.serverNow)
+      if (at.alive && result !== 'changed') show(result.answer, result.serverNow)
     } catch {
       if (at.alive) setNotDone(true)
     }
@@ -240,7 +247,7 @@ export default function AgentPhone() {
   const [label, Mark] = key ? LABELS[key] : ['', Info]
   /** A second click of a double click may land on the button that replaced the first. */
   const once = (action: 'start' | 'stop') => (event: { detail: number }) => {
-    if (event.detail <= 1) void press(action)
+    if (event.detail <= 1) void press(action, shown?.since)
   }
   const stop = (
     // Keyed by what it does: a dialog left open over a changed state closes, and cannot do something else.
@@ -268,7 +275,7 @@ export default function AgentPhone() {
       warning={refusal(shown.reason)}
       size="md"
       disabled={pressing}
-      onConfirm={() => press('start')}
+      onConfirm={() => press('start', shown.since)}
     />
   ) : (
     <Button key={shown.state} variant="primary" disabled={pressing} onClick={once('start')}>

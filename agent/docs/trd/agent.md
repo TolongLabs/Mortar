@@ -179,7 +179,8 @@ The dashboard may change each command switch, mute, the owner settings below, th
 - `POST /api/gateway/mute` takes `{ chat, on }` and updates the group's own muted flag, as `/mute` does.
 - `GET /api/phone` answers the bridge's `GET /link`, and `POST /api/phone/start` and `/api/phone/stop` press it. A
   bridge with no such route gives `{ "state": "unsupported" }`, and one that does not answer 502
-  `bridge_unavailable`. No child route reaches these.
+  `bridge_unavailable`. A press carries the `since` of the state it was made on, and a start must: when the state has
+  changed, it answers 409 `state_changed` and does nothing. No child route reaches these.
 - Every `/api/` request needs `OWNER_TOKEN`, 64 hex characters, which the gateway and both children share. A request
   from another site or under another host name is refused.
 - WhatsApp ids show their last 4 digits only. Memory shows tokens, as the child stores them.

@@ -1706,13 +1706,29 @@ it('phone: confirms stop and a refused retry, sends a double press once, and say
     await page.waitForTimeout(500)
     expect(bridge.presses()).toHaveLength(3)
 
+    // Pressed on a state that is over: nothing is sent on, and the page shows the present one.
+    bridge.set({ state: 'refused', reason: 'refused_403', since: '2030-01-01T00:05:00.000Z' })
+    await button(card, 'Try Again').click()
+    await expect(card.getByRole('heading')).toHaveText('Refused By WhatsApp')
+    bridge.set(scanning())
+    await readNow(page)
+    await expect(qrImage(page)).toBeVisible()
+    bridge.set({ state: 'connected', since: '2030-01-01T00:06:00.000Z' })
+    await button(card, 'Cancel').click()
+    await expect(card.getByRole('heading')).toHaveText('Connected')
+    await expect(card.getByRole('alert')).toHaveCount(0)
+    expect(bridge.presses()).toHaveLength(3)
+    bridge.set({ state: 'stopped' })
+    await readNow(page)
+
     // A failed press says so, reads the true state, and is not sent again.
     bridge.onPress('fail')
     const reads = bridge.reads()
     await button(card, 'Try Again').click()
     await expect(card.getByRole('alert')).toHaveText('Not done. Try again.')
     await expect(card.getByRole('heading')).toHaveText('Stopped')
-    await expect.poll(() => bridge.reads()).toBeGreaterThan(reads)
+    // One read is the press's own.
+    await expect.poll(() => bridge.reads()).toBeGreaterThan(reads + 1)
     await shot(page, 'phone-failed-390')
     await page.waitForTimeout(2_500)
     expect(bridge.presses()).toHaveLength(4)
