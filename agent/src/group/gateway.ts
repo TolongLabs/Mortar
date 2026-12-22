@@ -14,7 +14,15 @@ import {
   type UnknownSender
 } from './clients.js'
 import { createGroupCommands, readCommand } from './commands.js'
-import { type Group, type GroupGatewayConfig, idKey, type Member } from './config.js'
+import {
+  type Group,
+  type GroupGatewayConfig,
+  idKey,
+  type Member,
+  memberKey,
+  withoutFormer,
+  writeGroupConfig
+} from './config.js'
 import type { GroupState } from './state.js'
 
 // The parent of the agent (docs/trd/agent.md#gateway). It holds the WhatsApp side and calls no model.
@@ -38,6 +46,8 @@ export interface GatewayOptions {
   timing?: Partial<typeof TIMING>
   /** Where the bridge reads its allowed senders. */
   allowedFile?: string
+  /** Where the gateway saves updated group configs. */
+  configFile?: string
 }
 
 export const TIMING = {
@@ -86,18 +96,18 @@ export function createGroupGateway(options: GatewayOptions) {
   const timing = { ...TIMING, ...options.timing }
   const bridge = createBridge(config.bridge)
   const site = new URL(config.mortar).origin
-  const groups = new Map(config.groups.map((group) => [group.id, group]))
+  const groupById = (id: string) => config.groups.find((group) => group.id === id)
   const oldest = Date.now() / 1000 - STALE_SECONDS
   const seen = new Set<string>()
   const botKeys = new Map<string, Set<string>>()
   const mediaRoots = config.mediaDirs.map((dir) => realpathSync(dir) + sep)
-  /** Per group, id to display name, newest last. In memory only. */
-  const strangers = new Map<string, Map<string, string>>()
-  const meet = ({ chatId, senderId, senderName }: UnknownSender) => {
-    if (!groups.has(chatId)) return
-    const known = strangers.get(chatId) ?? new Map<string, string>()
+  /** Per group, senderId to known ids and display name, newest last. In memory only. */
+  const strangers = new Map<string, Map<string, { id: string; ids: string[]; name: string }>>()
+  const meet = ({ chatId, senderId, senderName, ids }: UnknownSender) => {
+    if (!groupById(chatId)) return
+    const known = strangers.get(chatId) ?? new Map<string, { id: string; ids: string[]; name: string }>()
     known.delete(senderId)
-    known.set(senderId, senderName)
+    known.set(senderId, { id: senderId, ids: ids ?? [senderId], name: senderName })
     if (known.size > MAX_STRANGERS) known.delete(known.keys().next().value as string)
     strangers.set(chatId, known)
   }
@@ -122,8 +132,10 @@ export function createGroupGateway(options: GatewayOptions) {
 
   const memberOf = (group: Group, id: string) =>
     group.members.find((m) => m.ids.some((own) => idKey(own) === idKey(id)))
-  const namesOf = (group: Group) =>
-    group.members.flatMap((member) => [...member.names, ...(member.address ? [member.address] : [])])
+  const namesOf = (group: Group) => [
+    ...group.members.flatMap((member) => [...member.names, ...(member.address ? [member.address] : [])]),
+    ...(group.former ?? [])
+  ]
 
   const mediaFile = (path: string): string | undefined => {
     try {
@@ -164,7 +176,7 @@ export function createGroupGateway(options: GatewayOptions) {
     text: string,
     facts?: IntakeAnswer['facts']
   ): Promise<string | undefined> => {
-    const sender = `${entry.member.role}-${(group.members as Member[]).indexOf(entry.member) + 1}`
+    const sender = memberKey(entry.member, (group.members as Member[]).indexOf(entry.member))
     const reply = await askChild(
       group.child,
       {
@@ -282,16 +294,38 @@ export function createGroupGateway(options: GatewayOptions) {
   }
 
   const waiting = new Map<string, { entries: Entry[]; bytes: number; since: number; last: number }>()
+  const dropWaiting = async (id: string) => {
+    const batch = waiting.get(id)
+    if (!batch) return
+    waiting.delete(id)
+    await removeFiles(batch.entries.map((entry) => entry.message))
+  }
   const flush = (group: Group) => {
     const batch = waiting.get(group.id)
     if (!batch || group.scope !== 'external') return
     waiting.delete(group.id)
-    enqueue(group, () => handleBatch(group, batch.entries))
+    const expectedId = group.id
+    enqueue(group, async () => {
+      if (group.id !== expectedId) {
+        await removeFiles(batch.entries.map((entry) => entry.message))
+        return
+      }
+      await handleBatch(group, batch.entries)
+    })
   }
 
   const clearGroup = async (group: Group): Promise<void> => {
     await clearChild(group.child)
     state.clearTokens(group.id)
+    if (group.former?.length) {
+      if (options.configFile) {
+        const nextGroups = config.groups.map((item) =>
+          item.id === group.id ? withoutFormer(item) : item
+        ) as GroupGatewayConfig['groups']
+        writeGroupConfig(options.configFile, { ...config, groups: nextGroups })
+      }
+      delete group.former
+    }
   }
 
   const commands = createGroupCommands({
@@ -301,14 +335,14 @@ export function createGroupGateway(options: GatewayOptions) {
     muted: state.muted,
     setMuted: state.setMuted,
     clear: async (id) => {
-      const group = groups.get(id)
+      const group = groupById(id)
       if (!group) throw new Error('unknown group')
       await clearGroup(group)
     }
   })
 
   const receive = async (message: BridgeMessage): Promise<void> => {
-    const group = message.isGroup ? groups.get(message.chatId) : undefined
+    const group = message.isGroup ? groupById(message.chatId) : undefined
     const member = group && memberOf(group, message.senderId)
     if (!group || !member || !(message.timestamp >= oldest) || seen.has(message.messageId)) {
       await removeFiles([message])
@@ -330,16 +364,21 @@ export function createGroupGateway(options: GatewayOptions) {
           .replace(/[^\S\n]+/g, ' ')
           .trim()
     const entry: Entry = { message, member, text, mention }
+    const expectedId = group.id
+    const expectedKey = memberKey(member, (group.members as Member[]).indexOf(member))
 
     const batch = waiting.get(group.id)
     if (batch) batch.last = Date.now()
 
     if (!message.hasMedia && readCommand(text, [])) {
       enqueue(group, async () => {
+        if (group.id !== expectedId) return
+        const current = group.members.find((m, i) => memberKey(m, i) === expectedKey)
+        if (!current) return
         const outcome = await commands({
           chat: group.id,
-          sender: idKey(member.ids[0] as string),
-          role: member.role,
+          sender: idKey(current.ids[0] as string),
+          role: current.role,
           text
         })
         if (outcome.type === 'command' && outcome.reply) await post(group, outcome.reply)
@@ -351,7 +390,14 @@ export function createGroupGateway(options: GatewayOptions) {
       group.scope === 'external' && (member.role === 'buyer' || (member.role === 'agent' && mention))
     if (!throughMortar) {
       await removeFiles([message])
-      if (mention && text) enqueue(group, () => handleMention(group, entry))
+      if (mention && text) {
+        enqueue(group, async () => {
+          if (group.id !== expectedId) return
+          const current = group.members.find((m, i) => memberKey(m, i) === expectedKey)
+          if (!current) return
+          await handleMention(group, { ...entry, member: current })
+        })
+      }
       return
     }
 
@@ -391,8 +437,13 @@ export function createGroupGateway(options: GatewayOptions) {
 
   const flushDue = () => {
     for (const [id, batch] of waiting) {
+      const group = groupById(id)
+      if (!group) {
+        void dropWaiting(id)
+        continue
+      }
       const now = Date.now()
-      if (now - batch.last >= timing.quietMs || now - batch.since >= timing.maxWaitMs) flush(groups.get(id) as Group)
+      if (now - batch.last >= timing.quietMs || now - batch.since >= timing.maxWaitMs) flush(group)
     }
   }
 
@@ -431,11 +482,108 @@ export function createGroupGateway(options: GatewayOptions) {
     /** Call after the members or the chosen groups change. */
     writeAllowed: allow,
     /** The newest unknown senders of a group. */
-    strangers: (groupId: string) => [...(strangers.get(groupId) ?? [])].map(([id, name]) => ({ id, name })),
+    strangers: (groupId: string) => [...(strangers.get(groupId) ?? []).values()],
     /** Clears one group's memory from the dashboard, after whatever is running in that group. */
     clear: (group: Group) =>
       new Promise<void>((resolve, reject) => {
         enqueue(group, () => clearGroup(group).then(resolve, reject))
+      }),
+    /** Flushes waiting messages, then saves allowed senders, config file, and memory in place. */
+    applyMembers: (group: Group, nextConfig: GroupGatewayConfig, nextGroup: Group) => {
+      flush(group)
+      return new Promise<void>((resolve, reject) => {
+        enqueue(group, async () => {
+          try {
+            if (!options.allowedFile || !options.configFile) throw new Error('missing save path')
+            const prevGroups = structuredClone(config.groups)
+            writeAllowed(options.allowedFile, nextConfig.groups)
+            try {
+              writeGroupConfig(options.configFile, nextConfig)
+            } catch (error) {
+              try {
+                writeAllowed(options.allowedFile, prevGroups)
+              } catch {
+                logger.error('group.rollback_failed', { chat: group.chat })
+              }
+              throw error
+            }
+            group.members = nextGroup.members
+            if (nextGroup.former?.length) group.former = nextGroup.former
+            else delete group.former
+            if (nextGroup.nextMember !== undefined) group.nextMember = nextGroup.nextMember
+            resolve()
+          } catch (error) {
+            reject(error)
+          }
+        })
+      })
+    },
+    /** Mutes, clears child then tokens and former, drops waiting old-group files, and saves the new group. */
+    switchGroup: (group: Group, nextConfig: GroupGatewayConfig, nextGroup: Group) =>
+      new Promise<{ error: 'not_cleared' | 'not_saved' } | undefined>((resolve) => {
+        const oldId = group.id
+        enqueue(group, async () => {
+          // Every way out answers: a request left open would hold back every later change.
+          try {
+            const prevMuted = state.muted(oldId)
+            state.setMuted(oldId, true)
+            try {
+              await clearChild(group.child)
+            } catch {
+              state.setMuted(oldId, prevMuted)
+              resolve({ error: 'not_cleared' })
+              return
+            }
+            await dropWaiting(oldId)
+            state.clearTokens(oldId)
+            if (group.former?.length) {
+              if (!options.configFile) throw new Error('missing config path')
+              const clearedGroups = config.groups.map((item) =>
+                item.id === oldId ? withoutFormer(item) : item
+              ) as GroupGatewayConfig['groups']
+              writeGroupConfig(options.configFile, { ...config, groups: clearedGroups })
+              delete group.former
+            }
+            if (!options.allowedFile || !options.configFile) throw new Error('missing save path')
+            const prevConfig = structuredClone(config)
+            const prevGroups = structuredClone(config.groups)
+            let wroteAllowed = false
+            let wroteConfig = false
+            try {
+              writeAllowed(options.allowedFile, nextConfig.groups)
+              wroteAllowed = true
+              writeGroupConfig(options.configFile, nextConfig)
+              wroteConfig = true
+              state.moveChat(oldId, nextGroup.id, true)
+            } catch (error) {
+              if (wroteConfig) {
+                try {
+                  writeGroupConfig(options.configFile, prevConfig)
+                } catch {
+                  logger.error('group.rollback_failed', { chat: group.chat })
+                }
+              }
+              if (wroteAllowed) {
+                try {
+                  writeAllowed(options.allowedFile, prevGroups)
+                } catch {
+                  logger.error('group.rollback_failed', { chat: group.chat })
+                }
+              }
+              throw error
+            }
+            group.id = nextGroup.id
+            group.members = nextGroup.members
+            delete group.former
+            if (nextGroup.nextMember !== undefined) group.nextMember = nextGroup.nextMember
+            await dropWaiting(oldId)
+            botKeys.delete(oldId)
+            strangers.delete(oldId)
+            resolve(undefined)
+          } catch {
+            resolve({ error: 'not_saved' })
+          }
+        })
       }),
     /** Stops polling and finishes what was received. */
     async stop(): Promise<void> {
@@ -443,7 +591,11 @@ export function createGroupGateway(options: GatewayOptions) {
       clearTimeout(timer)
       await polling
       clearTimeout(timer)
-      for (const id of [...waiting.keys()]) flush(groups.get(id) as Group)
+      for (const id of [...waiting.keys()]) {
+        const group = groupById(id)
+        if (group) flush(group)
+        else await dropWaiting(id)
+      }
       await Promise.all(queues.values())
     }
   }

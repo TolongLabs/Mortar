@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
+import { waId } from './config.js'
 
 // The gateway's three neighbours: the bridge and the children on this machine, and Mortar's intake.
 
@@ -28,9 +29,27 @@ const unknownSender = z.object({
   unknown: z.literal(true),
   chatId: z.string(),
   senderId: z.string(),
-  senderName: z.string()
+  senderName: z.string(),
+  ids: z.array(waId).optional()
 })
 export type UnknownSender = z.infer<typeof unknownSender>
+
+const bridgePerson = z.object({
+  ids: z.array(waId).min(1),
+  bot: z.boolean()
+})
+export type BridgePerson = z.infer<typeof bridgePerson>
+
+const bridgeGroup = z.object({
+  id: z.string().regex(/^[\d-]{5,40}@g\.us$/),
+  name: z.string(),
+  people: z.array(bridgePerson)
+})
+export type BridgeGroup = z.infer<typeof bridgeGroup>
+
+const bridgeGroups = z.object({
+  groups: z.array(bridgeGroup)
+})
 
 const linkState = z.object({
   state: z.enum(['not_linked', 'waiting_for_scan', 'connected', 'disconnected', 'refused', 'stopped']),
@@ -72,6 +91,12 @@ export function createBridge(baseUrl: string) {
       if (response.status === 404) return { state: 'unsupported' }
       if (!response.ok) throw new Error(`bridge answered ${response.status}`)
       return linkState.parse(await response.json())
+    },
+    async groups(): Promise<BridgeGroup[] | { state: 'unsupported' }> {
+      const response = await fetch(new URL('/groups', baseUrl), { signal: AbortSignal.timeout(10_000) })
+      if (response.status === 404) return { state: 'unsupported' }
+      if (!response.ok) throw new Error(`bridge answered ${response.status}`)
+      return bridgeGroups.parse(await response.json()).groups
     },
     async participants(chatId: string): Promise<string[]> {
       const chat = z.object({ participants: z.array(z.string()) })

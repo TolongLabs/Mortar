@@ -95,6 +95,23 @@ export function createGroupState(file: string) {
       chat(id).tokens = {}
       save()
     },
+    /** Moves command switches to a new group id with empty tokens, rolling back memory if saving fails. */
+    moveChat(fromId: string, toId: string, muted: boolean): void {
+      const prev = chat(fromId)
+      const prevFrom = data.chats[fromId]
+      const prevTo = data.chats[toId]
+      data.chats[toId] = { tokens: {}, muted, off: [...prev.off] }
+      if (fromId !== toId) delete data.chats[fromId]
+      try {
+        save()
+      } catch (error) {
+        if (prevFrom === undefined) delete data.chats[fromId]
+        else data.chats[fromId] = prevFrom
+        if (prevTo === undefined) delete data.chats[toId]
+        else data.chats[toId] = prevTo
+        throw error
+      }
+    },
     muted: (id: string) => chat(id).muted,
     setMuted(id: string, muted: boolean): void {
       chat(id).muted = muted

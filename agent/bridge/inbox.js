@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { matchesAllowedUser } from './allowlist.js'
+import { expandFullIds } from './ids.js'
 
 // What came in since the last poll. The message has the original bridge's shape.
 
@@ -50,7 +51,7 @@ export function createInbox({ allowed, sessionDir, home, download, log = () => {
   /** Someone who is not a member, in a chosen group: who, and never what. */
   const unknown = (chatId, senderId, senderName) => {
     if (queue.some((entry) => entry.unknown && entry.chatId === chatId && entry.senderId === senderId)) return
-    push({ unknown: true, chatId, senderId, senderName })
+    push({ unknown: true, chatId, senderId, senderName, ids: expandFullIds([senderId], sessionDir) })
   }
 
   const read = async (sock, botIds, msg) => {

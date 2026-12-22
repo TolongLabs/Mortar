@@ -63,13 +63,13 @@ The host's own `config.yml` sets `llm.main.lightEffort` to `'low'`. Without it, 
 node bridge/bridge.js --port 3010 --session <folder> --allowed <file>
 ```
 
-| Route                                 | What it does                                                           |
-| ------------------------------------- | ---------------------------------------------------------------------- |
-| `GET /messages`, `POST /send`         | As the original: what came in since the last call, and one text        |
-| `GET /chat/:id`, `GET /health`        | As the original                                                        |
-| `GET /groups`                         | `{ groups: [{ id, name, participants }] }`, or 503 while not connected |
-| `GET /link`                           | `{ state, qr?, qrExpiresAt?, reason?, since }`                         |
-| `POST /link/start`, `POST /link/stop` | One press. JSON content type only                                      |
+| Route                                 | What it does                                                                     |
+| ------------------------------------- | -------------------------------------------------------------------------------- |
+| `GET /messages`, `POST /send`         | As the original: what came in since the last call, and one text                  |
+| `GET /chat/:id`, `GET /health`        | As the original                                                                  |
+| `GET /groups`                         | `{ groups: [{ id, name, people: [{ ids, bot }] }] }`, or 503 while not connected |
+| `GET /link`                           | `{ state, qr?, qrExpiresAt?, reason?, since }`                                   |
+| `POST /link/start`, `POST /link/stop` | One press. JSON content type only                                                |
 
 `state` is `not_linked`, `waiting_for_scan`, `connected`, `disconnected`, `refused` or `stopped`. `qr` is the raw text,
 given only while waiting for a scan, until `qrExpiresAt`.
@@ -95,8 +95,9 @@ given only while waiting for a scan, until `qrExpiresAt`.
 - **A logged out session** is moved to `set-aside-<time>/` in the session folder at the next start, and a new link
   begins. Nothing is deleted. After any other stop the saved session is used again.
 - **Allowed senders** come from `--allowed`, `{ groups: [{ id, senders }] }`, read again when it changes. Missing or
-  unreadable means nobody, and nothing outside those groups is read. Of anyone else in a listed group the queue gets `{ unknown: true, chatId, senderId, senderName }`, with
-  no words and no file.
+  unreadable means nobody, and nothing outside those groups is read. Of anyone else in a listed group the queue gets `{ unknown: true, chatId, senderId, senderName, ids }`, with
+  no words and no file. Each `ids` list holds full ids the config accepts (`@s.whatsapp.net` or `@lid`), expanded from
+  the participant's `id`, `lid` and `phoneNumber` fields and the session's `lid-mapping-*.json` files.
 - **Logs** hold no QR code, number, id, name or message. Baileys and its libraries are silent.
 
 A live host still runs the Hermes bridge, started by `scripts/bridge-once.mjs`.
@@ -129,9 +130,15 @@ A live host still runs the Hermes bridge, started by `scripts/bridge-once.mjs`.
 - **Layout.** Code sets the labels of a paper list in bold, because the checks strip every marker a model writes. In an
   internal group, code adds a link to the booking under a paper list, when the question names one booking. A model never
   writes a link, and no file goes into a chat: Mortar masks names and ICs in words, and a file cannot be masked.
+- **Member keys and `former`.** Each member may carry a fixed `key` (lowercase letters, a dash, digits) used as the
+  sender id sent to the child. When missing, loading assigns `<role>-<position>`, keeping existing history intact. New
+  members receive `member-<n>` from the group's `nextMember` counter, so keys are never reused after removal or restart.
+  Removed or renamed names (including `address`) stay in `former` and remain masked until `/forget confirm`, the
+  dashboard's Forget or `--reset` clears the child, then the token map, then `former`.
 - **Allowed senders.** At its start the gateway writes the members' ids and the group ids, atomically and readable by
   its owner only, to `allowed-senders.json` beside `stateFile`, or to `ALLOWED_FILE`. It keeps the newest 5 unknown
-  senders of each group in memory, and never treats one as a message.
+  senders of each group in memory, and never treats one as a message. The gateway reads its groups from the shared
+  config object, not a copy taken at start.
 - **State.** `stateFile` holds each chat's token map, mute and command switches, readable by its owner only. It outlives
   a restart, because a child remembers the tokens. `/forget confirm` clears the child first, then the map.
 - **Reset.** `--reset` does the same for every group at once, between practice walks. Mutes and command switches stay.
@@ -176,6 +183,24 @@ The dashboard may change each command switch, mute, the owner settings below, th
   `{ "error": "locked_setting" }` at both the gateway and the child. Stale revisions answer 409
   `{ "error": "stale_revision" }`. Extra keys such as `level`, `scope` or `chat` are refused with 400. Every other
   child write stays closed, except the [card](#card) and Forget, which the gateway runs as `/forget confirm` does.
+- `GET /api/gateway/found` lists every group the bot is in as `{ groups: [{ handle, name, people, scope }] }`.
+- `GET /api/gateway/roster?chat=<chat>[&group=<handle>]` returns `revision`, the group's `handle` and `name`, `people`
+  (`handle`, `lastFour`, `name`, `bot`, `memberKey`), `members` (`key`, `role`, `name`, `otherNames`, `address`,
+  `present`) and `exact` (true when `post()` would post). Handles are keyed hashes of the id using a random per-process
+  key; no full id leaves the gateway.
+- `PUT /api/gateway/members` takes `{ chat, expectedRevision, members: [{ key?, handle?, role, names, address? }] }`,
+  and `PUT /api/gateway/group` takes `{ chat, expectedRevision, group, members }`. On an old bridge without
+  `GET /groups`, all four routes answer `{ "state": "unsupported" }` and change nothing. Writes run one at a time,
+  check `expectedRevision` (`409 stale_revision`), reject reserved keys (`__proto__`, `constructor`, `prototype`) and
+  unknown fields, and validate with the config schema before saving `allowed-senders.json`, then the config file
+  (atomically, `0600`), then memory inside the group's queue after flushing waiting batches. A failed step rolls back
+  earlier ones and answers `502 not_saved`.
+- Changing a scope's group refuses a group already used by another scope (`409 group_in_use`) and disallowed roles, mutes
+  the scope, clears the child, then the old group's tokens and `former`, drops waiting old-group messages after removing
+  their files, and saves the new id and members muted with the old command switches. If clearing fails, only the mute
+  is restored.
+- Every write, and Phone start and stop, logs one line with what happened, `chat` when applicable, and counts (`added`,
+  `removed`, `changed`), never a name, id or handle.
 - `POST /api/gateway/mute` takes `{ chat, on }` and updates the group's own muted flag, as `/mute` does.
 - `GET /api/phone` answers the bridge's `GET /link`, and `POST /api/phone/start` and `/api/phone/stop` press it. A
   bridge with no such route gives `{ "state": "unsupported" }`, and one that does not answer 502

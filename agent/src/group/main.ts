@@ -35,9 +35,10 @@ async function list(bridgeUrl: string): Promise<void> {
 }
 
 async function reset(): Promise<void> {
-  const config = loadGroupConfig(process.env['GROUP_CONFIG'] ?? 'group.yml')
+  const configFile = process.env['GROUP_CONFIG'] ?? 'group.yml'
+  const config = loadGroupConfig(configFile)
   const unlock = await lockState(config.stateFile)
-  const failed = await resetGroups(config, createGroupState(config.stateFile))
+  const failed = await resetGroups(config, createGroupState(config.stateFile), configFile)
   await unlock()
   if (failed.length > 0) {
     throw new Error(`not cleared: ${failed.join(', ')}. Check that each child is running, then run --reset again`)
@@ -51,7 +52,8 @@ async function main(): Promise<void> {
 
   const intakeKey = process.env['WHATSAPP_INTAKE_KEY']
   if (!intakeKey) throw new Error('WHATSAPP_INTAKE_KEY is not set')
-  const config = loadGroupConfig(process.env['GROUP_CONFIG'] ?? 'group.yml')
+  const configFile = process.env['GROUP_CONFIG'] ?? 'group.yml'
+  const config = loadGroupConfig(configFile)
   await lockState(config.stateFile)
   const logger = createLogger({
     level: 'info',
@@ -64,13 +66,24 @@ async function main(): Promise<void> {
   const state = createGroupState(config.stateFile)
   const gateway = createGroupGateway({
     config,
+    configFile,
     state,
     intakeKey,
     logger,
     childLines: new Set(Object.values(lines)),
     allowedFile: process.env['ALLOWED_FILE'] ?? join(dirname(config.stateFile), 'allowed-senders.json')
   })
-  const dashboard = createDashboard({ config, state, clear: gateway.clear, ownerToken, siteDir: 'site/dist' })
+  const dashboard = createDashboard({
+    config,
+    state,
+    clear: gateway.clear,
+    strangers: gateway.strangers,
+    applyMembers: gateway.applyMembers,
+    switchGroup: gateway.switchGroup,
+    logger,
+    ownerToken,
+    siteDir: 'site/dist'
+  })
   dashboard.listen(Number(process.env['DASHBOARD_PORT'] ?? 9980), '127.0.0.1')
   gateway.start()
   logger.info('group.ready', { groups: config.groups.length })

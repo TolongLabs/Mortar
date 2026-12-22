@@ -79,7 +79,7 @@ const link = createLink({
 })
 
 // The port is taken first, so that a second bridge on the same session never connects.
-createBridgeServer({ link, inbox }).listen(PORT, '127.0.0.1', () => {
+createBridgeServer({ link, inbox, sessionDir: SESSION_DIR }).listen(PORT, '127.0.0.1', () => {
   log(`listening on port ${PORT}`)
   link.boot()
 })
