@@ -996,7 +996,7 @@ describe('PUT /api/gateway/group', () => {
     g.bridgeGroups[0]!.people.push({ ids: [BANKER], bot: false })
     g.queue.push({ unknown: true, chatId: EXT, senderId: BANKER, senderName: '~ 0000 000 0000', ids: [BANKER] })
     await vi.waitFor(() => expect(g.gateway.strangers(EXT)).toHaveLength(1))
-    g.bridgeGroups[1]!.name = '0000/000/0000 – 0'
+    g.bridgeGroups[1]!.name = '0000/000+0000 – 0'
     const { json } = await g.api('gateway/roster?chat=external')
     expect(json['group']).toMatchObject({ name: 'BK-9009 …0000 on 28-12-2026' })
     expect(

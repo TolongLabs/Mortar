@@ -2346,28 +2346,33 @@ it('members: settles lost answers, late answers and lists that moved on', async 
     expect(stored().members.map((m) => [m.key, m.names[0]])).toEqual([['agent-2', 'Aina Binti Demo']])
     await page.unroute('**/api/gateway/group')
 
-    // Another tab makes the same change with other people: what was entered here goes on in the card.
+    // Another tab makes the same change with another person of the same name: the entries go on in the card.
     await card.getByRole('button', { name: 'Change Group' }).click()
     await dialog.getByRole('button', { name: /Old Buyers/ }).click()
     await inDialog.first().fill('Aina Mine')
+    await dialog.getByRole('button', { name: 'Add' }).first().click()
+    await inDialog.nth(1).fill('Same Name')
+    await dialog.getByLabel('Other Names').nth(1).fill('')
+    await dialog.getByRole('combobox', { name: 'Role' }).nth(1).click()
+    await page.getByRole('option', { name: 'Buyer', exact: true }).click()
     const old = groups.groups.find((group) => group.name === 'Old Buyers')!.handle
     const before = await api(`roster?chat=external&group=${old}`)
-    const gin = before.people.find((person) => !person.bot && !person.memberKey)!
+    const twin = before.people.filter((person) => !person.bot && !person.memberKey)[1]!
     await api('group', {
       chat: 'external',
       expectedRevision: before.revision,
       group: old,
       members: [
-        { key: 'agent-2', role: 'agent', names: ['Aina Elsewhere'] },
-        { handle: gin.handle, role: 'buyer', names: ['Gin Elsewhere'] }
+        { key: 'agent-2', role: 'agent', names: ['Aina Mine'] },
+        { handle: twin.handle, role: 'buyer', names: ['Same Name'] }
       ]
     })
     await dialog.getByRole('button', { name: 'Change Group' }).click()
     await expect(dialog).toHaveCount(0)
     await expect(card).toContainText('changed elsewhere')
-    await expect(names).toHaveCount(2)
+    await expect(names).toHaveCount(3)
     await expect(names.first()).toHaveValue('Aina Mine')
-    await expect(names.nth(1)).toHaveValue('Gin Elsewhere')
+    await expect(names.nth(2)).toHaveValue('Same Name')
 
     // The owner stays with the unsaved edit, so the next load is still this group.
     page.once('dialog', (ask) => void ask.dismiss())

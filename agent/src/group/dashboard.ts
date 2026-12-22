@@ -117,7 +117,7 @@ const sameCards = (a: ChildCard, b: ChildCard) =>
   )
 
 /** People write their number in a name or a group's title. Nine digits or more are a phone number or an id. */
-const NUMBER = /BK-\d+|\+?\p{Nd}(?:[^\p{L}\p{Nd}+]{0,3}\p{Nd}){8,}/gu
+const NUMBER = /BK-\d+|\+?\p{Nd}(?:[^\p{L}\p{Nd}]{0,3}\p{Nd}){8,}/gu
 const withoutNumber = (text: string) =>
   text.replace(NUMBER, (found) => (found.startsWith('BK-') ? found : `…${found.replace(/\P{Nd}/gu, '').slice(-4)}`))
 

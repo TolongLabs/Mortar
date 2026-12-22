@@ -128,8 +128,13 @@ function validateDraft(rows: DraftRow[]): DraftErrors {
   return errors
 }
 
-/** A new member's key is made by the server, so a list just saved is compared without them. */
-const withoutKeys = (rows: DraftRow[]) => rows.map((row) => ({ ...row, key: undefined, handle: undefined }))
+/** The server makes a new member's key, so a list just saved is compared by who each person is. */
+const byPerson = (rows: DraftRow[], people: RosterPerson[]) =>
+  rows.map((row) => ({
+    ...row,
+    key: undefined,
+    handle: row.handle ?? people.find((person) => person.memberKey === row.key)?.handle
+  }))
 
 const sameList = (a: DraftRow[], b: DraftRow[], scope: Scope) =>
   JSON.stringify(serializeDraft(a, scope)) === JSON.stringify(serializeDraft(b, scope))
@@ -818,7 +823,7 @@ export function AgentMembers({
       const now = await call<RosterResponse>(query)
       if (!isUnsupported(now) && now.group.handle === handle) {
         const latest = buildEditDraft(now)
-        if (sameList(withoutKeys(switchDraft), withoutKeys(latest), scope)) {
+        if (sameList(byPerson(switchDraft, base.people), byPerson(latest, now.people), scope)) {
           await switchedGroup()
           return true
         }
