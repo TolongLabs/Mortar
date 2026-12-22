@@ -37,8 +37,6 @@ export const replaceTokens = (text: string, replace: (token: string) => string, 
 const PHONE_SHAPED = /(?<!\d)(?:0|6[\s().\u2010-\u2015\u2212-]*0)(?:[\s().\u2010-\u2015\u2212-]*\d){8}/
 /** A booking id in its valid form (guardrails.ts), with any hyphen: its digits are no one's private number. */
 const BOOKING_REF = /BK[-\u2010-\u2013]\d{3,6}(?!-?\d)/gi
-/** A booking id the masker would read as a reference number: it needs five digits to see one. Not part of an email. */
-const LONG_BOOKING_REF = /(?<![\w.+-])BK[-\u2010-\u2013]\d{5,6}(?!-?\d|[\w.+-]*@)/gi
 /** A masker token for anything but a name or an amount. */
 const PRIVATE_KIND = /\[(?!NAME_|AMOUNT_)[A-Z]+_\d+\]/
 /** Never readable, even when a project, bank or law firm field holds one. */
@@ -113,10 +111,9 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
   const mask = (text: string, caseNamesOnly = false): string => {
     return pieces(text)
       .map((piece) => {
-        // A token already issued stands aside, or this call's own [NAME_1] would be read as it. So does a long booking id.
+        // A token already issued stands aside, or this call's own [NAME_1] would be read as it.
         const issued: string[] = []
-        const hold = (t: string) => String.fromCharCode(HELD + issued.push(t) - 1)
-        const held = piece.replace(TOKEN, (t) => (toReal.has(t) ? hold(t) : t)).replace(LONG_BOOKING_REF, hold)
+        const held = piece.replace(TOKEN, (t) => (toReal.has(t) ? String.fromCharCode(HELD + issued.push(t) - 1) : t))
         const { masked, placeholders } = maskForAi(held, known, Infinity)
         const fresh = masked.replace(TOKEN, (t, kind: string) => {
           const real = placeholders[t]

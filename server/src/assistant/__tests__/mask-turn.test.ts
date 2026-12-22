@@ -171,12 +171,12 @@ describe('createTurnMask', () => {
     expect(m.restore(token)).toBeNull()
   })
 
-  test('a long booking id reaches the model whole, and an IC behind the same letters does not', () => {
-    const m = createTurnMask()
-    expect(m.mask('BK-12345 and BK-123456 are live')).toBe('BK-12345 and BK-123456 are live')
-    expect(m.mask('BK-000000-00-9001')).not.toContain('9001')
-    expect(m.mask('Send it to buyer+bk-12345@example.test')).toBe('Send it to [EMAIL_1]')
-    expect(m.mask('Send it to bk-12345.buyer@example.test')).toBe('Send it to [EMAIL_2]')
+  test.each([
+    ['Send it to buyer+bk-12345@example.test', '[EMAIL_1]'],
+    ['Send it to buyer@bk-12345.example.test', '[EMAIL_1]'],
+    ['BK-12345 refund to 51 4234 5678', '[ADDR_1]']
+  ])('a private detail beside a booking id stays hidden: "%s"', (text, token) => {
+    expect(createTurnMask().mask(text)).toContain(token)
   })
 
   test('a title cannot issue the token it asks for', () => {
