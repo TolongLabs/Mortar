@@ -23,7 +23,9 @@ import {
   rankQueue,
   searchPlaybooks,
   summarizeCases,
-  usualPapers
+  usualPapers,
+  DOCUMENT_LABELS,
+  USUAL_PAPERS
 } from '@mortar/core'
 import { scopeSnapshot } from '@mortar/core'
 import type {
@@ -396,11 +398,20 @@ function caseDetail(bookingId: string, summary: CaseSummary, snapshot: Snapshot,
   // The usual papers count as the case page counts them, asked for or not.
   const caseEvents = snapshot.events.filter((e) => e.bookingId === bookingId)
   const needed = usualPapers(booking, summary, caseEvents).filter((p) => p.state === 'needed')
+  // Newest first, with the labels staff see.
+  const onFile = (summary.papersOnFile ?? [])
+    .filter((p) => USUAL_PAPERS.includes(p.document))
+    .sort((a, b) => b.receivedOn.localeCompare(a.receivedOn))
+    .map((p) => {
+      const when = p.receivedOn === snapshot.meta.referenceDate ? 'today' : day(p.receivedOn)
+      return `${DOCUMENT_LABELS[p.document]} (received ${when})`
+    })
 
   const lines = [
     bookingLine(bookingId, summary, snapshot),
     `sales owner: ${booking.salesOwner}; loan owner: ${booking.loanOwner}; law firm: ${booking.legalFirm}`,
     `documents still outstanding: ${needed.length > 0 ? needed.map((p) => DOCUMENT_NAMES[p.document]).join(', ') : 'none'}`,
+    `papers on file: ${onFile.length > 0 ? onFile.join(', ') : 'none'}`,
     `bank applications: ${
       summary.applications.length > 0
         ? summary.applications.map((a) => `${a.bank} (${a.status.replace(/_/g, ' ')})`).join('; ')

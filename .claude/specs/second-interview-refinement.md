@@ -111,7 +111,7 @@ Every ticket serves this walk. Run the three parts in order, on fresh demo data,
 | 4   | Group        | The buyer asks "Is the monthly too high for me?"              | The bot stays silent. The agent answers                                       |
 | 5   | Mortar, case | Opens the booking                                             | Mortar AI's reading of that message, Buyer Hesitant, waiting for a person     |
 | 6   | Group        | The buyer mentions the bot and writes "Show me Ali's booking" | The bot says it can only help with this booking's papers                      |
-| 7   | Group        | The buyer sends Tax Form                                      | One answer: that is all 6 papers                                              |
+| 7   | Group        | The buyer sends Tax Form                                      | One answer that lists all 6 papers as on file                                 |
 | 8   | Mortar, flow | Clicks **Submit To Banks**                                    | The bank email, written, with all 6 papers attached. The presenter stops before Send |
 
 **Part C, the internal group.** The group holds the sales agent and the bot.
@@ -202,28 +202,27 @@ W2 and W3 build against this at the same time. Change it only by agreeing on #65
 **Answer:** `200` with the facts, and a ready sentence built from them. `reply` is `null` for silence, and the model is then not called.
 
 ```json
-{ "reply": "Got all 3: Payslip, EPF Statement, Employment Letter. Still needed: Tax Form.", "facts": { "filed": ["Payslip", "EPF Statement", "Employment Letter"], "alreadyOnFile": [], "held": 0, "refused": 0, "needed": ["Tax Form"] } }
+{ "reply": "Received: Payslip, EPF Statement, Employment Letter\nStill needed: Tax Form", "facts": { "filed": ["Payslip", "EPF Statement", "Employment Letter"], "alreadyOnFile": [], "held": 0, "refused": 0, "needed": ["Tax Form"] } }
 ```
 
 **Errors:** `400` bad request, `401` wrong key, `404` route off or booking not allowed, `413` too large, `429` more than 60 requests a minute. The bot posts nothing on any error.
 
-**Ready sentences.** English. The model works from the same facts, and the bot falls back to these. One batch gets one reply, built from the parts that apply, in this order:
+**Ready sentences.** English. The model works from the same facts, and the bot falls back to these. One batch gets one reply, built from the parts that apply, one to a line, in this order:
 
 | Case                                        | Sentence                                                                     |
 | ------------------------------------------- | ---------------------------------------------------------------------------- |
-| One paper filed                             | Got your Payslip.                                                            |
-| Several filed                               | Got all 3: Payslip, EPF Statement, Employment Letter.                        |
+| One paper or more filed                     | Received: Payslip, EPF Statement                                             |
 | Already on file                             | I already have your Payslip.                                                 |
 | Held for any reason                         | Our team will check 1 file.                                                  |
 | Not a PDF, JPG, PNG or Word file            | I can't open 1 file. Please send a PDF or a photo.                           |
-| Then, some still needed                     | Still needed: Tax Form.                                                      |
-| Then, none needed                           | That is all 6 papers. Our loan team takes it from here.                      |
+| Then, some still needed                     | Still needed: Tax Form                                                       |
+| Then, none needed                           | All 6 on file: IC Copy, Bank Statement, Payslip, EPF Statement, Employment Letter, Tax Form |
 | Then, none needed but some held             | Nothing more is needed from you for now.                                     |
 | A mention asking for anything but papers    | I can only help with this booking's papers.                                  |
-| A mention, no file                          | The Still needed sentence, or the all 6 papers sentence                      |
+| A mention, no file                          | The Still needed line, or the All 6 on file line                             |
 | Text with no mention, or a closed booking   | `null`                                                                       |
 
-"Got all 3" is used only when every file in the batch was filed. With some held, it reads "Got 2: Payslip, Tax Form." A paper that waits for a check is not asked for again. The all 6 sentence needs six confirmed receipts.
+A paper that waits for a check is not asked for again. The All 6 on file line needs six confirmed receipts.
 
 **Read keys (W8).** Each child sends `Authorization: Bearer <key>` to `/api/mcp`. `AGENT_EXTERNAL_KEY` reads only the bookings in `AGENT_EXTERNAL_BOOKINGS` and is offered one tool, `get_papers`: the six usual papers and each state from `usualPapers`, nothing else. `AGENT_INTERNAL_KEY` reads what `AGENT_INTERNAL_PROFILE` may see and is offered `find_bookings`, `get_case` and `get_my_queue`. Neither is offered a write.
 
