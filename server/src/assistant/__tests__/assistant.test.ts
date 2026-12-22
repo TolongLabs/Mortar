@@ -886,6 +886,8 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       'TSK-317a0e55-b134-4fbc-abd2-e531b94eb421',
       'TSK-79147699-0912-49a6-a89e-4723f48e740b',
       'TSK-ee9ecac2-f578-46f3-8954-859743771075',
+      // The same digits as a number earlier in the text, written there with spaces.
+      'TSK-12345678-b134-4fbc-abd2-e531b94eb421',
       ...Array.from({ length: 200 }, () => `TSK-${crypto.randomUUID()}`)
     ]
     for (const id of ids) {
@@ -903,7 +905,8 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
         }
       ] as never
       const mask = createTurnMask()
-      const read = mask.mask(await runTool('get_case', { bookingId: BOOKING.id }, actor, store, true), true)
+      const text = await runTool('get_case', { bookingId: BOOKING.id }, actor, store, true)
+      const read = mask.mask(`Paid 123 45 678 today\n${text}`, true)
       const seen = /(TSK-\S+): /.exec(read)![1]!
       const turn = await actions.begin({ actor, channel: 'web', conversation: 'c1' })
       const done = await turn.propose('propose_complete_task', mask.restoreProposal({ taskId: seen })!)

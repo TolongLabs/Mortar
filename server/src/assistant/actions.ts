@@ -34,8 +34,9 @@ type Dispatch = (
 ) => Promise<Response>
 const TTL = 10 * 60 * 1000
 
-/** The masker can take digits inside an id for an IC and give them back with its hyphens moved. */
-const sameId = (id: string, written: unknown) => isString(written) && id.replace(/-/g, '') === written.replace(/-/g, '')
+/** The masker can take digits inside an id for an IC and give them back parted another way. */
+const sameId = (id: string, written: unknown) =>
+  isString(written) && id.replace(/[\s-]/g, '') === written.replace(/[\s-]/g, '')
 
 function proposal(
   name: string,
