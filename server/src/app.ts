@@ -1139,11 +1139,12 @@ export function createApp(options: AppOptions): App {
         const at = now()
         const snapshot = scopeSnapshot(await db.snapshot(), profile)
         const firstSince = startOfYesterday(at)
+        // Read before the visit is counted, so a failure here loses no change from the brief.
+        const ready = await flow.readyEmails(snapshot, profile)
         // `peek` reads the brief again after the records change, without counting a visit.
         const visit = url.searchParams.has('peek')
           ? ((await db.briefVisits.read(profile.id)) ?? { since: firstSince, first: true })
           : await db.briefVisits.open(profile.id, at, firstSince)
-        const ready = await flow.readyEmails(snapshot, profile)
         return json({ first: visit.first, rows: briefRows(snapshot, visit.since, at), ready })
       }
     ],

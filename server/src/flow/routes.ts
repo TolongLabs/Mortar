@@ -721,7 +721,8 @@ export function flowRoutes(deps: FlowRouteDeps): {
     const out: { at: number; row: ReadyEmail }[] = []
     for (const summary of summaries) {
       // A cheap first look, so only bookings that can be ready are read in full.
-      if (summary.applications.length > 0 || summary.spaSigned) continue
+      if (summary.applications.length > 0 || summary.spaSigned || summary.buyerWithdrew) continue
+      if (summary.stage === 'cancelled' || summary.stage === 'lapsed') continue
       const received = snapshot.events.filter(
         (e) => e.bookingId === summary.bookingId && e.kind === 'documents_received' && e.status === 'confirmed'
       )
@@ -741,16 +742,18 @@ export function flowRoutes(deps: FlowRouteDeps): {
         sentence: flow.card.sentence,
         bank: first?.bank ?? null,
         banks: flow.banks.length,
-        email: first
-          ? bankDraft({
-              booking: l.booking,
-              bank: first.bank,
-              bankerName: first.banker,
-              bankerEmail: null,
-              senderName: profile.name,
-              papers: papers.filter((p) => p.hasFile).map((p) => p.label)
-            })
-          : null,
+        // The flow asks for a missing banker before it writes any email, so there is none to show yet.
+        email:
+          first && flow.banks.every((b) => b.banker.trim() !== '')
+            ? bankDraft({
+                booking: l.booking,
+                bank: first.bank,
+                bankerName: first.banker,
+                bankerEmail: null,
+                senderName: profile.name,
+                papers: papers.filter((p) => p.hasFile).map((p) => p.label)
+              })
+            : null,
         notAttached: papers.filter((p) => !p.hasFile).map((p) => p.label)
       }
       out.push({ at: Math.max(...received.map((e) => Date.parse(e.recordedAt))), row })

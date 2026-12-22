@@ -48,11 +48,14 @@ function CappedRows<T>({
   id,
   heading,
   items,
+  keep,
   row
 }: {
   id: string
   heading: string
   items: T[]
+  /** A row the person has open, shown even when newer ones push it past the limit. */
+  keep?: (item: T) => boolean
   row: (item: T) => ReactNode
 }) {
   const [all, setAll] = useState(false)
@@ -62,13 +65,14 @@ function CappedRows<T>({
     flushSync(() => setAll(true))
     section.current?.querySelectorAll<HTMLElement>('[data-row]')[BRIEF_LIMIT]?.focus()
   }
+  const shown = all ? items : items.filter((item, i) => i < BRIEF_LIMIT || keep?.(item))
   return (
     <section ref={section} aria-labelledby={id} className="flex flex-col">
       <h2 id={id} className="px-1 pb-2 text-[14px] font-medium leading-5 text-v2-text-secondary">
         {heading}
       </h2>
-      {items.slice(0, all ? items.length : BRIEF_LIMIT).map(row)}
-      {!all && items.length > BRIEF_LIMIT && (
+      {shown.map(row)}
+      {shown.length < items.length && (
         <Button type="button" size="sm" variant="outline" className="mt-1 self-start" onClick={showAll}>
           Show All
         </Button>
@@ -79,16 +83,18 @@ function CappedRows<T>({
 
 /** The finished bank emails of bookings whose papers are all in. Nothing is sent or recorded from here. */
 function ReadyRows({ ready, bookings }: { ready: ReadyEmail[]; bookings: Map<string, Booking> }) {
-  // Untouched, the first row is open; `null` once the person closed it.
-  const [picked, setPicked] = useState<string | null>()
-  if (ready.length === 0) return null
+  // The first row starts open and stays the open one when a newer email arrives; `null` once the person closed it.
+  const [picked, setPicked] = useState<string | null>(ready[0]?.bookingId ?? '')
   const gone = picked !== null && !ready.some((r) => r.bookingId === picked)
-  const open = gone ? ready[0]!.bookingId : picked
+  const open = gone ? (ready[0]?.bookingId ?? '') : picked
+  if (open !== picked) setPicked(open)
+  if (ready.length === 0) return null
   return (
     <CappedRows
       id="mortar-ai-ready"
       heading="Ready To Send"
       items={ready}
+      keep={(r) => r.bookingId === open}
       row={({ bookingId, sentence, bank, banks, email, notAttached }) => {
         const shown = bookingId === open
         return (
@@ -108,7 +114,14 @@ function ReadyRows({ ready, bookings }: { ready: ReadyEmail[]; bookings: Map<str
             </button>
             {shown && (
               <div className="flex flex-col items-start gap-3 pb-3">
-                {email && <EmailFrame draft={email} notAttached={notAttached} className="self-stretch" />}
+                {email && (
+                  <EmailFrame
+                    draft={email}
+                    notAttached={notAttached}
+                    className="self-stretch"
+                    bodyClassName="max-h-36 overflow-y-auto"
+                  />
+                )}
                 <Button asChild size="sm" variant="outline">
                   <Link to={`/bookings/${bookingId}/flow?email=1`}>Check And Send</Link>
                 </Button>

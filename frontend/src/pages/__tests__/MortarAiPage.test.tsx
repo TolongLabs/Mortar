@@ -1167,6 +1167,34 @@ describe('Mortar AI ready emails', () => {
     expect(document.activeElement).toBe(toggles()[2])
   })
 
+  /** A newer email lands while the page is open. */
+  const arrives = async (ready: unknown[]) => {
+    mocks.brief.mockResolvedValue({ ready, first: false, rows: [] })
+    mocks.snapshot.current = { ...base }
+    const calls = mocks.brief.mock.calls.length
+    // The page renders once more over the mocked snapshot.
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    await waitFor(() => expect(mocks.brief.mock.calls.length).toBeGreaterThan(calls))
+    await act(async () => {})
+  }
+
+  it('keeps the email being read open when a newer one arrives', async () => {
+    await show(rows.slice(1, 2))
+    const send = within(region()!).getByRole('link', { name: 'Check And Send' })
+    send.focus()
+    await arrives(rows.slice(0, 2))
+    expect(opened().textContent).toContain(mine[1]!.unit)
+    expect(document.activeElement).toBe(send)
+  })
+
+  it('keeps the open row on the page when newer ones fill the first three', async () => {
+    await show(rows.slice(1, 4))
+    fireEvent.click(toggles()[1]!)
+    expect(opened().textContent).toContain(mine[3]!.unit)
+    await arrives(rows)
+    expect(opened().textContent).toContain(mine[3]!.unit)
+  })
+
   it('says how many banks, or what the flow says with no bank', async () => {
     await show([
       { ...rows[0]!, banks: 3 },

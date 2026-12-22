@@ -96,6 +96,14 @@ describe.skipIf(!TEST_DATABASE_URL)('ready bank emails in the brief', () => {
     expect(row!.sentence).toBe('All papers are in. Submit to the banks?')
   })
 
+  test('a chosen bank with no banker yet has no email, as the flow asks for the banker first', async () => {
+    await complete(1)
+    await env.sql`update bookings set bank_applied = 'Unlisted Bank' where id = ${idOf(1)}`
+    env.db.forgetSnapshot?.()
+    expect((await view(env, P.nurul, 1)).body.banks[0]).toMatchObject({ bank: 'Unlisted Bank', banker: '' })
+    expect((await ready())[0]).toMatchObject({ bank: 'Unlisted Bank', email: null })
+  })
+
   test('the desks that submit see it, only for bookings they may open', async () => {
     await complete(1)
     await giveAccess(env, 1, 'legal')

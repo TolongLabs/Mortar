@@ -42,6 +42,7 @@ export interface ReadyEmail {
   /** The first bank the flow would send to; null when it has none to offer. */
   bank: string | null
   banks: number
+  /** Null too while a bank still needs its banker, which the flow asks for first. */
   email: ReturnType<typeof bankDraft> | null
   /** Papers on file with no stored file, which the person attaches by hand. */
   notAttached: string[]
