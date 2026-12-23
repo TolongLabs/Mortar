@@ -164,7 +164,7 @@ Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` an
 
 `POST /api/assistant/stream` saves its turn when the body carries `save: true`. `POST /api/assistant`, Slack and MCP never save. The server writes the turn once, after the answer, to the thread it chose when the question started: the booking's thread when the request has a `bookingId`, else the profile's Today thread of the Malaysian day. A thread or booking deleted while the answer is written stays deleted.
 
-- **State:** `complete`, `cut_short`, `stopped` (the person left mid-answer) or `failed`. A stopped or failed turn keeps the words the page held, with no citations, proposals or blocks.
+- **State:** `complete`, `cut_short`, `stopped` (the person left mid-answer) or `failed`. A stopped or failed turn keeps the words the page held, with no citations, proposals or blocks. The one exception is a first-view row's drawing, which was whole before the model began: it is kept, and Try Again asks about that row again.
 - **Dependencies:** the thread's and the page's booking, every booking a tool was asked about or returned, every booking behind an analysis or counted in a `get_forecast_summary` total, those the question names, proposals, and those of the earlier turns sent to the model.
 - **History:** the model reads the saved thread's last 6 turns that have an answer and whose every booking the person may still open. The request's `history` is ignored.
 - **Failure:** a thread that cannot be opened or written logs one fixed line and the answer is unaffected. A thread that cannot be opened sends no history.

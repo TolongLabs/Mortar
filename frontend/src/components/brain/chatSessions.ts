@@ -81,6 +81,8 @@ export type Chat = {
   turns: Turn[]
   /** The turn being answered now: it becomes the last of `turns` under the same id. */
   pending: Turn | null
+  /** A row's question that is asked once `pending` is done. */
+  next?: string
   decisions: Record<string, Decision>
   due: Record<string, DueState>
   /** The Malaysian day of a chat that is not a booking's. */
@@ -107,7 +109,13 @@ export type AskInput = {
 }
 
 /** One question's request. It outlives its answer until the server has saved the turn. */
-type Request = { controller: AbortController; stop: () => void; answered: boolean; ended: Promise<unknown> }
+type Request = {
+  question: string
+  controller: AbortController
+  stop: () => void
+  answered: boolean
+  ended: Promise<unknown>
+}
 
 /** What the model is told it answered, a stopped answer marked as such. */
 function said(turn: Turn): string {
@@ -253,6 +261,8 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
   const decided = useRef(new Set<string>())
   const dueBusy = useRef(new Set<string>())
   /** The saved list, and each chat's saved turns, asked for once. */
+  /** A row pressed while its thread was still answering, asked once that ends. The newest press wins. */
+  const queued = useRef(new Map<string, Omit<AskInput, 'bookingId'>>())
   const listing = useRef<{ key: string; list: Promise<SavedChats> }>(undefined)
   const reading = useRef(new Map<string, Promise<boolean>>())
 
@@ -260,6 +270,7 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
     for (const controller of open.current) controller.abort()
     open.current.clear()
     requests.current.clear()
+    queued.current.clear()
   }, [])
   useEffect(() => abortAll, [abortAll, profile.id])
 
@@ -454,7 +465,7 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
       const tools: string[] = []
       let kept = false
       let added = () => {}
-      const request: Request = { controller, stop: () => {}, answered: false, ended: Promise.resolve() }
+      const request: Request = { question, controller, stop: () => {}, answered: false, ended: Promise.resolve() }
       const add = (turn: Turn) => {
         request.answered = true
         update(chat.id, (c) => ({ ...c, pending: null, turns: [...c.turns, { ...turn, id: c.turns.length }] }))
@@ -478,14 +489,14 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
         if (request.answered) return
         stopped = true
         controller.abort()
-        // No actions or blocks: the server drops them on a stopped question.
+        // No actions or blocks: the server drops them on a stopped question. A row's drawing was whole already.
         add({
           ...asked,
           answer: { text: shown, citations: [] },
           fresh,
           stopped,
           actions: [],
-          blocks: [],
+          blocks: about ? [...blocks] : [],
           tools,
           ...(saved ? { kept } : {})
         })
@@ -611,11 +622,35 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
     [saved, load, update, dropThread]
   )
 
+  const chats = useRef(store.chats)
+  useLayoutEffect(() => {
+    chats.current = store.chats
+  })
   /** Opens the booking's thread, and asks there about one of its rows. */
   const askAbout = (bookingId: string, input: Omit<AskInput, 'bookingId'>) => {
     const thread = store.chats.find((c) => c.bookingId === bookingId) ?? newThread(saved, bookingId, store.listed)
     addThread(bookingId, true, thread)
-    void send(thread, { ...input, bookingId })
+    const answering = () => {
+      const request = requests.current.get(thread.id)
+      return request && !request.answered ? request : undefined
+    }
+    const now = answering()
+    if (!now) return void send(thread, { ...input, bookingId })
+    // The same row pressed twice.
+    if (now.question === input.question) return
+    const waiting = queued.current.has(thread.id)
+    queued.current.set(thread.id, input)
+    update(thread.id, (c) => ({ ...c, next: input.question }))
+    if (waiting) return
+    void (async () => {
+      for (let request; (request = answering());) await request.ended
+      const next = queued.current.get(thread.id)
+      queued.current.delete(thread.id)
+      const chat = chats.current.find((c) => c.id === thread.id)
+      if (!next || !chat) return
+      update(thread.id, (c) => ({ ...c, next: undefined }))
+      void send(chat, { ...next, bookingId })
+    })()
   }
 
   /** Ends the chat's request and keeps the words already shown. */

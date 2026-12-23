@@ -126,10 +126,10 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
       .map((chunk) => JSON.parse(chunk.slice(6)) as AssistantStreamEvent)
   const ask = async (body: Record<string, unknown> = {}, on = app) => eventsOf(await stream(body, on))
   /** Reads until the words arrive, then closes the page. */
-  const askAndClose = async (body: Record<string, unknown>) => {
+  const askAndClose = async (body: Record<string, unknown>, after = 'delta') => {
     const reader = (await stream(body)).body!.getReader()
     let seen = ''
-    while (!seen.includes('"delta"')) seen += new TextDecoder().decode((await reader.read()).value)
+    while (!seen.includes(`"type":"${after}"`)) seen += new TextDecoder().decode((await reader.read()).value)
     await reader.cancel()
   }
 
@@ -308,6 +308,20 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     expect(rows.map((t) => [t.status, t.answer, t.booking_ids])).toEqual([[status, 'The first words are here.', [id]]])
     const [turn] = await readThread((await threads())[0]!.id)
     expect(turn).toMatchObject({ citations: [], actions: [], blocks: [] })
+  })
+
+  test("a first-view row left mid-answer keeps its drawing, which was whole before the model's first word", async () => {
+    const id = await booking()
+    replies = [halfway('The first words are here.')]
+    // Its one sentence is checked whole, so no word has streamed yet.
+    await askAndClose(
+      { question: 'What is next?', bookingId: id, about: { kind: 'next_step', bookingId: id } },
+      'block'
+    )
+    expect((await savedRow()).map((t) => [t.status, t.booking_ids])).toEqual([['stopped', [id]]])
+    const [turn] = await readThread((await threads())[0]!.id)
+    expect(turn!.blocks).toMatchObject([{ kind: 'next_step', bookingId: id }])
+    expect(turn).toMatchObject({ citations: [], actions: [] })
   })
 
   test("a turn depends on the page's booking, the thread's, every one a tool returned and every one proposed", async () => {

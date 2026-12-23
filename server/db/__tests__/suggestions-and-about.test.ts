@@ -24,8 +24,8 @@ describe.skipIf(!TEST_DATABASE_URL)('suggestions column and about blocks in Post
       values (${BOOKING_ID}, 'Aster Heights', 'A-12-01', 620000, 'loan', '2026-09-01', 'Nurul Aina', 'Tan Mei Ling', 'Messrs Tan & Co', false, ${NOW},
         ${JSON.stringify({
           name: 'Lim Wei Keat',
-          ic: '900101-14-1234',
-          phone: '+60 12-345 6789',
+          ic: '000000-00-0001',
+          phone: '+60 00-000 0001',
           age: 34,
           grossMonthlyIncomeRm: 9500,
           monthlyCommitmentsRm: 1500,
@@ -134,8 +134,8 @@ describe.skipIf(!TEST_DATABASE_URL)('suggestions column and about blocks in Post
       createdAt: NOW.toISOString(),
       buyer: {
         name: 'Lim Wei Keat',
-        ic: '900101-14-1234',
-        phone: '+60 12-345 6789',
+        ic: '000000-00-0001',
+        phone: '+60 00-000 0001',
         age: 34,
         grossMonthlyIncomeRm: 9500,
         monthlyCommitmentsRm: 1500,
