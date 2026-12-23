@@ -317,6 +317,42 @@ describe('AskPanel shared saved chats', () => {
     expect(mocks.ask).not.toHaveBeenCalled()
   })
 
+  it('shows a passed question that waits for the answer before it, until it is sent', async () => {
+    const slow = held<Awaited<ReturnType<typeof mocks.ask>>>()
+    mocks.ask.mockImplementationOnce(slow.call)
+    trigger()
+    act(() => askMortarAI('First card'))
+    await waitFor(() => expect(mocks.ask).toHaveBeenCalledTimes(1))
+    act(() => askMortarAI('Second card'))
+    expect(await screen.findByText(/Second card/)).toBeTruthy()
+    expect(mocks.ask).toHaveBeenCalledTimes(1)
+    await act(async () => slow.resolve[0]!({ answer: 'Done.', citations: [] }))
+    await waitFor(() => expect(mocks.ask).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(screen.getAllByText(/Second card/).map((e) => e.textContent)).not.toContain('Asking Next: Second card')
+    )
+  })
+
+  it('stays open when the button that opened it is double-clicked', async () => {
+    trigger()
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(10_000)
+    act(() => askMortarAI('Pressed twice'))
+    await screen.findByRole('dialog')
+    // The window listens for a press outside it from the next tick.
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 0))))
+    const pressOutside = () => {
+      fireEvent.pointerDown(document.body)
+      fireEvent.click(document.body)
+    }
+    clock.mockReturnValue(10_150)
+    pressOutside()
+    expect(screen.queryByRole('dialog')).toBeTruthy()
+    clock.mockReturnValue(12_000)
+    pressOutside()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    clock.mockRestore()
+  })
+
   it('keeps what the person typed while a passed question waited', async () => {
     const slow = held<SavedChats>()
     mocks.chats.mockImplementation(slow.call)

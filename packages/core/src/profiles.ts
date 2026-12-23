@@ -146,6 +146,8 @@ export function scopeSnapshot(snapshot: Snapshot, profile: StaffProfile): Snapsh
   return {
     ...snapshot,
     units,
+    ...(bookingIds.size < snapshot.bookings.length && { partial: true }),
+    ...((profile.persona === 'loan-admin' || profile.persona === 'legal-admin') && { signedLeave: true }),
     bookings: snapshot.bookings.filter((b) => bookingIds.has(b.id)),
     applications: snapshot.applications.filter((a) => bookingIds.has(a.bookingId)),
     events: snapshot.events.filter((e) => bookingIds.has(e.bookingId)),

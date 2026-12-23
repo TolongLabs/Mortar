@@ -7,7 +7,7 @@
  * stay out of the log by construction.
  */
 import type { Persona } from '@mortar/core'
-import { error } from '../util'
+import { error, isString } from '../util'
 
 /** A question, not a document: enough to ask about a case, short of a pasted letter. */
 export const MAX_QUESTION_CHARS = 1_000
@@ -89,7 +89,7 @@ export function readAssistantRequest(body: Record<string, unknown> | null): Assi
       body.conversation.includes('\0'))
   )
     return error(400, 'Invalid conversation')
-  if (typeof body.question !== 'string' || body.question.trim().length === 0) {
+  if (!isString(body.question)) {
     return error(400, 'question is required')
   }
   if (body.question.length > MAX_QUESTION_CHARS) {

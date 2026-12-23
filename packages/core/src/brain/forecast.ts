@@ -4,7 +4,7 @@ import { forecastInsights } from '../sim/insights'
 const money = new Intl.NumberFormat('en-MY', { maximumFractionDigits: 0 })
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-function formatDay(value: string): string {
+export function formatDay(value: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
   if (!match) return '—'
   const [, year, month, day] = match
@@ -26,12 +26,12 @@ export const FORECAST_DOCUMENT_QUESTIONS = {
 
 const CITATION_LIMIT = 6
 
-const report = (text: string, citations: string[] = []): AskReply => ({
+export const report = (text: string, citations: string[] = []): AskReply => ({
   text: text.endsWith('.') ? text : `${text}.`,
   citations: [...new Set(citations)].slice(0, CITATION_LIMIT)
 })
 
-function insightsFor(context: AskContext) {
+export function insightsFor(context: AskContext) {
   const { snapshot } = context
   return forecastInsights(snapshot, snapshot.meta.referenceDate, { model: snapshot.forecastModel })
 }
@@ -120,8 +120,10 @@ function conversionAnswer(context: AskContext): AskReply {
 
 function lostAnswer(context: AskContext): AskReply {
   const result = insightsFor(context)
-  const retrySummary =
-    result.secondBank.resolvedCount > 0
+  const { signedLeave } = context.snapshot
+  const retrySummary = signedLeave
+    ? 'A booking leaves your list when it signs, so how many of them signed cannot be counted here.'
+    : result.secondBank.resolvedCount > 0
       ? `${result.secondBank.signedCount} of ${result.secondBank.resolvedCount} completed booking${result.secondBank.resolvedCount === 1 ? '' : 's'} that went to another bank after a rejection signed. That may be too few to judge by, and does not guarantee another booking will sign.`
       : 'No completed bookings that went to another bank after a rejection are recorded.'
   const reviewText =
@@ -133,7 +135,7 @@ function lostAnswer(context: AskContext): AskReply {
     ? ` The most common confirmed cause is ${topCause.cause} (${topCause.count}), and exited bookings held units off the market for ${result.exits.unitDaysHeld} unit-days.`
     : ''
   return report(
-    `Recorded exits: ${result.exits.cancelledCount} cancellation${result.exits.cancelledCount === 1 ? '' : 's'} and ${result.exits.lapsedCount} lapse${result.exits.lapsedCount === 1 ? '' : 's'}, ${result.exits.count} exited bookings with ${formatRm(result.exits.valueRm)} in booked value. This is not recognized revenue lost or permanent stock loss.${causeText} Second-bank outcomes: ${result.secondBank.attemptedCount} bookings that went to another bank after a rejection, ${result.secondBank.resolvedCount} completed booking${result.secondBank.resolvedCount === 1 ? '' : 's'}, ${result.secondBank.signedCount} signed, and ${result.secondBank.pendingCount} still open. ${retrySummary} ${reviewText} No recoverable money or units are forecast, and the observed outcomes do not guarantee future results`,
+    `Recorded exits: ${result.exits.cancelledCount} cancellation${result.exits.cancelledCount === 1 ? '' : 's'} and ${result.exits.lapsedCount} lapse${result.exits.lapsedCount === 1 ? '' : 's'}, ${result.exits.count} exited bookings with ${formatRm(result.exits.valueRm)} in booked value. This is not recognized revenue lost or permanent stock loss.${causeText} Second-bank outcomes: ${result.secondBank.attemptedCount} bookings that went to another bank after a rejection${signedLeave ? '' : `, ${result.secondBank.resolvedCount} completed booking${result.secondBank.resolvedCount === 1 ? '' : 's'}, ${result.secondBank.signedCount} signed`}, and ${result.secondBank.pendingCount} still open. ${retrySummary} ${reviewText} No recoverable money or units are forecast, and the observed outcomes do not guarantee future results`,
     [
       ...result.secondBank.followUp.map((row) => row.bookingId),
       ...result.exits.rows.map((row) => row.bookingId),

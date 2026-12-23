@@ -417,8 +417,7 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
       const actions: AssistantAction[] = []
       const blocks: AssistantBlock[] = []
       const blockKeys = new Set<string>()
-      const keyOf = (block: AssistantBlock) =>
-        block.kind === 'forecast_chart' ? block.kind : `${block.kind}:${block.bookingId}`
+      const keyOf = (block: AssistantBlock) => ('bookingId' in block ? `${block.kind}:${block.bookingId}` : block.kind)
       const pushBlock = (block: AssistantBlock) => {
         const key = keyOf(block)
         if (blockKeys.has(key)) return

@@ -965,12 +965,14 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
       '\n- Answer in about 150 words at most, as one short paragraph of plain sentences. Your answer is shown as plain text in a small panel, so never use bullet points, numbered lists, headings, bold, asterisks, tables or links. A booking id in the sentence becomes a link on its own.\n'
     )
     expect(web).toBe(
-      `${before.replace(PLAIN_SHAPE, RICH_SHAPE)}\n- When asked which papers a booking still needs, or for a message to the buyer, call show_buyer_message({bookingId}) in the same round as get_case when you know the booking id, and do not write out the message text yourself.\n- When asked where a booking stands or what is holding it up, call show_booking_progress({bookingId}). When asked how many bookings will sign or for the forecast, call show_forecast_chart({}). Show at most one drawing, and never pair a progress drawing with a buyer message for the same booking. A message or a drawing appears under your words, so never say it is above.`
+      `${before.replace(PLAIN_SHAPE, RICH_SHAPE)}\n- When asked which papers a booking still needs, or for a message to the buyer, call show_buyer_message({bookingId}) in the same round as get_case when you know the booking id, and do not write out the message text yourself.\n- When asked where a booking stands or what is holding it up, call show_booking_progress({bookingId}). When asked how many bookings will sign or for the forecast, call show_forecast_chart({}). When asked how our project compares with the nearby ones, call show_analysis({analysis: "nearby_projects"}). When asked about rejected bookings and a second bank, call show_analysis({analysis: "second_bank"}). Show at most one drawing, and never pair a progress drawing with a buyer message for the same booking. A message or a drawing appears under your words, so never say it is above.`
     )
     expect(slack).not.toContain('show_buyer_message')
     expect(plain).not.toContain('show_buyer_message')
     expect(slack).not.toContain('show_booking_progress')
     expect(plain).not.toContain('show_forecast_chart')
+    expect(slack).not.toContain('show_analysis')
+    expect(plain).not.toContain('show_analysis')
     expect(web).not.toContain('never use bullet points')
     expect(web).toContain('a short list')
   })
@@ -1439,6 +1441,8 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
     }
 
     test('refuses an empty question', () => refuses({ persona: 'loan-admin' }, /question is required/))
+    test('refuses a question with a NUL byte, which no thread can keep', () =>
+      refuses({ ...QUESTION, question: 'a\u0000b' }, /question is required/))
     test('refuses a question over the length cap', () =>
       refuses({ ...QUESTION, question: 'x'.repeat(1001) }, /at most 1000 characters/))
     test('uses the session persona when the body tries to select a different desk', async () => {

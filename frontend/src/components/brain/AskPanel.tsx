@@ -138,6 +138,11 @@ function AskPanelBody({
         </ThreadScroller>
       )}
 
+      {initialQuestion && thinking && (
+        <p role="status" className="shrink-0 px-6 pb-2 text-[13px] leading-[18px] text-v2-text-secondary">
+          <span className="mx-auto block w-full max-w-[640px]">Asking Next: {initialQuestion}</span>
+        </p>
+      )}
       <Composer
         composer={composer}
         busy={thinking}

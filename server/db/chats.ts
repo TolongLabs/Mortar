@@ -4,10 +4,10 @@
  * which the routes check again at each read and a booking's deletion follows. Not in the snapshot:
  * `createDatabase` nests this store, so its writes leave the cache alone.
  */
-import type { Booking, IsoDate } from '@mortar/core'
+import type { Booking, IsoDate, ReadTyped } from '@mortar/core'
 import { SQL } from 'bun'
 import type { AssistantAction } from '../src/assistant/actions'
-import type { AssistantBlock } from '../src/assistant/blocks'
+import type { AnalysisBlock, AssistantBlock } from '../src/assistant/blocks'
 import { createTurnMask, TOKEN } from '../src/assistant/mask-turn'
 import { jsonb } from './mappers'
 
@@ -32,7 +32,8 @@ export interface TurnInput {
   /** Every booking the turn depends on. Cited, proposed and thread bookings are added to it. */
   bookingIds: string[]
   actions: SavedAction[]
-  blocks: AssistantBlock[]
+  /** An analysis comes as its drawing, made here from the names staff typed once those are cleaned. */
+  blocks: (Exclude<AssistantBlock, AnalysisBlock> | ((read: ReadTyped) => AnalysisBlock))[]
 }
 
 export interface ChatRow {
@@ -45,8 +46,9 @@ export interface ChatRow {
   questionCount: number
 }
 
-export interface TurnRow extends TurnInput {
+export interface TurnRow extends Omit<TurnInput, 'blocks'> {
   id: string
+  blocks: AssistantBlock[]
   createdAt: string
 }
 
@@ -231,7 +233,7 @@ export function createChatStore(sql: SQL): ChatStore {
               ...turn.bookingIds,
               ...turn.citations,
               ...turn.actions.map((a) => a.bookingId),
-              ...turn.blocks.flatMap((b) => (b.kind === 'forecast_chart' ? [] : [b.bookingId]))
+              ...turn.blocks.flatMap((b) => ('bookingId' in b ? [b.bookingId] : []))
             ])
           ].sort()
           const mask = createTurnMask()
@@ -260,7 +262,7 @@ export function createChatStore(sql: SQL): ChatStore {
           const scrub = scrubWith(mask)
           // Mortar wrote a block's message, so it is kept as drawn: with no name taught, "Hi Test," stays a first name.
           const scrubDrawn = scrubWith(createTurnMask(), true)
-          // A bank's name is typed by staff.
+          // A bank's, a project's and a unit's name are typed by staff.
           const scrubTyped = scrubWith(createTurnMask())
           await tx`insert into assistant_turns (chat_id, question, answer, status, citations, booking_ids, actions, blocks, created_at)
             values (${chatId}, ${scrub(turn.question)}, ${scrub(turn.answer)}, ${turn.status},
@@ -279,11 +281,13 @@ export function createChatStore(sql: SQL): ChatStore {
               )}::text::jsonb,
               ${JSON.stringify(
                 turn.blocks.map((b) =>
-                  b.kind === 'buyer_message'
-                    ? { ...b, en: scrubDrawn(b.en), ms: scrubDrawn(b.ms) }
-                    : b.kind === 'booking_progress'
-                      ? { ...b, papers: b.papers.map((p) => ({ ...p, banks: p.banks.map(scrubTyped) })) }
-                      : b
+                  typeof b === 'function'
+                    ? b(scrubTyped)
+                    : b.kind === 'buyer_message'
+                      ? { ...b, en: scrubDrawn(b.en), ms: scrubDrawn(b.ms) }
+                      : b.kind === 'booking_progress'
+                        ? { ...b, papers: b.papers.map((p) => ({ ...p, banks: p.banks.map(scrubTyped) })) }
+                        : b
                 )
               )}::text::jsonb, ${now})`
           await tx`update assistant_chats set updated_at = ${now}, used_at = ${now} where id = ${chatId}`

@@ -24,6 +24,7 @@ function only(snapshot: Snapshot, bookingId: string): Snapshot {
   const about = <T extends { bookingId: string }>(rows: T[]) => rows.filter((row) => row.bookingId === bookingId)
   return {
     ...snapshot,
+    partial: true,
     bookings: snapshot.bookings.filter((b) => b.id === bookingId),
     applications: about(snapshot.applications),
     events: about(snapshot.events),

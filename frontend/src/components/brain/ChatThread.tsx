@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { AnswerActions } from './AnswerActions'
 import { AnswerText } from './AnswerText'
 import { BuyerMessageBlock } from './BuyerMessageBlock'
-import { BookingProgressBlock, ForecastChartBlock } from './DrawingBlock'
+import { AnalysisBlock, BookingProgressBlock, ForecastChartBlock } from './DrawingBlock'
 import { readableAnswer } from './parseAnswer'
 import { CitedBookings } from './CitedBookings'
 import { ProposalCard } from './ProposalCard'
@@ -124,9 +124,11 @@ export function ChatThread({
       ? 'Message to buyer ready to copy.'
       : block.kind === 'booking_progress'
         ? `Booking progress shown for ${block.bookingId}.`
-        : block.supported
-          ? 'Forecast chart shown.'
-          : 'Forecast note shown.'
+        : block.kind === 'analysis'
+          ? block.takeaway
+          : block.supported
+            ? 'Forecast chart shown.'
+            : 'Forecast note shown.'
   )
   const announced = !last
     ? ''
@@ -258,6 +260,8 @@ export function ChatThread({
                       block={block}
                       onNavigate={onNavigate}
                     />
+                  ) : block.kind === 'analysis' ? (
+                    <AnalysisBlock key={block.kind} block={block} onNavigate={onNavigate} />
                   ) : (
                     <ForecastChartBlock key={block.kind} block={block} onNavigate={onNavigate} />
                   )
