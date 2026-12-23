@@ -3,8 +3,8 @@
  * modal and the Mortar AI page. A chat holds its own turns, its request in
  * flight and its decisions, so a late answer can only land in the chat that
  * asked. Chats belong to one profile: Today, the earlier days, and one thread for
- * each booking the person started one for, newest activity first. The page's
- * chats are saved by the server and read back from it; the modal's are not.
+ * each booking the person started one for, newest activity first. Chats are
+ * saved by the server and read back from it; the Guided Tour passes `saved: false`.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { AskReply, AskContext, Persona } from '@mortar/core'
@@ -80,6 +80,8 @@ export type Chat = {
   /** When it was last asked, which orders the rail. */
   at: string
   savedId?: string
+  /** Started by the Ask window, and not opened on the page yet. */
+  askOnly?: boolean
   /** How many turns the server holds that are not read yet. */
   unread?: number
   /** Whether the saved turns are here. Unset until they are asked for. */
@@ -113,6 +115,9 @@ const newChatEntry = (saved: boolean, about: { bookingId?: string } = {}): Chat 
   // A chat that is never saved has nothing to read.
   ...(saved ? {} : { history: 'loaded' as const })
 })
+
+/** Opened on the page, so it is listed from here on. */
+const opened = (chat: Chat): Chat => (chat.askOnly ? { ...chat, askOnly: undefined } : chat)
 
 function freshStore(owner: string, saved: boolean) {
   const chat = newChatEntry(saved)
@@ -284,7 +289,7 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
     [key, update]
   )
 
-  /** Forgets every chat and stops every request: sign-out, and the modal's New Chat. */
+  /** Forgets every chat and stops every request: sign-out and Delete Demo Data. */
   const clear = useCallback(() => {
     abortAll()
     setStore((s) => ({ ...freshStore(s.owner, saved), dashboard: s.dashboard }))
@@ -309,22 +314,32 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
   }, [])
 
   const openChat = useCallback((chatId: string) => {
-    setStore((s) => ({ ...s, activeId: chatId }))
+    setStore((s) => ({ ...s, activeId: chatId, chats: s.chats.map((c) => (c.id === chatId ? opened(c) : c)) }))
   }, [])
 
-  /** Opens the booking's thread, and starts it first where there is none. */
-  const openThread = useCallback(
-    (bookingId: string) => {
+  /** Ensures the booking's thread exists locally, and selects it when `open` is true. */
+  const addThread = useCallback(
+    (bookingId: string, open: boolean) => {
       setStore((s) => {
         const had = s.chats.find((c) => c.bookingId === bookingId)
-        if (had) return { ...s, activeId: had.id }
-        const thread: Chat = { ...newChatEntry(saved, { bookingId }), ...(s.listed ? { history: 'loaded' } : {}) }
+        if (had) return open ? { ...s, activeId: had.id, chats: s.chats.map((c) => (c === had ? opened(c) : c)) } : s
+        const thread: Chat = {
+          ...newChatEntry(saved, { bookingId }),
+          ...(s.listed ? { history: 'loaded' } : {}),
+          ...(open ? {} : { askOnly: true })
+        }
         const [first, ...rest] = s.chats
-        return { ...s, chats: [first!, thread, ...rest], activeId: thread.id }
+        return { ...s, chats: [first!, thread, ...rest], ...(open ? { activeId: thread.id } : {}) }
       })
     },
     [saved]
   )
+
+  /** Opens the booking's thread, and starts it first where there is none. */
+  const openThread = useCallback((bookingId: string) => addThread(bookingId, true), [addThread])
+
+  /** Starts the booking's thread locally without changing which thread is open. */
+  const startThread = useCallback((bookingId: string) => addThread(bookingId, false), [addThread])
 
   /** The records agree the booking is gone, so from here they alone decide. */
   const settleLost = useCallback((bookingId: string) => {
@@ -414,7 +429,11 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
       let kept = false
       const add = (turn: Turn) => {
         controllers.current.delete(chat.id)
-        update(chat.id, (c) => ({ ...c, pending: null, turns: [...c.turns, { ...turn, kept, id: c.turns.length }] }))
+        update(chat.id, (c) => ({
+          ...c,
+          pending: null,
+          turns: [...c.turns, { ...turn, ...(saved ? { kept } : {}), id: c.turns.length }]
+        }))
       }
       const stop = () => {
         // The final answer is here, so there is nothing left to stop.
@@ -621,6 +640,7 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
     openToday,
     openChat,
     openThread,
+    startThread,
     dropThread,
     deleteThread,
     dashboard: store.dashboard,

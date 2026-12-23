@@ -113,8 +113,8 @@ export default function TourStage({
   return (
     <>
       <PracticePersona profile={step.who}>
-        {/* The tour's own chats: nothing asked on the stage joins the person's. */}
-        <ChatProvider>
+        {/* The tour's own unsaved chats: nothing is read from or saved to a real thread. */}
+        <ChatProvider saved={false}>
           <PracticeSnapshot snapshot={snapshot}>
             <MemoryRouter key={scene} initialEntries={[placeOf(step)]}>
               <ScrollToTop />
