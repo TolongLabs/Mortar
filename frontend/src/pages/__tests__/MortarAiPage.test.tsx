@@ -3,10 +3,22 @@ import { act, configure, fireEvent, render, screen, waitFor, within } from '@tes
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Snapshot, Task } from '@mortar/core'
-import { canAccessBooking, DEFAULT_SEED, DEMO_PROFILES, REFERENCE_DATE, STORIES, summarizeCases } from '@mortar/core'
+import {
+  bookingJourney,
+  bookingOpening,
+  buildAskContext,
+  canAccessBooking,
+  DEFAULT_SEED,
+  DEMO_PROFILES,
+  generate,
+  REFERENCE_DATE,
+  STORIES,
+  summarizeCases
+} from '@mortar/core'
 import { App } from '@/App'
 import { ChatProvider } from '@/components/brain/ChatProvider'
 import { AskPanel } from '@/components/brain/AskPanel'
+import { StageTracker } from '@/components/case-v2/StageTracker'
 import { DemoDataCard } from '@/components/settings/DemoDataCard'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { ThemeProvider } from '@/hooks/useTheme'
@@ -285,11 +297,12 @@ describe('Mortar AI opening', () => {
 
   it.each(DEMO_PROFILES.map((p) => p.id))('offers What Needs Me Today? to %s', async (id) => {
     await open()
-    act(() => setProfile(DEMO_PROFILES.find((p) => p.id === id)!))
+    // The questions wait until that profile's saved Today was looked for.
+    await act(async () => setProfile(DEMO_PROFILES.find((p) => p.id === id)!))
     expect(screen.getByRole('button', { name: 'What Needs Me Today?' })).toBeTruthy()
   })
 
-  it('keeps the same composer on the first question, with its focus, and puts the queue above the thread', async () => {
+  it('keeps the same composer on the first question, with its focus', async () => {
     await open()
     const before_ = field()
     before_.focus()
@@ -300,9 +313,17 @@ describe('Mortar AI opening', () => {
     expect(document.activeElement).toBe(before_)
     expect(field().value).toBe('Next one')
     expect(screen.queryByRole('heading', { name: /What do you need/ })).toBeNull()
-    expect(before(queue(), thread())).toBe(true)
     expect(before(thread(), field())).toBe(true)
     expect(chips()).toHaveLength(0)
+  })
+
+  it('leaves a half-typed question alone when a suggested one is pressed', async () => {
+    await open()
+    fireEvent.change(field(), { target: { value: 'Half typed' } })
+    fireEvent.click(screen.getByRole('button', { name: 'What Needs Me Today?' }))
+    await answered('Here it is.')
+    expect(field().value).toBe('Half typed')
+    expect(mocks.ask).toHaveBeenCalledTimes(1)
   })
 
   it('offers the Guided Tour', async () => {
@@ -713,6 +734,53 @@ describe('Mortar AI booking threads', () => {
     )
     return finish
   }
+
+  it('opens a new thread on where the booking stands, and asks a pressed card once about that booking', async () => {
+    const finish = slow()
+    await open()
+    start(other)
+    const { stands, questions } = bookingOpening(buildAskContext(mocks.snapshot.current as Snapshot), other.id)
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe(stands)
+    const main = within(screen.getByRole('main'))
+    const cards = questions.map(({ label }) => main.getByRole('button', { name: label }))
+    expect(cards.length).toBeGreaterThan(1)
+    expect(main.queryByRole('button', { name: 'What Needs Me Today?' })).toBeNull()
+    fireEvent.change(field(), { target: { value: 'Half typed' } })
+    act(() => {
+      cards[0]!.click()
+      cards[0]!.click()
+    })
+    await act(async () => finish[0]!('Here it is.'))
+    expect(mocks.ask).toHaveBeenCalledTimes(1)
+    expect(mocks.ask.mock.calls[0]![0]).toMatchObject({ question: questions[0]!.question, bookingId: other.id })
+    expect(field().value).toBe('Half typed')
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull()
+    expect(main.queryByRole('button', { name: questions[1]!.label })).toBeNull()
+  })
+
+  it('counts the days as the booking page does, for every booking', () => {
+    const { bookings, applications, events } = generate({
+      seed: DEFAULT_SEED,
+      referenceDate: REFERENCE_DATE,
+      bookings: 140
+    })
+    const context = buildAskContext({ ...base, bookings, applications, events })
+    let counted = 0
+    for (const booking of bookings) {
+      const summary = context.cases.find((c) => c.bookingId === booking.id)!
+      const model = bookingJourney({ booking, summary, events, applications, referenceDate: REFERENCE_DATE })
+      const page = render(<StageTracker model={model} onLoanHistory={() => {}} />)
+      // A stage reached today has no day to count yet.
+      const onPage = /([1-9]\d* Days?) In Stage/.exec(page.container.textContent!)?.[1]
+      const { stands } = bookingOpening(context, booking.id)
+      const here = /, (\d+ Days?)$/.exec(stands)?.[1]
+      // Days since it was sent are not days with a bank that has said no.
+      if (stands !== 'No Bank Deciding') expect(here, booking.id).toBe(onPage)
+      counted += Number(!!here)
+      page.unmount()
+    }
+    expect(counted).toBeGreaterThan(15)
+  })
 
   it('lists what needs the person today first, and opens one thread for each booking', async () => {
     // Few enough that the list could hold them all.
@@ -1133,6 +1201,7 @@ describe('Mortar AI brief', () => {
     expect(urgent.length).toBeGreaterThan(1)
     const quiet = base.bookings.find((x) => x.salesOwner === 'Nurul Aina' && !urgent.includes(x.id))!
     mocks.brief.mockResolvedValue({
+      ready: [],
       first: false,
       rows: [task('quiet', quiet.id), task('second', urgent[1]!), task('first', urgent[0]!)]
     })
@@ -1148,11 +1217,13 @@ describe('Mortar AI brief', () => {
     await screen.findByRole('region', { name: 'Since You Last Looked' })
     send('What is stuck?')
     await answered('Here it is.')
+    fireEvent.click(screen.getByRole('button', { name: /^Needs You Today/ }))
+    await screen.findByRole('region', { name: 'Since You Last Looked' })
     expect(mocks.brief.mock.calls).toEqual([[false]])
     mocks.brief.mockResolvedValue({ ready: [], first: false, rows: rows.slice(1, 2) })
     mocks.snapshot.current = { ...base }
     // The page renders once more over the mocked snapshot.
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar', hidden: true }))
     await waitFor(() => expect(listed()).toEqual([`/bookings/${b!.id}`]))
     expect(mocks.brief.mock.calls).toEqual([[false], [true]])
     view.unmount()
@@ -1180,6 +1251,19 @@ describe('Mortar AI brief', () => {
     expect(mocks.brief.mock.calls).toEqual([[false], [false]])
   })
 
+  it('drops a booking the person has lost, even when the next read fails', async () => {
+    const email = { bookingId: a!.id, sentence: 'Papers are in.', bank: 'Apex Bank', banks: 1, notAttached: [] }
+    mocks.brief.mockResolvedValue({ ready: [email], first: false, rows: rows.slice(0, 2) })
+    await open()
+    await screen.findByRole('region', { name: 'Ready To Send' })
+    mocks.brief.mockRejectedValue(new Error('offline'))
+    mocks.snapshot.current = { ...base, bookings: base.bookings.filter((x) => x.id !== a!.id) }
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    await waitFor(() => expect(mocks.brief).toHaveBeenLastCalledWith(true))
+    expect(screen.queryByRole('region', { name: 'Ready To Send' })).toBeNull()
+    expect(listed()).toEqual([`/bookings/${b!.id}`])
+  })
+
   it('keeps the brief already shown when a later read fails', async () => {
     mocks.brief.mockResolvedValue({ ready: [], first: false, rows: rows.slice(0, 1) })
     await open()
@@ -1191,6 +1275,92 @@ describe('Mortar AI brief', () => {
     await act(async () => {})
     expect(listed()).toEqual([`/bookings/${a!.id}`])
     expect(screen.queryByText('Could not load what changed.')).toBeNull()
+  })
+})
+
+describe('Today once it has started', () => {
+  const booking = base.bookings.find((b) => b.salesOwner === 'Nurul Aina')!
+  const changed = { bookingId: booking.id, line: 'Loan Submitted.', at: '2026-09-18T10:00:00+08:00' }
+  const email = {
+    bookingId: booking.id,
+    sentence: 'All papers are in. Submit to the banks?',
+    bank: 'Apex Bank',
+    banks: 1,
+    email: { to: 'banker@apex.example', subject: 'Subject', body: 'Body', attachments: [] },
+    notAttached: []
+  }
+  const control = () => screen.getByRole('button', { name: /^Needs You Today/ })
+  const panel = () => screen.queryByRole('dialog', { name: 'Today' })
+  const cards = () => screen.queryAllByRole('region', { name: /^(Ready To Send|Since|Needs You Today)/ })
+  const never = (_input: unknown, _onEvent: unknown, signal: AbortSignal) =>
+    new Promise((_, fail) => signal.addEventListener('abort', () => fail(new Error('aborted'))))
+
+  beforeEach(() => mocks.brief.mockResolvedValue({ ready: [email], first: false, rows: [changed] }))
+
+  it.each(['answered', 'stopped', 'failed'])('holds no card, picture or photo after a question %s', async (how) => {
+    if (how === 'stopped') mocks.ask.mockImplementation(never)
+    if (how === 'failed') mocks.ask.mockRejectedValue(new Error('offline'))
+    await open()
+    expect(cards()).toHaveLength(3)
+    expect(screen.getByRole('main').querySelectorAll('img[src^="/heroes/"]')).toHaveLength(4)
+    await act(async () => send('zzz'))
+    if (how === 'stopped') await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Stop' })))
+    expect(thread().getAttribute('aria-busy')).toBe('false')
+    expect(cards()).toHaveLength(0)
+    expect(screen.getByRole('main').querySelectorAll('img[src^="/heroes/"]')).toHaveLength(0)
+  })
+
+  it('counts what needs the person on one button, which opens the cards in a panel', async () => {
+    await open()
+    const chip = queue().querySelector('h2 + span')!.textContent
+    expect(Number(chip)).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /^Needs You Today/ })).toBeNull()
+    await act(async () => send('What is stuck?'))
+    expect(control().textContent).toBe(`Needs You Today (${chip})`)
+    fireEvent.click(control())
+    const [first, second, third] = within(panel()!).getAllByRole('region')
+    expect(first).toBe(queue())
+    expect(second!.getAttribute('aria-label')).toBe('Ready To Send')
+    expect(third!.getAttribute('aria-label')).toBe('Since You Last Looked')
+  })
+
+  it('shows a bank email that arrives while the panel is open', async () => {
+    mocks.brief.mockResolvedValue({ ready: [], first: false, rows: [] })
+    await open()
+    await act(async () => send('What is stuck?'))
+    fireEvent.click(control())
+    expect(screen.queryByRole('region', { name: 'Ready To Send' })).toBeNull()
+    mocks.brief.mockResolvedValue({ ready: [email], first: false, rows: [] })
+    mocks.snapshot.current = { ...base }
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar', hidden: true }))
+    expect(
+      within(await within(panel()!).findByRole('region', { name: 'Ready To Send' })).getByText('Body')
+    ).toBeTruthy()
+  })
+
+  it('gives the draft back its focus and its place when the panel closes', async () => {
+    await open()
+    await act(async () => send('What is stuck?'))
+    fireEvent.change(field(), { target: { value: 'Half typed' } })
+    field().focus()
+    field().setSelectionRange(4, 4)
+    // The browser moves focus to a pressed button unless the press is stopped.
+    expect(fireEvent.mouseDown(control())).toBe(false)
+    fireEvent.click(control())
+    expect(document.activeElement).toBe(panel())
+    fireEvent.keyDown(panel()!, { key: 'Escape' })
+    await waitFor(() => expect(panel()).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(field()))
+    expect([field().value, field().selectionStart]).toEqual(['Half typed', 4])
+  })
+
+  it('gives focus back to the button when the keyboard opened it', async () => {
+    await open()
+    await act(async () => send('What is stuck?'))
+    control().focus()
+    fireEvent.click(control())
+    fireEvent.keyDown(panel()!, { key: 'Escape' })
+    await waitFor(() => expect(document.activeElement).toBe(control()))
   })
 })
 

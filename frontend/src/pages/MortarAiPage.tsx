@@ -1,28 +1,31 @@
 /**
  * Mortar AI, where every persona lands, on Today: the person's one thread, with
- * one thread for each booking they started one for under it. Until
- * the first question the composer sits in the middle, between a heading and the
- * suggested questions and queue; after it the composer is pinned under the thread
- * and the queue is one scroll up. It runs the same request, answer and approve
- * flow as the Ask Mortar AI modal. Threads are saved by the server, one Today
- * for each day, and an earlier day is read only.
+ * one thread for each booking they started one for under it. Until the first
+ * question a chat opens on a heading over its page's photo, the composer and the
+ * questions to press, with Today's cards under them; after it the composer is
+ * pinned under the thread and those cards are in a panel. It runs the same
+ * request, answer and approve flow as the Ask Mortar AI modal. Threads are saved
+ * by the server, one Today for each day, and an earlier day is read only.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ChevronRight, Menu } from 'lucide-react'
-import { QUEUE_QUESTION, todayInMalaysia, type Booking } from '@mortar/core'
+import { bookingOpening, QUEUE_QUESTION, todayInMalaysia, type Booking } from '@mortar/core'
 import { ChatThread, ThreadStatus } from '@/components/brain/ChatThread'
 import { Composer } from '@/components/brain/Composer'
+import { QuestionCards } from '@/components/brain/QuestionCards'
 import { QueueCards } from '@/components/brain/QueueCards'
 import { SuggestionChips } from '@/components/brain/SuggestionChips'
 import { ThreadName } from '@/components/brain/ThreadName'
 import { ThreadRail, type Thread } from '@/components/brain/ThreadRail'
 import { ThreadRows } from '@/components/brain/ThreadRows'
 import { ThreadScroller } from '@/components/brain/ThreadScroller'
+import { TodayPanel } from '@/components/brain/TodayPanel'
 import type { Chat, ChatSessions } from '@/components/brain/chatSessions'
 import { useChatStore } from '@/components/brain/chatStore'
 import { useAsk } from '@/components/brain/useAsk'
 import { useBrief } from '@/components/brain/useBrief'
+import { useQueue } from '@/components/brain/useQueue'
 import { dayName } from '@/components/brain/dayName'
 import { BrandRow, Collapsible, SidebarShell, useIsDesktop, useSidebarCollapsed } from '@/components/layout/AppSidebar'
 import { ModeSwitch } from '@/components/layout/ModeSwitch'
@@ -32,6 +35,7 @@ import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { useWorkspaceSync } from '@/components/layout/useWorkspaceSync'
 import { NotificationPopover } from '@/components/ui/NotificationPopover'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { useResolvedTheme } from '@/hooks/useTheme'
 import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
@@ -39,10 +43,33 @@ import { TourButton } from '@/tour/TourButton'
 
 /** Suggested questions on the page, `What Needs Me Today?` first. */
 const QUESTIONS = 3
+/** One column for the heading, the composer and the cards, so their edges line up. */
+const COLUMN = 'mx-auto w-full max-w-[720px]'
+const OPENING_TITLE =
+  'text-[34px] leading-10 tracking-[-0.04em] text-v2-text [overflow-wrap:anywhere] sm:text-[48px] sm:leading-[52px]'
+
+/** The faint picture behind the heading, faded into the page. */
+function OpeningPhoto({ image }: { image: 'overview' | 'case' }) {
+  const theme = useResolvedTheme()
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[300px] overflow-hidden duration-[var(--motion-slow)] [mask-image:linear-gradient(to_bottom,black_30%,transparent)] animate-in fade-in-0 sm:h-[440px]"
+    >
+      <img
+        src={`/heroes/${image}${theme === 'dark' ? '-dark' : ''}.webp`}
+        alt=""
+        draggable={false}
+        // Wider than the page, so its subject stands clear of the heading.
+        className="min-h-full w-[125%] max-w-none object-cover opacity-50 sm:-translate-y-[17%]"
+      />
+    </div>
+  )
+}
 
 /**
- * One chat. Today has its composer in the middle until the first question and under the thread
- * after it. A booking's thread has it under the thread from the start. An earlier day has none.
+ * One chat. Until its first question it opens on a heading, the composer and what to ask; after it the composer is
+ * under the thread. An earlier day has no composer.
  */
 function ChatPane({
   chat,
@@ -51,6 +78,7 @@ function ChatPane({
   earlierDay,
   threads,
   brief,
+  queue,
   onToday,
   onThread
 }: {
@@ -63,11 +91,12 @@ function ChatPane({
   /** The threads Today links to. */
   threads: Thread[]
   brief: ReturnType<typeof useBrief>
+  queue: ReturnType<typeof useQueue>
   onToday: () => void
   onThread: (bookingId: string) => void
 }) {
   const composer = useAsk(sessions, chat, { bookingId: chat.bookingId })
-  const { context, chips, ask, retry } = composer
+  const { context, chips, pass, retry } = composer
   const { profile } = usePersona()
   const reduce = useReducedMotion()
 
@@ -85,33 +114,47 @@ function ChatPane({
     const next = turns[turns.length - 1] ?? pane.current!.querySelector('textarea')
     next?.focus({ preventScroll: true })
   }, [chat.history])
-  // A booking thread not read yet may hold turns, and so may a Today the list counts some for.
-  const loading = chat.history === undefined && (!!chat.unread || !!booking)
-  const started = !!booking || !!earlierDay || failed || loading || chat.turns.length > 0 || thinking
+  // The list counts turns for it that are not here yet.
+  const loading = chat.history === undefined && !!chat.unread
+  const started = !!earlierDay || failed || loading || chat.turns.length > 0 || thinking
+  // Until its saved turns were looked for, a chat with nothing in it is not known to be new.
+  const fresh = !started && chat.history === 'loaded'
   const last = chat.turns[chat.turns.length - 1]
   const missed = !thinking && !!last && !last.restored && !last.answer && !last.reply
   const today = !booking && !earlierDay
-  const suggestions = (
-    <SuggestionChips
-      questions={[QUEUE_QUESTION, ...chips].slice(0, QUESTIONS)}
-      onAsk={(q) => void ask(q)}
-      icons={false}
+  const opening = useMemo(() => booking && context && bookingOpening(context, booking.id), [booking, context])
+  const questions = booking ? (opening?.questions ?? []) : [QUEUE_QUESTION, ...chips].slice(0, QUESTIONS)
+  const rows = today && <ThreadRows threads={threads} onThread={onThread} />
+  const status = (
+    <ThreadStatus
+      loading={loading || (!started && !fresh)}
+      failed={failed}
+      retrying={retrying}
+      busy={thinking}
+      onRetry={() => {
+        retried.current = true
+        void sessions.load(chat)
+      }}
     />
   )
-
-  const rows = today && <ThreadRows threads={threads} onThread={onThread} />
 
   // The composer keeps its place among these children, so it stays the same element before and after.
   return (
     <div
       ref={pane}
       className={cn(
-        'flex min-h-0 flex-1 flex-col',
-        !started && 'overflow-y-auto pb-[60px] pt-[76px] lg:pb-6 lg:pt-4 lg:[justify-content:safe_center]'
+        'relative isolate flex min-h-0 flex-1 flex-col',
+        !started && 'overflow-y-auto overflow-x-hidden pb-[76px] lg:pb-10'
       )}
     >
-      {!today && (
-        <nav aria-label="Breadcrumb" className="flex shrink-0 items-center gap-2 px-6 pb-2 pt-5 text-[14px] leading-5">
+      {fresh && <OpeningPhoto image={booking ? 'case' : 'overview'} />}
+      {today ? (
+        started && <TodayPanel brief={brief} queue={queue} />
+      ) : (
+        <nav
+          aria-label="Breadcrumb"
+          className="flex shrink-0 items-center gap-2 px-4 pb-2 pt-5 text-[14px] leading-5 sm:px-6"
+        >
           <button
             type="button"
             onClick={onToday}
@@ -131,19 +174,12 @@ function ChatPane({
           <ThreadScroller chat={chat} className="scroll-pt-6 px-4 [container-type:size] sm:px-6">
             <div
               // The room above the newest question is its own, so nothing before it shows there.
-              className="mx-auto flex w-full max-w-[720px] flex-col gap-6 py-6 [&_[data-turn]:last-child]:min-h-[calc(100cqh-3rem)] [&_[data-turn]:last-child]:pt-4"
+              className={cn(
+                COLUMN,
+                'flex flex-col gap-6 py-6 [&_[data-turn]:last-child]:min-h-[calc(100cqh-3rem)] [&_[data-turn]:last-child]:pt-4'
+              )}
             >
-              {today && <QueueCards brief={brief} />}
-              <ThreadStatus
-                loading={loading}
-                failed={failed}
-                retrying={retrying}
-                busy={thinking}
-                onRetry={() => {
-                  retried.current = true
-                  void sessions.load(chat)
-                }}
-              />
+              {status}
               <ChatThread
                 readOnly={!!earlierDay}
                 chat={chat}
@@ -152,7 +188,7 @@ function ChatPane({
                 onRetry={retry}
                 after={
                   <>
-                    {missed && suggestions}
+                    {missed && <SuggestionChips questions={questions} onAsk={pass} icons={false} />}
                     {rows}
                   </>
                 }
@@ -161,11 +197,20 @@ function ChatPane({
           </ThreadScroller>
         </div>
       ) : (
-        <h2 className="shrink-0 px-4 pb-7 text-center text-[26px] leading-[34px] tracking-[-0.02em] text-v2-text sm:text-[30px] sm:leading-9">
-          What do you need, {profile.callName ?? profile.name.split(' ')[0]}?
-        </h2>
+        <div className={cn('shrink-0 px-4 pb-6 lg:px-16', today ? 'pt-14 lg:pt-20' : 'pt-10 lg:pt-14')}>
+          {/* As tall as one line of the heading, so the composer stays put when it arrives. */}
+          <div className={cn(COLUMN, 'flex min-h-10 flex-col justify-end sm:min-h-[52px]')}>
+            {!fresh ? (
+              status
+            ) : today ? (
+              <h2 className={OPENING_TITLE}>What do you need, {profile.callName ?? profile.name.split(' ')[0]}?</h2>
+            ) : (
+              <h3 className={OPENING_TITLE}>{opening?.stands}</h3>
+            )}
+          </div>
+        </div>
       )}
-      {/* It moves by transform only, from the middle to the bottom, on the first question. */}
+      {/* It moves by transform only, from under the heading to the bottom, on the first question. */}
       {!earlierDay && (
         <motion.div
           layout={reduce ? false : 'position'}
@@ -186,11 +231,13 @@ function ChatPane({
           />
         </motion.div>
       )}
-      {!started && (
-        <div className="mx-auto flex w-full max-w-[720px] shrink-0 flex-col gap-6 px-5 pt-5">
-          {suggestions}
-          {rows}
-          <QueueCards brief={brief} />
+      {fresh && (
+        <div className="shrink-0 px-4 pt-4 lg:px-16">
+          <div className={cn(COLUMN, 'flex flex-col gap-4')}>
+            <QuestionCards questions={questions} onAsk={pass} />
+            {today && <QueueCards brief={brief} queue={queue} />}
+            {rows}
+          </div>
         </div>
       )}
     </div>
@@ -202,6 +249,7 @@ export function MortarAiPage() {
   const { snapshot } = useSnapshot()
   // Read here, so one opening of the page is one visit however often its pane changes.
   const brief = useBrief()
+  const queue = useQueue()
   const bookings = useMemo(() => new Map(snapshot?.bookings.map((b) => [b.id, b])), [snapshot])
   // Only a booking the person may still open has a thread to show, and one Ask opened but never used is not listed.
   const threads = sessions.threads.flatMap((chat) => {
@@ -338,6 +386,7 @@ export function MortarAiPage() {
           earlierDay={open ? undefined : earlier?.day}
           threads={usedToday}
           brief={brief}
+          queue={queue}
           onToday={goTo(sessions.openToday)}
           onThread={(id) => goTo(() => sessions.openThread(id))()}
         />
