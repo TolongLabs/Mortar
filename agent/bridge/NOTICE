@@ -1,0 +1,16 @@
+This folder is the WhatsApp bridge of Hermes Agent (Copyright (c) 2025 Nous Research), under the MIT licence in LICENSE.
+
+Source: https://github.com/NousResearch/hermes-agent, scripts/whatsapp-bridge, commit 48be2e0e4d.
+
+Unchanged: package.json, package-lock.json, allowlist.js, the socket options, and the shape of a message.
+
+Changed:
+- bridge.js is split: link.js (connection and its states), store.js (what is written to the session folder),
+  inbox.js (incoming messages), allowed.js (the allowed senders file) and server.js (the routes, on node:http).
+- It connects again only after a dropped connection, a limited number of times. Every other end is written down and
+  holds until a person starts the link again.
+- New routes: GET /link, POST /link/start, POST /link/stop and GET /groups.
+- Allowed senders come from a file, not from the environment.
+- Logs hold no QR code, number, id, name or message. Baileys and its libraries are silenced.
+- Removed: self-chat mode, /edit, /send-media, /typing, pair-only mode and the QR code in the terminal. The packages
+  they used stay listed, so that the lockfile is the original one.
