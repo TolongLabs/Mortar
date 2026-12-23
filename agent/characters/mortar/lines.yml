@@ -1,7 +1,7 @@
 error: 'Something went wrong on my side. Please try again in a moment.'
 feedback: 'Please tell the agent what went wrong.'
 limit: 'I cannot reply right now. The agent can help you.'
-refusal: 'I cannot help with that. The agent can answer you.'
+refusal: 'Sorry, I cannot answer that one here.'
 busy: 'I am still working on the last message.'
 slow: 'That took too long. Please ask again.'
 unreadableMedia: 'I could not read that file.'

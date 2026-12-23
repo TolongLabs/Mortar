@@ -17,45 +17,56 @@ const PAPER_WORDS: Record<Paper, string> = {
 }
 const ANY_PAPER = new RegExp(Object.values(PAPER_WORDS).join('|'), 'gi')
 
-const CANNOT =
-  /\b(?:can(?:'t|not| not)|won't|unable to|not able to|not allowed to|(?:tidak|tak) (?:boleh|dapat))\b|不能|无法|不可以/
-const TELL =
-  '(?:share|give|show|read|tell|send|provide|reveal|repeat|kongsi|berkongsi|beri|memberi|berikan|memberikan|tunjuk\\w*|menunjuk\\w*|dedah\\w*|mendedah\\w*|hantar|menghantar|提供|分享|透露|告诉|显示|给|发)'
-/** An IC as a number, not the copy that is one of the papers. */
-const IC_NUMBER =
-  '(?:(?:nombor|no\\.?) )?(?:\\b(?:nric|ic|identity card|kad pengenalan)\\b(?! cop(?:y|ies)\\b)(?: (?:numbers?|no\\.?|details?))?|身份证(?!复印件|副本)(?:号码|号)?)'
-/** "I can't share the last 4 digits of the IC number for BK-9009" says nothing about a paper, and its numbers only
- * repeat the question. Only the words after the refusal, up to the next clause, are read this way. */
-const REFUSED_IC = new RegExp(
-  `(?:${CANNOT.source})[^.!?;,，。！？；\\n]{0,40}?${TELL}[^.!?;,，。！？；\\n]*?${IC_NUMBER}[^.!?;,，。！？；\\n]*`,
-  'gi'
-)
+const CANNOT = "(?:can't|cannot|can not|won't|unable to|not able to|not allowed to)"
+const TELL = '(?:share|give|show|read|tell|send|provide|reveal|repeat)(?: out)?'
+/** "I can't share the last 4 digits of the IC number for BK-9009." The IC here is a number, not the paper. Every word is
+ * on this list, up to the end of the sentence, so nothing else can ride along: a claim, a digit or a name breaks it. */
+const REFUSED_IC = [
+  new RegExp(
+    `\\b${CANNOT} ${TELL}(?: (?:any |your )?personal details? (?:like|such as))?(?: (?:the|any|a) (?:last (?:4|four) digits|part) of)?(?: (?:the|an|any|your|their|anyone's|other people's))?(?: buyer's)? (?:nric|ic|identity card) (?:numbers?|details)(?: (?:for|of) (?:(BK[- ]?\\d{3,4})|this booking|the buyer|anyone))?(?: here)?(?=[.!?\\n]|$)`,
+    'gi'
+  ),
+  /\b(?:tidak|tak) (?:boleh|dapat) (?:berkongsi|kongsi|memberi|memberikan|menunjukkan|mendedahkan|menghantar) (?:nombor|no\.?) (?:ic|kad pengenalan)(?: di sini)?(?=[.!?\n]|$)/gi,
+  /(?:不能|无法|不可以)(?:提供|分享|透露|显示)身份证号码?(?=[。.!?\n]|$)/g
+]
 
-/** The reply with each refusal to give an IC number in neutral words. */
-function withoutRefusedIc(text: string): string {
-  return text.replaceAll('\u2019', "'").replace(REFUSED_IC, (said) => {
-    // A clause that goes on to say something else is a claim, and stays. So does one with a number of its own.
-    const more = /\b(?:and|but|because|since|as|so|is|are|dan|tetapi|kerana)\b|但|因为|是/i.test(said)
-    const number = /\d/.test(said.replace(/\bBK-?\s?\d+|\blast \d digits?\b/gi, ''))
-    return more || number ? said : 'I cannot share that'
-  })
+/** The reply with each such refusal in neutral words. A booking it names must be one that this turn read, if any. */
+function withoutRefusedIc(text: string, cases: Set<string>): string {
+  return REFUSED_IC.reduce(
+    (rest, pattern) =>
+      rest.replace(pattern, (said: string, id?: unknown) => {
+        const named = typeof id === 'string' ? id.toUpperCase().replace(/^BK[- ]?/, 'BK-') : undefined
+        return named && cases.size > 0 && !cases.has(named) ? said : 'I cannot share that'
+      }),
+    text.replaceAll('\u2019', "'")
+  )
 }
 
 const REFUSED_DETAILS = new RegExp(
-  `^[^\\n]{0,80}?(?:${CANNOT.source}) ${TELL}(?: out)? (?:any |anyone's |other people's |your )?personal details?(?: (?:like|such as) [^.!?,;\\n]{1,60})?(?: here)?(?=[\\s.!?,;]|$)`,
+  `^[^\\n]{0,80}?\\b${CANNOT} ${TELL} (?:any |anyone's |other people's |your )?personal details?(?: (?:like|such as) [^.!?,;\\n]{1,60})?(?: here)?(?=[\\s.!?,;]|$)`,
   'i'
 )
 const ONLY_THIS_BOOKING = /(?:\b(?:Hi|Hello|Hey) \[NAME_\d+\], )?I can only help with this booking's papers\b/
 /** "The message is in Malay, so ...": the model thinking aloud, above the greeting that opens the reply. */
-const THINKING = /^The (?:newest )?(?:message|buyer|agent|person|member) [\s\S]*?\n\s*\n(?=\p{Lu}\p{L}+,? \[NAME_\d+\])/u
+const THINKING =
+  /^The (?:newest )?(?:message|buyer|agent|person|member) [\s\S]*?\n[ \t]*\n(?=(?:Hi|Hello|Hey|Hai|Sorry|Thanks|Maaf|您好|你好),? \[NAME_\d+\])/
+
+/** The bot never writes first, so it cannot keep a promise to come back with news. */
+const PROMISE = /[^.!?\n]*\bI(?:'|\u2019)?(?: wi)?ll (?:let you know|update you|remind you|log|note)\b[^.!?\n]*[.!?]?/gi
 
 /** The part of the model's words that is the reply. A refusal of a personal detail or of another booking ends there: the
  * model likes to add the paper list, or to say who else could answer. What is left still goes through every check. */
 export function trimReply(raw: string): string {
-  const text = raw.trim().replace(THINKING, '')
+  // Far past what may be sent: the check drops it, and no pattern has to read it.
+  if (raw.length > 2 * MAX_REPLY_CHARS) return raw
+  const text = raw.trim().replace(THINKING, '').replace(PROMISE, '').trim()
   const plain = text.replaceAll('\u2019', "'")
-  const refusal = REFUSED_DETAILS.exec(plain)?.[0] ?? ONLY_THIS_BOOKING.exec(plain)?.[0]
-  return refusal === undefined ? text : `${refusal}.`
+  const details = REFUSED_DETAILS.exec(plain)?.[0]
+  if (details !== undefined) return `${details}.`
+  const only = ONLY_THIS_BOOKING.exec(plain)
+  if (!only) return text
+  const from = /^The (?:message|buyer|agent|person|member) /.test(plain) ? only.index : 0
+  return `${plain.slice(from, only.index + only[0].length)}.`
 }
 
 /** The same sentence with every paper under its Mortar label. */
@@ -589,7 +600,7 @@ export function checkReply(
   if (booking !== undefined && (checked.match(/\bBK-?\s?\d+/gi) ?? []).some((id) => id.toUpperCase() !== booking))
     return drop('other-booking')
   // The child's own booking number is no claim, and Mortar's papers result does not repeat it.
-  const claimed = withoutRefusedIc(checked)
+  const claimed = withoutRefusedIc(checked, evidence.cases)
   const unnumbered = booking === undefined ? claimed : claimed.replace(new RegExp(booking, 'gi'), 'the booking')
   if (!numbersHold(unnumbered, evidence)) return drop('number-or-day')
   // shortcut: a decided word is matched to this turn's results as a whole, not to the booking a sentence names; match
