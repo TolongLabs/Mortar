@@ -1,9 +1,18 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { AxeBuilder } from '@axe-core/playwright'
-import { chromium, expect, type Page } from 'playwright/test'
+import { chromium, expect, type Locator, type Page } from 'playwright/test'
 import { it } from 'vitest'
-import { OWNER_TOKEN, startAgentBookingsStub, startAgentDashboard } from '../support/agent-dashboard.js'
+// The page's own drawing library, installed only for the site.
+import { loadGroupConfig } from '../../src/group/config.js'
+import { createLoginCode } from '../../src/group/login.js'
+import {
+  OWNER_TOKEN,
+  type StubBridgeGroup,
+  startAgentBookingsStub,
+  startAgentDashboard,
+  startStubBridge
+} from '../support/agent-dashboard.js'
 
 // The dashboard of the two Mortar children, through the gateway's own server and the built site.
 
@@ -33,7 +42,7 @@ it('walks the agent dashboard, switches scope and forgets a chat', async () => {
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page.getByText('Needs Attention')).toBeVisible()
     const nav = page.getByRole('navigation', { name: 'Main navigation' }).first()
-    await expect(nav.getByRole('link')).toHaveText(['Overview', 'Chats', 'Characters', 'Memory', 'System'])
+    await expect(nav.getByRole('link')).toHaveText(['Overview', 'Phone', 'Chats', 'Characters', 'Memory', 'System'])
     await expect(page.locator('body')).not.toContainText('AIRA')
     await shot(page, 'overview')
 
@@ -1315,4 +1324,1337 @@ it('says why a name was not added, and wraps long names on a phone', async () =>
       await shot(page, `card-long-${name.split(' ')[0]!.toLowerCase()}-390`)
     }
   })
+})
+
+// The Phone page, against a stub bridge: nothing here reaches WhatsApp.
+
+const QR = '2@SECRET-QR-TEXT,made+up/key==,and=one'
+const scanning = (seconds = 60, qr = QR) => ({
+  state: 'waiting_for_scan',
+  qr,
+  qrExpiresAt: new Date(Date.now() + seconds * 1000).toISOString()
+})
+
+async function openPhone(width = 1440, height = 810) {
+  const bridge = await startStubBridge()
+  const dashboard = await startAgentDashboard({ bridgeUrl: bridge.url })
+  const browser = await chromium.launch()
+  const page = await (await browser.newContext({ viewport: { width, height } })).newPage()
+  const errors: string[] = []
+  const logged: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => logged.push(message.text()))
+  const card = page.getByRole('region', { name: 'Phone link' })
+  return { bridge, browser, page, card, errors, logged, origin: dashboard.origin }
+}
+
+const button = (card: Locator, name: string) => card.getByRole('button', { name, exact: true })
+const qrImage = (page: Page) => page.getByRole('img', { name: "QR code to link the bot's phone" })
+
+/** Makes the page read now, by hiding the tab and showing it again. */
+async function visibility(page: Page, hidden: boolean) {
+  await page.evaluate(`
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => ${hidden} })
+    document.dispatchEvent(new Event('visibilitychange'))
+  `)
+}
+async function readNow(page: Page) {
+  await visibility(page, true)
+  await visibility(page, false)
+}
+
+async function axe(page: Page) {
+  const audit = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze()
+  expect(audit.violations.map((row) => `${row.id}: ${row.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+}
+
+it('phone: says each state and reason, offers one action, and never presses by itself', async () => {
+  const { bridge, browser, page, card, errors, origin } = await openPhone()
+  try {
+    // What the owner must be able to tell, not the wording of it.
+    const restricted = /restrict/
+    const unsaved = /not be saved/
+    const states: [string, string | undefined, string, string, RegExp[]][] = [
+      ['not_linked', undefined, 'Not Linked', 'Link', []],
+      ['not_linked', 'qr_expired', 'Not Linked', 'Link', [/ran out/]],
+      ['connected', undefined, 'Connected', 'Stop', []],
+      ['disconnected', undefined, 'Connecting', 'Stop', []],
+      ['disconnected', 'too_many_drops', 'Disconnected', 'Try Again', [/dropped/]],
+      ['disconnected', 'too_many_attempts', 'Disconnected', 'Try Again', [/tries/]],
+      ['disconnected', 'attempt_not_counted', 'Disconnected', 'Try Again', [/recorded/]],
+      ['disconnected', 'new_raw_reason', 'Disconnected', 'Try Again', []],
+      ['disconnected', 'stop_not_saved', 'Disconnected', 'Try Again', [unsaved]],
+      ['refused', 'logged_out', 'Refused By WhatsApp', 'Try Again', [/no longer linked.*new code/]],
+      ['refused', 'session_not_paired', 'Refused By WhatsApp', 'Try Again', [/saved link.*new code/]],
+      ['refused', 'refused_403', 'Refused By WhatsApp', 'Try Again', [restricted]],
+      ['refused', 'stop_not_saved', 'Refused By WhatsApp', 'Try Again', [unsaved, restricted]],
+      ['stopped', 'stopped_by_owner', 'Stopped', 'Try Again', []],
+      ['stopped', 'stop_file_unreadable', 'Stopped', 'Try Again', [/not be read/]],
+      ['stopped', 'stop_not_saved', 'Stopped', 'Try Again', [unsaved]],
+      ['not_linked', 'stop_not_saved', 'Not Linked', 'Link', [unsaved]]
+    ]
+    await signIn(page, origin, '/phone')
+    await expect(card.getByRole('heading')).toHaveText('Not Linked')
+    await expect(page.getByRole('group', { name: 'Scope' })).toHaveCount(0)
+    for (const [state, reason, label, action, sentences] of states) {
+      bridge.set({ state, ...(reason ? { reason } : {}) })
+      await readNow(page)
+      const status = card.getByRole('status')
+      await expect(status.locator('p'), `${state} ${reason}`).toHaveText(sentences)
+      await expect(status.getByRole('heading')).toHaveText(label)
+      await expect(card.getByRole('button')).toHaveText([action])
+      await expect(card.locator('.agent-phone-state > svg')).toHaveCount(1)
+      await expect(card.locator('time')).toHaveAttribute('datetime', '2030-01-01T00:00:00.000Z')
+      await expect(card).not.toContainText('raw_reason')
+      await shot(page, `phone-${state}-${reason ?? 'plain'}-1440`)
+    }
+    bridge.set('unsupported')
+    await readNow(page)
+    await expect(card).toContainText("This bot's phone is linked on its host. This page works after the move")
+    await expect(card.getByRole('button')).toHaveCount(0)
+
+    // No answer: an error whose one button only reads.
+    bridge.set('down')
+    await readNow(page)
+    await expect(card.getByRole('alert')).toContainText('Phone unavailable.')
+    await expect(card.getByRole('button')).toHaveText(['Reload'])
+    await shot(page, 'phone-down-1440')
+    await button(card, 'Reload').click()
+    await expect(card.getByRole('button')).toHaveText(['Reload'])
+    bridge.set({ state: 'stopped' })
+    await button(card, 'Reload').click()
+    await expect(card.getByRole('heading')).toHaveText('Stopped')
+
+    await page.reload()
+    await expect(card.getByRole('heading')).toHaveText('Stopped')
+    expect(bridge.presses()).toEqual([])
+    expect(errors).toEqual([])
+  } finally {
+    await browser.close()
+  }
+})
+
+it('phone: draws the code, keeps its text nowhere, and drops it on scan, cancel, leaving and time', async () => {
+  const { bridge, browser, page, card, errors, logged, origin } = await openPhone()
+  try {
+    // By a path the type check does not follow: its job installs no packages of the site.
+    const uqr = '../../site/node_modules/uqr/dist/index.mjs'
+    const { encode } = (await import(uqr)) as {
+      encode: (text: string, options: { border: number }) => { size: number; data: boolean[][] }
+    }
+    const { size, data } = encode(QR, { border: 4 })
+    const expected = data.flatMap((row, y) => row.flatMap((dark, x) => (dark ? [`${x},${y}`] : [])))
+    const drawn = async () => {
+      const path = (await qrImage(page).locator('path').getAttribute('d')) ?? ''
+      return [...path.matchAll(/M(\d+) (\d+)h1v1h-1z/g)].map((m) => `${m[1]},${m[2]}`)
+    }
+    const nowhere = async () => {
+      const held = await page.evaluate(
+        `[document.documentElement.outerHTML, document.title, location.href, JSON.stringify(history.state),
+          JSON.stringify(localStorage), JSON.stringify(sessionStorage), document.cookie].join(' ')`
+      )
+      expect(held).not.toContain('SECRET-QR')
+      expect(logged.join(' ')).not.toContain('SECRET-QR')
+    }
+
+    bridge.set(scanning())
+    await signIn(page, origin, '/phone')
+    await expect(qrImage(page)).toBeVisible()
+    await expect(card.getByRole('heading')).toHaveText('Waiting For Scan')
+    await expect(card).toContainText("On the bot's phone, open WhatsApp, Linked Devices, Link A Device.")
+    await expect(card).toContainText(/This code has (60|5\d) seconds left\./)
+    await expect(card.getByRole('button')).toHaveText(['Cancel'])
+    await expect(qrImage(page)).toHaveAttribute('viewBox', `0 0 ${size} ${size}`)
+    expect(await drawn()).toEqual(expected)
+    await expect(qrImage(page).locator('rect')).toHaveAttribute('fill', '#fff')
+    await expect(qrImage(page).locator('path')).toHaveAttribute('fill', '#000')
+    expect((await qrImage(page).boundingBox())!.width).toBeGreaterThanOrEqual(240)
+    // The countdown is outside what is announced.
+    await expect(card.getByRole('status')).toHaveText('Waiting For Scan')
+    await nowhere()
+    await shot(page, 'phone-qr-1440')
+    await axe(page)
+    await page.evaluate("localStorage.setItem('tolongai-theme', 'dark')")
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.reload()
+    await expect(qrImage(page)).toBeVisible()
+    const box = (await qrImage(page).boundingBox())!
+    expect(box.width).toBeGreaterThanOrEqual(240)
+    expect(box.x + box.width).toBeLessThanOrEqual(390)
+    expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390)
+    await expect(qrImage(page).locator('rect')).toHaveAttribute('fill', '#fff')
+    await shot(page, 'phone-qr-390-dark')
+    await axe(page)
+    await page.evaluate("localStorage.setItem('tolongai-theme', 'light')")
+    await page.setViewportSize({ width: 1440, height: 810 })
+    await page.reload()
+    await expect(qrImage(page)).toBeVisible()
+
+    // Scanned.
+    bridge.set({ state: 'connected' })
+    await expect(card.getByRole('heading')).toHaveText('Connected')
+    await expect(qrImage(page)).toHaveCount(0)
+    await nowhere()
+
+    // Cancelled: gone before the answer comes.
+    bridge.set(scanning())
+    await readNow(page)
+    await expect(qrImage(page)).toBeVisible()
+    let release = bridge.hold()
+    await button(card, 'Cancel').click()
+    await expect(qrImage(page)).toHaveCount(0)
+    await expect(button(card, 'Cancel')).toBeDisabled()
+    release()
+    await expect(card.getByRole('heading')).toHaveText('Stopped')
+    await expect(card.getByRole('heading')).toBeFocused()
+
+    // Out of sight: gone at once, and an answer already on its way does not bring it back.
+    bridge.set(scanning())
+    await readNow(page)
+    await expect(qrImage(page)).toBeVisible()
+    release = bridge.hold()
+    const asked = bridge.reads()
+    await expect.poll(() => bridge.reads()).toBeGreaterThan(asked)
+    await visibility(page, true)
+    await expect(qrImage(page)).toHaveCount(0)
+    release()
+    await page.waitForTimeout(500)
+    await expect(qrImage(page)).toHaveCount(0)
+    await visibility(page, false)
+    await expect(qrImage(page)).toBeVisible()
+
+    // Nor does the answer to a press.
+    release = bridge.hold()
+    bridge.onPress(scanning())
+    await button(card, 'Cancel').click()
+    await visibility(page, true)
+    release()
+    await expect(button(card, 'Cancel')).toBeEnabled()
+    await expect(qrImage(page)).toHaveCount(0)
+    bridge.onPress(undefined)
+    await visibility(page, false)
+    await expect(qrImage(page)).toBeVisible()
+
+    // An answer that took long has used up part of the code's time.
+    bridge.set(scanning(4))
+    release = bridge.hold()
+    await readNow(page)
+    await page.waitForTimeout(3_500)
+    const drew: string[] = []
+    await page.exposeFunction('drew', () => drew.push('code'))
+    await page.evaluate(`new MutationObserver(() => document.querySelector('.agent-qr') && window.drew())
+      .observe(document.querySelector('#workspace'), { subtree: true, childList: true })`)
+    release()
+    await expect(card).toContainText('A new code is coming.')
+    await page.waitForTimeout(500)
+    expect(drew).toEqual([])
+
+    // Left.
+    bridge.set(scanning())
+    await readNow(page)
+    await expect(qrImage(page)).toBeVisible()
+    release = bridge.hold()
+    await page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+    await expect(qrImage(page)).toHaveCount(0)
+    release()
+    await readNow(page)
+    await expect(qrImage(page)).toBeVisible()
+    await page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .first()
+      .getByRole('link', { name: 'Overview' })
+      .click()
+    await expect(page.getByText('Service Health')).toBeVisible()
+    await expect(qrImage(page)).toHaveCount(0)
+    await nowhere()
+
+    // Ran out, with the same code still served: it is not drawn again.
+    bridge.set(scanning(4))
+    await page.getByRole('link', { name: 'WhatsApp bridge' }).click()
+    await expect(qrImage(page)).toBeVisible()
+    // No answer comes meanwhile: the page's own clock drops it.
+    const answer = bridge.hold()
+    await expect(qrImage(page)).toHaveCount(0, { timeout: 7_000 })
+    await expect(card).toContainText('A new code is coming.')
+    answer()
+    await readNow(page)
+    await expect(card).toContainText('A new code is coming.')
+    await expect(qrImage(page)).toHaveCount(0)
+    await shot(page, 'phone-qr-over-1440')
+    bridge.set(scanning(60, QR + '-next'))
+    await expect(qrImage(page)).toBeVisible()
+    expect(await drawn()).not.toEqual(expected)
+
+    // The token is refused: the code goes, and the page asks to sign in.
+    await page.evaluate("localStorage.setItem('tolongai-token', 'b'.repeat(64))")
+    await expect(page.getByLabel('Owner token')).toBeVisible()
+    await expect(qrImage(page)).toHaveCount(0)
+    await nowhere()
+    expect(bridge.presses()).toEqual(['POST /link/stop', 'POST /link/stop'])
+    expect(errors).toEqual([])
+  } finally {
+    await browser.close()
+  }
+})
+
+it('phone: polls one at a time, rests while hidden, and never shows an older answer', async () => {
+  const { bridge, browser, page, card, errors, origin } = await openPhone()
+  try {
+    bridge.set({ state: 'disconnected' })
+    await signIn(page, origin, '/phone')
+    await expect(card.getByRole('heading')).toHaveText('Connecting')
+    const count = async (ms: number) => {
+      const before = bridge.reads()
+      await page.waitForTimeout(ms)
+      return bridge.reads() - before
+    }
+    const fast = await count(5_000)
+    expect(fast).toBeGreaterThanOrEqual(2)
+    expect(fast).toBeLessThanOrEqual(3)
+
+    // Hidden while a read is on its way: its end must not start the timer again.
+    let release = bridge.hold()
+    const asked = bridge.reads()
+    await readNow(page)
+    await expect.poll(() => bridge.reads()).toBeGreaterThan(asked)
+    await visibility(page, true)
+    release()
+    await page.waitForTimeout(200)
+    expect(await count(4_500)).toBe(0)
+    await visibility(page, false)
+
+    // Slower once nothing is about to change.
+    bridge.set({ state: 'connected' })
+    await expect(card.getByRole('heading')).toHaveText('Connected')
+    expect(await count(5_000)).toBe(0)
+
+    // One at a time: a read that does not come back holds the next one.
+    release = bridge.hold()
+    const before = bridge.reads()
+    await readNow(page)
+    await readNow(page)
+    await page.waitForTimeout(2_500)
+    expect(bridge.reads() - before).toBe(1)
+
+    // That read began before the press and ends after it: it is thrown away.
+    const free = release
+    release = bridge.hold()
+    bridge.onPress({ state: 'stopped' })
+    await button(card, 'Stop').click()
+    release()
+    await page.getByRole('dialog').getByRole('button', { name: 'Stop' }).click()
+    await expect(card.getByRole('heading')).toHaveText('Stopped')
+    const seen: string[] = []
+    await page.exposeFunction('seen', (text: string) => seen.push(text))
+    await page.evaluate(`new MutationObserver(() => window.seen(document.querySelector('.agent-phone h2')?.textContent))
+      .observe(document.querySelector('#workspace'), { subtree: true, childList: true, characterData: true })`)
+    free()
+    await page.waitForTimeout(1_000)
+    await expect(card.getByRole('heading')).toHaveText('Stopped')
+    expect(seen).not.toContain('Connected')
+    expect(bridge.presses()).toEqual(['POST /link/stop'])
+    expect(errors).toEqual([])
+  } finally {
+    await browser.close()
+  }
+})
+
+it('phone: confirms stop and a refused retry, sends a double press once, and says when a press failed', async () => {
+  const { bridge, browser, page, card, errors, origin } = await openPhone(390, 844)
+  try {
+    const dialog = page.getByRole('dialog')
+    bridge.set({ state: 'connected' })
+    await signIn(page, origin, '/phone')
+    await expect(card.getByRole('heading')).toHaveText('Connected')
+    await shot(page, 'phone-connected-390')
+    await axe(page)
+
+    // Stop, by keyboard: Cancel first, and focus returns.
+    await button(card, 'Stop').focus()
+    await page.keyboard.press('Enter')
+    await expect(dialog).toContainText('The bot stops answering in both groups until you press Try Again.')
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+    await shot(page, 'phone-stop-dialog-390')
+    await axe(page)
+    await page.keyboard.press('Enter')
+    await expect(dialog).toHaveCount(0)
+    await expect(button(card, 'Stop')).toBeFocused()
+    expect(await page.evaluate('getComputedStyle(document.activeElement).outlineStyle')).not.toBe('none')
+    expect(bridge.presses()).toEqual([])
+
+    // A dialog left open over a changed state closes.
+    await button(card, 'Stop').click()
+    await expect(dialog).toBeVisible()
+    bridge.set({ state: 'refused', reason: 'refused_403' })
+    await readNow(page)
+    await expect(dialog).toHaveCount(0)
+
+    await button(card, 'Try Again').click()
+    await expect(dialog).toContainText('Do not try again and again: WhatsApp can restrict the number.')
+    await shot(page, 'phone-retry-dialog-390')
+    await axe(page)
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    expect(bridge.presses()).toEqual([])
+    await button(card, 'Try Again').click()
+    await dialog.getByRole('button', { name: 'Try Again' }).dblclick()
+    await expect(card.getByRole('heading')).toHaveText('Connecting')
+    await expect(card.getByRole('heading')).toBeFocused()
+    expect(bridge.presses()).toEqual(['POST /link/start'])
+
+    // A double click on Link sends one request, and its second click presses nothing that appears under it.
+    bridge.set({ state: 'not_linked' })
+    await readNow(page)
+    await expect(card.getByRole('heading')).toHaveText('Not Linked')
+    const release = bridge.hold()
+    await button(card, 'Link').dblclick()
+    await expect(button(card, 'Link')).toBeDisabled()
+    release()
+    await expect(card.getByRole('heading')).toHaveText('Connecting')
+    expect(bridge.presses()).toEqual(['POST /link/start', 'POST /link/start'])
+    bridge.set(scanning())
+    await readNow(page)
+    await button(card, 'Cancel').click({ clickCount: 1 })
+    await expect(card.getByRole('heading')).toHaveText('Stopped')
+    await button(card, 'Try Again').dispatchEvent('click', { detail: 2 })
+    await page.waitForTimeout(500)
+    expect(bridge.presses()).toHaveLength(3)
+
+    // Pressed on a state that is over: nothing is sent on, and the page shows the present one.
+    bridge.set({ state: 'refused', reason: 'refused_403', since: '2030-01-01T00:05:00.000Z' })
+    await button(card, 'Try Again').click()
+    await expect(card.getByRole('heading')).toHaveText('Refused By WhatsApp')
+    bridge.set(scanning())
+    await readNow(page)
+    await expect(qrImage(page)).toBeVisible()
+    bridge.set({ state: 'connected', since: '2030-01-01T00:06:00.000Z' })
+    await button(card, 'Cancel').click()
+    await expect(card.getByRole('heading')).toHaveText('Connected')
+    await expect(card.getByRole('alert')).toHaveCount(0)
+    expect(bridge.presses()).toHaveLength(3)
+    bridge.set({ state: 'stopped' })
+    await readNow(page)
+
+    // A failed press says so, reads the true state, and is not sent again.
+    bridge.onPress('fail')
+    const reads = bridge.reads()
+    await button(card, 'Try Again').click()
+    await expect(card.getByRole('alert')).toHaveText('Not done. Try again.')
+    await expect(card.getByRole('heading')).toHaveText('Stopped')
+    // One read is the press's own.
+    await expect.poll(() => bridge.reads()).toBeGreaterThan(reads + 1)
+    await shot(page, 'phone-failed-390')
+    await page.waitForTimeout(2_500)
+    expect(bridge.presses()).toHaveLength(4)
+    await axe(page)
+    expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390)
+
+    // A press that worked while its answer was lost: once the state shows it, the message goes.
+    bridge.set({ state: 'connected' })
+    await readNow(page)
+    await expect(card.getByRole('heading')).toHaveText('Connected')
+    await expect(card.getByRole('alert')).toHaveCount(0)
+
+    // No answer while a button here has the focus: it moves to Reload.
+    await button(card, 'Stop').focus()
+    bridge.set('down')
+    await readNow(page)
+    await expect(button(card, 'Reload')).toBeFocused()
+    bridge.set({ state: 'stopped' })
+    await button(card, 'Reload').click()
+    await expect(card.getByRole('heading')).toHaveText('Stopped')
+
+    // A press refused for its token is not sent again after signing in.
+    bridge.onPress(undefined)
+    await page.evaluate("localStorage.setItem('tolongai-token', 'b'.repeat(64))")
+    await button(card, 'Try Again').click()
+    await page.getByLabel('Owner token').fill(OWNER_TOKEN)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    await expect(card.getByRole('alert')).toHaveText('Not done. Try again.')
+    await page.waitForTimeout(1_000)
+    expect(bridge.presses()).toHaveLength(4)
+
+    // Overview leads here from the bridge's health, and to System from the rest of the card.
+    await page.goto(origin + '/overview')
+    await expect(page.getByText('Needs Attention').or(page.getByText('Healthy', { exact: true }))).toBeVisible()
+    await shot(page, 'phone-overview-390')
+    await axe(page)
+    await page.getByRole('link', { name: 'WhatsApp bridge' }).click()
+    await expect(card.getByRole('heading')).toHaveText('Stopped')
+    await page.getByRole('button', { name: 'Open navigation' }).click()
+    await expect(page.getByRole('dialog').getByRole('link')).toHaveText([
+      'Overview',
+      'Phone',
+      'Chats',
+      'Characters',
+      'Memory',
+      'System'
+    ])
+    await shot(page, 'phone-menu-390')
+    await page.keyboard.press('Escape')
+    await page.goto(origin + '/overview')
+    const ring = (await page.locator('.insight-health .readiness-ring').boundingBox())!
+    await page.mouse.click(ring.x + ring.width / 2, ring.y + ring.height / 2)
+    await expect(page).toHaveURL(origin + '/system/health')
+    expect(errors).toEqual([])
+  } finally {
+    await browser.close()
+  }
+})
+
+const MEMBERS_EXT = '1234567890123456@g.us'
+const MEMBERS_INT = '12345678901234567@g.us'
+const MEMBERS_NEXT = '123456789012345678@g.us'
+const M_BOT = '000000000@s.whatsapp.net'
+const M_BUYER = '1234567890@s.whatsapp.net'
+const M_BUYER_LID = '12345678901234@lid'
+const M_AGENT = '12345678901@s.whatsapp.net'
+const M_STRANGER = '1234567890123@s.whatsapp.net'
+const M_NEW = '12345678901234@s.whatsapp.net'
+const M_DUAL = '123456789012@s.whatsapp.net'
+
+const membersCard = (page: Page) => page.getByRole('region', { name: 'Members', exact: true })
+
+function noSecrets(text: string) {
+  expect(text).not.toContain('@')
+  expect(text).not.toMatch(/\bmember-\d+\b/)
+  expect(text).not.toMatch(/\bbuyer-\d+\b/)
+  expect(text).not.toMatch(/\bagent-\d+\b/)
+  expect(text).not.toMatch(/[0-9a-f]{32}/)
+}
+
+it('shows members, validates and edits in place, saves to config, and handles stale and failed saves', async () => {
+  const initialGroups: StubBridgeGroup[] = [
+    {
+      id: MEMBERS_EXT,
+      name: 'Buyers Group',
+      people: [
+        { ids: [M_BUYER, M_BUYER_LID], bot: false },
+        { ids: [M_AGENT], bot: false },
+        { ids: [M_STRANGER], bot: false },
+        { ids: [M_BOT], bot: true }
+      ]
+    },
+    {
+      id: MEMBERS_INT,
+      name: 'Staff Group',
+      people: [
+        { ids: [M_AGENT], bot: false },
+        { ids: [M_BOT], bot: true }
+      ]
+    }
+  ]
+  const bridge = await startStubBridge({ groups: initialGroups })
+  const dashboard = await startAgentDashboard({ bridgeUrl: bridge.url, withGateway: true })
+  const browser = await chromium.launch()
+  try {
+    // Queue a stranger so WhatsApp display name is known for M_STRANGER.
+    bridge.queue.push({
+      unknown: true,
+      chatId: MEMBERS_EXT,
+      senderId: M_STRANGER,
+      senderName: 'Ben Loan Officer',
+      ids: [M_STRANGER]
+    })
+
+    const page = await (await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage()
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+
+    await signIn(page, dashboard.origin, '/chats')
+    const card = membersCard(page)
+    await expect(card).toContainText('Buyers Group')
+    await expect(card).toContainText('Gin Tan Jia Yi')
+    await expect(card).toContainText('…7890')
+    await expect(card).toContainText('Not In The Group')
+    await expect(card).toContainText('Ben Loan Officer')
+    await expect(card).toContainText('This Bot')
+    await expect(card).toContainText('stays silent')
+    noSecrets(((await card.textContent()) ?? '').toLowerCase())
+
+    // No aggressive polling of GET /groups.
+    await page.waitForTimeout(400)
+    const readsAfterLoad = bridge.groupReads()
+    await page.waitForTimeout(2_500)
+    expect(bridge.groupReads()).toBe(readsAfterLoad)
+
+    // Bot row has no controls.
+    const botRow = card.locator('.agent-member-row', { hasText: 'This Bot' })
+    expect(await botRow.locator('button, input, select, textarea').count()).toBe(0)
+
+    await card.scrollIntoViewIfNeeded()
+    await shot(page, 'members-read-1440')
+    await audit(page)
+
+    // Open Edit Members by keyboard, check Remove + Undo focus, Add focus, validation.
+    await card.getByRole('button', { name: 'Edit Members' }).focus()
+    await page.keyboard.press('Enter')
+    await shot(page, 'members-edit-1440')
+    await audit(page)
+
+    // Leaving with unsaved changes triggers beforeunload.
+    const firstName = card.getByLabel('Name', { exact: true }).first()
+    await firstName.fill('Gin Updated')
+    let asked = ''
+    page.once('dialog', (dialog) => {
+      asked = dialog.type()
+      void dialog.dismiss()
+    })
+    await page
+      .getByRole('navigation', { name: 'Main navigation' })
+      .first()
+      .getByRole('link', { name: 'Memory' })
+      .click()
+    await expect.poll(() => asked).toBe('beforeunload')
+
+    // Validation catches short name, bad address, invalid other name, and last member removed without sending PUT.
+    let invalidPuts = 0
+    await page.route('**/api/gateway/members', (route) => {
+      invalidPuts += 1
+      return route.continue()
+    })
+    await firstName.fill('G')
+    await card.getByRole('button', { name: 'Save' }).click()
+    await expect(firstName).toHaveAttribute('aria-invalid', 'true')
+    const nameErrId = await firstName.getAttribute('aria-describedby')
+    expect(nameErrId).toBeTruthy()
+    await expect(page.locator(`#${nameErrId}`)).toContainText('2 to 80')
+
+    await firstName.fill('Gin Tan')
+    const firstAddr = card.getByLabel('What The Bot Calls Them').first()
+    await firstAddr.fill('X')
+    await card.getByRole('button', { name: 'Save' }).click()
+    await expect(firstAddr).toHaveAttribute('aria-invalid', 'true')
+    await firstAddr.fill('Gin')
+
+    const firstOther = card.getByLabel('Other Names').first()
+    await firstOther.fill('G\n')
+    await card.getByRole('button', { name: 'Save' }).click()
+    await expect(firstOther).toHaveAttribute('aria-invalid', 'true')
+    await firstOther.fill('  Gina  \n\n  Ginny \n')
+
+    // Remove all three members -> last member check.
+    const removeButtons = card.getByRole('button', { name: 'Remove' })
+    await removeButtons.first().click()
+    await expect(card.getByRole('button', { name: 'Undo' }).first()).toBeFocused()
+    await card.getByRole('button', { name: 'Remove' }).first().click()
+    await card.getByRole('button', { name: 'Remove' }).first().click()
+    await card.getByRole('button', { name: 'Save' }).click()
+    await expect(card).toContainText('at least one')
+    await page.waitForTimeout(200)
+    expect(invalidPuts).toBe(0)
+    await page.unroute('**/api/gateway/members')
+
+    // Undo first two (leave absent banker removed), and add Ben from Not Added.
+    await card.getByRole('button', { name: 'Undo' }).first().click()
+    await expect(card.getByRole('button', { name: 'Remove' }).first()).toBeFocused()
+    await card.getByRole('button', { name: 'Undo' }).first().click()
+
+    await card.getByRole('button', { name: 'Add' }).click()
+    await expect(card.getByLabel('Name', { exact: true }).nth(2)).toBeFocused()
+    // Neither the role nor the real name is guessed. The WhatsApp name is hidden too, as another name.
+    await expect(card.getByLabel('Name', { exact: true }).nth(2)).toHaveValue('')
+    await expect(card.getByLabel('Other Names').nth(2)).toHaveValue('Ben Loan Officer')
+    await card.getByLabel('Name', { exact: true }).nth(2).fill('Ben Lim')
+    await card.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(card.getByRole('combobox', { name: 'Role' }).nth(2)).toBeFocused()
+    await expect(card.getByRole('combobox', { name: 'Role' }).nth(2)).toHaveAccessibleDescription(/role/)
+    // Choose Banker role via keyboard on the Radix select.
+    const thirdRole = card.getByRole('combobox', { name: 'Role' }).nth(2)
+    await thirdRole.focus()
+    await thirdRole.press('Enter')
+    await page.getByRole('option', { name: 'Banker', exact: true }).press('Enter')
+
+    // Double press Save sends one request while disabled.
+    let puts = 0
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route('**/api/gateway/members', async (route) => {
+      puts += 1
+      await held
+      return route.continue()
+    })
+    await card.getByRole('button', { name: 'Save' }).dblclick()
+    await expect(card.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+    release()
+    await expect(card).toContainText('Saved. It counts from the next message.')
+    expect(puts).toBe(1)
+    await page.unroute('**/api/gateway/members')
+
+    // Focus kept in card after save.
+    await expect(card.getByRole('button', { name: 'Edit Members' })).toBeFocused()
+    await expect(card).not.toContainText('stays silent')
+    await expect(card).not.toContainText('Not In The Group')
+    await expect(card).not.toContainText('Not Added')
+
+    // Verify real config file on disk, including dropped blank lines and preserved roles.
+    const saved = loadGroupConfig(dashboard.configFile).groups[0]!
+    expect(saved.members.map((m) => ({ role: m.role, names: m.names, address: m.address }))).toEqual([
+      { role: 'buyer', names: ['Gin Tan', 'Gina', 'Ginny'], address: 'Gin' },
+      { role: 'agent', names: ['Nurul Aina'], address: undefined },
+      { role: 'banker', names: ['Ben Lim', 'Ben Loan Officer'], address: undefined }
+    ])
+
+    expect(saved.members.map((m) => [m.key, m.ids])).toEqual([
+      ['buyer-1', [M_BUYER, M_BUYER_LID]],
+      ['agent-2', [M_AGENT]],
+      ['member-1', [M_STRANGER]]
+    ])
+
+    // Reload shows what the server holds.
+    await page.reload()
+    await expect(membersCard(page)).toContainText('Ben Lim')
+    await expect(membersCard(page)).toContainText('Gin')
+
+    // 409 stale_revision keeps draft, loads latest list, never overwrites in silence.
+    await membersCard(page).getByRole('button', { name: 'Edit Members' }).click()
+    await membersCard(page).getByLabel('Name', { exact: true }).first().fill('My Draft Name')
+    const latestRoster = (await (
+      await fetch(`${dashboard.origin}/api/gateway/roster?chat=external`, {
+        headers: { 'x-tolongai-token': OWNER_TOKEN }
+      })
+    ).json()) as { revision: string }
+    const outOfBand = await fetch(`${dashboard.origin}/api/gateway/members`, {
+      method: 'PUT',
+      headers: { 'x-tolongai-token': OWNER_TOKEN, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        chat: 'external',
+        expectedRevision: latestRoster.revision,
+        members: [
+          { key: saved.members[0]!.key, role: 'buyer', names: ['Elsewhere Name'], address: 'Gin' },
+          { key: saved.members[1]!.key, role: 'agent', names: ['Nurul Aina'] },
+          { key: saved.members[2]!.key, role: 'banker', names: ['Ben Lim'] }
+        ]
+      })
+    })
+    expect(outOfBand.status).toBe(200)
+
+    await membersCard(page).getByRole('button', { name: 'Save' }).click()
+    await expect(membersCard(page)).toContainText('changed elsewhere')
+    await expect(membersCard(page)).toContainText('Elsewhere Name')
+    await expect(membersCard(page).getByLabel('Name', { exact: true }).first()).toHaveValue('My Draft Name')
+    expect(loadGroupConfig(dashboard.configFile).groups[0]!.members[0]!.names[0]).toBe('Elsewhere Name')
+
+    // 502 not_saved keeps draft.
+    await page.route('**/api/gateway/members', (route) => route.fulfill({ status: 502, json: { error: 'not_saved' } }))
+    await membersCard(page).getByRole('button', { name: 'Save' }).click()
+    await expect(membersCard(page)).toContainText('Not saved. Try again.')
+    await expect(membersCard(page).getByLabel('Name', { exact: true }).first()).toHaveValue('My Draft Name')
+    await page.unroute('**/api/gateway/members')
+
+    // Internal scope shows Role as plain text Agent only.
+    page.once('dialog', (dialog) => void dialog.accept())
+    await page.getByRole('group', { name: 'Scope' }).first().getByRole('button', { name: 'Internal' }).click()
+    await expect(membersCard(page)).toContainText('Staff Group')
+    await membersCard(page).getByRole('button', { name: 'Edit Members' }).click()
+    await expect(membersCard(page).getByRole('combobox', { name: 'Role' })).toHaveCount(0)
+    await expect(membersCard(page).locator('.agent-member-static-role')).toHaveText('Agent')
+    expect(errors).toEqual([])
+  } finally {
+    await browser.close()
+  }
+})
+
+it('changes a scope group in two steps, handles failures, and keeps dual-role person separate', async () => {
+  const bridge = await startStubBridge({
+    groups: [
+      {
+        id: MEMBERS_EXT,
+        name: 'Old Buyers',
+        people: [
+          { ids: [M_DUAL], bot: false },
+          { ids: [M_AGENT], bot: false },
+          { ids: [M_BOT], bot: true }
+        ]
+      },
+      {
+        id: MEMBERS_INT,
+        name: 'Staff Group',
+        people: [
+          { ids: [M_DUAL], bot: false },
+          { ids: [M_AGENT], bot: false },
+          { ids: [M_BOT], bot: true }
+        ]
+      },
+      {
+        id: MEMBERS_NEXT,
+        name: 'Next Buyers',
+        people: [
+          { ids: [M_AGENT], bot: false },
+          { ids: [M_NEW], bot: false },
+          { ids: [M_BOT], bot: true }
+        ]
+      }
+    ]
+  })
+  const dashboard = await startAgentDashboard({
+    bridgeUrl: bridge.url,
+    withGateway: true,
+    groups: [
+      {
+        id: MEMBERS_EXT,
+        scope: 'external',
+        bookingId: 'BK-9009',
+        chat: 'external',
+        child: 'http://127.0.0.1:9',
+        childApi: 'http://127.0.0.1:9',
+        members: [
+          { key: 'buyer-1', role: 'buyer', ids: [M_DUAL], names: ['Pat Buyer'], address: 'Pat' },
+          { key: 'agent-2', role: 'agent', ids: [M_AGENT], names: ['Nurul Aina'] }
+        ]
+      },
+      {
+        id: MEMBERS_INT,
+        scope: 'internal',
+        profileId: 'sales-nurul-aina',
+        chat: 'internal',
+        child: 'http://127.0.0.1:9',
+        childApi: 'http://127.0.0.1:9',
+        members: [
+          { key: 'agent-1', role: 'agent', ids: [M_DUAL], names: ['Pat Staff'], address: 'Pat' },
+          { key: 'agent-2', role: 'agent', ids: [M_AGENT], names: ['Nurul Aina'] }
+        ]
+      }
+    ]
+  })
+  const browser = await chromium.launch()
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage()
+    await signIn(page, dashboard.origin, '/chats')
+    const card = membersCard(page)
+    await expect(card).toContainText('Pat Buyer')
+
+    // Edit Pat Buyer in External -> Internal Pat Staff stays untouched.
+    await card.getByRole('button', { name: 'Edit Members' }).click()
+    await card.getByLabel('Name', { exact: true }).first().fill('Pat Buyer Two')
+    await card.getByRole('button', { name: 'Save' }).click()
+    await expect(card).toContainText('Saved. It counts from the next message.')
+    const afterDualEdit = loadGroupConfig(dashboard.configFile).groups
+    expect(afterDualEdit[0]!.members[0]!.names).toEqual(['Pat Buyer Two'])
+    expect(afterDualEdit[1]!.members[0]!.names).toEqual(['Pat Staff'])
+
+    // Open Change Group dialog, check Step 1 marks In Use and disables Internal's group.
+    const trigger = card.getByRole('button', { name: 'Change Group' })
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('button', { name: /Old Buyers/ })).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: /Old Buyers/ })).toContainText('In Use')
+    await expect(dialog.getByRole('button', { name: /Staff Group/ })).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: /Staff Group/ })).toContainText('Used By Internal')
+    await shot(page, 'members-switch-step1-1440')
+    await audit(page)
+
+    // Cancel returns focus to Change Group trigger.
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(trigger).toBeFocused()
+
+    // Step 2: existing member Nurul Aina is pre-filled, M_NEW is left out to Add.
+    await trigger.click()
+    await dialog.getByRole('button', { name: /Next Buyers/ }).click()
+    await expect(dialog.getByLabel('Name', { exact: true }).first()).toHaveValue('Nurul Aina')
+    await expect(dialog).toContainText('forgets this group')
+    await expect(dialog).toContainText('starts muted')
+    await expect(dialog).toContainText('This Bot')
+    await dialog.getByRole('button', { name: 'Add' }).click()
+    await dialog.getByLabel('Name', { exact: true }).nth(1).fill('New Buyer')
+    await dialog.getByRole('combobox', { name: 'Role' }).nth(1).click()
+    await page.getByRole('option', { name: 'Buyer', exact: true }).click()
+    await shot(page, 'members-switch-step2-1440')
+    await audit(page)
+
+    // not_cleared error keeps dialog open with exact message.
+    await page.route('**/api/gateway/group', (route) => route.fulfill({ status: 502, json: { error: 'not_cleared' } }))
+    await dialog.getByRole('button', { name: 'Change Group' }).click()
+    await expect(dialog).toContainText('Nothing was changed. Try again.')
+    await page.unroute('**/api/gateway/group')
+
+    // not_saved error keeps dialog open with exact message.
+    await page.route('**/api/gateway/group', (route) => route.fulfill({ status: 502, json: { error: 'not_saved' } }))
+    await dialog.getByRole('button', { name: 'Change Group' }).click()
+    await expect(dialog).toContainText('Not saved. The bot is muted and has forgotten this chat. Try again.')
+    await page.unroute('**/api/gateway/group')
+
+    // Successful switch saves new group id, members, and mutes the group.
+    await dialog.getByRole('button', { name: 'Change Group' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(card).toContainText('Next Buyers')
+    await expect(card).toContainText('New Buyer')
+    const extMute = page
+      .getByRole('region', { name: 'External group' })
+      .getByRole('switch', { name: 'Mute', exact: true })
+    await expect(extMute).toHaveAttribute('aria-checked', 'true')
+    await expect(extMute).toBeInViewport()
+
+    const switchedConfig = loadGroupConfig(dashboard.configFile).groups[0]!
+    expect(switchedConfig.id).toBe(MEMBERS_NEXT)
+    expect(switchedConfig.members.map((m) => m.names[0])).toEqual(['Nurul Aina', 'New Buyer'])
+    expect(dashboard.state.muted(MEMBERS_NEXT)).toBe(true)
+  } finally {
+    await browser.close()
+  }
+})
+
+it('members: settles lost answers, late answers and lists that moved on', async () => {
+  const people = (...ids: string[]) => [...ids.map((id) => ({ ids: [id], bot: false })), { ids: [M_BOT], bot: true }]
+  const bridge = await startStubBridge({
+    groups: [
+      { id: MEMBERS_EXT, name: 'Old Buyers', people: people(M_BUYER, M_AGENT, M_STRANGER) },
+      { id: MEMBERS_INT, name: 'Staff Group', people: people(M_AGENT) },
+      { id: MEMBERS_NEXT, name: 'Next Buyers', people: people(M_AGENT, M_NEW) },
+      { id: '1234567890123456789@g.us', name: 'Slow Buyers', people: people(M_BUYER) }
+    ]
+  })
+  const dashboard = await startAgentDashboard({ bridgeUrl: bridge.url, withGateway: true })
+  const stored = () => loadGroupConfig(dashboard.configFile).groups[0]!
+  const api = async (path: string, body?: unknown) =>
+    (await (
+      await fetch(`${dashboard.origin}/api/gateway/${path}`, {
+        ...(body ? { method: 'PUT', body: JSON.stringify(body) } : {}),
+        headers: { 'x-tolongai-token': OWNER_TOKEN, 'content-type': 'application/json' }
+      })
+    ).json()) as { revision: string; people: { handle: string; memberKey: string | null; bot: boolean }[] }
+  const browser = await chromium.launch()
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage()
+    await signIn(page, dashboard.origin, '/chats')
+    const card = membersCard(page)
+    const names = card.getByLabel('Name', { exact: true })
+    await expect(card).toContainText('Old Buyers')
+
+    // The save lands and its answer is lost. The page reads the list and says what is true.
+    await card.getByRole('button', { name: 'Edit Members' }).click()
+    await names.first().fill('Gin Lost')
+    // The banker of the fixture is not in this group, and has no name.
+    await names.nth(2).fill('Old Banker')
+    await page.route('**/api/gateway/members', async (route) => {
+      await route.fetch()
+      await route.abort()
+    })
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let reads = 0
+    await page.route('**/api/gateway/roster?chat=external', async (route) => {
+      if (++reads > 1) await held
+      await route.continue()
+    })
+    await card.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(card).toContainText('Saved. It counts from the next message.')
+    // The rows on screen are still the old ones: no edit starts from them.
+    await expect(card.getByRole('button', { name: 'Edit Members' })).toBeDisabled()
+    release()
+    await expect(card).toContainText('Gin Lost')
+    await expect(card.getByRole('button', { name: 'Edit Members' })).toBeFocused()
+    await page.unroute('**/api/gateway/members')
+    await page.unroute('**/api/gateway/roster?chat=external')
+
+    // No answer and nothing saved: the draft stays.
+    await card.getByRole('button', { name: 'Edit Members' }).click()
+    await names.first().fill('Gin Mine')
+    await page.route('**/api/gateway/members', (route) => route.abort())
+    await card.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(card).toContainText('Not saved. Try again.')
+    await expect(names.first()).toHaveValue('Gin Mine')
+    await page.unroute('**/api/gateway/members')
+
+    // Meanwhile someone is added elsewhere. The first save is refused, and the second keeps both changes.
+    const now = await api('roster?chat=external')
+    const kept = stored().members.map(({ key, role, names }) => ({ key, role, names }))
+    const found = now.people.find((person) => !person.bot && !person.memberKey)!
+    await api('members', {
+      chat: 'external',
+      expectedRevision: now.revision,
+      members: [...kept, { handle: found.handle, role: 'solicitor', names: ['Mei Wong'] }]
+    })
+    await card.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(card).toContainText('changed elsewhere')
+    await expect(names).toHaveCount(4)
+    await expect(names.nth(3)).toHaveValue('Mei Wong')
+    await card.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(card).toContainText('Saved. It counts from the next message.')
+    expect(stored().members.map((m) => [m.key, m.names[0]])).toEqual([
+      ['buyer-1', 'Gin Mine'],
+      ['agent-2', 'Nurul Aina'],
+      ['banker-3', 'Old Banker'],
+      ['member-1', 'Mei Wong']
+    ])
+
+    // One group is picked, then another. The first answer comes last and is not shown.
+    const groups = (await api('found')) as unknown as { groups: { handle: string; name: string }[] }
+    const slow = groups.groups.find((group) => group.name === 'Slow Buyers')!.handle
+    let late!: () => void
+    const answered = new Promise<void>((resolve) => {
+      late = resolve
+    })
+    await page.route(`**/api/gateway/roster?chat=external&group=${slow}`, async (route) => {
+      await answered
+      await route.continue()
+    })
+    const dialog = page.getByRole('dialog')
+    await card.getByRole('button', { name: 'Change Group' }).click()
+    await dialog.getByRole('button', { name: /Slow Buyers/ }).click()
+    await dialog.getByRole('button', { name: 'Back' }).click()
+    await dialog.getByRole('button', { name: /Next Buyers/ }).click()
+    const inDialog = dialog.getByLabel('Name', { exact: true })
+    await expect(inDialog).toHaveCount(1)
+    const lateAnswer = page.waitForResponse((response) => response.url().includes(slow))
+    late()
+    await lateAnswer
+    await page.waitForTimeout(100)
+    await expect(inDialog.first()).toHaveValue('Nurul Aina')
+    await expect(dialog).toContainText('Next Buyers')
+
+    // What was entered is not dropped by Esc, a click beside the dialog, or Back and the same group.
+    await inDialog.first().fill('Aina Binti Demo')
+    await inDialog.first().press('Escape')
+    await expect(dialog).toContainText('Press Cancel to drop')
+    await page.mouse.click(5, 5)
+    await expect(inDialog.first()).toHaveValue('Aina Binti Demo')
+    await dialog.getByRole('button', { name: 'Back' }).click()
+    await dialog.getByRole('button', { name: /Next Buyers/ }).click()
+    await expect(inDialog.first()).toHaveValue('Aina Binti Demo')
+    await dialog.getByRole('button', { name: 'Back' }).click()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toContainText('Press Cancel to drop')
+    await dialog.getByRole('button', { name: /Next Buyers/ }).click()
+    await inDialog.first().fill('🏠')
+    await dialog.getByRole('button', { name: 'Change Group' }).click()
+    await expect(inDialog.first()).toHaveAccessibleDescription(/letter/)
+    await inDialog.first().fill('Aina Binti Demo')
+
+    // Refused: the dialog stays, and so does the focus.
+    await page.route('**/api/gateway/group', (route) => route.fulfill({ status: 502, json: { error: 'not_cleared' } }))
+    await dialog.getByRole('button', { name: 'Change Group' }).click()
+    await expect(dialog).toContainText('Nothing was changed')
+    await expect(dialog.getByRole('button', { name: 'Change Group' })).toBeFocused()
+    await page.unroute('**/api/gateway/group')
+
+    // The change is made and its answer is lost.
+    await page.route('**/api/gateway/group', async (route) => {
+      await route.fetch()
+      await route.abort()
+    })
+    await dialog.getByRole('button', { name: 'Change Group' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(card).toContainText('Next Buyers')
+    expect(stored().id).toBe(MEMBERS_NEXT)
+    expect(stored().members.map((m) => [m.key, m.names[0]])).toEqual([['agent-2', 'Aina Binti Demo']])
+    await page.unroute('**/api/gateway/group')
+
+    // Another tab makes the same change with another person of the same name: the entries go on in the card.
+    await card.getByRole('button', { name: 'Change Group' }).click()
+    await dialog.getByRole('button', { name: /Old Buyers/ }).click()
+    await inDialog.first().fill('Aina Mine')
+    await dialog.getByRole('button', { name: 'Add' }).first().click()
+    await inDialog.nth(1).fill('Same Name')
+    await dialog.getByLabel('Other Names').nth(1).fill('')
+    await dialog.getByRole('combobox', { name: 'Role' }).nth(1).click()
+    await page.getByRole('option', { name: 'Buyer', exact: true }).click()
+    const old = groups.groups.find((group) => group.name === 'Old Buyers')!.handle
+    const before = await api(`roster?chat=external&group=${old}`)
+    const twin = before.people.filter((person) => !person.bot && !person.memberKey)[1]!
+    await api('group', {
+      chat: 'external',
+      expectedRevision: before.revision,
+      group: old,
+      members: [
+        { key: 'agent-2', role: 'agent', names: ['Aina Mine'] },
+        { handle: twin.handle, role: 'buyer', names: ['Same Name'] }
+      ]
+    })
+    await dialog.getByRole('button', { name: 'Change Group' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(card).toContainText('changed elsewhere')
+    await expect(names).toHaveCount(3)
+    await expect(names.first()).toHaveValue('Aina Mine')
+    await expect(names.nth(2)).toHaveValue('Same Name')
+
+    // The owner stays with the unsaved edit, so the next load is still this group.
+    page.once('dialog', (ask) => void ask.dismiss())
+    await page.getByRole('group', { name: 'Scope' }).first().getByRole('button', { name: 'Internal' }).click()
+    await expect(names.first()).toHaveValue('Aina Mine')
+    page.once('dialog', (ask) => void ask.accept())
+    await page.reload()
+    await expect(card).toContainText('Old Buyers')
+  } finally {
+    await browser.close()
+  }
+})
+
+it('handles unsupported bridge, 502 load failure, scope switch race, and 12 people with 80-char names', async () => {
+  // 1. Unsupported bridge: read-only from gateway/groups, no buttons.
+  const oldBridge = await startStubBridge({ groups: 'unsupported' })
+  const oldDash = await startAgentDashboard({ bridgeUrl: oldBridge.url })
+  const browser = await chromium.launch()
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage()
+    await signIn(page, oldDash.origin, '/chats')
+    const card = membersCard(page)
+    await expect(card).toContainText('Members can be changed here after the move to the new setup.')
+    await expect(card).toContainText('Gin Tan Jia Yi')
+    expect(await card.getByRole('button').count()).toBe(0)
+    await card.scrollIntoViewIfNeeded()
+    await shot(page, 'members-unsupported-1440')
+
+    // 2. 502 load failure shows Try Again and recovers.
+    oldBridge.setGroups('down')
+    await page.reload()
+    await expect(membersCard(page)).toContainText('Members unavailable.')
+    await membersCard(page).getByRole('button', { name: 'Try Again' }).click()
+    await expect(membersCard(page)).toContainText('Members unavailable.')
+
+    // 3. Scope switch waits for running member save and stays if it fails.
+    const longName = 'A'.repeat(80)
+    const twelvePeople = Array.from({ length: 12 }, (_, i) => ({
+      ids: [`100000000${String(i).padStart(2, '0')}@s.whatsapp.net`],
+      bot: false
+    }))
+    const bigBridge = await startStubBridge({
+      groups: [
+        { id: MEMBERS_EXT, name: 'Big Group', people: [...twelvePeople, { ids: [M_BOT], bot: true }] },
+        {
+          id: MEMBERS_INT,
+          name: 'Staff Group',
+          people: [
+            { ids: [M_AGENT], bot: false },
+            { ids: [M_BOT], bot: true }
+          ]
+        }
+      ]
+    })
+    const bigDash = await startAgentDashboard({
+      bridgeUrl: bigBridge.url,
+      withGateway: true,
+      groups: [
+        {
+          id: MEMBERS_EXT,
+          scope: 'external',
+          bookingId: 'BK-9009',
+          chat: 'external',
+          child: 'http://127.0.0.1:9',
+          childApi: 'http://127.0.0.1:9',
+          members: [{ role: 'buyer', ids: [twelvePeople[0]!.ids[0]!], names: [longName], address: 'B'.repeat(40) }]
+        },
+        {
+          id: MEMBERS_INT,
+          scope: 'internal',
+          profileId: 'sales-nurul-aina',
+          chat: 'internal',
+          child: 'http://127.0.0.1:9',
+          childApi: 'http://127.0.0.1:9',
+          members: [{ role: 'agent', ids: [M_AGENT], names: ['Nurul Aina'] }]
+        }
+      ]
+    })
+
+    const mobile = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+    await signIn(mobile, bigDash.origin, '/chats')
+    const mCard = membersCard(mobile)
+    await expect(mCard).toContainText('Big Group')
+    await expect(mCard).toContainText(longName)
+    expect(await mobile.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390)
+    await mCard.scrollIntoViewIfNeeded()
+    await shot(mobile, 'members-390-long')
+    await audit(mobile)
+
+    await mobile.setViewportSize({ width: 1440, height: 810 })
+    expect(await mobile.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(1440)
+    await mCard.scrollIntoViewIfNeeded()
+    await shot(mobile, 'members-1440-long')
+
+    // Race: slow failed save holds Scope switch and keeps page on External.
+    await mCard.getByRole('button', { name: 'Edit Members' }).click()
+    let releaseFail!: () => void
+    const failHeld = new Promise<void>((resolve) => {
+      releaseFail = resolve
+    })
+    await mobile.route('**/api/gateway/members', async (route) => {
+      await failHeld
+      return route.fulfill({ status: 502, json: { error: 'not_saved' } })
+    })
+    await mCard.getByRole('button', { name: 'Save' }).click()
+    const internalBtn = mobile.getByRole('group', { name: 'Scope' }).first().getByRole('button', { name: 'Internal' })
+    await internalBtn.click()
+    releaseFail()
+    await expect(mCard).toContainText('Not saved. Try again.')
+    await expect(internalBtn).toHaveAttribute('aria-pressed', 'false')
+    await mobile.unroute('**/api/gateway/members')
+    expect(loadGroupConfig(bigDash.configFile).groups[0]!.members[0]!.names[0]).toBe(longName)
+
+    // Slow successful save: Scope switch waits, then switches to Internal.
+    const sentChats: string[] = []
+    let releaseOk!: () => void
+    const okHeld = new Promise<void>((resolve) => {
+      releaseOk = resolve
+    })
+    await mobile.route('**/api/gateway/members', async (route) => {
+      sentChats.push((route.request().postDataJSON() as { chat: string }).chat)
+      await okHeld
+      return route.continue()
+    })
+    await mCard.getByLabel('Name', { exact: true }).first().fill('Short Name')
+    await mCard.getByRole('button', { name: 'Save' }).click()
+    await internalBtn.click()
+    releaseOk()
+    await expect(internalBtn).toHaveAttribute('aria-pressed', 'true')
+    expect(sentChats).toEqual(['external'])
+    expect(loadGroupConfig(bigDash.configFile).groups[0]!.members[0]!.names[0]).toBe('Short Name')
+    expect(loadGroupConfig(bigDash.configFile).groups[1]!.members[0]!.names[0]).toBe('Nurul Aina')
+  } finally {
+    await browser.close()
+  }
+})
+
+it('setup: signs in with a one-use link, shows empty state, picks both groups and passes axe at 1440 and 390 px', async () => {
+  const bridgeGroups: StubBridgeGroup[] = [
+    {
+      id: '1234567890123456@g.us',
+      name: 'Buyers Room',
+      people: [
+        { ids: ['1234567890@s.whatsapp.net'], bot: false },
+        { ids: ['12345678901@s.whatsapp.net'], bot: false },
+        { ids: ['123456789@s.whatsapp.net'], bot: true }
+      ]
+    },
+    {
+      id: '12345678901234567@g.us',
+      name: 'Staff Room',
+      people: [
+        { ids: ['12345678901@s.whatsapp.net'], bot: false },
+        { ids: ['123456789@s.whatsapp.net'], bot: true }
+      ]
+    }
+  ]
+  const bridge = await startStubBridge({ groups: bridgeGroups })
+  bridge.set({ state: 'not_linked' })
+  const dash = await startAgentDashboard({
+    bridgeUrl: bridge.url,
+    withGateway: true,
+    setup: [
+      {
+        scope: 'external',
+        bookingId: 'BK-9009',
+        chat: 'external',
+        child: 'http://127.0.0.1:9',
+        childApi: 'http://127.0.0.1:9'
+      },
+      {
+        scope: 'internal',
+        profileId: 'sales-nurul-aina',
+        chat: 'internal',
+        child: 'http://127.0.0.1:9',
+        childApi: 'http://127.0.0.1:9'
+      }
+    ]
+  })
+  const axeTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+  const checkAxe = async (page: Page, selector: string) => {
+    const audit = await new AxeBuilder({ page }).include(selector).withTags(axeTags).analyze()
+    expect(audit.violations.map((row) => `${row.id}: ${row.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual(
+      []
+    )
+  }
+
+  const browser = await chromium.launch()
+  try {
+    // 1. One-use sign-in link: hash stripped at once, token stored, opens Overview.
+    const validCode = createLoginCode(dash.loginFile)
+    const context = await browser.newContext({ viewport: { width: 1440, height: 810 } })
+    const page = await context.newPage()
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+
+    await page.goto(`${dash.origin}/#code=${validCode}`)
+    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
+    expect(page.url()).toBe(`${dash.origin}/overview`)
+    expect(await page.evaluate(() => localStorage.getItem('tolongai-token'))).toBe(OWNER_TOKEN)
+    expect(await page.evaluate('location.hash')).toBe('')
+
+    // Overview empty state: shows all three missing items at 1440 and 390 px.
+    const missingCard = page.getByRole('region', { name: 'Still Missing' })
+    await expect(missingCard.getByRole('link', { name: 'Link Phone' })).toBeVisible()
+    await expect(missingCard.getByRole('link', { name: 'Choose External Group' })).toBeVisible()
+    await expect(missingCard.getByRole('link', { name: 'Choose Internal Group' })).toBeVisible()
+    await checkAxe(page, '.agent-board')
+    await shot(page, 'setup-overview-1440')
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(missingCard).toBeVisible()
+    expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390)
+    await checkAxe(page, '.agent-board')
+    await page.setViewportSize({ width: 1440, height: 810 })
+
+    // Chats empty state: Members card says "No group yet." with Choose Group button only.
+    await missingCard.getByRole('link', { name: 'Choose External Group' }).click()
+    const members = page.getByRole('region', { name: 'Members' })
+    await expect(members).toContainText('No group yet.')
+    await expect(members.getByRole('button', { name: 'Choose Group' })).toBeVisible()
+    await expect(members.getByRole('button', { name: 'Edit Members' })).toBeHidden()
+    const extCard = page.getByRole('region', { name: 'External group' })
+    await expect(extCard.getByRole('switch', { name: 'Mute' })).toBeHidden()
+    await checkAxe(page, '.agent-chats-page')
+    await shot(page, 'setup-chats-1440')
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390)
+    await checkAxe(page, '.agent-chats-page')
+    await page.setViewportSize({ width: 1440, height: 810 })
+
+    // First pick for External group.
+    bridge.set({ state: 'connected' })
+    await members.getByRole('button', { name: 'Choose Group' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: 'Choose Group' })).toBeVisible()
+    await dialog.getByRole('button', { name: /Buyers Room/ }).click()
+    await dialog.getByRole('button', { name: 'Add' }).first().click()
+    await dialog.getByRole('combobox', { name: 'Role' }).click()
+    await page.getByRole('option', { name: 'Buyer' }).click()
+    await dialog.getByLabel('Name', { exact: true }).fill('Gin Tan')
+    await dialog.getByRole('button', { name: 'Choose Group' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(members).toContainText('Buyers Room')
+    await expect(extCard.getByRole('switch', { name: 'Mute', exact: true })).toHaveAttribute('aria-checked', 'false')
+
+    // Overview now lists only Internal group.
+    await page.goto(`${dash.origin}/overview`)
+    await expect(missingCard.getByRole('link', { name: 'Choose Internal Group' })).toBeVisible()
+    await expect(missingCard.getByRole('link', { name: 'Choose External Group' })).toBeHidden()
+    await expect(missingCard.getByRole('link', { name: 'Link Phone' })).toBeHidden()
+
+    // First pick for Internal group: completes setup, card disappears from Overview.
+    await missingCard.getByRole('link', { name: 'Choose Internal Group' }).click()
+    await expect(members).toContainText('No group yet.')
+    await members.getByRole('button', { name: 'Choose Group' }).click()
+    await dialog.getByRole('button', { name: /Staff Room/ }).click()
+    await dialog.getByRole('button', { name: 'Add' }).first().click()
+    await dialog.getByLabel('Name', { exact: true }).fill('Nurul Aina')
+    await dialog.getByRole('button', { name: 'Choose Group' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(
+      page.getByRole('region', { name: 'Internal group' }).getByRole('switch', { name: 'Mute', exact: true })
+    ).toHaveAttribute('aria-checked', 'false')
+
+    await page.goto(`${dash.origin}/overview`)
+    await expect(page.getByText('Healthy', { exact: false })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Still Missing' })).toBeHidden()
+
+    // 2. Refused (already-used) sign-in link shows normal sign-in with short message.
+    const freshCtx = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    const freshPage = await freshCtx.newPage()
+    await freshPage.goto(`${dash.origin}/#code=${validCode}`)
+    await expect(freshPage.getByText('Sign-in link refused.')).toBeVisible()
+    expect(freshPage.url()).toBe(`${dash.origin}/overview`)
+    expect(await freshPage.evaluate('location.hash')).toBe('')
+    await checkAxe(freshPage, 'body')
+    await shot(freshPage, 'setup-refused-390')
+    expect(errors).toEqual([])
+  } finally {
+    await browser.close()
+  }
 })

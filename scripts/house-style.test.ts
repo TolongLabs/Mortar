@@ -67,7 +67,12 @@ describe('dataLabels', () => {
       'Sample data, not real figures',
       '3,000 simulated bookings',
       'Demo only. Undo reverses it.',
-      'delete shared demo data'
+      'delete shared demo data',
+      '<Badge>Demo Data</Badge>',
+      '<Badge>Sample</Badge>',
+      '<Badge>\n  Simulated\n</Badge>',
+      "'Use Sample'",
+      '<p>\n  Read from sample\n  bookings\n</p>'
     ])
       expect(dataLabels(shown, label).length, label).toBeGreaterThan(0)
     expect(dataLabels('server/src/assistant/tools.ts', "x\n  'a sample booking'")).toEqual([
@@ -77,7 +82,6 @@ describe('dataLabels', () => {
 
   it('leaves the controls, comments, names in code, tests and docs alone', () => {
     for (const fine of [
-      '<Button>Delete Demo Data</Button>',
       "'Fill An Example'",
       "'For example C'",
       '// Sample data on a demo booking',
@@ -85,6 +89,9 @@ describe('dataLabels', () => {
       'const { sample, demo } = demoData'
     ])
       expect(dataLabels(shown, fine), fine).toEqual([])
+    const control = '<Button>Delete Demo Data</Button>'
+    expect(dataLabels('frontend/src/components/settings/DemoDataCard.tsx', control)).toEqual([])
+    expect(dataLabels(shown, control)).toHaveLength(1)
     expect(dataLabels('frontend/src/pages/__tests__/Page.test.tsx', 'Sample data')).toEqual([])
     expect(dataLabels('docs/PRD.md', 'Sample data')).toEqual([])
   })

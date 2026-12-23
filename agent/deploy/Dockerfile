@@ -114,8 +114,9 @@ COPY --from=build /repo/characters/example ./characters/example
 COPY --from=build /repo/characters/mortar ./characters/mortar
 COPY --from=build /repo/config.yml ./config.yml
 COPY --from=build /repo/site/dist ./site/dist
-# A named volume copies this owner, so the node user can write to it.
-RUN mkdir -p /data && chown node:node /data
+# A named volume copies these owners, so the node user can write to them. The gateway uses all but /data.
+RUN mkdir -p /data /config /allowed /media/.hermes/document_cache /media/.hermes/image_cache /media/.hermes/audio_cache \
+    && chown -R node:node /data /config /allowed /media
 USER node
 VOLUME ["/data"]
 EXPOSE 9881

@@ -10,7 +10,9 @@ const chatState = z.strictObject({
   /** `[NAME_1]` to the real value. */
   tokens: z.record(z.string(), z.string()),
   muted: z.boolean(),
-  off: z.array(z.enum(['help', 'forget', 'mute', 'unmute']))
+  off: z.array(z.enum(['help', 'forget', 'mute', 'unmute'])),
+  /** Seconds. What was written before the setup was complete is never answered or filed, also after a restart. */
+  since: z.number().optional()
 })
 const fileSchema = z.strictObject({ chats: z.record(z.string(), chatState) })
 type ChatState = z.infer<typeof chatState>
@@ -39,6 +41,17 @@ export function createGroupState(file: string) {
     writeFileSync(next, JSON.stringify(data), { mode: 0o600 })
     chmodSync(next, 0o600)
     renameSync(next, file)
+  }
+  /** A change that cannot be saved does not count. */
+  const change = (work: () => void) => {
+    const before = structuredClone(data.chats)
+    work()
+    try {
+      save()
+    } catch (error) {
+      data.chats = before
+      throw error
+    }
   }
   const chat = (id: string): ChatState => (data.chats[id] ??= { tokens: {}, muted: false, off: [] })
 
@@ -95,10 +108,35 @@ export function createGroupState(file: string) {
       chat(id).tokens = {}
       save()
     },
+    /** A muted start for a new group, with the command switches of the one before it. */
+    openMuted(fromId: string, toId: string): void {
+      change(() => {
+        data.chats[toId] = { tokens: {}, muted: true, off: [...chat(fromId).off] }
+      })
+    },
+    /** A fresh entry for a scope's first chosen group. */
+    openFresh(toId: string): void {
+      change(() => {
+        data.chats[toId] = { tokens: {}, muted: false, off: [] }
+      })
+    },
+    /** The setup is complete from now on. A message has whole seconds, so the current one counts as before. */
+    openAll(ids: readonly string[]): void {
+      change(() => {
+        for (const id of ids) chat(id).since = Math.floor(Date.now() / 1000) + 1
+      })
+    },
+    since: (id: string) => data.chats[id]?.since ?? 0,
+    drop(id: string): void {
+      change(() => {
+        delete data.chats[id]
+      })
+    },
     muted: (id: string) => chat(id).muted,
     setMuted(id: string, muted: boolean): void {
-      chat(id).muted = muted
-      save()
+      change(() => {
+        chat(id).muted = muted
+      })
     },
     enabled: (id: string, command: CommandName) => !chat(id).off.includes(command),
     setEnabled(id: string, command: CommandName, on: boolean): void {

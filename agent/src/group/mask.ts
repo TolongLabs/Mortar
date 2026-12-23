@@ -150,6 +150,13 @@ export function maskForAi(text: string, knownValues: KnownValue[] = [], max = MA
       .sort((a, b) => b.words.length - a.words.length)
     for (const { v, words } of names) {
       if (words.length > 1 || !VOCAB.has(words[0]!.toLowerCase())) swap(v, words)
+      // A name that is also a word, such as Mei, is hidden where it is written as a name.
+      else {
+        const [w] = words as [string]
+        const title = w[0]!.toUpperCase() + w.slice(1).toLowerCase()
+        const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${esc(title)}|${esc(w.toUpperCase())})(?![\\p{L}\\p{N}])`, 'gu')
+        out = out.replace(re, () => put('NAME', nameKey(v), v))
+      }
     }
     for (const { v, words } of names) {
       for (let i = 0; words.length > 2 && i < words.length - 1; i++) {

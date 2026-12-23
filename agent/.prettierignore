@@ -9,3 +9,7 @@ tests/harness/recordings/
 # A teammate edits these on the GitHub website, where nothing formats them.
 prompts/mortar*.md
 characters/mortar/
+# Copied unchanged from the bridge's source (bridge/NOTICE).
+bridge/package.json
+bridge/package-lock.json
+bridge/allowlist.js

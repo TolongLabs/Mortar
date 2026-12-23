@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
+import { waId } from './config.js'
 
 // The gateway's three neighbours: the bridge and the children on this machine, and Mortar's intake.
 
@@ -23,6 +24,43 @@ const bridgeMessage = z.object({
 })
 export type BridgeMessage = z.infer<typeof bridgeMessage>
 
+/** Someone in a chosen group who is not a member. The bridge passes on who, never what. */
+const unknownSender = z.object({
+  unknown: z.literal(true),
+  chatId: z.string(),
+  senderId: z.string(),
+  senderName: z.string(),
+  ids: z.array(waId).optional()
+})
+export type UnknownSender = z.infer<typeof unknownSender>
+
+const bridgePerson = z.object({
+  ids: z.array(waId).min(1),
+  bot: z.boolean()
+})
+export type BridgePerson = z.infer<typeof bridgePerson>
+
+const bridgeGroup = z.object({
+  id: z.string().regex(/^[\d-]{5,40}@g\.us$/),
+  name: z.string(),
+  people: z.array(bridgePerson)
+})
+export type BridgeGroup = z.infer<typeof bridgeGroup>
+
+const bridgeGroups = z.object({
+  groups: z.array(bridgeGroup)
+})
+
+const linkState = z.object({
+  state: z.enum(['not_linked', 'waiting_for_scan', 'connected', 'disconnected', 'refused', 'stopped']),
+  qr: z.string().optional(),
+  qrExpiresAt: z.string().optional(),
+  reason: z.string().optional(),
+  since: z.string()
+})
+/** `unsupported` is a bridge from before the link routes. */
+export type LinkState = z.infer<typeof linkState> | { state: 'unsupported' }
+
 export function createBridge(baseUrl: string) {
   const get = async (path: string) => {
     const response = await fetch(new URL(path, baseUrl), { signal: AbortSignal.timeout(10_000) })
@@ -30,14 +68,35 @@ export function createBridge(baseUrl: string) {
     return response.json() as Promise<unknown>
   }
   return {
-    /** Empties the bridge's queue. `unread` counts entries without the expected shape. */
-    async messages(): Promise<{ messages: BridgeMessage[]; unread: number }> {
-      const rows = z.array(z.unknown()).parse(await get('/messages'))
-      const messages = rows.flatMap((row) => {
-        const parsed = bridgeMessage.safeParse(row)
-        return parsed.success ? [parsed.data] : []
+    /** Empties the bridge's queue. `unread` counts entries without an expected shape. */
+    async messages(): Promise<{ messages: BridgeMessage[]; strangers: UnknownSender[]; unread: number }> {
+      const messages: BridgeMessage[] = []
+      const strangers: UnknownSender[] = []
+      let unread = 0
+      for (const row of z.array(z.unknown()).parse(await get('/messages'))) {
+        const stranger = unknownSender.safeParse(row)
+        const message = bridgeMessage.safeParse(row)
+        if (stranger.success) strangers.push(stranger.data)
+        else if (message.success) messages.push(message.data)
+        else unread++
+      }
+      return { messages, strangers, unread }
+    },
+    /** The phone's link, or one press on it. */
+    async link(action?: 'start' | 'stop'): Promise<LinkState> {
+      const response = await fetch(new URL(action ? `/link/${action}` : '/link', baseUrl), {
+        ...(action ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' } : {}),
+        signal: AbortSignal.timeout(10_000)
       })
-      return { messages, unread: rows.length - messages.length }
+      if (response.status === 404) return { state: 'unsupported' }
+      if (!response.ok) throw new Error(`bridge answered ${response.status}`)
+      return linkState.parse(await response.json())
+    },
+    async groups(): Promise<BridgeGroup[] | { state: 'unsupported' }> {
+      const response = await fetch(new URL('/groups', baseUrl), { signal: AbortSignal.timeout(10_000) })
+      if (response.status === 404) return { state: 'unsupported' }
+      if (!response.ok) throw new Error(`bridge answered ${response.status}`)
+      return bridgeGroups.parse(await response.json()).groups
     },
     async participants(chatId: string): Promise<string[]> {
       const chat = z.object({ participants: z.array(z.string()) })

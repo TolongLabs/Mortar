@@ -25,31 +25,46 @@ export const RULES = [
 ] as const
 
 /**
- * Words that call the app's data made up. The app shows none of them: Add Demo Data, Delete Demo Data and Fill An
- * Example are controls, and a comment is not shown.
+ * Words that call the app's data made up. The app shows none of them, and a comment is not shown. Fill An Example is a
+ * control, and so are the two in DEMO_CONTROLS.
  */
 export const DATA_LABEL = {
   rule: 'data label',
-  pattern:
-    /\b(?:sample|simulated|made-up|fictional|example)\s+(?:data|figures?|numbers?|bookings?|buyers?|projects?|profiles?|messages?)\b|\bdemo\s+(?:profiles?|figures?|bookings?|buyers?|projects?|only)\b|\bdemo data\b|\bnot real (?:figures|data)\b|['"`>]Demo['"`<]/gi,
+  patterns: [
+    /\b(?:sample|simulated|made-up|fictional|example)\s+(?:data|figures?|numbers?|bookings?|buyers?|projects?|profiles?|messages?)\b|\bdemo\s+(?:data|profiles?|figures?|bookings?|buyers?|projects?|only)\b|\bnot\s+real\s+(?:figures|data)\b/gi,
+    // One word alone, or Use Sample. Title Case only, so a key in code such as 'sample' passes.
+    /(?<=['"`>]\s*)(?:Demo|Simulated|(?:Use )?Sample)(?=\s*['"`<])/g
+  ],
   fix: 'delete it and write nothing in its place'
 } as const
 
+/** The only files that may write Demo Data: they hold or name the Add Demo Data and Delete Demo Data controls. */
+const DEMO_CONTROLS = new Set([
+  'frontend/src/components/settings/DemoDataCard.tsx',
+  'frontend/src/pages/FaqPage.tsx',
+  'frontend/src/pages/SettingsPage.tsx',
+  'server/db/reset.ts',
+  'server/src/app.ts'
+])
+
 export type Finding = { rule: (typeof RULES)[number]['rule'] | typeof DATA_LABEL.rule; line: number; column: number }
 
+// db/cli.ts prints to a developer's terminal, never to the app.
 const isShown = (file: string) =>
-  /^(?:frontend|server|packages\/[^/]+)\/src\/.*\.tsx?$/.test(file) && !/__tests__|\.test\.|\.fixture\./.test(file)
+  /^(?:(?:frontend|server|packages\/[^/]+)\/src|server\/db)\/(?!cli\.ts$).*\.tsx?$/.test(file) &&
+  !/__tests__|\.test\.|\.fixture\./.test(file)
 
 /** Data labels in text the app or its model can show, with comments blanked so a position stays right. */
 export function dataLabels(path: string, text: string): Finding[] {
   if (!isShown(path)) return []
   const shown = text.replace(/\/\*[\s\S]*?\*\/|(?<![:'"`\w])\/\/.*/g, (comment) => comment.replace(/[^\n]/g, ' '))
-  return shown.split('\n').flatMap((line, index) =>
-    [...line.matchAll(DATA_LABEL.pattern)]
-      // Title Case Demo Data names the Settings controls.
-      .filter(([label]) => label !== 'Demo Data')
-      .map((match) => ({ rule: DATA_LABEL.rule, line: index + 1, column: match.index + 1 }))
-  )
+  return DATA_LABEL.patterns
+    .flatMap((pattern) => [...shown.matchAll(pattern)])
+    .filter(([label]) => !(DEMO_CONTROLS.has(path) && label === 'Demo Data'))
+    .map(({ index }) => {
+      const before = shown.slice(0, index).split('\n')
+      return { rule: DATA_LABEL.rule, line: before.length, column: before.at(-1)!.length + 1 }
+    })
 }
 
 export const ALLOWLIST: readonly string[] = []

@@ -9,13 +9,16 @@ export function FormSelect<T extends string>({
   onChange,
   placeholder,
   disabled,
-  id
+  id,
+  errorId
 }: {
   label: string
-  value: T
+  value: T | ''
   options: readonly { value: T; label: string; disabled?: boolean }[]
   onChange: (value: T) => void
   id?: string
+  /** The message that says what is wrong with it. */
+  errorId?: string
   disabled?: boolean
   placeholder?: string
 }) {
@@ -28,7 +31,13 @@ export function FormSelect<T extends string>({
         if (option) onChange(option.value)
       }}
     >
-      <Select.Trigger className="dashboard-select" aria-label={label} id={id}>
+      <Select.Trigger
+        className="dashboard-select"
+        aria-label={label}
+        id={id}
+        aria-invalid={errorId ? true : undefined}
+        aria-describedby={errorId}
+      >
         <Select.Value placeholder={placeholder} />
         <Select.Icon asChild>
           <ChevronDown size={16} />
