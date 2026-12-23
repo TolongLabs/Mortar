@@ -241,7 +241,7 @@ function nearbyUnitTypes(snapshot: Snapshot, read: ReadTyped): { analysis: Analy
           ...nearby.map(({ name, km, best }) => ({ name, km, values: [best.name], value: best.soldAMonth }))
         ]
       ),
-      basis: `${basis}${known ? ' Ours a month is counted from the first of those bookings.' : ''}`
+      basis: `${basis}${known ? ' A unit counts as the type nearest its price, and ours a month runs from the first of those bookings.' : ''}`
     },
     bookingIds: sold.map((b) => b.id)
   }

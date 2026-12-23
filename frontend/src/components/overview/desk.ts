@@ -79,18 +79,22 @@ export function papersToChase(cases: readonly CaseSummary[], bookings: Bookings,
 }
 
 /** Loans every bank rejected, or valued below the price: the ones whose next step is a financing review. */
-export function financingReviews(cases: readonly CaseSummary[], bookings: Bookings) {
+export function financingReviews(cases: readonly CaseSummary[], bookings: Bookings, events: readonly CaseEvent[]) {
   return cases
     .flatMap((summary) => {
       const booking = bookings.get(summary.bookingId)
       if (!booking || ballInCourt(summary).nextMove !== 'review_financing') return []
+      const low = summary.valuationShortfall
+      const kind = low ? 'valuation_shortfall' : 'loan_rejected'
       // The last bank to answer is the one the review is about.
-      const answer = [...summary.applications].reverse().find(({ note }) => note)
+      const answer = events
+        .filter((e) => e.bookingId === booking.id && e.kind === kind && e.status === 'confirmed')
+        .reduce<CaseEvent | null>((last, e) => (last && last.occurredAt > e.occurredAt ? last : e), null)
       return [
         {
           booking,
-          low: summary.valuationShortfall,
-          bank: answer?.bank ?? null,
+          low,
+          bank: summary.applications.find(({ id }) => id === answer?.applicationId)?.bank ?? null,
           reason: answer?.note ?? null,
           days: summary.daysSinceEvidence
         }

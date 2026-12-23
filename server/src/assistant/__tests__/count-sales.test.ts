@@ -121,6 +121,15 @@ describe.skipIf(!TEST_DATABASE_URL)('countSales', () => {
     }
   })
 
+  test('a desk whose signed bookings leave it gets no pace of ours, and is told why', async () => {
+    const snap = await snapshot()
+    const { rows, dataUsed } = countSales({ ...snap, signedLeave: true }, { groupBy: ['unit_type'] })
+    expect(ours(rows).length).toBeGreaterThan(0)
+    expect(ours(rows).every((r) => r.soldAMonth === undefined)).toBe(true)
+    expect(rows.some((r) => r.soldAMonth! > 0)).toBe(true)
+    expect(dataUsed).toContain('our pace is not known here')
+  })
+
   test('an unknown or missing groupBy counts by project', async () => {
     const snap = await snapshot()
     const plain = countSales(snap, { groupBy: ['project'] }).rows

@@ -309,7 +309,7 @@ function DeskCards({
         />
         <div className={cn('flex min-w-0 flex-col gap-4 xl:[@media(max-height:859px)]:gap-3', AREA.owed)}>
           <Papers papers={papersToChase(cases, bookings, snapshot.events)} />
-          <FinancingReviews reviews={financingReviews(cases, bookings)} />
+          <FinancingReviews reviews={financingReviews(cases, bookings, snapshot.events)} />
         </div>
       </>
     )

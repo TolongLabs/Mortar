@@ -339,7 +339,7 @@ export function Papers({ papers }: { papers: ReturnType<typeof papersToChase> })
       }
     >
       {rows.length === 0 ? (
-        <EmptyNote>Every paper is in and with its bank.</EmptyNote>
+        <EmptyNote>No paper is missing or waiting to be sent.</EmptyNote>
       ) : (
         <ul className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 text-[12px] leading-4 xl:[@media(max-height:895px)]:gap-y-1">
           {rows.map(({ document, missing, toSend }) => (
@@ -384,7 +384,7 @@ export function FinancingReviews({ reviews }: { reviews: ReturnType<typeof finan
               <li key={booking.id} hidden={i >= shown} className="flex-1 max-xl:nth-[n+6]:hidden">
                 <Link
                   to={caseLink(booking)}
-                  title={reason ? `${bank}: ${reason}` : undefined}
+                  title={[bank, reason].filter(Boolean).join(': ') || undefined}
                   className={cn(ROW_LINK, 'flex h-full flex-col justify-center py-1')}
                 >
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] leading-[18px]">
@@ -398,7 +398,7 @@ export function FinancingReviews({ reviews }: { reviews: ReturnType<typeof finan
                   {reason && (
                     <span className="text-[12px] leading-4 text-v2-text-secondary">
                       {/* The narrow column keeps the reason on one line; the bank is in the tooltip. */}
-                      <span className="xl:max-[1799px]:sr-only">{bank}: </span>
+                      {bank && <span className="xl:max-[1799px]:sr-only">{bank}: </span>}
                       {reason}
                     </span>
                   )}

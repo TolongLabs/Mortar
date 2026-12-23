@@ -1,6 +1,6 @@
 /** #838: what each desk's Overview draws. Made-up data only. */
 import { describe, expect, it } from 'vitest'
-import type { CaseSummary } from '@mortar/core'
+import type { CaseEvent, CaseSummary } from '@mortar/core'
 import { booking, REFERENCE_DATE, snapshot, stalledCase } from '@/pages/__tests__/mockSnapshot'
 import {
   BANK_LIMIT_DAYS,
@@ -88,17 +88,41 @@ describe('papersToChase', () => {
 })
 
 describe('financingReviews', () => {
-  it('names the last bank to answer and its reason, and leaves a loan still with a bank out', () => {
-    const rejected = (bank: string, note: string) =>
-      ({ ...sent(bank, 0), status: 'rejected', note }) as CaseSummary['applications'][0]
+  const answer = (bank: string, kind: CaseEvent['kind'], occurredAt: string, note: string) =>
+    ({
+      id: `EV-${bank}-${kind}`,
+      bookingId: 'BK-1',
+      applicationId: `${bank}-0`,
+      kind,
+      status: 'confirmed',
+      occurredAt,
+      note
+    }) as CaseEvent
+  const rejected = (bank: string) => ({ ...sent(bank, 0), status: 'rejected' }) as CaseSummary['applications'][0]
+  const named = (change: Partial<CaseSummary>, events: CaseEvent[]) => {
     const [cases, bookings] = desk([
-      stalledCase('BK-1', {
-        applications: [rejected('Apex Bank', 'Credit History'), rejected('Bumi Bank', 'Income Below Requirement')]
-      }),
-      stalledCase('BK-2', { applications: [rejected('Apex Bank', 'Credit History'), sent('Bumi Bank', 2)] })
+      stalledCase('BK-1', { applications: [rejected('Apex Bank'), rejected('Bumi Bank')], ...change }),
+      stalledCase('BK-2', { applications: [rejected('Apex Bank'), sent('Bumi Bank', 2)] })
     ])
-    expect(financingReviews(cases, bookings).map(({ booking, bank, reason }) => [booking.id, bank, reason])).toEqual([
-      ['BK-1', 'Bumi Bank', 'Income Below Requirement']
+    return financingReviews(cases, bookings, events).map(({ booking, bank, reason }) => [booking.id, bank, reason])
+  }
+
+  it('names the last bank to reject and its reason, and leaves a loan still with a bank out', () => {
+    const events = [
+      answer('Apex Bank', 'loan_rejected', '2026-09-12', 'Credit History'),
+      answer('Bumi Bank', 'loan_rejected', '2026-09-03', 'Income Below Requirement'),
+      { ...answer('Bumi Bank', 'loan_rejected', '2026-09-14', 'Not Confirmed Yet'), status: 'provisional' as const }
+    ]
+    expect(named({}, events)).toEqual([['BK-1', 'Apex Bank', 'Credit History']])
+  })
+
+  it("gives a low valuation that bank's reason, not a later rejection's", () => {
+    const events = [
+      answer('Apex Bank', 'valuation_shortfall', '2026-09-03', 'Valuation RM 45,000 Below Price'),
+      answer('Bumi Bank', 'loan_rejected', '2026-09-12', 'Credit History')
+    ]
+    expect(named({ valuationShortfall: true }, events)).toEqual([
+      ['BK-1', 'Apex Bank', 'Valuation RM 45,000 Below Price']
     ])
   })
 })

@@ -86,6 +86,8 @@ describe('nearby Bumiputera units and unit types', () => {
       `3 Bed sells fastest nearby, at 11 a month at Meranti Row; at ${DEFAULT_PROJECT_SETTINGS.projectName} it is ${ours}, at ${best.soldAMonth} a month.`
     )
     expect(bookingIds).toEqual(sold.map((b) => b.id))
+    // No booking records its unit type, so the reader is told how it was read.
+    expect(analysis.basis).toContain('A unit counts as the type nearest its price')
     expect(analyse('nearby_unit_types', { ...manager, signedLeave: true }).analysis.table.rows[0]!.values).toEqual([
       '0 km',
       'No Data',

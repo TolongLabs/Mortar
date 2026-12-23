@@ -136,7 +136,8 @@ export function countSales(
   const rows = [...cells.values()]
   const byType = groups.has('unit_type')
   const byBoth = byType && groups.has('bumiputera')
-  if (byType && !byBoth) {
+  // A signed booking leaves these desks' view, so what they can still see is no pace of ours.
+  if (byType && !byBoth && !snapshot.signedLeave) {
     const paces = ourUnitTypes(snapshot, snapshot.meta.referenceDate)
     for (const row of rows) row.soldAMonth = paces.find((p) => p.model.name === row.unitType)!.soldAMonth
   }
@@ -155,7 +156,10 @@ export function countSales(
   }
   return {
     rows,
-    dataUsed: `Our bookings, and the nearby projects${km === null ? '' : ` (within ${km} km)`}.`
+    dataUsed:
+      `Our bookings, and the nearby projects${km === null ? '' : ` (within ${km} km)`}.` +
+      (byType ? ' Our unit type is the one nearest the price.' : '') +
+      (byType && snapshot.signedLeave ? ' Signed bookings leave this desk, so our pace is not known here.' : '')
   }
 }
 
