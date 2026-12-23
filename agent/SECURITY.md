@@ -2,7 +2,8 @@
 
 ## Reporting a Vulnerability
 
-Report security vulnerabilities through GitHub's private vulnerability reporting on `TolongLabs/AIRA`.
+Report a security vulnerability in a private message to a maintainer of `TolongLabs/Mortar`. The [README](../README.md#team)
+lists them.
 
 Do not open a public issue for a security vulnerability.
 

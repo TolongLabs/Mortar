@@ -6,6 +6,7 @@ import { DEFAULT_SEED, REFERENCE_DATE, STORIES } from '@mortar/core'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { PersonaProvider } from '@/lib/persona'
 import { AskPanel } from '../AskPanel'
+import { ChatProvider } from '../ChatProvider'
 import { ThreadScroller } from '../ThreadScroller'
 import type { Chat } from '../chatSessions'
 
@@ -28,7 +29,13 @@ vi.mock('@/lib/data', () => ({
   useSnapshot: () => ({ snapshot: SNAP, loading: false, error: null, refresh: vi.fn() }),
   useCases: () => []
 }))
-vi.mock('@/lib/api', () => ({ askAssistantStream: mocks.ask, decideAssistantAction: vi.fn(), postTask: vi.fn() }))
+vi.mock('@/lib/api', () => ({
+  askAssistantStream: mocks.ask,
+  decideAssistantAction: vi.fn(),
+  postTask: vi.fn(),
+  fetchChats: vi.fn().mockResolvedValue({ today: null, earlierDays: [], bookings: [] }),
+  fetchChat: vi.fn().mockResolvedValue({ turns: [] })
+}))
 
 configure({ defaultIgnore: 'script, style, [data-announcer]' })
 
@@ -63,11 +70,13 @@ const panel = () =>
   render(
     <MemoryRouter>
       <PersonaProvider initialPersona="sales-admin">
-        <Dialog open>
-          <DialogContent>
-            <AskPanel onNavigate={vi.fn()} />
-          </DialogContent>
-        </Dialog>
+        <ChatProvider>
+          <Dialog open>
+            <DialogContent>
+              <AskPanel onNavigate={vi.fn()} />
+            </DialogContent>
+          </Dialog>
+        </ChatProvider>
       </PersonaProvider>
     </MemoryRouter>
   )
@@ -200,10 +209,10 @@ describe('Stop', () => {
     await stop()
     const third = await send('Third')
     expect(calls).toHaveLength(3)
-    expect(third.input.history).toEqual([
-      { question: 'First', answer: 'Half (Stopped)' },
-      { question: 'Second', answer: '(Stopped before an answer)' }
-    ])
+    expect((third.input as { conversation?: string }).conversation).toBe(
+      (calls[0]!.input as { conversation?: string }).conversation
+    )
+    expect((third.input as { save?: boolean }).save).toBe(true)
     await third.emit(answer('Third answer.'))
     await third.end()
     expect(turns()).toHaveLength(3)

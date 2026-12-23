@@ -60,6 +60,12 @@ WhatsApp simulator opens in a new tab so previewing never loses editor state. Li
 items and their graph, Automations pairs routines with session notices, Markets groups
 watchlists with alerts and digests, and System gathers health, host settings, and appearance.
 
+## Mortar Agent Pages
+
+The six pages for the two Mortar children use this shell, its tokens and its cards. Chats follows Chat Settings: a bar that
+names the group, tabs at the left and one panel at a time. The External and Internal switch uses the tab style and shows only on
+a page it changes. Inside a card no line parts the rows: space and a tonal tile do. Cards in one row have one height.
+
 ## Standalone First Run
 
 The existing shell, tokens and seven destinations remain the visual authority. On a new standalone
