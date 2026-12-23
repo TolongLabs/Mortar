@@ -79,6 +79,7 @@ export function WhatWorksCards({
         </Card>
         <Card
           title="The Verdict"
+          tour="what-works-verdict"
           holds="Kept or dropped, and what changes for your team."
           empty={<Closed icon={Scale} />}
           filling={filled === 2}
@@ -103,9 +104,11 @@ function Card({
   holds,
   empty,
   filling,
+  tour,
   children
 }: {
   title: string
+  tour?: string
   /** What the card will hold, shown until it does. */
   holds: string
   empty?: ReactNode
@@ -114,7 +117,12 @@ function Card({
 }) {
   const reduce = useReducedMotion()
   return (
-    <article aria-atomic="true" data-filled={!!children} className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-4')}>
+    <article
+      aria-atomic="true"
+      data-tour={tour}
+      data-filled={!!children}
+      className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-4')}
+    >
       <h2 className="text-[17px] font-medium leading-6 tracking-[-0.01em]">{title}</h2>
       {children ? (
         <motion.div

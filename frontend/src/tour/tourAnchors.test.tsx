@@ -69,7 +69,7 @@ describe('tour anchors', () => {
       )
       await waitFor(
         () => {
-          for (const selector of [step.target, step.press?.target].filter(Boolean) as string[]) {
+          for (const selector of [step.target, step.show, step.press?.target].filter(Boolean) as string[]) {
             const found = document.querySelector(selector)
             expect(found, `${name} has nothing for ${selector}`).toBeTruthy()
             expect(found?.closest('[hidden], [inert]'), `${name}: ${selector} is hidden`).toBeNull()

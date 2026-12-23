@@ -142,6 +142,9 @@ async function startAt(name: string, index: number) {
   await waitFor(() => expect(title()).toBe(TOUR_STEPS[index].title))
 }
 
+/** Longer than a double press, so the next press counts as a new one. */
+const pause = () => act(() => new Promise((resolve) => setTimeout(resolve, 450)))
+
 async function endWithEscape() {
   fireEvent.keyDown(document.body, { key: 'Escape' })
   await screen.findByText('The Real App')
@@ -277,6 +280,7 @@ describe('TourProvider', () => {
     expect(title()).toBe(TOUR_STEPS[APPROVE].title)
     expect(pageClick).toHaveBeenCalledTimes(1)
     expect(serverCalls()).toEqual([])
+    await pause()
     fireEvent.click(within(card()!).getByRole('button', { name: 'Next' }))
     await waitFor(() => expect(title()).toBe(TOUR_STEPS[APPROVE + 1].title))
   })
@@ -296,11 +300,62 @@ describe('TourProvider', () => {
     for (let visit = 1; visit <= 2; visit++) {
       fireEvent.click(within(card()!).getByRole('button', { name: 'Approve' }))
       await waitFor(() => expect(within(card()!).getByRole('button', { name: 'Next' })).toBeTruthy())
+      await pause()
       fireEvent.click(within(card()!).getByRole('button', { name: 'Next' }))
       await waitFor(() => expect(title()).toBe(TOUR_STEPS[APPROVE + 1].title))
       fireEvent.click(within(card()!).getByRole('button', { name: 'Back' }))
       await waitFor(() => expect(title()).toBe(TOUR_STEPS[APPROVE].title))
     }
+  })
+
+  it('stays on step 8 when Approve is pressed twice quickly', async () => {
+    renderApp()
+    await startAt('Start At Approve', APPROVE)
+    fireEvent.click(within(card()!).getByRole('button', { name: 'Approve' }))
+    const next = await waitFor(() => within(card()!).getByRole('button', { name: 'Next' }))
+    fireEvent.click(next)
+    expect(title()).toBe(TOUR_STEPS[APPROVE].title)
+  })
+
+  it('goes back to the page it covered, even after the browser’s Back', async () => {
+    window.history.replaceState({ at: 'chase' }, '', '/chase')
+    renderApp()
+    await startTour()
+    // What Back does under the tour: the address changes and nothing on the page hears it.
+    window.history.replaceState(null, '', '/ai')
+    await endWithEscape()
+    expect(window.location.pathname).toBe('/chase')
+    expect(window.history.state).toEqual({ at: 'chase' })
+  })
+
+  it('reaches the map with the keyboard on its own step only', async () => {
+    renderApp()
+    await startAt('Start At The Map', MAP)
+    const marker = screen.getByRole('button', { name: 'Map Marker' })
+    const tabbed = () => {
+      const seen = new Set<Element | null>()
+      for (let i = 0; i < 15; i++) {
+        fireEvent.keyDown(document.activeElement!, { key: 'Tab' })
+        seen.add(document.activeElement)
+      }
+      return seen
+    }
+    expect(tabbed().has(marker)).toBe(true)
+    act(() => marker.focus())
+    await act(async () => {})
+    expect(document.activeElement).toBe(marker)
+    fireEvent.click(within(card()!).getByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(title()).toBe(TOUR_STEPS[MAP + 1].title))
+    expect(tabbed().has(screen.getByRole('button', { name: 'Map Marker' }))).toBe(false)
+  })
+
+  it('opens the chapters when the pointer comes to the bookmark from the page', async () => {
+    renderApp()
+    await startTour()
+    const bookmark = layer()!.querySelector<HTMLElement>('[data-tour-bookmark]')!
+    act(() => card()!.querySelector<HTMLElement>('[data-tour-next]')!.focus())
+    fireEvent.mouseOut(screen.getByRole('button', { name: 'Page Button' }), { relatedTarget: bookmark })
+    await waitFor(() => expect(bookmark.getAttribute('aria-expanded')).toBe('true'))
   })
 
   it('lets the person point at the map on its own step only', async () => {

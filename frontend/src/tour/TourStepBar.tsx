@@ -45,6 +45,8 @@ export function TourStepBar({
     <div
       ref={container}
       data-tour-overlay
+      // A dialog on the page hides everything outside it from screen readers, except live regions.
+      aria-live="off"
       className={`pointer-events-auto fixed bottom-0 left-1/2 ${TOUR_TOP_Z_CLASS} -translate-x-1/2`}
       onMouseEnter={() => {
         if (lastPointerType.current === 'touch') return
