@@ -7,7 +7,7 @@
 import type { Booking, IsoDate } from '@mortar/core'
 import { SQL } from 'bun'
 import type { AssistantAction } from '../src/assistant/actions'
-import type { AssistantBlock } from '../src/assistant/blocks'
+import type { AnalysisBlock, AssistantBlock } from '../src/assistant/blocks'
 import { createTurnMask, TOKEN } from '../src/assistant/mask-turn'
 import { jsonb } from './mappers'
 
@@ -131,6 +131,17 @@ function scrubWith(mask: ReturnType<typeof createTurnMask>, drawn = false) {
       .join('')
 }
 
+/** Staff type a project's name and a unit, so those are cleaned wherever they stand. Every figure stays as drawn. */
+function cleanAnalysis(block: AnalysisBlock, clean: (text: string) => string): AnalysisBlock {
+  const inJson = (text: string) => JSON.stringify(text).slice(1, -1)
+  let json = JSON.stringify(block)
+  for (const row of block.table.rows) {
+    const typed = row.name.replace(/ \(ours\)$/, '')
+    json = json.split(inJson(typed)).join(inJson(clean(typed)))
+  }
+  return JSON.parse(json) as AnalysisBlock
+}
+
 const cutoffAt = (now: Date) => new Date(now.getTime() - CHAT_UNUSED_DAYS * 86_400_000)
 
 const iso = (value: unknown) => new Date(value as string).toISOString()
@@ -231,7 +242,7 @@ export function createChatStore(sql: SQL): ChatStore {
               ...turn.bookingIds,
               ...turn.citations,
               ...turn.actions.map((a) => a.bookingId),
-              ...turn.blocks.flatMap((b) => (b.kind === 'forecast_chart' ? [] : [b.bookingId]))
+              ...turn.blocks.flatMap((b) => ('bookingId' in b ? [b.bookingId] : []))
             ])
           ].sort()
           const mask = createTurnMask()
@@ -283,7 +294,9 @@ export function createChatStore(sql: SQL): ChatStore {
                     ? { ...b, en: scrubDrawn(b.en), ms: scrubDrawn(b.ms) }
                     : b.kind === 'booking_progress'
                       ? { ...b, papers: b.papers.map((p) => ({ ...p, banks: p.banks.map(scrubTyped) })) }
-                      : b
+                      : b.kind === 'analysis'
+                        ? cleanAnalysis(b, scrubDrawn)
+                        : b
                 )
               )}::text::jsonb, ${now})`
           await tx`update assistant_chats set updated_at = ${now}, used_at = ${now} where id = ${chatId}`

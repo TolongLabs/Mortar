@@ -15,6 +15,7 @@ import { forecast } from '../sim'
 import { ASK_QUESTIONS } from './questions'
 
 export { ASK_QUESTIONS, QUEUE_QUESTION } from './questions'
+export { FORECAST_CARD_QUESTIONS } from './cards'
 export { FORECAST_DOCUMENT_QUESTIONS } from './forecast'
 export { isLive, isOpen } from './helpers'
 

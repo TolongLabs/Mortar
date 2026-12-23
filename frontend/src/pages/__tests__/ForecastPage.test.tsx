@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_SEED,
   DEMO_PROFILES,
+  FORECAST_CARD_QUESTIONS,
   REFERENCE_DATE,
   STORIES,
   cohortResult,
@@ -14,6 +15,7 @@ import {
   type Dataset,
   type Snapshot
 } from '@mortar/core'
+import { ASK_EVENT, type AskRequest } from '@/components/brain/askBus'
 import { formatRm, formatRmCompact } from '@/components/case/format'
 import { notify } from '@/components/ui/toastConfig'
 import { ThemeProvider } from '@/hooks/useTheme'
@@ -227,6 +229,23 @@ describe('ForecastPage', () => {
     expect(rateCard.textContent).toMatch(new RegExp(`\\b${signedLater} signed later`))
     expect(rateCard.textContent).toMatch(new RegExp(`\\b${exited} cancelled or lapsed`))
     expect(rateCard.textContent).toMatch(new RegExp(`\\b${unsigned} have not signed`))
+  })
+
+  it('sends the own question of each of four Manager cards to the Ask window, and holds no Ask box', () => {
+    const asked: string[] = []
+    const onAsk = (event: Event) => void asked.push((event as CustomEvent<AskRequest>).detail.question)
+    window.addEventListener(ASK_EVENT, onAsk)
+    current = snapshot(DEMO)
+    renderPage('manager')
+    for (const card of ['30-Day SPA Rate', 'Expected By Day 30', 'What To Change', 'Nearby Projects'])
+      fireEvent.click(
+        within(screen.getByRole('region', { name: card })).getByRole('button', { name: `Ask Mortar AI About ${card}` })
+      )
+    window.removeEventListener(ASK_EVENT, onAsk)
+    const { rate, expected, second_bank, nearby_projects } = FORECAST_CARD_QUESTIONS
+    expect(asked).toEqual([rate, expected, second_bank, nearby_projects])
+    expect(screen.getAllByRole('button', { name: /^Ask Mortar AI About/ })).toHaveLength(4)
+    expect(screen.queryByRole('region', { name: 'Ask Mortar AI' })).toBeNull()
   })
 
   it('says there were no bookings to rate, with the dates, instead of 0 of 0', () => {

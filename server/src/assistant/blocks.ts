@@ -4,13 +4,17 @@
  * `POST /api/assistant` and the WhatsApp agent are never offered them.
  */
 import {
+  ANALYSIS_NAMES,
+  analyse,
   bookingJourney,
   forecastInsights,
   journeySteps,
+  NO_DATA,
   papersRequestDraft,
   scopeSnapshot,
   usualPapers,
   weeklySignings,
+  type Analysis,
   type JourneyStep,
   type StaffProfile,
   type UsualPaper,
@@ -52,13 +56,15 @@ export type ForecastChartBlock =
       drawnAt: string
     }
 
-export type AssistantBlock = BuyerMessageBlock | BookingProgressBlock | ForecastChartBlock
+/** The takeaway, table, bars and basis as Mortar worked them out when it was asked. */
+export type AnalysisBlock = { kind: 'analysis'; drawnAt: string } & Analysis
 
-export const isDrawingBlock = (block: AssistantBlock): boolean =>
-  block.kind === 'booking_progress' || block.kind === 'forecast_chart'
+export type AssistantBlock = BuyerMessageBlock | BookingProgressBlock | ForecastChartBlock | AnalysisBlock
+
+export const isDrawingBlock = (block: AssistantBlock): boolean => block.kind !== 'buyer_message'
 
 export const blockKey = (block: AssistantBlock): string =>
-  block.kind === 'forecast_chart' ? block.kind : `${block.kind}:${block.bookingId}`
+  'bookingId' in block ? `${block.kind}:${block.bookingId}` : block.kind
 
 export const WEB_BLOCK_DECLARATIONS = [
   {
@@ -89,8 +95,22 @@ export const WEB_BLOCK_DECLARATIONS = [
       'Show the day-30 SPA signing forecast figures and weekly deadline bars. Mortar fills it from its own records; ' +
       'pass no arguments.',
     parameters: { type: 'object', properties: {} }
+  },
+  {
+    name: 'show_analysis',
+    description:
+      'Show an analysis as a takeaway, a table and bars. nearby_projects compares our project with the nearby ones on ' +
+      'price, share sold and time to SPA. second_bank shows the rejected bookings not sent to a second bank yet and how ' +
+      'the ones that were ended. Mortar fills it from its own records; pass only which analysis.',
+    parameters: {
+      type: 'object',
+      properties: { analysis: { type: 'string', enum: [...ANALYSIS_NAMES] } },
+      required: ['analysis']
+    }
   }
 ] as const
+
+const said = (label: string, value: string) => `${label.toLowerCase()} ${value === NO_DATA ? 'not known' : value}`
 
 const WEB_BLOCK_NAMES: ReadonlySet<string> = new Set(WEB_BLOCK_DECLARATIONS.map((d) => d.name))
 
@@ -99,20 +119,21 @@ export const isWebBlockTool = (name: string): boolean => WEB_BLOCK_NAMES.has(nam
 /**
  * Builds one block from current scoped records and returns a short plain line
  * for the model without the block's message text or extra arguments.
+ * `bookingIds` are the bookings behind an analysis, which the block does not name one by one.
  */
 export async function runWebBlockTool(
   name: string,
-  args: { bookingId?: unknown },
+  args: { bookingId?: unknown; analysis?: unknown },
   profile: StaffProfile,
   db: Database,
   existing: readonly AssistantBlock[] = [],
   now: Date = new Date()
-): Promise<{ block: AssistantBlock | null; text: string }> {
+): Promise<{ block: AssistantBlock | null; text: string; bookingIds?: string[] }> {
   if (!isWebBlockTool(name)) {
     return { block: null, text: `There is no block tool called ${name}.` }
   }
   const hasDrawing = existing.some(isDrawingBlock)
-  if ((name === 'show_booking_progress' || name === 'show_forecast_chart') && hasDrawing) {
+  if (name !== 'show_buyer_message' && hasDrawing) {
     return { block: null, text: 'Only one drawing can be shown in an answer. No second drawing was shown.' }
   }
 
@@ -140,6 +161,27 @@ export async function runWebBlockTool(
         drawnAt
       },
       text: `Shown the forecast chart: ${expectedSignings} expected SPA signings by day 30 (range ${rangeLow} to ${rangeHigh}) across ${liveBookings} eligible bookings.`
+    }
+  }
+
+  if (name === 'show_analysis') {
+    const asked = ANALYSIS_NAMES.find((known) => known === args.analysis)
+    if (!asked) return { block: null, text: 'There is no such analysis. Nothing was shown.' }
+    const { analysis, bookingIds } = analyse(asked, scoped)
+    const { columns, rows } = analysis.table
+    // Labels in lower case, because the masker reads capitals as a person's name. A bar the table repeats is left out.
+    const facts = [
+      ...rows.map((row) => `${row.name}: ${row.values.map((v, i) => said(columns[i + 1]!, v)).join(', ')}`),
+      ...analysis.bars.rows
+        .filter((bar) => !rows.some((row) => row.name === bar.label))
+        .map((bar) => said(`${analysis.bars.title}, ${bar.label}`, bar.display))
+    ]
+    return {
+      block: { kind: 'analysis', ...analysis, drawnAt },
+      bookingIds,
+      text:
+        `Shown under your words, with this takeaway: ${analysis.takeaway}\n${facts.join('\n')}\n${analysis.basis}\n` +
+        'Write one short sentence to go above it. The person reads the takeaway and the figures there, so repeat none of them.'
     }
   }
 

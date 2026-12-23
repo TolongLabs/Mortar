@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test'
 import { SQL } from 'bun'
 import type { BookingDraft, JevService } from '@mortar/core'
-import { DEMO_PROFILES } from '@mortar/core'
+import { DEMO_PROFILES, FORECAST_CARD_QUESTIONS } from '@mortar/core'
 import { createApp } from '../../src/app'
 import { createAssistant, type AssistantStreamEvent } from '../../src/assistant/index'
 import { createDatabase, type Database } from '../index'
@@ -574,6 +574,96 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     expect(drawing).toMatchObject({
       papers: [{ banks: ['Test Bank [hidden]', 'Test Bank, 12 [hidden]', 'Sri Muda Bank'] }]
     })
+  })
+
+  /** Confirmed updates on a booking, in order, each naming its bank's application when it has one. */
+  const record = async (id: string, ...kinds: [kind: string, bank?: string][]) => {
+    for (const [i, [kind, bank]] of kinds.entries()) {
+      const application = bank ? `${id}-${bank}` : null
+      if (application) {
+        await sql`insert into loan_applications (id, booking_id, bank, banker)
+          values (${application}, ${id}, ${bank!}, 'Test Banker') on conflict do nothing`
+      }
+      const at = new Date(Date.parse('2026-09-03T04:00:00Z') + i * 86_400_000)
+      await sql`insert into events (id, booking_id, application_id, track, kind, status, source, occurred_at, recorded_at, reported_by)
+        values (${`EVT-SAVE-${id}-${i}`}, ${id}, ${application}, 'loan', ${kind}, 'confirmed', 'staff', ${at}, ${at}, 'Nurul Aina')`
+    }
+    db.forgetSnapshot()
+  }
+  const REJECTED: [string, string][] = [
+    ['loan_submitted', 'Bank A'],
+    ['loan_rejected', 'Bank A']
+  ]
+
+  test.each([
+    ['nearby_projects' as const, [['spa_signed']] as [string, string?][]],
+    ['second_bank' as const, [...REJECTED, ['loan_submitted', 'Bank B'], ['spa_signed']] as [string, string?][]],
+    ['second_bank' as const, REJECTED as [string, string?][]]
+  ])('%s goes with any booking behind a figure, though its words name none (%j)', async (name, kinds) => {
+    const [first, second, unrelated] = await bookings(3)
+    await record(first!, ...kinds)
+    await record(second!, ...kinds)
+    const progress = calls(['show_booking_progress', { bookingId: unrelated }])
+    replies = [progress, says('It is booked.'), says('Here it is.')]
+    await ask({ question: 'Where does it stand?', save: true })
+    const drawn = (await ask({ question: FORECAST_CARD_QUESTIONS[name] })).flatMap((e) =>
+      e.type === 'block' ? [e.block] : []
+    )
+    const chat = (await threads())[0]!.id
+    const [older, turn] = await readThread(chat)
+    expect(older!.blocks!.map((b) => b.kind)).toEqual(['booking_progress'])
+    expect(turn!.blocks).toEqual(drawn as Turn['blocks'])
+    expect(drawn.map((b) => b.kind)).toEqual(['analysis'])
+    expect((await turnRows())[1]!.booking_ids).toEqual(expect.arrayContaining([first!, second!]))
+
+    await reassign(second!)
+    const [still, gone] = await readThread(chat)
+    expect(gone).toMatchObject({ withheld: true })
+    expect(JSON.stringify(gone)).not.toContain('analysis')
+    expect(still!.withheld).toBeUndefined()
+  })
+
+  test('a saved analysis keeps its project and units, and no number typed into a name', async () => {
+    const chat = (await chats.ensure(OWNER, { kind: 'day', day: '2026-12-16' }, CLOCK))!
+    const analysis = (name: string) => ({
+      kind: 'analysis' as const,
+      name: 'nearby_projects' as const,
+      takeaway: `${name} asks RM 639 a sq ft more than the nearby average.`,
+      table: {
+        columns: ['Project', 'Sold'],
+        rows: [
+          { name: `${name} (ours)`, values: ['7%'], ours: true },
+          { name: 'A-12-03', bookingId: 'BK-0042', values: ['RM 1,356,000'] }
+        ]
+      },
+      bars: {
+        title: 'Share Of Units Sold',
+        of: 100,
+        rows: [{ label: `${name} (ours)`, value: 7, display: '7%', ours: true }]
+      },
+      basis: 'From 64 signed bookings and 3 nearby projects.',
+      drawnAt: CLOCK.toISOString()
+    })
+    await chats.saveTurn(
+      OWNER,
+      chat,
+      {
+        question: 'How do we compare?',
+        answer: 'See below.',
+        status: 'complete',
+        citations: [],
+        bookingIds: [],
+        actions: [],
+        blocks: [analysis('Residensi Persiaran Seri Phase Three'), analysis('Aster Heights 012-000 0000')]
+      },
+      CLOCK
+    )
+    const { blocks } = (await readThread(chat))[0]!
+    // A name that reads as an address takes no figure beside it along.
+    expect(blocks).toEqual([
+      analysis('Residensi Persiaran Seri Phase Three'),
+      analysis('Aster Heights [hidden]')
+    ] as Turn['blocks'])
   })
 
   describe('a delete and a save, in both orders', () => {

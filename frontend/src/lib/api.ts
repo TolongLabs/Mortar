@@ -12,6 +12,7 @@ export type { ChannelState, Connections, McpState, SlackState } from './connecti
  */
 import type { PlanJson } from '@mortar/core/cad'
 import type {
+  Analysis,
   Brief,
   ProjectSettings,
   Booking,
@@ -450,7 +451,9 @@ export type ForecastChartBlock =
       drawnAt: string
     }
 
-export type AssistantBlock = BuyerMessageBlock | BookingProgressBlock | ForecastChartBlock
+export type AnalysisBlock = { kind: 'analysis'; drawnAt: string } & Analysis
+
+export type AssistantBlock = BuyerMessageBlock | BookingProgressBlock | ForecastChartBlock | AnalysisBlock
 
 /** One saved thread in the list: a Malaysian day's Today, or a booking's. */
 export interface SavedChat {
@@ -742,16 +745,6 @@ export const flowDraftEmlUrl = (bookingId: string, bank: string) =>
   flowPath(bookingId, `/drafts/${encodeURIComponent(bank)}/eml`)
 export const flowPapersZipUrl = (bookingId: string) => flowPath(bookingId, '/papers.zip')
 
-export interface AnalyseAnswer {
-  takeaway: string
-  table: { columns: string[]; rows: (string | number)[][] }
-  chart: { label: string; value: number }[]
-  dataUsed: string
-  sample: boolean
-  source: 'ai'
-}
-export const analyseQuestion = (question: string) =>
-  post<AnalyseAnswer>('/api/assistant/analyse', { question }, JEV_TIMEOUT_MS)
 /** What to say on the call, in plain words. `source: 'ai'` only when Mortar AI reworded the rule line. */
 export type SayLine = { say: string | null; source: 'ai' | 'rules' }
 export const fetchSay = (bookingId: string) =>

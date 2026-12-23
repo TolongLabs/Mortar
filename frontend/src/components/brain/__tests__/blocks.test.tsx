@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_SEED,
+  FORECAST_CARD_QUESTIONS,
   REFERENCE_DATE,
   USUAL_PAPERS,
   papersRequestDraft,
@@ -117,6 +118,7 @@ configure({ defaultIgnore: 'script, style, [data-announcer]' })
 type Call = {
   emit: (...events: unknown[]) => Promise<void>
   end: () => Promise<void>
+  fail: () => Promise<void>
 }
 let calls: Call[] = []
 const writeText = vi.fn()
@@ -134,20 +136,21 @@ beforeEach(() => {
         signal.addEventListener('abort', () => reject(new DOMException('Stopped', 'AbortError')))
         calls.push({
           emit: (...events) => act(async () => events.forEach(onEvent)),
-          end: () => act(async () => resolve())
+          end: () => act(async () => resolve()),
+          fail: () => act(async () => reject(new Error('down')))
         })
       })
   )
 })
 
-const panel = () =>
+const panel = (bookingId?: string) =>
   render(
     <MemoryRouter>
       <PersonaProvider initialPersona="sales-admin">
         <ChatProvider>
           <Dialog open>
             <DialogContent>
-              <AskPanel onNavigate={vi.fn()} />
+              <AskPanel onNavigate={vi.fn()} bookingId={bookingId} />
             </DialogContent>
           </Dialog>
         </ChatProvider>
@@ -491,5 +494,121 @@ describe('Drawing blocks', () => {
 
     expect(screen.queryByRole('region', { name: 'Progress For BK-9009' })).toBeNull()
     expect(screen.getByText('Stopped')).toBeTruthy()
+  })
+})
+
+const analysisEvent = {
+  type: 'block' as const,
+  block: {
+    kind: 'analysis' as const,
+    name: 'nearby_projects' as const,
+    takeaway: 'Kemuning Test asks RM 32 a sq ft more than the nearby average.',
+    table: {
+      columns: ['Project', 'Price A Sq Ft', 'Sold'],
+      rows: [
+        { name: 'Kemuning Test (ours)', values: ['RM 607', 'No Data'], ours: true },
+        { name: 'Meranti Row', note: '0.4 km away', values: ['RM 528', '71%'] }
+      ]
+    },
+    bars: {
+      title: 'Share Of Units Sold',
+      of: 100,
+      rows: [
+        { label: 'Kemuning Test (ours)', value: null, display: 'No Data', ours: true },
+        { label: 'Meranti Row', value: 71, display: '71%' }
+      ]
+    },
+    basis: 'From 4 signed bookings you can open and 1 nearby project.',
+    drawnAt: DRAWN_ISO
+  }
+}
+
+describe('Analysis block', () => {
+  const bars = (region: HTMLElement) =>
+    within(within(region).getByRole('list'))
+      .getAllByRole('listitem')
+      .map((row) => row.querySelector('[style]'))
+
+  it('leads with the takeaway, then the table, the bars and what they are based on', async () => {
+    panel()
+    const call = await send('How do we compare?')
+    await call.emit(analysisEvent, answerEvent('Here is how we compare.'))
+    await call.end()
+
+    const region = screen.getByRole('region', { name: 'Nearby Projects' })
+    const { takeaway, basis } = analysisEvent.block
+    const order = [
+      within(region).getByText(takeaway),
+      within(region).getByRole('table', { name: 'Nearby Projects' }),
+      within(region).getByRole('list'),
+      within(region).getByText(basis)
+    ]
+    for (const [i, el] of order.slice(1).entries())
+      expect(order[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(region.textContent).toContain('As Of 22 Dec 2026, 3:10 pm')
+    expect(within(region).getByRole('link', { name: 'Open Forecast' }).getAttribute('href')).toBe('/forecast')
+    expect(document.querySelector('[data-announcer]')!.textContent).toContain(takeaway)
+  })
+
+  it('says No Data for a figure Mortar does not have, with no bar, and marks our own project', async () => {
+    panel()
+    const call = await send('How do we compare?')
+    await call.emit(analysisEvent, answerEvent('Here is how we compare.'))
+    await call.end()
+
+    const region = screen.getByRole('region', { name: 'Nearby Projects' })
+    const [ours, nearby] = within(region).getAllByRole('row').slice(1)
+    expect(within(ours!).getByRole('cell', { name: 'No Data' })).toBeTruthy()
+    expect(ours!.classList).toContain('bg-v2-tint-warm')
+    expect(nearby!.classList).not.toContain('bg-v2-tint-warm')
+    const [none, full] = bars(region)
+    expect(none).toBeNull()
+    expect((full as HTMLElement).style.width).toBe('71%')
+  })
+
+  it('links a booking in the table, and leaves out a table and bars with nothing in them', async () => {
+    panel()
+    const call = await send('Which were rejected?')
+    const block = {
+      ...analysisEvent.block,
+      name: 'second_bank' as const,
+      table: {
+        columns: ['Not Sent Yet', 'Waiting'],
+        rows: [{ name: 'A-12-03', bookingId: 'BK-9009', values: ['15 days'] }]
+      },
+      bars: { title: 'After A Second Bank', of: 0, rows: [] }
+    }
+    await call.emit({ type: 'block', block }, answerEvent('Here they are.'))
+    await call.end()
+    const region = screen.getByRole('region', { name: 'Second Bank After A Rejection' })
+    expect(within(region).getByRole('link', { name: 'A-12-03' }).getAttribute('href')).toBe('/bookings/BK-9009')
+    expect(within(region).getByRole('rowheader').textContent).toContain('BK-9009')
+    expect(within(region).queryByRole('list')).toBeNull()
+
+    const next = await send('And now?')
+    await next.emit({ type: 'block', block: { ...block, table: { ...block.table, rows: [] } } }, answerEvent('None.'))
+    await next.end()
+    expect(
+      within(screen.getAllByRole('region', { name: 'Second Bank After A Rejection' })[1]!).queryByRole('table')
+    ).toBeNull()
+  })
+
+  it('answers in words from the records when the model fails part way, with no drawing left behind', async () => {
+    panel()
+    const call = await send(FORECAST_CARD_QUESTIONS.nearby_projects)
+    await call.emit(analysisEvent)
+    expect(screen.getByRole('region', { name: 'Nearby Projects' })).toBeTruthy()
+    await call.fail()
+    expect(screen.queryByRole('region', { name: 'Nearby Projects' })).toBeNull()
+    expect(screen.getByText(/than the nearby average.*From 0 signed bookings and 3 nearby projects\./)).toBeTruthy()
+    expect(screen.getByText('Counted From Your Bookings')).toBeTruthy()
+  })
+
+  it("claims no share of the project sold from one booking's thread", async () => {
+    panel('BK-9009')
+    const call = await send(FORECAST_CARD_QUESTIONS.nearby_projects)
+    await call.fail()
+    expect(screen.getByText(/than the nearby average.*you can open/)).toBeTruthy()
+    expect(document.body.textContent).not.toContain('% of its units')
   })
 })

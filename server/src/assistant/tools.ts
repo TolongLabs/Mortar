@@ -9,10 +9,13 @@
  * through the existing buttons.
  */
 import {
+  bookedAgainstExpected,
+  cohortResult,
   DEFAULT_ASSUMPTIONS,
   DEFAULT_UNIT_MODELS,
   ballInCourt,
   currentCaseAssignee,
+  defaultCohortWindow,
   inQueue,
   nextAction,
   NEARBY_PROJECTS,
@@ -664,8 +667,19 @@ export async function runTool(
         insights.secondBank.resolvedCount > 0
           ? `${insights.secondBank.signedCount} of ${insights.secondBank.resolvedCount} completed booking${insights.secondBank.resolvedCount === 1 ? '' : 's'} signed; that may be too few to judge by, and does not guarantee another booking will sign.`
           : 'No completed bookings that went to another bank after a rejection are recorded.'
+      const value = bookedAgainstExpected(insights)
+      const window = defaultCohortWindow(insights.asOf)
+      const cohort = cohortResult(snapshot, window.from, window.to, insights.asOf)
+      // A Loan or Legal view drops a booking as it signs, so a rate counted from it would be wrong.
+      const showsRate = cohort.rate !== null && (profile.persona === 'manager' || profile.persona === 'sales-admin')
       return [
         `Booking-day-30 outlook: ${estimate}; ${insights.forecast.liveBookings} eligible bookings. ${insights.open.olderCount} older unsigned bookings are outside the estimate.`,
+        `Booked value of the eligible bookings: ${rm(value.bookedRm)}${insights.forecast.support === 'supported' ? `; expected to sign by booking day 30: ${rm(value.expectedRm)}` : ''}.`,
+        ...(showsRate
+          ? [
+              `30-day SPA rate: ${Math.round(cohort.rate! * 100)}%, ${cohort.signedByDay30} of ${cohort.enrolled} bookings made from ${day(cohort.from)} to ${day(cohort.to)} signed by booking day 30. Of the rest, ${cohort.signedLater} signed later, ${cohort.exited} cancelled or lapsed, ${cohort.unsigned} have not signed.`
+            ]
+          : []),
         `History basis: ${insights.history.resolved} resolved bookings, ${insights.history.signed} signed by booking day 30, as of ${day(insights.history.asOf)} (${historyScope} history).`,
         ...(snapshot.forecastModel
           ? [

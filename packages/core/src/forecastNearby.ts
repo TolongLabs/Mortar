@@ -11,7 +11,7 @@ export interface ProjectFigures {
   distanceKm: number | null
   ours: boolean
   perSqftRm: number | null
-  /** Share of units sold, `null` when the project's units are unknown. */
+  /** Share of units sold, `null` when the project's units, or some of its bookings, are unknown. */
   soldPct: number | null
   /** Median days from booking to a signed SPA, `null` while none has signed. */
   daysToSpa: number | null
@@ -43,11 +43,12 @@ export function soldBookings(bookings: Booking[], events: CaseEvent[]): Booking[
   return bookings.filter((b) => signed.has(b.id) && !exited.has(b.id))
 }
 
-/** Our project first, then the nearby ones nearest first. */
+/** Our project first, then the nearby ones nearest first. Our share sold is unknown where bookings are left out. */
 export function projectFigures(data: {
   bookings: Booking[]
   events: CaseEvent[]
   projectSettings?: ProjectSettings
+  partial?: boolean
 }): ProjectFigures[] {
   const settings = data.projectSettings ?? DEFAULT_PROJECT_SETTINGS
   const sold = soldBookings(data.bookings, data.events)
@@ -67,7 +68,7 @@ export function projectFigures(data: {
     distanceKm: null,
     ours: true,
     perSqftRm: sqft > 0 ? Math.round(sum(sized.map((m) => m.priceRm)) / sqft) : null,
-    soldPct: totalUnits > 0 ? Math.min(100, Math.round((sold.length / totalUnits) * 100)) : null,
+    soldPct: totalUnits > 0 && !data.partial ? Math.min(100, Math.round((sold.length / totalUnits) * 100)) : null,
     daysToSpa: median(days),
     unitsSold: sold.length,
     bumiputeraSold: sold.filter((b) => b.bumiputera).length

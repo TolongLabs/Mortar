@@ -1,11 +1,16 @@
 /** Web-only answer blocks: show_buyer_message tool, scope, dedupe, reset, Stop, and door isolation. */
 import { describe, expect, test } from 'bun:test'
 import {
+  ANALYSIS_NAMES,
   DEFAULT_SEED,
   DEMO_PROFILES,
+  FORECAST_CARD_QUESTIONS,
   REFERENCE_DATE,
+  STORIES,
   USUAL_PAPERS,
+  analyse,
   forecastInsights,
+  generate,
   papersRequestDraft,
   scopeSnapshot,
   summarizeCases,
@@ -347,7 +352,7 @@ describe('show_buyer_message web-only block tool', () => {
     expect(events.map((e) => e.type)).toContain('reset')
     const blocks = events
       .filter((e) => e.type === 'block')
-      .map((e) => (e.type === 'block' && e.block.kind !== 'forecast_chart' ? e.block.bookingId : ''))
+      .map((e) => (e.type === 'block' && 'bookingId' in e.block ? e.block.bookingId : ''))
     expect(blocks).toEqual(['BK-9009', 'BK-9010'])
     const answerEvent = events.find((e) => e.type === 'answer')
     expect(answerEvent?.type === 'answer' ? answerEvent.answer.answer : '').toBe('Both messages are ready.')
@@ -729,7 +734,7 @@ describe('show_buyer_message web-only block tool', () => {
   })
 
   test('new drawing tools are not offered to POST /api/assistant, Slack, MCP or WhatsApp agent keys', async () => {
-    for (const toolName of ['show_booking_progress', 'show_forecast_chart']) {
+    for (const toolName of ['show_booking_progress', 'show_forecast_chart', 'show_analysis']) {
       expect(TOOL_DECLARATIONS.map((d) => d.name)).not.toContain(toolName)
       expect(await runTool(toolName, { bookingId: 'BK-9009' }, SALES_A, makeDb())).toContain(
         `There is no tool called ${toolName}`
@@ -740,7 +745,8 @@ describe('show_buyer_message web-only block tool', () => {
       {
         calls: [
           { name: 'show_booking_progress', args: { bookingId: 'BK-9009' } },
-          { name: 'show_forecast_chart', args: {} }
+          { name: 'show_forecast_chart', args: {} },
+          { name: 'show_analysis', args: { analysis: 'nearby_projects' } }
         ]
       },
       { text: 'Refused.' }
@@ -748,7 +754,8 @@ describe('show_buyer_message web-only block tool', () => {
     const plainRes = await createAssistant({ db: makeDb(), apiKey: 'test', fetchImpl: plainModel.fetchImpl })({
       req: new Request('http://test/api/assistant', {
         method: 'POST',
-        body: JSON.stringify({ question: 'Show progress and forecast' })
+        // Its own question draws an analysis on the web stream only.
+        body: JSON.stringify({ question: FORECAST_CARD_QUESTIONS.nearby_projects })
       }),
       profile: SALES_A
     })
@@ -756,18 +763,22 @@ describe('show_buyer_message web-only block tool', () => {
     const offeredPlain = plainModel.bodies[0]!.tools![0]!.functionDeclarations.map((d) => d.name)
     expect(offeredPlain).not.toContain('show_booking_progress')
     expect(offeredPlain).not.toContain('show_forecast_chart')
+    expect(offeredPlain).not.toContain('show_analysis')
+    expect(JSON.stringify(plainModel.bodies[0]!.contents)).not.toContain('nearby average')
     expect(plainModel.bodies[0]!.systemInstruction.parts[0]!.text).not.toContain('show_booking_progress')
     expect(plainModel.bodies[0]!.systemInstruction.parts[0]!.text).not.toContain('show_forecast_chart')
 
     const slackModel = mockGemini([{ text: 'Refused.' }])
     await createAssistant({ db: makeDb(), apiKey: 'test', fetchImpl: slackModel.fetchImpl }).answerAs(
       MANAGER,
-      'Show forecast',
+      FORECAST_CARD_QUESTIONS.nearby_projects,
       'slack:draw'
     )
     const offeredSlack = slackModel.bodies[0]!.tools![0]!.functionDeclarations.map((d) => d.name)
     expect(offeredSlack).not.toContain('show_booking_progress')
     expect(offeredSlack).not.toContain('show_forecast_chart')
+    expect(offeredSlack).not.toContain('show_analysis')
+    expect(JSON.stringify(slackModel.bodies[0]!.contents)).not.toContain('nearby average')
     expect(slackModel.bodies[0]!.systemInstruction.parts[0]!.text).not.toContain('show_forecast_chart')
 
     const extKey = 'x'.repeat(32)
@@ -785,9 +796,113 @@ describe('show_buyer_message web-only block tool', () => {
       const names = accessFor(key.credential).tools.map((t) => t.name)
       expect(names).not.toContain('show_booking_progress')
       expect(names).not.toContain('show_forecast_chart')
+      expect(names).not.toContain('show_analysis')
     }
     const staffNames = accessFor({ kind: 'staff', profile: MANAGER }).tools.map((t) => t.name)
     expect(staffNames).not.toContain('show_booking_progress')
     expect(staffNames).not.toContain('show_forecast_chart')
+    expect(staffNames).not.toContain('show_analysis')
+  })
+})
+
+describe('show_analysis web-only block tool', () => {
+  const generated = generate({ seed: DEFAULT_SEED, referenceDate: REFERENCE_DATE, bookings: 140 })
+  const PROJECT_SNAPSHOT: Snapshot = {
+    ...SNAPSHOT,
+    bookings: [...generated.bookings, ...STORIES.map((s) => s.booking)],
+    applications: [...generated.applications, ...STORIES.flatMap((s) => s.applications)],
+    events: [...generated.events, ...STORIES.flatMap((s) => s.events)]
+  }
+  const drawnFor = (name: (typeof ANALYSIS_NAMES)[number], profile: StaffProfile) => ({
+    kind: 'analysis' as const,
+    ...analyse(name, scopeSnapshot(PROJECT_SNAPSHOT, profile)).analysis,
+    drawnAt: DRAWN_AT.toISOString()
+  })
+  const askWith = async (turns: Turn[], question: string, profile = MANAGER) => {
+    const model = mockGemini(turns)
+    const assistant = createAssistant({
+      db: makeDb(undefined, PROJECT_SNAPSHOT),
+      apiKey: 'test',
+      fetchImpl: model.fetchImpl,
+      now: () => DRAWN_AT
+    })
+    const events = await readStream(
+      await assistant.stream!({
+        req: new Request('http://test/api/assistant/stream', { method: 'POST', body: JSON.stringify({ question }) }),
+        profile
+      })
+    )
+    return {
+      bodies: model.bodies,
+      blocks: events.flatMap((e) => (e.type === 'block' ? [e.block] : [])),
+      answer: events.flatMap((e) => (e.type === 'answer' ? [e.answer.answer] : []))[0]
+    }
+  }
+
+  test.each(ANALYSIS_NAMES.map((name) => [name]))(
+    '%s is filled from the records the person may open, whatever else the model sends',
+    async (name) => {
+      for (const profile of [MANAGER, SALES_A]) {
+        const { blocks, bodies } = await askWith(
+          [
+            {
+              calls: [
+                {
+                  name: 'show_analysis',
+                  args: {
+                    analysis: name,
+                    takeaway: 'We sold 9999 units.',
+                    table: { columns: ['Forged'], rows: [{ name: 'Forged', values: ['9999'] }] },
+                    bars: { title: 'Forged', of: 1, rows: [{ label: 'Forged', value: 9999, display: '9999' }] },
+                    basis: 'Forged'
+                  }
+                }
+              ]
+            },
+            { text: 'Here it is.' }
+          ],
+          'Compare us',
+          profile
+        )
+        expect(blocks).toEqual([drawnFor(name, profile)])
+        const read = toolResponseText(bodies[1]!, 'show_analysis')!
+        expect(read).toContain(drawnFor(name, profile).takeaway)
+        expect(read).not.toContain('9999')
+        for (const b of PROJECT_SNAPSHOT.bookings) expect(read).not.toContain(b.buyer.name)
+      }
+      expect(drawnFor(name, MANAGER)).not.toEqual(drawnFor(name, SALES_A))
+    }
+  )
+
+  test('a name that is no analysis draws nothing', async () => {
+    const { blocks, bodies } = await askWith(
+      [{ calls: [{ name: 'show_analysis', args: { analysis: 'toString' } }] }, { text: 'No.' }],
+      'Compare us'
+    )
+    expect(blocks).toEqual([])
+    expect(toolResponseText(bodies[1]!, 'show_analysis')).toBe('There is no such analysis. Nothing was shown.')
+  })
+
+  test.each(ANALYSIS_NAMES.map((name) => [name]))(
+    "a card's own question draws %s though the model picks nothing, or another drawing",
+    async (name) => {
+      const quiet = await askWith([{ text: 'Here it is.' }], FORECAST_CARD_QUESTIONS[name])
+      expect(quiet.blocks).toEqual([drawnFor(name, MANAGER)])
+      expect(quiet.answer).toBe('Here it is.')
+      expect(JSON.stringify(quiet.bodies[0]!.contents)).toContain(drawnFor(name, MANAGER).basis)
+
+      const other = await askWith(
+        [{ calls: [{ name: 'show_forecast_chart', args: {} }] }, { text: 'Here it is.' }],
+        ` ${FORECAST_CARD_QUESTIONS[name]} `
+      )
+      expect(other.blocks).toEqual([drawnFor(name, MANAGER)])
+      expect(toolResponseText(other.bodies[1]!, 'show_forecast_chart')).toContain('Only one drawing')
+    }
+  )
+
+  test('a model with no words of its own never says the records lack what is drawn', async () => {
+    const { answer, blocks } = await askWith([{ text: '' }], FORECAST_CARD_QUESTIONS.nearby_projects)
+    expect(blocks).toHaveLength(1)
+    expect(answer).toBe('Here is what the records show.')
   })
 })

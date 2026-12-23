@@ -12,6 +12,7 @@ Contents:
     1.  [Local model proxy](#local-model-proxy)
 1.  [Ask Mortar AI](#ask-mortar-ai)
     1.  [Provider](#provider)
+    1.  [Analyses](#analyses)
     1.  [Saved turns](#saved-turns)
     1.  [Read-only tools](#read-only-tools)
     1.  [Guardrails, budget and fallback](#guardrails-budget-and-fallback)
@@ -116,7 +117,7 @@ Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` an
 
 ### Provider
 
-`AI_PROVIDER`, read once at boot in `server/src/index.ts`, picks one of three adapters behind `callModel`. All receive the same system prompt, tool declarations (`TOOL_DECLARATIONS`) and conversation, in the shapes `model.ts` defines, and all serve Ask Mortar AI and the JSON callers: sales analysis, the update and wording assists, the emailed offer and the document AI backup.
+`AI_PROVIDER`, read once at boot in `server/src/index.ts`, picks one of three adapters behind `callModel`. All receive the same system prompt, tool declarations (`TOOL_DECLARATIONS`) and conversation, in the shapes `model.ts` defines, and all serve Ask Mortar AI and the JSON callers: the update and wording assists, the emailed offer and the document AI backup.
 
 | `AI_PROVIDER`       | Adapter                                                                                                     | Configured when                      | Settings                                                                                                                 |
 | ------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
@@ -136,17 +137,31 @@ Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` an
 - **Release:** text is held until a tool has returned in the question. From then on it is sent as it arrives. A round before any tool result, such as a question back to the person, is checked and sent when it ends.
 - **Reset:** a tool call, a refusal, a model error or the deadline after some text sends `reset`. A tool call then continues, a refusal sends the usual no-answer text, and a failure sends `error`. A `reset` does not remove a block already emitted.
 - **Saved:** `saved` follows once the turn is in its thread, so a page that could not read the thread knows which of its own turns a later read holds. A question the person stopped gets no event.
-- **Web-only blocks:** `server/src/assistant/blocks.ts` keeps web-only block tools outside `TOOL_DECLARATIONS` so MCP, Slack, `POST /api/assistant` and the WhatsApp agent are never offered them and refuse calls to them. On the stream route, `show_buyer_message({ bookingId })` builds a `buyer_message` block from `usualPapers` (`needed`) and `papersRequestDraft`; `show_booking_progress({ bookingId })` builds a `booking_progress` block from confirmed events (`progressFromKinds`, `STAGE_SEGMENTS`) and `usualPapers`; and `show_forecast_chart({})` builds a `forecast_chart` block from `forecastInsights` (using `snapshot.forecastModel`) and `weeklySignings`. Every block ignores extra arguments, reads scoped records only, and returns one plain factual line to the model. Drawings keep their figures as drawn with `drawnAt` and never recompute in the browser; when history does not support a forecast estimate, `forecast_chart` carries `supported: false` and no figures. At most one drawing appears per turn, a progress drawing and a buyer message for the same booking never both appear (the first call wins and the second is refused with one plain line), inaccessible bookings emit no block, and stopping a turn drops all blocks.
+- **Web-only blocks:** `server/src/assistant/blocks.ts` keeps web-only block tools outside `TOOL_DECLARATIONS` so MCP, Slack, `POST /api/assistant` and the WhatsApp agent are never offered them and refuse calls to them. On the stream route, `show_buyer_message({ bookingId })` builds a `buyer_message` block from `usualPapers` (`needed`) and `papersRequestDraft`; `show_booking_progress({ bookingId })` builds a `booking_progress` block from confirmed events (`progressFromKinds`, `STAGE_SEGMENTS`) and `usualPapers`; `show_forecast_chart({})` builds a `forecast_chart` block from `forecastInsights` (using `snapshot.forecastModel`) and `weeklySignings`; and `show_analysis({ analysis })` builds an [`analysis`](#analyses) block. Every block ignores extra arguments, reads scoped records only, and returns one plain factual line to the model. Drawings keep their figures as drawn with `drawnAt` and never recompute in the browser; when history does not support a forecast estimate, `forecast_chart` carries `supported: false` and no figures. At most one drawing appears per turn, a progress drawing and a buyer message for the same booking never both appear (the first call wins and the second is refused with one plain line), inaccessible bookings emit no block, and stopping a turn drops all blocks.
+- **No words from the model:** beside a drawing the answer reads `Here is what the records show.`, never `NO_ANSWER`.
 - **Providers:** only Anthropic streams. `callAnthropic` reads the Messages API's server-sent events when the caller passes `onText`. Gemini and the OpenAI-compatible client make one blocking call, and their text passes the gate as one piece. `POST /api/assistant`, Slack and the JSON callers never ask for a stream.
 - **Stop:** when the client disconnects, the server aborts the model request, sends nothing more and cancels the question's pending proposals.
 - **Proxies:** the response carries `cache-control: no-cache, no-transform` and `x-accel-buffering: no`, and each event is written on its own.
+
+### Analyses
+
+`analyse` (`packages/core/src/analyses.ts`) works out the two analyses an answer can draw, from the functions the Forecast page reads:
+
+| Analysis          | Figures                                                                            | Table                                                                     | Bars                                                       | Bookings behind it                                   |
+| ----------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------- |
+| `nearby_projects` | `projectFigures` and `nearbyTakeaway` (`packages/core/src/forecastNearby.ts`)      | Our project, then the nearby ones: price a sq ft, share sold, days to SPA | Share of units sold                                        | Every signed booking still standing (`soldBookings`) |
+| `second_bank`     | `secondBankScenario` over `forecastInsights` (`packages/core/src/sim/planning.ts`) | The five longest-waiting rejected bookings not sent to a second bank      | Of those sent: signed, cancelled or lapsed, and still open | Every booking sent to a second bank or not sent yet  |
+
+- **Which one:** the model passes only the name, and anything else it sends is ignored. The question a Forecast card's Ask button sends (`FORECAST_CARD_QUESTIONS`, `packages/core/src/brain/cards.ts`) draws its analysis before the model is called, so it never depends on the model's choice; the model writes the sentence above it.
+- **A figure the records do not hold** is `null` and reads `No Data`, with no bar. `scopeSnapshot` sets `partial` on a snapshot that leaves bookings out. Our share sold is then unknown, and the basis says the counts are of the bookings the person can open. With no finished second-bank booking in view, the outcomes are unknown.
+- **Without the model** `askBrain` answers the four card questions from the same functions: an analysis as its takeaway and its basis.
 
 ### Saved turns
 
 `POST /api/assistant/stream` saves its turn when the body carries `save: true`. `POST /api/assistant`, Slack and MCP never save. The server writes the turn once, after the answer, to the thread it chose when the question started: the booking's thread when the request has a `bookingId`, else the profile's Today thread of the Malaysian day. A thread or booking deleted while the answer is written stays deleted.
 
 - **State:** `complete`, `cut_short`, `stopped` (the person left mid-answer) or `failed`. A stopped or failed turn keeps the words the page held, with no citations, proposals or blocks.
-- **Dependencies:** the thread's and the page's booking, every booking a tool was asked about or returned, those the question names, proposals, and those of the earlier turns sent to the model.
+- **Dependencies:** the thread's and the page's booking, every booking a tool was asked about or returned, every booking behind an analysis, those the question names, proposals, and those of the earlier turns sent to the model.
 - **History:** the model reads the saved thread's last 6 turns that have an answer and whose every booking the person may still open. The request's `history` is ignored.
 - **Failure:** a thread that cannot be opened or written logs one fixed line and the answer is unaffected. A thread that cannot be opened sends no history.
 

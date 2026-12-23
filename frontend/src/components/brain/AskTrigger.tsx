@@ -8,7 +8,7 @@
  * that case. A page can also open it with a question already sent
  * (`askMortarAI`), which goes into the same thread as any other.
  */
-import { useCallback, useEffect, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
 import { useMatch } from 'react-router-dom'
 import { Sparkles } from 'lucide-react'
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog'
@@ -28,6 +28,8 @@ export function AskTrigger({ children }: { children?: ReactElement } = {}) {
   // The case page or its flow, when one is open; nothing on the other routes.
   const caseMatch = useMatch('/bookings/:id/*')
   const bookingId = caseMatch?.params.id
+  /** The page's button that asked, which gets the focus back when the window closes. */
+  const askedFrom = useRef<HTMLElement | null>(null)
 
   /** Sent, so nothing that mounts the panel again can send it twice. */
   const asked = useCallback(() => setPending(({ nonce }) => ({ nonce })), [])
@@ -54,6 +56,7 @@ export function AskTrigger({ children }: { children?: ReactElement } = {}) {
     const onAsk = (event: Event) => {
       const question = (event as CustomEvent<AskRequest>).detail?.question?.trim()
       if (!question) return
+      askedFrom.current = document.activeElement as HTMLElement | null
       setPending((previous) => ({ question, bookingId, nonce: previous.nonce + 1 }))
       setOpen(true)
     }
@@ -86,7 +89,16 @@ export function AskTrigger({ children }: { children?: ReactElement } = {}) {
           </Tooltip>
         </TooltipProvider>
       )}
-      <DialogContent className="flex h-[680px] max-h-[calc(100vh-3rem)] w-[960px] max-w-[calc(100vw-3rem)] flex-col gap-0 overflow-hidden p-0 [&>button]:hidden">
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          const from = askedFrom.current
+          askedFrom.current = null
+          if (!from?.isConnected || from === document.body) return
+          event.preventDefault()
+          from.focus()
+        }}
+        className="flex h-[680px] max-h-[calc(100vh-3rem)] w-[960px] max-w-[calc(100vw-3rem)] flex-col gap-0 overflow-hidden p-0 [&>button]:hidden"
+      >
         <AskPanel
           key={`${profile.id}:${pending.nonce}`}
           bookingId={bookingId}

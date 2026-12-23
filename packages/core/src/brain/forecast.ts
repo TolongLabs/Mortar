@@ -4,7 +4,7 @@ import { forecastInsights } from '../sim/insights'
 const money = new Intl.NumberFormat('en-MY', { maximumFractionDigits: 0 })
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-function formatDay(value: string): string {
+export function formatDay(value: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
   if (!match) return '—'
   const [, year, month, day] = match
@@ -26,12 +26,12 @@ export const FORECAST_DOCUMENT_QUESTIONS = {
 
 const CITATION_LIMIT = 6
 
-const report = (text: string, citations: string[] = []): AskReply => ({
+export const report = (text: string, citations: string[] = []): AskReply => ({
   text: text.endsWith('.') ? text : `${text}.`,
   citations: [...new Set(citations)].slice(0, CITATION_LIMIT)
 })
 
-function insightsFor(context: AskContext) {
+export function insightsFor(context: AskContext) {
   const { snapshot } = context
   return forecastInsights(snapshot, snapshot.meta.referenceDate, { model: snapshot.forecastModel })
 }

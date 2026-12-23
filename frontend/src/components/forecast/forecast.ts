@@ -1,8 +1,12 @@
 import { defaultCohortWindow } from '@mortar/core'
 import type { Dataset, IsoDate, Snapshot } from '@mortar/core'
 
-export function datasetFor(snapshot: Snapshot): Dataset {
-  return { bookings: snapshot.bookings, applications: snapshot.applications, events: snapshot.events }
+/** The case data the reports read, and the saved project layout Nearby Projects measures our own project by. */
+export type ForecastDataset = Dataset & Pick<Snapshot, 'projectSettings'>
+
+export function datasetFor(snapshot: Snapshot): ForecastDataset {
+  const { bookings, applications, events, projectSettings } = snapshot
+  return { bookings, applications, events, projectSettings }
 }
 
 /** `YYYY-MM-DD` `days` after `isoDate` (negative allowed). */

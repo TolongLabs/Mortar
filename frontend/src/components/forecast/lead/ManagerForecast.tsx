@@ -8,7 +8,6 @@ import {
   secondBankScenario,
   weeklySummary,
   weeklySummaryText,
-  type Dataset,
   type ForecastInsights
 } from '@mortar/core'
 import { formatDate, formatPercent, formatRmCompact } from '@/components/case/format'
@@ -19,12 +18,13 @@ import { HeroCard } from '@/components/v2/HeroCard'
 import { fetchHealth, sendWeeklySummary } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { ForecastReports } from '../ForecastReports'
+import type { ForecastDataset } from '../forecast'
 import { NearbyForecast } from '../NearbyForecast'
 import { ForecastRate } from './ForecastRate'
 import { SecondBankCard } from './SecondBankCard'
 import { usePageNumeral } from '@/lib/persona'
 
-type ForecastData = { dataset: Dataset; insights: ForecastInsights }
+type ForecastData = { dataset: ForecastDataset; insights: ForecastInsights }
 
 export function ManagerForecast({ data, children }: { data: ForecastData | null; children: ReactNode }) {
   const numeral = usePageNumeral('/forecast')

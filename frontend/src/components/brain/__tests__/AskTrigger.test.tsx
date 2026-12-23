@@ -5,7 +5,7 @@
  * The panel is mocked here because what is under test is the one prop crossing
  * that boundary, not the panel's own grounding (covered in `AskPanel.test.tsx`).
  */
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -61,6 +61,24 @@ describe('AskTrigger', () => {
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     fireEvent.click(screen.getByRole('button', { name: 'Ask Mortar AI' }))
     expect(mocks.initialQuestion).toBeUndefined()
+  })
+
+  it("gives the focus back to the page's button that asked, and to its own when it was opened there", async () => {
+    render(
+      <MemoryRouter>
+        <AskTrigger />
+        <button type="button" onClick={() => askMortarAI('What should we change?')}>
+          Ask
+        </button>
+      </MemoryRouter>
+    )
+    for (const name of ['Ask', 'Ask Mortar AI']) {
+      const button = screen.getByRole('button', { name })
+      button.focus()
+      fireEvent.click(button)
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+      await waitFor(() => expect(document.activeElement).toBe(button))
+    }
   })
 
   it('passes the open case id to Ask, so a person asking from a case gets that case', () => {

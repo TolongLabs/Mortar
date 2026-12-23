@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'bun:test'
-import { profileFor, type Booking, type CaseEvent, type Snapshot } from '@mortar/core'
+import {
+  DEFAULT_SEED,
+  REFERENCE_DATE,
+  bookedAgainstExpected,
+  cohortResult,
+  defaultCohortWindow,
+  forecastInsights,
+  generate,
+  profileFor,
+  type Booking,
+  type CaseEvent,
+  type Snapshot
+} from '@mortar/core'
 import type { Database } from '../../db/index'
 import { runTool } from '../assistant/tools'
 
@@ -121,5 +133,24 @@ describe('get_forecast_summary', () => {
     expect(managerResult).toContain('Booking-day-30 outlook: unavailable')
     expect(managerResult).toContain('13 eligible bookings')
     expect(managerResult).toContain('BK-FARAH-01')
+  })
+
+  it("holds the Manager's rate and value cards, and no rate for a desk that loses a booking as it signs", async () => {
+    const data = generate({ seed: DEFAULT_SEED, referenceDate: REFERENCE_DATE, bookings: 140 })
+    const project = { ...snapshot, ...data, meta: { ...snapshot.meta, referenceDate: REFERENCE_DATE } }
+    const db = { snapshot: async () => project } as unknown as Database
+    const { from, to } = defaultCohortWindow(REFERENCE_DATE)
+    const { signedByDay30, enrolled } = cohortResult(data, from, to, REFERENCE_DATE)
+    const value = bookedAgainstExpected(forecastInsights(data, REFERENCE_DATE))
+    const money = (rm: number) => `RM ${Math.round(rm).toLocaleString('en-MY')}`
+
+    const result = await runTool('get_forecast_summary', {}, manager, db)
+    expect(enrolled).toBeGreaterThan(0)
+    expect(result).toContain(
+      `30-day SPA rate: ${Math.round((signedByDay30 / enrolled) * 100)}%, ${signedByDay30} of ${enrolled} bookings`
+    )
+    expect(result).toContain(`eligible bookings: ${money(value.bookedRm)}`)
+    expect(result).toContain(`by booking day 30: ${money(value.expectedRm)}.`)
+    expect(await runTool('get_forecast_summary', {}, profileFor('loan-tan-mei-ling')!, db)).not.toContain('SPA rate:')
   })
 })

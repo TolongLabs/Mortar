@@ -446,6 +446,8 @@ export interface Snapshot extends Dataset {
   projectSettings?: ProjectSettings
   /** Units bookings hold, set by `scopeSnapshot`: the whole project, booking ids only where the viewer may open them. */
   units?: HeldUnit[]
+  /** Set where bookings are left out, so a figure for the whole project cannot be counted from these. */
+  partial?: boolean
   messages: Message[]
   playbooks: Playbook[]
   tasks: Task[]

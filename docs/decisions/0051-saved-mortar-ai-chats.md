@@ -22,6 +22,7 @@ Mortar keeps one Today thread per profile and Malaysian day and one thread per p
 - There are no titles and no rename; each thread is identified by its Malaysian day or its booking.
 - Deleting a thread removes no confirmed event, proposal or booking record.
 - Losing access to a booking closes its booking thread (404 and omitted from the list) and withholds any turn that depends on it; regaining access opens them again.
+- An analysis depends on every booking behind its figures, named in it or not, so losing any one of them withholds it and the later turns the model wrote with it in view.
 - A thread holds no IC, phone, email, account number, address or long unlabelled number, reusing `mask-turn.ts`'s `restore` rule and then reading the text again for long numbers and streets. Names and amounts stay. Both passes match patterns, so a detail written in a shape neither knows can still be stored.
 - A thread holds 100 turns, the oldest making room, and a profile holds 100 threads, the least recently used one making room.
 - Delete Demo Data clears every saved thread, a thread about a visitor-created booking included, and leaves visitor bookings untouched.
