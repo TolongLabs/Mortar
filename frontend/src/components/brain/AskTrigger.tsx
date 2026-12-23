@@ -18,6 +18,8 @@ import { usePersonaSafe } from '@/lib/persona'
 import { AskPanel } from './AskPanel'
 import { ASK_EVENT, type AskRequest } from './askBus'
 
+const DOUBLE_CLICK_MS = 500
+
 /** `children` replaces the round icon button as the trigger, as the sidebar's Ask button does. */
 export function AskTrigger({ children }: { children?: ReactElement } = {}) {
   const { profile } = usePersonaSafe()
@@ -30,6 +32,7 @@ export function AskTrigger({ children }: { children?: ReactElement } = {}) {
   const bookingId = caseMatch?.params.id
   /** The page's button that asked, which gets the focus back when the window closes. */
   const askedFrom = useRef<HTMLElement | null>(null)
+  const openedAt = useRef(0)
 
   /** Sent, so nothing that mounts the panel again can send it twice. */
   const asked = useCallback(() => setPending(({ nonce }) => ({ nonce })), [])
@@ -37,7 +40,8 @@ export function AskTrigger({ children }: { children?: ReactElement } = {}) {
   const changeOpen = useCallback(
     (next: boolean) => {
       setOpen(next)
-      if (!next) asked()
+      if (next) openedAt.current = performance.now()
+      else asked()
     },
     [asked]
   )
@@ -58,11 +62,11 @@ export function AskTrigger({ children }: { children?: ReactElement } = {}) {
       if (!question) return
       askedFrom.current = document.activeElement as HTMLElement | null
       setPending((previous) => ({ question, bookingId, nonce: previous.nonce + 1 }))
-      setOpen(true)
+      changeOpen(true)
     }
     window.addEventListener(ASK_EVENT, onAsk)
     return () => window.removeEventListener(ASK_EVENT, onAsk)
-  }, [bookingId])
+  }, [bookingId, changeOpen])
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
@@ -90,6 +94,10 @@ export function AskTrigger({ children }: { children?: ReactElement } = {}) {
         </TooltipProvider>
       )}
       <DialogContent
+        // The second press of a double-click lands beside the window its first one opened.
+        onPointerDownOutside={(event) => {
+          if (performance.now() - openedAt.current < DOUBLE_CLICK_MS) event.preventDefault()
+        }}
         onCloseAutoFocus={(event) => {
           const from = askedFrom.current
           askedFrom.current = null
