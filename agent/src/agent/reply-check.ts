@@ -47,7 +47,7 @@ const REFUSED_DETAILS = new RegExp(
 )
 const ONLY_THIS_BOOKING = /(?:\b(?:Hi|Hello|Hey) \[NAME_\d+\], )?I can only help with this booking's papers\b/
 /** "The message is in Malay, so ...": the model thinking aloud, above the greeting that opens the reply. */
-const THINKING = /^The (?:newest )?(?:message|buyer|agent|person|member) [^]*?\n\s*\n(?=\p{Lu}\p{L}+,? \[NAME_\d+\])/u
+const THINKING = /^The (?:newest )?(?:message|buyer|agent|person|member) [\s\S]*?\n\s*\n(?=\p{Lu}\p{L}+,? \[NAME_\d+\])/u
 
 /** The part of the model's words that is the reply. A refusal of a personal detail or of another booking ends there: the
  * model likes to add the paper list, or to say who else could answer. What is left still goes through every check. */
