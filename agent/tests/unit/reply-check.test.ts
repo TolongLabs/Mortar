@@ -457,7 +457,10 @@ describe('a refusal to give an IC number', () => {
     ['a paper in Chinese', '我不能提供身份证号码:工资单已收到。'],
     ['digits in words', "I can't share the IC number ending five six seven eight."],
     ['digits in Malay', 'Maaf, saya tidak boleh berkongsi nombor IC lima enam tujuh lapan.'],
-    ['a deadline', "I can't share the IC number within two days."]
+    ['a deadline', "I can't share the IC number within two days."],
+    ['a claim before it', "We received your EPF Statement: I can't show the IC number."],
+    ['every paper before it', "Everything is done, I can't show the IC number."],
+    ['every paper, in Malay', 'Dokumen anda lengkap, saya tidak boleh kongsi nombor IC.']
   ])('is still dropped with %s', (_why, reply) => {
     expect(checkReply(reply, needed(), 'BK-9009')).toBeUndefined()
   })
@@ -514,6 +517,7 @@ describe('a refused personal detail ends the reply', () => {
     expect(trimReply(`${only} Still needed: Payslip.`)).toBe(only)
     const both = "Hi [NAME_1], I can't share IC numbers. I can only help with this booking's papers."
     expect(trimReply(both)).toBe(both)
+    expect(trimReply(`Your loan went through. ${only}`)).toBe(only)
     expect(trimReply(`The buyer asks for another booking, so I'll say no.\n\n${only}`)).toBe(only)
   })
   it('leaves every other reply as it is', () => {
@@ -548,5 +552,12 @@ it('leaves out a promise to come back with news', () => {
   const asked = 'Hi [NAME_1], I still need two: Payslip and Tax Form.'
   expect(trimReply(`${asked}\n\nOnce they're in, I'll let you know what's still outstanding.`)).toBe(asked)
   expect(trimReply(`${asked} Send them here and I will log each one.`)).toBe(asked)
+  for (const kept of [
+    "I'll remind you tomorrow that Mr. Ahmad needs to send the Payslip.",
+    "I'll note this. 9) is the last digit of the NRIC.",
+    "Your Bank Statement is on file. I'll let you know once your Payslip is in. That is the only one left.",
+    "What is not required yet (I'll update you when it is):\n- Signing the SPA"
+  ])
+    expect(trimReply(kept)).toBe(kept)
   expect(trimReply(`${asked} The agent will answer that.`)).toBe(`${asked} The agent will answer that.`)
 })

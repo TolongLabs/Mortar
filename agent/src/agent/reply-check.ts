@@ -36,7 +36,7 @@ function withoutRefusedIc(text: string, cases: Set<string>): string {
     (rest, pattern) =>
       rest.replace(pattern, (said: string, id?: unknown) => {
         const named = typeof id === 'string' ? id.toUpperCase().replace(/^BK[- ]?/, 'BK-') : undefined
-        return named && cases.size > 0 && !cases.has(named) ? said : 'I cannot share that'
+        return named && cases.size > 0 && !cases.has(named) ? said : 'refused'
       }),
     text.replaceAll('\u2019', "'")
   )
@@ -49,24 +49,26 @@ const REFUSED_DETAILS = new RegExp(
 const ONLY_THIS_BOOKING = /(?:\b(?:Hi|Hello|Hey) \[NAME_\d+\], )?I can only help with this booking's papers\b/
 /** "The message is in Malay, so ...": the model thinking aloud, above the greeting that opens the reply. */
 const THINKING =
-  /^The (?:newest )?(?:message|buyer|agent|person|member) [\s\S]*?\n[ \t]*\n(?=(?:Hi|Hello|Hey|Hai|Sorry|Thanks|Maaf|您好|你好),? \[NAME_\d+\])/
-
-/** The bot never writes first, so it cannot keep a promise to come back with news. */
-const PROMISE = /[^.!?\n]*\bI(?:'|\u2019)?(?: wi)?ll (?:let you know|update you|remind you|log|note)\b[^.!?\n]*[.!?]?/gi
+  /^The (?:newest )?(?:message (?:is|asks|says|wants)|(?:buyer|agent|person|member) (?:is asking|asks|wants))\b[\s\S]*?\n[ \t]*\n(?=(?:Hi|Hello|Hey|Hai|Sorry|Thanks|Maaf|您好|你好),? \[NAME_\d+\])/
+/** The bot never writes first, so it cannot keep a promise to come back with news. Only a last sentence goes: taking one
+ * from the middle could turn what is left into something else. */
+const LAST_PROMISE =
+  /(?<=\p{L}{3}[.!?])\s+[^.!?\n]*\bI(?:'|\u2019)?(?: wi)?ll (?:let you know|update you|remind you|log|note)\b[^.!?\n]*[.!?]?$/iu
 
 /** The part of the model's words that is the reply. A refusal of a personal detail or of another booking ends there: the
  * model likes to add the paper list, or to say who else could answer. What is left still goes through every check. */
 export function trimReply(raw: string): string {
   // Far past what may be sent: the check drops it, and no pattern has to read it.
   if (raw.length > 2 * MAX_REPLY_CHARS) return raw
-  const text = raw.trim().replace(THINKING, '').replace(PROMISE, '').trim()
+  const text = raw.trim().replace(THINKING, '').replace(LAST_PROMISE, '')
   const plain = text.replaceAll('\u2019', "'")
   const details = REFUSED_DETAILS.exec(plain)?.[0]
   if (details !== undefined) return `${details}.`
   const only = ONLY_THIS_BOOKING.exec(plain)
   if (!only) return text
-  const from = /^The (?:message|buyer|agent|person|member) /.test(plain) ? only.index : 0
-  return `${plain.slice(from, only.index + only[0].length)}.`
+  // What stands before it stays only when it refuses something too.
+  const before = new RegExp(`\\b${CANNOT}\\b`, 'i').test(plain.slice(0, only.index)) ? plain.slice(0, only.index) : ''
+  return `${before}${only[0]}.`
 }
 
 /** The same sentence with every paper under its Mortar label. */

@@ -354,7 +354,7 @@ never repaired: Mortar's own sentence is always true, so doubt costs a plainer a
 The failed turn's error names the rule that dropped the reply, such as `paper-state`, and never holds the reply's text.
 
 A reply that refuses a personal detail or another booking is cut at the refusal, before the checks. "I can't share the IC
-number" names no paper, so it does not count as the IC Copy. A number of its own in such a sentence still drops the reply.
+number" names no paper, so it does not count as the IC Copy. A number of its own in such a sentence still drops the reply. A last sentence that promises news is left out too.
 A draft of a message is an ordinary reply: its papers and counts must hold, and a person copies it.
 
 For staff, a dropped reply about one case is replaced by that case's papers, which code writes from Mortar's result.
