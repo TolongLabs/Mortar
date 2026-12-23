@@ -249,14 +249,27 @@ agent_command() { (cd / && env -u DISPLAY -u WAYLAND_DISPLAY "$TEST_HOME/bin/mor
 agent_command status | tee "$TEST_HOME/status.out"
 grep -q '^WhatsApp  Connected since ' "$TEST_HOME/status.out" || { echo "FAIL: status does not say that the phone is connected" >&2; exit 1; }
 grep -q '^Parts     5 of 5 healthy$' "$TEST_HOME/status.out" || { echo "FAIL: status does not count five healthy parts" >&2; exit 1; }
-agent_command open | grep -q '#code=' || { echo "FAIL: without a screen, open did not print the link" >&2; exit 1; }
-if agent_command login | grep -q '#code='; then echo "FAIL: login printed a link into a pipe" >&2; exit 1; fi
+for word in open login; do
+  if agent_command "$word" | grep -q '#code='; then echo "FAIL: $word printed a link into a pipe" >&2; exit 1; fi
+done
+# With no word it only helps. A setup here would answer for the owner and could restart the bridge.
+for words in "" help; do
+  agent_command $words | grep -q '^mortar-agent <command>$' || { echo "FAIL: '$words' did not print the help" >&2; exit 1; }
+done
+agent_command "" | grep -q '^mortar-agent <command>$' || { echo "FAIL: an empty word did not print the help" >&2; exit 1; }
+if agent_command setup 2>/dev/null; then echo "FAIL: the command ran a setup" >&2; exit 1; fi
+[ "$bridge_before" = "$(docker inspect --format '{{.Id}} {{.State.StartedAt}}' "$(compose ps -q bridge)")" ] || { echo "FAIL: the command recreated the bridge" >&2; exit 1; }
 agent_command hold >/dev/null
 [ -e "$TEST_HOME/HOLD" ] && agent_command status | grep -q '^Updates   Held' || { echo "FAIL: hold did not hold updates" >&2; exit 1; }
 agent_command resume >/dev/null
 [ ! -e "$TEST_HOME/HOLD" ] || { echo "FAIL: resume left updates held" >&2; exit 1; }
+# A made-up number goes in first, so the check has something to hide.
+compose exec -T gateway sh -c 'echo "{\"probe\":\"60123456789\"}" > /proc/1/fd/1'
+for _ in $(seq 1 10); do compose logs --no-color gateway | grep -q 60123456789 && break; sleep 1; done
+compose logs --no-color gateway | grep -q 60123456789 || { echo "FAIL: the log has no number to hide, so this step proves nothing" >&2; exit 1; }
 agent_command logs 200 > "$TEST_HOME/logs.out"
-[ -s "$TEST_HOME/logs.out" ] || { echo "FAIL: logs printed nothing" >&2; exit 1; }
+grep -q '"probe":"(number hidden)"' "$TEST_HOME/logs.out" || { echo "FAIL: logs did not show the line with its number hidden" >&2; exit 1; }
+if grep -q '^bridge' "$TEST_HOME/logs.out"; then echo "FAIL: logs showed the bridge's log" >&2; exit 1; fi
 if grep -Eq '[0-9]{7,}' "$TEST_HOME/logs.out"; then echo "FAIL: logs printed a long number" >&2; exit 1; fi
 if agent_command nonsense 2>/dev/null; then echo "FAIL: an unknown command passed" >&2; exit 1; fi
 compose stop external >/dev/null

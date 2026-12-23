@@ -287,29 +287,45 @@ run() {
 }
 # Never empty: an old bash takes an empty list for an unset one.
 extra=(MORTAR_AGENT_COMMAND=1)
+opener=""
+if [ -z "${SSH_CONNECTION:-}" ]; then
+  if [ "$(uname)" = Darwin ]; then
+    opener=open
+  elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open >/dev/null 2>&1; then
+    opener=xdg-open
+  fi
+fi
 case "${1:-help}" in
+  # Alone it must never reach the script without a word: there that means a setup.
+  help | -h | --help) run help ;;
   open)
-    extra=(LOGIN_TO_PIPE=1 "SSH_CONNECTION=${SSH_CONNECTION:-}")
-    out="$(run login)"
-    link="${out%%$'\n'*}"
-    # The browser belongs to the person who typed this, never to the bot's user.
-    if [ -z "${SSH_CONNECTION:-}" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open >/dev/null 2>&1; then
-      xdg-open "$link" >/dev/null 2>&1 && echo "Opened the dashboard." && exit 0
-    elif [ -z "${SSH_CONNECTION:-}" ] && [ "$(uname)" = Darwin ]; then
-      open "$link" && echo "Opened the dashboard." && exit 0
+    if [ -n "$opener" ]; then
+      extra=(LOGIN_TO_PIPE=1)
+      link="$(run login)"
+      # The browser belongs to the person who typed this, never to the bot's user.
+      if "$opener" "$link" >/dev/null 2>&1; then
+        echo "Opened the dashboard."
+        exit 0
+      fi
+      echo "The browser did not open. Run mortar-agent login." >&2
+      exit 1
     fi
-    printf '%s\n' "$out"
+    extra=("SSH_CONNECTION=${SSH_CONNECTION:-}")
+    run login
     ;;
   login)
     extra=("SSH_CONNECTION=${SSH_CONNECTION:-}")
     run login
     ;;
+  status | doctor | logs | reset | hold | resume) run "$@" ;;
   setup)
-    # Only a person in the folder it was cloned to sets it up again.
     echo "Run ./setup.sh in $(dirname "$script") for that." >&2
     exit 1
     ;;
-  *) run "$@" ;;
+  *)
+    run help >&2
+    exit 1
+    ;;
 esac
 COMMAND
 }
@@ -346,12 +362,15 @@ cmd_status() {
   phone="$(compose_cmd exec -T gateway node -e "
     fetch('http://127.0.0.1:3010/link', { signal: AbortSignal.timeout(5000) }).then((r) => r.json()).then(({ state, since }) => {
       const words = String(state).replaceAll('_', ' ')
-      const at = new Date(since).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: process.argv[1] || 'UTC' })
+      const show = (timeZone) => new Date(since).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone })
+      let at
+      // A host can name its zone in a way that this does not know.
+      try { at = show(process.argv[1] || 'UTC') } catch { at = show('UTC') + ' UTC' }
       console.log(words[0].toUpperCase() + words.slice(1) + ' since ' + at)
     }).catch(() => console.log('Unknown'))
   " "$(local_zone)" 2>/dev/null || echo Unknown)"
   cid="$(compose_cmd ps -q gateway 2>/dev/null || true)"
-  version="$([ -z "$cid" ] || docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$cid" | sed -n 's/^AIRA_BUILD_SHA=//p')"
+  version="$([ -z "$cid" ] || docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$cid" 2>/dev/null | sed -n 's/^AIRA_BUILD_SHA=//p' || true)"
   if [ -e "$HOLD_FILE" ]; then
     updates="Held. mortar-agent resume starts them again"
   elif command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet mortar-compose-updater.timer 2>/dev/null; then
