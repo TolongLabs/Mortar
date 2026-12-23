@@ -259,6 +259,14 @@ done
 agent_command "" | grep -q '^mortar-agent <command>$' || { echo "FAIL: an empty word did not print the help" >&2; exit 1; }
 if agent_command setup 2>/dev/null; then echo "FAIL: the command ran a setup" >&2; exit 1; fi
 [ "$bridge_before" = "$(docker inspect --format '{{.Id}} {{.State.StartedAt}}' "$(compose ps -q bridge)")" ] || { echo "FAIL: the command recreated the bridge" >&2; exit 1; }
+# A stand-in browser gets the link, and the terminal's input is left alone: reading it froze this command under sudo-rs.
+mkdir -p "$TEST_HOME/browser"
+printf '#!/bin/sh\nprintf "%%s" "$1" > "%s/opened"\n' "$TEST_HOME" > "$TEST_HOME/browser/xdg-open"
+chmod 755 "$TEST_HOME/browser/xdg-open"
+left="$(printf 'typed\n' | (cd / && env -u SSH_CONNECTION DISPLAY=:9 PATH="$TEST_HOME/browser:$PATH" "$TEST_HOME/bin/mortar-agent" open >/dev/null; cat))"
+grep -q '#code=' "$TEST_HOME/opened" || { echo "FAIL: open gave the browser no link" >&2; exit 1; }
+rm -f "$TEST_HOME/opened"
+[ "$left" = typed ] || { echo "FAIL: open read the terminal's input" >&2; exit 1; }
 agent_command hold >/dev/null
 [ -e "$TEST_HOME/HOLD" ] && agent_command status | grep -q '^Updates   Held' || { echo "FAIL: hold did not hold updates" >&2; exit 1; }
 agent_command resume >/dev/null

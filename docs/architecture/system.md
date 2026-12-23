@@ -34,14 +34,15 @@ The system topology separates high-frequency client interactions from asynchrono
 
 Mortar is structured as a Bun multi-package monorepo configured in `package.json`. It isolates core domain logic from transport and presentation layers.
 
-| Directory        | Package / Workspace  | Responsibility                                                                                                                                              |
-| ---------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/core/` | `@mortar/core`       | Contract types, Monte Carlo simulation, forecasting, access scoping, document rules, CAD DXF parsing, and fixtures                                          |
-| `packages/jev/`  | `@mortar/jev`        | Server-only TypeSafe Jev service client, local proxy adapter, questions, and fallbacks                                                                      |
-| `server/`        | Workspace `server`   | Bun HTTP server, SQL schema, REST endpoints, Ask Mortar AI, document pipeline, and DB layer                                                                 |
-| `frontend/`      | Workspace `frontend` | React 19, Vite, Tailwind CSS 4, shadcn/ui components, Recharts, and Three.js with `@react-three/fiber` for the Sales Chart's 3D Building view and interiors |
-| `scripts/`       | Non-package          | Verification scripts (`house-style.ts`, `floor-guard.ts`, `audit.ts`, `pr-header.ts`), demo recording tools (`scripts/demo/`), and fixture generators       |
-| `docs/`          | Non-package          | Technical, product, architecture, research, and agent documentation                                                                                         |
+| Directory        | Package / Workspace  | Responsibility                                                                                                                                                               |
+| ---------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core/` | `@mortar/core`       | Contract types, Monte Carlo simulation, forecasting, access scoping, document rules, CAD DXF parsing, and fixtures                                                           |
+| `packages/jev/`  | `@mortar/jev`        | Server-only TypeSafe Jev service client, local proxy adapter, questions, and fallbacks                                                                                       |
+| `server/`        | Workspace `server`   | Bun HTTP server, SQL schema, REST endpoints, Ask Mortar AI, document pipeline, and DB layer                                                                                  |
+| `frontend/`      | Workspace `frontend` | React 19, Vite, Tailwind CSS 4, shadcn/ui components, Recharts, and Three.js with `@react-three/fiber` for the Sales Chart's 3D Building view and interiors                  |
+| `agent/`         | Standalone package   | The WhatsApp agent, with its own dependencies, checks and host. It reads Mortar over `/api/mcp` and files papers through `/api/intake/whatsapp` ([README](/agent/README.md)) |
+| `scripts/`       | Non-package          | Verification scripts (`house-style.ts`, `floor-guard.ts`, `audit.ts`, `pr-header.ts`), demo recording tools (`scripts/demo/`), and fixture generators                        |
+| `docs/`          | Non-package          | Technical, product, architecture, research, and agent documentation                                                                                                          |
 
 Key files within each workspace include:
 
