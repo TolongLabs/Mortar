@@ -33,7 +33,7 @@ const PRESSES = [
   'dragstart',
   'dragover',
   'drop',
-  // Hover too: no tooltip or highlight on the page answers the pointer.
+  // Hover too: no tooltip or highlight outside a part to explore answers the pointer.
   'pointerover',
   'pointermove',
   'pointerout',
@@ -82,7 +82,12 @@ export function useStageGuard({
       const hits = (part: string | undefined) =>
         !!part && event.target instanceof Element && !!event.target.closest(part)
       const hitLit = hits(lit)
-      if ((inPlace && hitLit) || hits(explore)) return
+      if (inPlace && hitLit) return
+      if (hits(explore)) {
+        // A press on the part's background would drop focus out of the story.
+        if (event.type === 'mousedown') event.preventDefault()
+        return
+      }
       swallow(event)
       if (event.type === 'click' && hitLit) onNext()
     }

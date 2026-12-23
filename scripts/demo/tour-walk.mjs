@@ -168,10 +168,16 @@ async function walk(cfg) {
         await page.locator('[data-tour-press]').waitFor({ state: 'attached', timeout: 6000 })
         await approve()
       }
-      if (s.title === 'What Lim Was Looking At' && w >= 600) {
-        await page.locator('[data-tour="forecast-map"] button', { hasText: 'Kelisa Walk' }).hover()
+      if (s.title === 'What Lim Was Looking At') {
+        const map = page.locator('[data-tour="forecast-map"]')
+        const marker = map.locator('button', { hasText: w < 600 ? 'Aster Heights' : 'Kelisa Walk' })
+        if (w < 600) await marker.tap()
+        else await marker.hover()
         await page.getByRole('tooltip').first().waitFor({ state: 'attached', timeout: 3000 })
         if (shotDir) await page.screenshot({ path: join(shotDir, `map-${w}x${h}-${theme}.png`) })
+        await map.click({ position: { x: 8, y: 8 } })
+        if (!(await page.evaluate(() => !!globalThis.document.activeElement?.closest('[data-tour-layer]'))))
+          run.problems.push(`step ${i + 1} ${s.title}: a press on the map took focus from the story`)
       }
       const logged = errors.splice(0)
       run.steps.push({ n: i + 1, ...s, errors: logged })
