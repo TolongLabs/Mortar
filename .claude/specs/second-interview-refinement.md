@@ -22,6 +22,7 @@ Contents:
 1.  [W6, Mortar AI First (#713)](#w6-mortar-ai-first-713)
 1.  [W13, The Chat Page Feels Like ChatGPT And Claude (#751)](#w13-the-chat-page-feels-like-chatgpt-and-claude-751)
 1.  [W14, The Owner's Refinement List (#802)](#w14-the-owners-refinement-list-802)
+1.  [W15, The Owner's Second List (#837, #838)](#w15-the-owners-second-list-837-838)
 1.  [W7, The Landing Page (#714)](#w7-the-landing-page-714)
 1.  [W8, Scoped Read Keys (#715)](#w8-scoped-read-keys-715)
 1.  [W9, The Agent Core (#716)](#w9-the-agent-core-716)
@@ -479,6 +480,32 @@ The owner walked the live site on 23 December and asked for these. The plan was 
 
 The tour that is live today must keep working until #812 replaces it. **If time runs out,** cut #809's decoration first, then #810, then the look in #804. The tour is not cut.
 
+## W15, The Owner's Second List (#837, #838)
+
+The owner approved the living first view (#832) on 24 December, then asked for these. Two pull requests, both on top of #832.
+
+**What is settled, the chat page (#837):**
+
+1.  **One sidebar.** Mortar AI and the dashboard share one desktop sidebar that stays in the page when the view changes, so the brand row, the switch, Search and the profile never move. Under Search, Add and Ask unfold from it and the page links unfold after them. Going back folds them away and Today's list takes the place. It can be reversed halfway. A direct visit and reduced motion do not play it.
+1.  **Today answers a press** in every state: a pressed look, then the question box has the focus and shows it. On a chat with turns it also goes to the newest one.
+1.  **`Needs You Today (20)`** over a started chat is a white pill with its count, clearly a button. Send stays the one coral button.
+1.  **The first view never scrolls,** at any size or shape, and clips nothing. When height runs out, things give way in this order: rows inside the two cards, then the cards become one line each with their count, then the question cards become one line each, then they go. The heading, the question box and a way to open the lists always stay.
+1.  **Two compact cards** side by side under the question cards: **Waiting For Your Check** holds unconfirmed readings and the bank emails that are ready to send, and **Needs You Today** holds the queue. One line a row. Each card opens the panel, which keeps every row and what changed since the last visit.
+1.  **A row starts a chat** in that booking's own thread, never a page change. Three new drawings, filled by the server from the records or drawn from the same data the dashboard reads: the reading (the message, what Mortar read in it, what it would change, with Confirm and Dismiss), the next step (who, why now, what to say, and where the booking stands), and the bank email (with Check And Send). The model writes one sentence above and picks nothing. Without a model the drawing still shows.
+1.  **Switching role keeps the view.** Mortar AI stays on Mortar AI. A dashboard page stays when the new role has it, a booking stays when the new person may open it, and otherwise that role's Overview opens. Signing in still opens Mortar AI.
+1.  **Follow-up questions.** The model writes 1 to 3 after each answer, from the latest turns, and code checks them: short, a question, only bookings the answer already named, nothing hidden, no repeat. They show under the newest answer and are saved with it. There is no written list to fall back on. They replace `follow_ups` and #776.
+
+**What is settled, the dashboard (#838):**
+
+1.  **All Actions** uses the sliding pill of the app's other switches for its view tabs.
+1.  **An Overview for each desk,** with Next Up on all three. Sales is about buyers, Loan is about banks and papers, Legal is about signing dates and law firms. The Manager's page stays as it is.
+1.  **Ask on Nearby Projects** opens the Ask window with two questions to press, about unit types and about Bumiputera units, each answered with the analysis drawing. The Bumiputera answer counts Bumiputera units. Unit type figures for the nearby projects are made up, as every nearby figure is.
+1.  **What Works** plays Scenario A when the page opens. That play keeps no step and undoes none; only a press does.
+
+**Lanes.** 837a is the sidebar, Today and roles. 837b is the first view, the cards and the drawings. 837c is the server for the drawings and the follow-up questions. 838d is the three Overviews and the tabs. 838e is Forecast's questions and What Works. The Guided Tour is brought in line last, with its approved words.
+
+**When they merge.** After five live runs pass and W14 is in, in this order: #832, #837, #838. What is not ready by Friday night stays out of Saturday's recording.
+
 ## W7, The Landing Page (#714)
 
 The owner builds it. `/` shows the landing page instead of redirecting to `/sign-in`, and its one main button is **Sign In**. Screenshots on it show made-up data only. Start from `frontend/src/components/landing/`, which is hidden today. Update the route table in `docs/agents/project.md`.
@@ -660,7 +687,7 @@ Every open issue on 21 December 2026, except #75, which is the suggestions threa
 
 | Group                          | Issues                                                     | Why                                                                     |
 | ------------------------------ | ---------------------------------------------------------- | ----------------------------------------------------------------------- |
-| **A, the walk needs it**       | #657 to #661, #713 to #721, #751 to #756, #762, #771, #802 to #812                   | This pass, under #656                                                   |
+| **A, the walk needs it**       | #657 to #661, #713 to #721, #751 to #756, #762, #771, #802 to #812, #832, #837, #838                   | This pass, under #656                                                   |
 | **B, merge first** | #674, #675, #679, #677, #678, #705, #707                   | Their pull requests are in [Open Pull Requests](#open-pull-requests)    |
 | **C, after the interview**     | #695 to #698, #702 to #704, #709, #711, #648               | eSPA steps and dashboard changes. Milestone `After Presentation`       |
 | **D, superseded**              | #686 to #693                                               | Ported by W10. Close when it merges                                     |
@@ -676,6 +703,7 @@ Each merge to `main` deploys the live site. A pull request merges on green CI af
 1.  W12 (#720) after #682. Then set `AI_PROVIDER=anthropic` on Render.
 1.  W13 (#751), in the order of [its table](#w13-the-chat-page-feels-like-chatgpt-and-claude-751).
 1.  W14 (#802), in the windows of [its table](#w14-the-owners-refinement-list-802).
+1.  W15 (#837, #838), after W14, as [its section](#w15-the-owners-second-list-837-838) says.
 1.  G1 (#721), after W13 and its gate, step by step as its subspec orders.
 1.  In the agent's repository, any time: W9, then W3 and W10, then W11. They touch no Mortar code.
 1.  M1 (#785), after those four, step by step as its subspec orders.
