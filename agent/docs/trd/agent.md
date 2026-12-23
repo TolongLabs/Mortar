@@ -8,6 +8,7 @@ Contents:
 
 - [Scopes](#scopes)
 - [Configuration](#configuration)
+- [Bridge](#bridge)
 - [Gateway](#gateway)
 - [Dashboard](#dashboard)
 - [Card](#card)
@@ -46,16 +47,62 @@ Both children mount the same `config.yml`, which holds no `agent` block: an olde
 | `MORTAR_KEY`       | The scope's own read key, in that child's `.env` only                                                                          |
 | `LLM_API_KEY`      | The model key, in each child's `.env`                                                                                          |
 | `TYPESAFE_API_KEY` | The judge that picks each reply's length and effort, in each child's `.env`. Without it, a reply is an answer at normal effort |
-| `OWNER_TOKEN`      | The dashboard credential, the same in the gateway and both children                                                            |
+| `OWNER_TOKEN`      | A child's own API credential, which the gateway holds as `CHILD_TOKEN_EXTERNAL` or `CHILD_TOKEN_INTERNAL`                      |
 
 The tools reach Mortar through the MCP client over Streamable HTTP ([Tools](tools.md#external-tool-servers)).
 
 The host's own `config.yml` sets `llm.main.lightEffort` to `'low'`. Without it, the `light` effort route equals `normal`
 ([Models](models.md)).
 
+## Bridge
+
+`bridge/` holds the WhatsApp session and listens on `127.0.0.1` only. It is Hermes Agent's bridge at commit
+`48be2e0e4d` (`bridge/NOTICE`), and only `bridge.js` imports Baileys.
+
+```bash
+node bridge/bridge.js --port 3010 --session <folder> --allowed <file>
+```
+
+| Route                                 | What it does                                                                     |
+| ------------------------------------- | -------------------------------------------------------------------------------- |
+| `GET /messages`, `POST /send`         | As the original: what came in since the last call, and one text                  |
+| `GET /chat/:id`, `GET /health`        | As the original                                                                  |
+| `GET /groups`                         | `{ groups: [{ id, name, people: [{ ids, bot }] }] }`, or 503 while not connected |
+| `GET /link`                           | `{ state, qr?, qrExpiresAt?, reason?, since }`                                   |
+| `POST /link/start`, `POST /link/stop` | One press. JSON content type only                                                |
+
+`state` is `not_linked`, `waiting_for_scan`, `connected`, `disconnected`, `refused` or `stopped`. `qr` is the raw text,
+given only while waiting for a scan, until `qrExpiresAt`.
+
+- **With no session** it opens no connection until `POST /link/start`.
+- **It tries again** only after close reason 408, 428, 503 or 515, and waits 3, 10, 30, then 60 seconds. After a scan, 515 reconnects once with the new
+  session.
+
+| Stop                                                        | `state`        | `reason`                      |
+| ----------------------------------------------------------- | -------------- | ----------------------------- |
+| Any other close reason                                      | `refused`      | `logged_out` or `refused_<n>` |
+| A QR code asked for by a saved session                      | `refused`      | `session_not_paired`          |
+| Five drops with no connection between them                  | `disconnected` | `too_many_drops`              |
+| Five attempts with no connection that held for five minutes | `disconnected` | `too_many_attempts`           |
+| A QR code that ran out                                      | `not_linked`   | `qr_expired`                  |
+| `POST /link/stop`                                           | `stopped`      | `stopped_by_owner`            |
+| A stop file that is unreadable or half written              | `stopped`      | `stop_file_unreadable`        |
+
+- **A stop holds** through restarts. It is written to `link-stop.json` in the session folder, atomically and synced,
+  before it is reported and before the socket is let go. Only `POST /link/start` clears it.
+- **Attempts are counted** in `link-attempts.json` before each one, so a container that restarts in a loop makes five
+  at most. A press of start begins the count again.
+- **A logged out session** is moved to `set-aside-<time>/` in the session folder at the next start, and a new link
+  begins. Nothing is deleted. After any other stop the saved session is used again.
+- **Allowed senders** come from `--allowed`, `{ groups: [{ id, senders }] }`, read again when it changes. Missing or
+  unreadable means nobody, and nothing outside those groups is read. Of anyone else in a listed group the queue gets `{ unknown: true, chatId, senderId, senderName, ids }`, with
+  no words and no file. Each `ids` list holds full ids the config accepts (`@s.whatsapp.net` or `@lid`), expanded from
+  the participant's `id`, `lid` and `phoneNumber` fields and the session's `lid-mapping-*.json` files.
+- **Logs** hold no QR code, number, id, name or message. Baileys and its libraries are silent.
+
 ## Gateway
 
-`src/group/main.ts` runs on the host, beside the bridge. It needs `WHATSAPP_INTAKE_KEY`, `OWNER_TOKEN` and `GROUP_CONFIG`, a copy of
+`src/group/main.ts` runs in the `gateway` container and shares the `net` container's network with the bridge. It needs `WHATSAPP_INTAKE_KEY`, `OWNER_TOKEN` and `GROUP_CONFIG`, a copy of
 `group.example.yml` with real ids, which git ignores.
 
 - **In.** It polls the bridge each second. A message counts only from a configured member of a configured group, once,
@@ -81,6 +128,15 @@ The host's own `config.yml` sets `llm.main.lightEffort` to `'low'`. Without it, 
 - **Layout.** Code sets the labels of a paper list in bold, because the checks strip every marker a model writes. In an
   internal group, code adds a link to the booking under a paper list, when the question names one booking. A model never
   writes a link, and no file goes into a chat: Mortar masks names and ICs in words, and a file cannot be masked.
+- **Member keys and `former`.** Each member may carry a fixed `key` (lowercase letters, a dash, digits) used as the
+  sender id sent to the child. When missing, loading assigns `<role>-<position>`, keeping existing history intact. New
+  members receive `member-<n>` from the group's `nextMember` counter, so keys are never reused after removal or restart.
+  Removed or renamed names (including `address`) stay in `former` and remain masked until `/forget confirm`, the
+  dashboard's Forget or `--reset` clears the child, then the token map, then `former`.
+- **Allowed senders.** At its start the gateway writes the members' ids and the group ids, atomically and readable by
+  its owner only, to `allowed-senders.json` beside `stateFile`, or to `ALLOWED_FILE`. It keeps the newest 5 unknown
+  senders of each group in memory, and never treats one as a message. The gateway reads its groups from the shared
+  config object, not a copy taken at start.
 - **State.** `stateFile` holds each chat's token map, mute and command switches, readable by its owner only. It outlives
   a restart, because a child remembers the tokens. `/forget confirm` clears the child first, then the map.
 - **Reset.** `--reset` does the same for every group at once, between practice walks. Mutes and command switches stay.
@@ -88,30 +144,40 @@ The host's own `config.yml` sets `llm.main.lightEffort` to `'low'`. Without it, 
   separately, in Mortar.
 - **Logs** hold booking IDs, counts and times. No id, name, text or key.
 
-| Command                                    | What it does                                                           |
-| ------------------------------------------ | ---------------------------------------------------------------------- |
-| `node dist/src/group/main.js`              | Runs the gateway                                                       |
-| `node dist/src/group/main.js --list`       | Prints the ids of whoever writes, in a terminal only                   |
-| `node dist/src/group/main.js --reset`      | Clears every child's memory and token map                              |
-| `node scripts/pair.mjs --bridge --session` | Pairs the spare number with an 8-character code                        |
-| `node scripts/bridge-once.mjs bridge.js …` | Runs the bridge, and stops it for good when WhatsApp refuses the login |
+- **Gateway to Child.** Each child's owner API listens on `9890` and accepts `AGENT_HOSTNAME` (`external` or `internal` only) as `Host`, without widening the `Origin` rule. Each child has its own `OWNER_TOKEN` (`CHILD_TOKEN_EXTERNAL` or `CHILD_TOKEN_INTERNAL` on the gateway, each falling back to `OWNER_TOKEN` when unset). The dashboard refuses child tokens.
+- **First start.** When `GROUP_CONFIG` does not exist and `MORTAR_URL` (https origin, no path), `AGENT_BOOKING` and `AGENT_PROFILE` are set, the gateway writes the initial `group.yml` atomically (`0600`) with `groups: []` and both scopes in `setup`. Existing files are never overwritten; those variables are ignored when the file exists.
+- **`setup` list.** Scopes without a WhatsApp group yet sit in `setup` (`scope`, `bookingId`/`profileId`, `chat`, `child`, `childApi`). `groups` may be empty only while `setup` is non-empty. A `chat` sits in one list only. `child` and `childApi` accept `http://127.0.0.1:<port>`, or `http://external:<port>` / `http://internal:<port>` only for their own scope and chat. While `setup` is non-empty the gateway answers in no group, files nothing and sends nothing to a child; it reads messages only to learn unknown senders' display names in chosen groups and deletes files from other messages. Answering begins without a restart when the last scope gets its group.
+- **First group pick.** `GET /api/gateway/groups` includes `setup` entries with `needsGroup: true`, `muted: true`, `members: []`. `GET /api/gateway/roster` returns `{ revision, group: { handle: null, name: null }, people: [], members: [], exact: false, needsGroup: true }` without calling the bridge when no `group` handle is given. `PUT /api/gateway/group` validates the group, clears the child's memory first (refusing on failure), writes `state.json` (unmuted: nothing is answered while a scope is in `setup`), updates `allowed-senders.json`, and moves the scope from `setup` to `groups` in one atomic `group.yml` write.
+- **Sign-in link.** `--login` (terminal or `LOGIN_TO_PIPE=1`) creates 32 random bytes, writes only the SHA-256 hash, 10-minute expiry and try counter to `login.json` beside `stateFile` (`0600`, atomic, replacing any earlier code), and prints `http://127.0.0.1:<PUBLIC_PORT|DASHBOARD_PORT>/#code=<code>`. `POST /api/login { code }` needs valid `Host` and `Origin`, no token, compares hashes in constant time, deletes `login.json` before answering `{ token }` (`no-store`), and answers `401 { error: "code_refused" }` for wrong, used, expired or malformed codes. Five wrong tries delete the code.
+- **Reset.** `--reset` clears configured groups and reports any scopes still in `setup` without a group.
+- **Bind address.** The dashboard resolves `DASHBOARD_HOST` (default `127.0.0.1`) and listens only on that resolved address.
+
+| Command                                    | What it does                                                            |
+| ------------------------------------------ | ----------------------------------------------------------------------- |
+| `node dist/src/group/main.js`              | Runs the gateway                                                        |
+| `node dist/src/group/main.js --login`      | Prints a one-use 10-minute sign-in link (terminal or `LOGIN_TO_PIPE=1`) |
+| `node dist/src/group/main.js --list`       | Prints the ids of whoever writes, in a terminal only                    |
+| `node dist/src/group/main.js --reset`      | Clears every child's memory and token map                               |
+| `node scripts/pair.mjs --bridge --session` | Pairs the spare number with an 8-character code                         |
+| `node scripts/bridge-once.mjs bridge.js …` | Runs the bridge, and stops it for good when WhatsApp refuses the login  |
 
 ## Dashboard
 
 The gateway serves one dashboard for both children on `127.0.0.1`, port 9980 unless `DASHBOARD_PORT` says otherwise.
-It is the owner site ([Site](site.md)) in agent mode: the same shell, theme and components, with five destinations.
+It is the owner site ([Site](site.md)) in agent mode: the same shell, theme and components, with six destinations.
 
-| Page       | Shows                                                                                              |
-| ---------- | -------------------------------------------------------------------------------------------------- |
-| Overview   | Which services answer, the groups, and the inbound activity of the scope                           |
-| Chats      | Each group's scope, booking or staff profile, members with roles, and the switch for each command  |
-| Characters | The one [card](#card) both groups share, in the studio's editor, and each scope's rules, read only |
-| Memory     | What the scope's child remembers of its chat, and Forget                                           |
-| System     | Service health, the child's running settings, read-only, and Appearance                            |
+| Page       | Shows                                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Overview   | Which services answer, the phone's link, each group, and both groups' inbound activity                                   |
+| Phone      | The bot's [WhatsApp link](#phone-page): its state, the QR code to scan, Link, Stop and Try Again                         |
+| Chats      | Each group's scope, booking or staff profile, members with roles, edit members, change group, mute, and command switches |
+| Characters | The one [card](#card) both groups share, in the studio's editor, and each scope's rules, read only                       |
+| Memory     | What the scope's child remembers of its chat, and Forget                                                                 |
+| System     | Service health, the child's running settings, read-only, and Appearance                                                  |
 
 The dashboard may change each command switch, mute, the owner settings below, the [card](#card), and Forget.
 
-- A switch in the header picks the scope, on every page but Characters. `/api/external/` and `/api/internal/` pass a fixed list of reads to that
+- A switch in the header picks the scope on Chats, Memory and System. The other pages show both groups or neither. `/api/external/` and `/api/internal/` pass a fixed list of reads to that
   child's owner API.
 - `GET /api/<scope>/bookings` answers `{ total, bookings }` with id, unit and stage, read with the child's own Mortar
   key, so it is what the bot can really read. `?stage=` narrows it and `?id=` adds one booking's missing papers. No name
@@ -124,10 +190,67 @@ The dashboard may change each command switch, mute, the owner settings below, th
   `{ "error": "locked_setting" }` at both the gateway and the child. Stale revisions answer 409
   `{ "error": "stale_revision" }`. Extra keys such as `level`, `scope` or `chat` are refused with 400. Every other
   child write stays closed, except the [card](#card) and Forget, which the gateway runs as `/forget confirm` does.
+- `GET /api/gateway/found` lists every group the bot is in as `{ groups: [{ handle, name, people, scope }] }`.
+- `GET /api/gateway/roster?chat=<chat>[&group=<handle>]` returns `revision`, the group's `handle` and `name`, `people`
+  (`handle`, `lastFour`, `name`, `bot`, `memberKey`), `members` (`key`, `role`, `name`, `otherNames`, `address`,
+  `present`) and `exact` (true when `post()` would post). Handles are keyed hashes of the id using a random per-process
+  key; no full id leaves the gateway.
+- `PUT /api/gateway/members` takes `{ chat, expectedRevision, members: [{ key?, handle?, role, names, address? }] }`,
+  and `PUT /api/gateway/group` takes `{ chat, expectedRevision, group, members }`. On an old bridge without
+  `GET /groups`, all four routes answer `{ "state": "unsupported" }` and change nothing. Writes run one at a time,
+  check `expectedRevision` (`409 stale_revision`), reject reserved keys (`__proto__`, `constructor`, `prototype`) and
+  unknown fields, and validate with the config schema before saving `allowed-senders.json`, then the config file
+  (atomically, `0600`), then memory inside the group's queue after flushing waiting batches. A failed step rolls back
+  earlier ones and answers `502 not_saved`.
+- Changing a scope's group refuses a group already used by another scope (`409 group_in_use`), the one it has already
+  (`409 same_group`) and disallowed roles, mutes the scope, clears the child, then the old group's tokens, and drops its waiting messages after removing their files.
+  The new group is muted in the state file, with the same command switches, before the config names it, so a crash in
+  between cannot start it unmuted. When the clearing fails nothing changes. When a later step fails the old group stays,
+  muted, with its memory cleared.
+- Every write, and Phone start and stop, logs one line with what happened, `chat` when applicable, and counts (`added`,
+  `removed`, `changed`), never a name, id or handle.
 - `POST /api/gateway/mute` takes `{ chat, on }` and updates the group's own muted flag, as `/mute` does.
-- Every `/api/` request needs `OWNER_TOKEN`, 64 hex characters, which the gateway and both children share. A request
+- `GET /api/phone` answers the bridge's `GET /link`, and `POST /api/phone/start` and `/api/phone/stop` press it. A
+  bridge with no such route gives `{ "state": "unsupported" }`, and one that does not answer 502
+  `bridge_unavailable`. A press carries the `since` of the state it was made on, and a start must: when the state has
+  changed, it answers 409 `state_changed` and does nothing. No child route reaches these.
+- Every `/api/` request needs the gateway's `OWNER_TOKEN`, 64 hex characters. A child's token does not open it. A request
   from another site or under another host name is refused.
 - WhatsApp ids show their last 4 digits only. Memory shows tokens, as the child stores them.
+
+### Phone Page
+
+- One card: the state in words with its own icon, since when, and the one action that fits. A reason the page does not
+  know shows no sentence. A bridge without the link routes shows that the phone is linked on its host, with no button.
+- Start is sent only by a press: Link, or Try Again, which asks first after a refusal. It is not sent again after an
+  error or a new sign-in. Stop asks first; Cancel on a QR code stops at once. A dialog closes when the state under it
+  changes.
+- The page reads every 2 seconds while waiting for a scan or connecting, else every 10, one read at a time, and none
+  while the tab is hidden. A read that began before a press is thrown away.
+- The QR text is held by the page component only and drawn as SVG modules. It is dropped on a scan, a cancel, a failed
+  or refused read, leaving the page and at its expiry, counted against the host's clock from the answer's `Date`.
+- Overview links the bridge's health to this page.
+
+### Members And Change Group
+
+- On Chats, the Members card edits the scope selected by the header's Scope switch. It reads `GET /api/gateway/roster`
+  once on load, after a save or switch, on a conflict and on Try Again, with no polling timer.
+- It shows the group's name, each member's name, role, form of address, last four digits when present and `Not In The
+Group` when absent. Unadded people show as `Not Added` with their WhatsApp name if known or last four digits and
+  `Add`; the bot shows as `This Bot` with no control. When `exact` is false, the card warns that the bot stays silent.
+- `Edit Members` edits in place with Role (all four for External; plain text `Agent` for Internal), Name (2 to 80),
+  Other Names (one per line, blank lines dropped, 2 to 80 each), What The Bot Calls Them (optional, 2 to 40), and
+  undoable `Remove` / `Undo`. Leaving with unsaved changes warns with `beforeunload`.
+- `Save` sends `PUT /api/gateway/members` with the revision read with the draft. On `409 stale_revision` it keeps the
+  draft, puts the owner's edits on the new list field by field (`member-draft.ts`) and asks the owner to check before
+  saving again. On `not_saved` it keeps the draft. When no answer comes it reads the list to learn whether it was saved. Scope switching waits for a running save and stays on the scope if the save fails.
+- `Change Group` opens a two-step dialog: pick a group from `GET /api/gateway/found` (current marked `In Use`, the
+  other scope's group disabled with its scope), then review and edit its people from `GET /api/gateway/roster?group=`
+  with overlapping existing members pre-filled. Confirming sends `PUT /api/gateway/group`, refreshes mute state and
+  brings the scope's mute switch into view. `not_cleared` reports nothing changed; `not_saved` reports the group is
+  muted and cleared. Esc or a click outside keeps the dialog open while it holds entries; `Cancel` drops them.
+- A phone number in a group's title is cut to its last four digits. A WhatsApp name that holds one is not shown.
+- On an unsupported bridge, the card lists members from `gateway/groups` read only with no buttons.
 
 ## Card
 
@@ -206,8 +329,8 @@ On the Characters page:
   [checks](#checks). The gateway then posts Mortar's own sentence, or nothing.
 - `POST /v1/agent/forget` clears the chat and answers `{ "cleared": true }`. While a turn runs it answers 503 and
   clears nothing, so the caller tries again. The route exists on a child only.
-- Neither route checks a key. Each child publishes its port on 127.0.0.1 only and sits on its own Docker network, so
-  one child cannot reach the other.
+- Neither route checks a key. In `mortar.compose.yml` no child publishes a port, and each sits on its own Docker
+  network, so one child cannot reach the other.
 
 ## Checks
 
@@ -227,6 +350,10 @@ A turn has 3 tool calls, 4 model calls with any recovery among them, and 20 seco
 `mortar_facts` is offered no tool. A chat runs one turn at a time. A dropped reply is
 never repaired: Mortar's own sentence is always true, so doubt costs a plainer answer and nothing else.
 The failed turn's error names the rule that dropped the reply, such as `paper-state`, and never holds the reply's text.
+
+A reply that refuses a personal detail or another booking is cut at the refusal, before the checks. "I can't share the IC
+number" names no paper, so it does not count as the IC Copy. A number of its own in such a sentence still drops the reply. A last sentence that promises news is left out too.
+A draft of a message is an ordinary reply: its papers and counts must hold, and a person copies it.
 
 For staff, a dropped reply about one case is replaced by that case's papers, which code writes from Mortar's result.
 A sentence that names a missing paper must say that it is needed, ask about it or explain it; any other is dropped.
@@ -259,22 +386,31 @@ The gateway reads commands in `src/group/commands.ts`, before any model call. A 
 
 ## Updates
 
-`deploy/updater/update.mjs` keeps a host on the newest commit of `main` that changed `agent/` and passed the `Agent`
-workflow. A user timer runs it each minute. It holds no GitHub credential, because the repository is public.
+`deploy/updater/compose-update.mjs` keeps a Compose host on the newest commit of `main` that changed `agent/` and passed
+the `Agent` workflow. The user timer `mortar-compose-updater.timer` runs it each minute. It holds no GitHub credential,
+because the repository is public. `setup.sh` does not install it: the
+[runbook](../../../docs/operations/agent-runbook.md#install-automatic-updates) has the steps.
 
-| Step   | What it does                                                                                                                   |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| Pick   | Finds the last commit that changed `agent/`, and asks GitHub about that commit, not about the tip of `main`                    |
-| Build  | Builds the image, and copies the gateway's files out of it into `releases/<commit>`                                            |
-| Try    | Reads the live config and a copy of the token map with the new code, and starts both children with made-up keys and no network |
-| Switch | Stops the gateway, starts the children on the new image, points `app` at the new release and starts the gateway                |
-| Check  | Needs the gateway, the bridge and both children active, twice. If not, it puts the version before back and refuses the commit  |
+| Step   | What it does                                                                                                                              |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Pick   | Finds the last commit that changed `agent/`, and asks GitHub about that commit, not about the tip of `main`                               |
+| Build  | Builds the agent image from that commit                                                                                                   |
+| Try    | Starts both children in a separate project with made-up keys, and reads the live config and a copy of the token map with the new code     |
+| Switch | Sets `AGENT_IMAGE` in `compose.env`, installs the commit's Compose file when it changed, and recreates the gateway and both children      |
+| Check  | Needs all three healthy on the new commit and the bridge unchanged, twice. If not, it puts the version before back and refuses the commit |
 
-- **It never touches** the bridge, the token map or a memory volume.
-- **A missing, running or cancelled check, or no answer from GitHub, means wait.** A build or trial has three tries.
-- **A person installs** a commit that changes the group config, the token map's format, the config schema or a migration.
-- **To stop it,** create the file `HOLD` in the agent's home folder. A switch that was cut short is still undone.
-- **It does not update itself.** After a change to the script, a person copies it to `updater/` on the host.
+- **It never touches** `net`, the bridge, the WhatsApp session, the token map or a memory volume. Recreating `net` also
+  recreates the bridge, which logs in to WhatsApp again.
+- **It waits** for a missing, running or cancelled check, for GitHub, for 10 GB of free disk, and while the live bot is
+  not healthy. A build or trial has three tries.
+- **A person installs** a commit that changes the group config, the token map's format, the config schema, a migration,
+  `bridge/`, `deploy/bridge.Dockerfile`, `deploy/updater/`, or the `net` or `bridge` service in the Compose file.
+- **To stop it,** run `mortar-agent hold`, which creates `HOLD` in `~/.mortar-agent`. A switch that was cut short is still
+  undone.
+- **It does not update itself.** After a change to the script, a person copies it to `~/.mortar-agent/updater/`.
 
-`updater/update.log` has one line for each decision. `updater/state.json` holds the running commit, which a person sets
-once, before the first update.
+In `~/.mortar-agent/updater/`, `update.log` has one line for each decision, `state.json` holds the running commit, which
+a person sets once before the first update, and an optional `settings.json` replaces the defaults at the top of the script.
+
+`deploy/updater/update.mjs` is the same idea for a host with a gateway outside Docker. It reads its own `HOLD`, in the agent's
+home folder, so `mortar-agent hold` does not stop it.

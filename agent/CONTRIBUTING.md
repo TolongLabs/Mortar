@@ -44,4 +44,4 @@ This repository is public. Never commit real names, phone numbers, WhatsApp ids,
 tests, fixtures, recordings, issues or commit messages.
 
 Real character packs are private and live on the host data volume, never in this repository. Only the invented `example`
-pack belongs in `characters/`.
+and `mortar` packs belong in `characters/`.

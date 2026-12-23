@@ -11,4 +11,5 @@ Runbooks and references for deploying Mortar, managing demo data, and handling l
 | [monitoring.md](monitoring.md)                         | `/api/health` and each field it returns, Render logs and deploys, workflows, and what is not monitored.                |
 | [database.md](database.md)                             | Schema on boot, databases in use, reset, back up and inspect, and retention rules.                                     |
 | [provisioning-checklist.md](provisioning-checklist.md) | Every outside service Mortar depends on and who holds it.                                                              |
+| [agent-runbook.md](agent-runbook.md)                   | How to run the WhatsApp agent: its commands, a silent bot, a lost WhatsApp link, updates and roll back.                |
 | [connections-runbook.md](connections-runbook.md)       | How a Manager connects Slack and an AI agent in Settings, each AI app's setup, and what to do when a connection fails. |

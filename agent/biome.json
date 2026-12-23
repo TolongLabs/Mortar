@@ -61,7 +61,8 @@
       "!**/.claude",
       "!**/site",
       "!**/docs/diagrams",
-      "!**/*.html"
+      "!**/*.html",
+      "!bridge/allowlist.js"
     ]
   }
 }
