@@ -9,7 +9,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { profileFor } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
-import { ApiError, decideAssistantAction } from '@/lib/api'
+import { ApiError } from '@/lib/api'
 import { PersonaProvider, usePersona } from '@/lib/persona'
 import { practiceServer } from '@/lib/practice'
 import { TourButton } from './TourButton'
@@ -27,6 +27,7 @@ vi.mock('@/App', async () => {
   const { usePersona } = await import('@/lib/persona')
   const { useSnapshot } = await import('@/lib/data')
   const { useEffect } = await import('react')
+  const { useChatStore } = await import('@/components/brain/chatStore')
   return {
     App: function StagePage() {
       // A page shortcut bound the way the Sales Chart binds its own, when the page first draws.
@@ -34,6 +35,7 @@ vi.mock('@/App', async () => {
         window.addEventListener('keydown', pageShortcut, true)
         return () => window.removeEventListener('keydown', pageShortcut, true)
       }, [])
+      const chats = useChatStore()!
       const { pathname } = useLocation()
       const { profile } = usePersona()
       const { snapshot } = useSnapshot()
@@ -55,10 +57,15 @@ vi.mock('@/App', async () => {
               data-tour="proposal-approve"
               onClick={() => {
                 pageClick()
-                void decideAssistantAction(PRACTICE_APPROVE_ID, 'approve')
+                void chats.decide(chats.active.id, PRACTICE_APPROVE_ID, 'approve', async () => {})
               }}
             >
               Approve
+            </button>
+          </section>
+          <section data-tour="forecast-map">
+            <button type="button" onMouseOver={pageClick}>
+              Map Marker
             </button>
           </section>
           <button type="button" onClick={pageClick}>
@@ -73,6 +80,8 @@ vi.mock('@/App', async () => {
 
 const QUIET = TOUR_STEPS.findIndex((step) => step.title === 'It Has Already Looked')
 const APPROVE = TOUR_STEPS.findIndex((step) => step.title === 'Ask, Then Approve')
+const EMAIL = TOUR_STEPS.findIndex((step) => step.title === 'An Email Finds Its Booking')
+const MAP = TOUR_STEPS.findIndex((step) => step.title === 'What Lim Was Looking At')
 const LAST = TOUR_STEPS.length - 1
 
 function RealPage() {
@@ -89,6 +98,12 @@ function RealPage() {
       </button>
       <button type="button" onClick={() => start(APPROVE)}>
         Start At Approve
+      </button>
+      <button type="button" onClick={() => start(EMAIL)}>
+        Start At The Email
+      </button>
+      <button type="button" onClick={() => start(MAP)}>
+        Start At The Map
       </button>
       <button type="button" onClick={() => start(LAST)}>
         Start At The End
@@ -192,34 +207,6 @@ describe('TourProvider', () => {
     expect(card()).toBeNull()
   })
 
-  it('restores the content shell scroll position when leaving the tour', async () => {
-    render(
-      <ThemeProvider>
-        <PersonaProvider>
-          <TourProvider>
-            <MemoryRouter initialEntries={['/bookings']}>
-              <div data-content-shell="">
-                <RealPage />
-              </div>
-            </MemoryRouter>
-          </TourProvider>
-        </PersonaProvider>
-      </ThemeProvider>
-    )
-    const shell = document.querySelector<HTMLElement>('[data-content-shell]')!
-    shell.scrollTop = 240
-    const scrollTo = vi.fn()
-    const previousScrollTo = Element.prototype.scrollTo
-    Element.prototype.scrollTo = scrollTo
-    try {
-      await startTour()
-      await endWithEscape()
-      await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 240, left: 0, behavior: 'instant' }))
-    } finally {
-      Element.prototype.scrollTo = previousScrollTo
-    }
-  })
-
   it('shows each step as the person whose screen it is, without signing in as them', async () => {
     renderApp()
     await startTour()
@@ -274,11 +261,11 @@ describe('TourProvider', () => {
 
   it('moves on when the lit button on the page is pressed, as the card’s own button does', async () => {
     renderApp()
-    await startAt('Start At The Quiet One', QUIET)
+    await startAt('Start At The Email', EMAIL)
     expect(within(card()!).getByRole('button', { name: 'Review Reading' })).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: 'Review Reading' }))
-    await waitFor(() => expect(title()).toBe(TOUR_STEPS[QUIET + 1].title))
-    expect(screen.getByTestId('stage-route').textContent).toBe('/ai')
+    await waitFor(() => expect(title()).toBe(TOUR_STEPS[EMAIL + 1].title))
+    expect(screen.getByTestId('stage-route').textContent).toBe('/bookings/BK-9004')
   })
 
   it('approves step 8 in place without calling the server and turns the card button into Next', async () => {
@@ -301,6 +288,30 @@ describe('TourProvider', () => {
     await waitFor(() => expect(within(card()!).getByRole('button', { name: 'Next' })).toBeTruthy())
     expect(pageClick).toHaveBeenCalledTimes(1)
     expect(serverCalls()).toEqual([])
+  })
+
+  it('asks for the approval again when the person comes back to step 8', async () => {
+    renderApp()
+    await startAt('Start At Approve', APPROVE)
+    for (let visit = 1; visit <= 2; visit++) {
+      fireEvent.click(within(card()!).getByRole('button', { name: 'Approve' }))
+      await waitFor(() => expect(within(card()!).getByRole('button', { name: 'Next' })).toBeTruthy())
+      fireEvent.click(within(card()!).getByRole('button', { name: 'Next' }))
+      await waitFor(() => expect(title()).toBe(TOUR_STEPS[APPROVE + 1].title))
+      fireEvent.click(within(card()!).getByRole('button', { name: 'Back' }))
+      await waitFor(() => expect(title()).toBe(TOUR_STEPS[APPROVE].title))
+    }
+  })
+
+  it('lets the person point at the map on its own step only', async () => {
+    renderApp()
+    await startAt('Start At The Map', MAP)
+    fireEvent.mouseOver(screen.getByRole('button', { name: 'Map Marker' }))
+    expect(pageClick).toHaveBeenCalledTimes(1)
+    fireEvent.click(within(card()!).getByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(title()).toBe(TOUR_STEPS[MAP + 1].title))
+    fireEvent.mouseOver(screen.getByRole('button', { name: 'Map Marker' }))
+    expect(pageClick).toHaveBeenCalledTimes(1)
   })
 
   it('ignores every other press and keystroke meant for the page', async () => {

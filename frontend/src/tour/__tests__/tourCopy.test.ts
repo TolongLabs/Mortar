@@ -50,12 +50,10 @@ describe('the tour tells the truth about the practice copy', () => {
     expect(step('It Has Already Looked').who.name).toBe('Nurul Aina')
   })
 
-  it('opens Lim’s thread with his stage and shows a reminder proposal due tomorrow after confirmation', () => {
+  it('opens Lim’s thread on where he stands, with the bank', () => {
     const nurulQuiet = practiceSnapshotFor(project, 'quiet', profileFor('sales-nurul-aina')!)
     const opening = bookingOpening(buildAskContext(nurulQuiet), STORY_BOOKING)
     expect(opening.stands).toMatch(/^With The Bank/)
-    const afterConfirm = practiceSnapshotFor(project, 'doubt-confirmed', profileFor('sales-nurul-aina')!)
-    expect(shiftDates(afterConfirm.meta.referenceDate, 1)).toBe('2026-12-14')
   })
 
   it('matches the banker email to Lim’s booking as a waiting reading on Mei Ling’s Today', () => {

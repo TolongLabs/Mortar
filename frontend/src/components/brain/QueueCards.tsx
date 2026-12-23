@@ -4,8 +4,7 @@ import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
 import type { Booking, ReadyEmail } from '@mortar/core'
 import { useSnapshot } from '@/lib/data'
-import { currentProposal, readingsByBooking } from '@/components/bookings/MessagesPanel'
-import { DOCUMENT_LABELS, EXTRACTED_EVENT_LABELS } from '@/components/bookings/labels'
+import { waitingReadings } from '@/components/bookings/MessagesPanel'
 import { formatDate } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -60,26 +59,12 @@ function Row(props: { id: string; booking?: Booking; line: string }) {
 /** Unconfirmed readings matched to bookings, such as a buyer message or banker email awaiting review. */
 function WaitingReadingsCard({ bookings }: { bookings: Map<string, Booking> }) {
   const { snapshot } = useSnapshot()
-  const waiting = readingsByBooking(snapshot)
-  const extractions = new Map(snapshot?.extractions.map((extraction) => [extraction.messageId, extraction]))
-  const items = [...(snapshot?.messages ?? [])]
-    .sort((a, b) => b.sentAt.localeCompare(a.sentAt))
-    .flatMap((message) => {
+  const items = waitingReadings(snapshot)
+    .sort((a, b) => b.message.sentAt.localeCompare(a.message.sentAt))
+    .flatMap(({ message, event, label }) => {
       const booking = bookings.get(message.bookingId)
-      const extraction = extractions.get(message.id)
-      if (!booking || !extraction || !waiting.has(message.bookingId)) return []
-      const event = currentProposal(snapshot?.events ?? [], message.id, extraction)
-      if (!event || (event.status !== 'provisional' && event.status !== 'disputed')) return []
-      const document = event.document ? ` · ${DOCUMENT_LABELS[event.document]}` : ''
       const via = message.channel === 'email' ? ' · Email' : message.channel === 'whatsapp' ? ' · WhatsApp' : ''
-      return [
-        {
-          id: event.id,
-          booking,
-          sender: `${message.senderName}${via}`,
-          label: `${EXTRACTED_EVENT_LABELS[extraction.event.value]}${document}`
-        }
-      ]
+      return booking ? [{ id: event.id, booking, sender: `${message.senderName}${via}`, label }] : []
     })
   if (items.length === 0) return null
   return (

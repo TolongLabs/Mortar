@@ -6,7 +6,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { MemoryRouter, parsePath, useNavigate } from 'react-router-dom'
+import { MemoryRouter, parsePath } from 'react-router-dom'
 import { buildAskContext, todayInMalaysia, type Snapshot, type Task } from '@mortar/core'
 import { App } from '@/App'
 import { ChatProvider } from '@/components/brain/ChatProvider'
@@ -33,49 +33,31 @@ const placeOf = ({ route, drops }: TourStep) => ({
   state: drops ? { bringIn: { files: [new File(['%PDF-1.4'], drops, { type: 'application/pdf' })] } } : null
 })
 
-/** Moves the stage's own router when the story goes to another page. */
-function StageRoute({ step }: { step: TourStep }) {
-  const navigate = useNavigate()
-  const shown = useRef(step.route)
-  useEffect(() => {
-    if (shown.current === step.route) return
-    shown.current = step.route
-    const { state, ...place } = placeOf(step)
-    navigate(place, { state })
-  }, [step, navigate])
-  return null
-}
-
-/** Keeps the stage's unsaved chat aligned with the current step, even on Back or a chapter jump. */
-function StageChat({ step, scene, snapshot }: { step: TourStep; scene: number; snapshot: Snapshot }) {
-  const store = useChatStore()!
-  const { clear, openThread, openToday } = store
-  const asked = useRef<string | null>(null)
-  const wantAsk =
-    step.route === '/ai' && step.thread ? step.stage?.find((a): a is { ask: string } => 'ask' in a)?.ask : undefined
+/** Opens the step's thread and asks its question. Each step has its own chats, so nothing carries over. */
+function StageChat({ step, snapshot }: { step: TourStep; snapshot: Snapshot }) {
+  const { active, openThread, send } = useChatStore()!
+  const { thread } = step
+  const asked = useRef(false)
+  const question = thread ? step.stage?.find((action) => 'ask' in action)?.ask : undefined
 
   useLayoutEffect(() => {
-    asked.current = null
-    clear()
-    if (step.thread) openThread(step.thread)
-    else openToday()
-  }, [step, scene, clear, openThread, openToday])
+    if (thread) openThread(thread)
+  }, [thread, openThread])
 
   useEffect(() => {
-    if (!wantAsk || !step.thread || asked.current === `${scene}:${wantAsk}`) return
-    if (store.active.bookingId !== step.thread) return
-    asked.current = `${scene}:${wantAsk}`
+    if (!question || asked.current || active.bookingId !== thread) return
+    asked.current = true
     const context = buildAskContext({
       ...snapshot,
       partial: true,
-      bookings: snapshot.bookings.filter((b) => b.id === step.thread),
-      applications: snapshot.applications.filter((a) => a.bookingId === step.thread),
-      events: snapshot.events.filter((e) => e.bookingId === step.thread),
-      messages: snapshot.messages.filter((m) => m.bookingId === step.thread),
-      tasks: snapshot.tasks.filter((t) => t.bookingId === step.thread)
+      bookings: snapshot.bookings.filter((b) => b.id === thread),
+      applications: snapshot.applications.filter((a) => a.bookingId === thread),
+      events: snapshot.events.filter((e) => e.bookingId === thread),
+      messages: snapshot.messages.filter((m) => m.bookingId === thread),
+      tasks: snapshot.tasks.filter((t) => t.bookingId === thread)
     })
-    void store.send(store.active, { question: wantAsk, context, persona: step.who.persona, bookingId: step.thread })
-  }, [wantAsk, step, scene, snapshot, store])
+    void send(active, { question, context, persona: step.who.persona, bookingId: thread })
+  }, [question, thread, active, send, snapshot, step.who.persona])
 
   return null
 }
@@ -87,7 +69,7 @@ export default function TourStage({
   onEnd
 }: {
   index: number
-  /** Changes when the page must be opened fresh rather than carried on from the step before. */
+  /** Changes with every move, so each step opens its own page and chats. */
   scene: number
   onGoTo: (index: number) => void
   onEnd: (finished: boolean) => void
@@ -178,11 +160,12 @@ export default function TourStage({
     overlay,
     lit: press?.target,
     inPlace: press?.inPlace,
+    explore: step.explore ? step.target : undefined,
     onNext: advance,
     onBack: back,
     onEnd: () => onEnd(last)
   })
-  useStageActions(step.route === '/ai' && step.thread ? { ...step, stage: undefined } : step, scene)
+  useStageActions(step.thread ? { ...step, stage: undefined } : step, scene)
   useEffect(() => {
     layer.querySelector<HTMLElement>('[data-tour-next]')?.focus({ preventScroll: true })
   }, [layer, index])
@@ -192,12 +175,11 @@ export default function TourStage({
     <>
       <PracticePersona profile={step.who}>
         {/* The tour's own unsaved chats: nothing is read from or saved to a real thread. */}
-        <ChatProvider saved={false}>
-          <StageChat step={step} scene={scene} snapshot={snapshot} />
+        <ChatProvider key={scene} saved={false}>
+          <StageChat step={step} snapshot={snapshot} />
           <PracticeSnapshot snapshot={snapshot}>
-            <MemoryRouter key={scene} initialEntries={[placeOf(step)]}>
+            <MemoryRouter initialEntries={[placeOf(step)]}>
               <ScrollToTop />
-              <StageRoute step={step} />
               <App />
             </MemoryRouter>
           </PracticeSnapshot>

@@ -1,7 +1,7 @@
 /**
  * During the tour the page is a stage: it draws and scrolls, but nothing on it
- * reacts to the person, except the one button a step lights. Pressing that moves
- * the story on, the same as the card's own button. The tour's own clicks on the
+ * reacts to the person, except the one button a step lights and a part it lets
+ * them explore. Pressing the button moves the story on, as the card's own does. The tour's own clicks on the
  * page (`onStage`) pass through.
  */
 import { useLayoutEffect, useRef, type RefObject } from 'react'
@@ -46,6 +46,7 @@ export function useStageGuard({
   overlay,
   lit,
   inPlace,
+  explore,
   onNext,
   onBack,
   onEnd
@@ -56,13 +57,15 @@ export function useStageGuard({
   lit: string | undefined
   /** When true, clicking the lit button lets the page handle it instead of advancing right away. */
   inPlace?: boolean
+  /** A part of the page the person may point at, such as the map. */
+  explore?: string
   onNext: () => void
   onBack: () => void
   onEnd: () => void
 }) {
-  const latest = useRef({ lit, inPlace, onNext, onBack, onEnd })
+  const latest = useRef({ lit, inPlace, explore, onNext, onBack, onEnd })
   useLayoutEffect(() => {
-    latest.current = { lit, inPlace, onNext, onBack, onEnd }
+    latest.current = { lit, inPlace, explore, onNext, onBack, onEnd }
   })
 
   // Bound before the page's own effects run, so on a page opened fresh the guard hears every event first.
@@ -75,9 +78,11 @@ export function useStageGuard({
 
     const onPress = (event: Event) => {
       if (directing || own(event.target)) return
-      const { lit, inPlace, onNext } = latest.current
-      const hitLit = lit && event.target instanceof Element && event.target.closest(lit)
-      if (inPlace && hitLit) return
+      const { lit, inPlace, explore, onNext } = latest.current
+      const hits = (part: string | undefined) =>
+        !!part && event.target instanceof Element && !!event.target.closest(part)
+      const hitLit = hits(lit)
+      if ((inPlace && hitLit) || hits(explore)) return
       swallow(event)
       if (event.type === 'click' && hitLit) onNext()
     }

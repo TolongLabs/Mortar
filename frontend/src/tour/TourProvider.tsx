@@ -3,18 +3,7 @@
  * signed-in workspace: while the tour runs neither is on the page, and when it
  * ends both open again where the person left them, with fresh data.
  */
-import {
-  Suspense,
-  createContext,
-  lazy,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode
-} from 'react'
+import { Suspense, createContext, lazy, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import { TOUR_STEPS } from './story/script'
 
 const TourStage = lazy(() => import('./TourStage'))
@@ -43,17 +32,12 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const [ended, setEnded] = useState(false)
   const [leftAt, setLeftAt] = useState<number | null>(null)
   const [{ index, scene }, setAt] = useState({ index: 0, scene: 0 })
-  const savedScroll = useRef<{ shell: number; win: number } | null>(null)
 
   const goTo = useCallback((next: number) => {
     if (next < 0 || next >= TOUR_STEPS.length) return
     setAt((at) => ({ index: next, scene: at.scene + 1 }))
   }, [])
   const start = useCallback((from = 0) => {
-    savedScroll.current = {
-      shell: document.querySelector('[data-content-shell]')?.scrollTop ?? 0,
-      win: window.scrollY
-    }
     setAt((at) => ({ index: from, scene: at.scene + 1 }))
     setActive(true)
     setEnded(false)
@@ -63,20 +47,6 @@ export function TourProvider({ children }: { children: ReactNode }) {
     setActive(false)
     setEnded(true)
   }
-
-  useEffect(() => {
-    if (active || !ended || !savedScroll.current) return
-    const { shell, win } = savedScroll.current
-    savedScroll.current = null
-    const restore = () => {
-      if (win > 0) window.scrollTo({ top: win, left: 0, behavior: 'instant' })
-      if (shell > 0)
-        document.querySelector('[data-content-shell]')?.scrollTo?.({ top: shell, left: 0, behavior: 'instant' })
-    }
-    restore()
-    const frame = requestAnimationFrame(restore)
-    return () => cancelAnimationFrame(frame)
-  }, [active, ended])
 
   const settle = useCallback(() => setEnded(false), [])
   const value = useMemo(() => ({ active, leftAt, ended, start, settle }), [active, leftAt, ended, start, settle])

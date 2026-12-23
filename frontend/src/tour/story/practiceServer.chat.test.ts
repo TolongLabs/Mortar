@@ -79,12 +79,10 @@ describe('practiceServer chat, brief, and approval', () => {
       })
     })) as AssistantStreamEvent[]
     const block = events.find((e) => e.type === 'block')
-    expect(block?.type).toBe('block')
-    if (block?.type === 'block' && block.block.kind === 'buyer_message') {
-      expect(block.block.bookingId).toBe(STORY_BOOKING)
-      expect(block.block.en).toContain('Payslip')
-      expect(block.block.ms).toContain('slip gaji')
-    }
+    if (block?.type !== 'block' || block.block.kind !== 'buyer_message') throw new Error('no buyer_message block')
+    expect(block.block.bookingId).toBe(STORY_BOOKING)
+    expect(block.block.en).toContain('Payslip')
+    expect(block.block.ms).toContain('slip gaji')
   })
 
   it('builds the signed booking progress block from core on step 20', async () => {
@@ -99,11 +97,9 @@ describe('practiceServer chat, brief, and approval', () => {
       })
     })) as AssistantStreamEvent[]
     const block = events.find((e) => e.type === 'block')
-    expect(block?.type).toBe('block')
-    if (block?.type === 'block' && block.block.kind === 'booking_progress') {
-      expect(block.block.bookingId).toBe(STORY_BOOKING)
-      expect(block.block.steps.every((s) => s.state === 'done')).toBe(true)
-    }
+    if (block?.type !== 'block' || block.block.kind !== 'booking_progress') throw new Error('no booking_progress block')
+    expect(block.block.bookingId).toBe(STORY_BOOKING)
+    expect(block.block.steps.every((s) => s.state === 'done')).toBe(true)
   })
 
   it('builds the nearby projects analysis block from core on step 24', async () => {
@@ -118,12 +114,10 @@ describe('practiceServer chat, brief, and approval', () => {
     })) as AssistantStreamEvent[]
     const block = events.find((e) => e.type === 'block')
     const expected = analyse('nearby_projects', snap).analysis
-    expect(block?.type).toBe('block')
-    if (block?.type === 'block' && block.block.kind === 'analysis') {
-      expect(block.block.takeaway).toBe(expected.takeaway)
-      expect(block.block.table).toEqual(expected.table)
-      expect(block.block.bars).toEqual(expected.bars)
-    }
+    if (block?.type !== 'block' || block.block.kind !== 'analysis') throw new Error('no analysis block')
+    expect(block.block.takeaway).toBe(expected.takeaway)
+    expect(block.block.table).toEqual(expected.table)
+    expect(block.block.bars).toEqual(expected.bars)
   })
 
   it('refuses unknown stream questions with 503 so scripted answers fall back cleanly', async () => {

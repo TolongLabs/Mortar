@@ -65,7 +65,7 @@ async function tabTo(page, name, max = 80) {
   return false
 }
 
-for (const cfg of RUNS) {
+async function walk(cfg) {
   const { profile, w, h, theme, reducedMotion } = cfg
   const label = `${w}x${h} ${theme}${reducedMotion === 'reduce' ? ' reduced-motion' : ''}`
   const ctx = await b.newContext({
@@ -117,7 +117,7 @@ for (const cfg of RUNS) {
       if ((await page.locator('[data-tour-card]').getAttribute('data-tour-lights'))?.includes('target'))
         await page
           .locator('[data-tour-focus]')
-          .waitFor({ timeout: 6000 })
+          .waitFor({ state: 'attached', timeout: 6000 })
           .catch(() => {})
       // Give What Works / Ask answers a moment to settle before measuring and snapping.
       await page.waitForTimeout(300)
@@ -155,11 +155,23 @@ for (const cfg of RUNS) {
         const file = `step-${String(i + 1).padStart(2, '0')}-${w}x${h}-${theme}.png`
         await page.screenshot({ path: join(shotDir, file) })
       }
-      // On Step 8 (Ask, Then Approve), verify in-place approval works with zero /api calls.
-      if (i === 7 && cfg.shots && w === 1440) {
-        await page.keyboard.press('Enter')
-        await page.locator('[data-proposal]').getByText('Approved').waitFor({ timeout: 3000 })
-        await page.screenshot({ path: join(shotDir, `step-08-approved-${w}x${h}-${theme}.png`) })
+      if (s.title === 'Ask, Then Approve') {
+        const approve = async () => {
+          await page.keyboard.press('Enter')
+          await page.locator('[data-proposal]').getByText('Approved').waitFor({ timeout: 5000 })
+        }
+        await approve()
+        // Coming back asks again, and that approval works too.
+        await page.keyboard.press('ArrowLeft')
+        await page.waitForTimeout(500)
+        await page.keyboard.press('ArrowRight')
+        await page.locator('[data-tour-press]').waitFor({ state: 'attached', timeout: 6000 })
+        await approve()
+      }
+      if (s.title === 'What Lim Was Looking At' && w >= 600) {
+        await page.locator('[data-tour="forecast-map"] button', { hasText: 'Kelisa Walk' }).hover()
+        await page.getByRole('tooltip').first().waitFor({ state: 'attached', timeout: 3000 })
+        if (shotDir) await page.screenshot({ path: join(shotDir, `map-${w}x${h}-${theme}.png`) })
       }
       const logged = errors.splice(0)
       run.steps.push({ n: i + 1, ...s, errors: logged })
@@ -229,12 +241,7 @@ async function buttonState(page) {
   }, BUTTON)
 }
 
-for (const [w, h] of [
-  [1024, 600],
-  [1280, 720],
-  [1440, 900],
-  [1920, 1080]
-]) {
+async function checkButton([w, h]) {
   const ctx = await b.newContext({
     viewport: { width: w, height: h },
     permissions: ['clipboard-read', 'clipboard-write']
@@ -279,6 +286,8 @@ for (const [w, h] of [
           () => true,
           () => false
         )
+        // The window below fades out before it goes.
+        await page.waitForTimeout(400)
         const dialogs = await page.getByRole('dialog').count()
         const focusInside = opened && (await tour.evaluate((d) => d.contains(globalThis.document.activeElement)))
         if (!opened || dialogs !== 1 || !focusInside)
@@ -338,6 +347,21 @@ for (const [w, h] of [
   }
   await ctx.close()
 }
+
+// A few at a time: more would slow the pages enough to fail a wait.
+async function inGroups(items, run) {
+  for (let i = 0; i < items.length; i += 4) await Promise.all(items.slice(i, i + 4).map(run))
+}
+await inGroups(RUNS, walk)
+await inGroups(
+  [
+    [1024, 600],
+    [1280, 720],
+    [1440, 900],
+    [1920, 1080]
+  ],
+  checkButton
+)
 
 await b.close()
 for (const r of results) {

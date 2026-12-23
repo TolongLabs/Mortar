@@ -34,6 +34,8 @@ export type TourStep = {
    * moves the story on, or runs it on the page first when `inPlace` is true.
    */
   press?: { target: string; does: string; inPlace?: boolean }
+  /** The person may point at what the step lights, to see its details. */
+  explore?: boolean
   /** Done in order when the step opens. */
   stage?: readonly StageAction[]
   /** Files handed to the page, as if dropped on it. */
@@ -99,8 +101,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     route: '/ai',
     target: tour('ai-today-cards'),
     title: 'It Has Already Looked',
-    body: "Nurul has not typed a word. Mortar AI shows what changed and who needs her today. Lim's booking has not moved for days, and he has just sent a worried message. She opens it.",
-    press: { target: tour('ai-review-reading'), does: 'Review Reading' }
+    body: "Nurul has not typed a word. Mortar AI shows what changed and who needs her today. Lim's booking has not moved for days, and he has just sent a worried message. She opens it."
   },
   {
     chapter: 'Sales',
@@ -280,6 +281,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     beat: 'next-morning',
     route: '/forecast',
     target: tour('forecast-map'),
+    explore: true,
     title: 'What Lim Was Looking At',
     body: 'Buyers compare, as Lim did. The map puts our project in the middle and the others at their true distance. Point at one for its price, how much has sold, and how long its buyers take to sign.'
   },
