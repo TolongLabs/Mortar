@@ -1,3 +1,4 @@
+import { Bot, User } from 'lucide-react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Button, Input, Textarea } from '@/components/ui'
@@ -212,6 +213,7 @@ function MemberRowEditor({
       <li className="agent-member-edit-row" data-removed="true">
         <div className="agent-member-removed-bar">
           <div className="agent-member-summary">
+            <MemberGlyph />
             <span className="agent-member-name">{row.name.trim() || row.waName || row.lastFour || 'Member'}</span>
             <span className="agent-member-meta">
               <span className="agent-member-badge">Removed</span>
@@ -257,7 +259,7 @@ function MemberRowEditor({
         <div className="agent-member-field">
           {scope === 'external' ? (
             <>
-              <label htmlFor={roleId} className="agent-option-label">
+              <label htmlFor={roleId} className="agent-tile-label">
                 Role
               </label>
               <FormSelect<Role>
@@ -278,13 +280,13 @@ function MemberRowEditor({
             </>
           ) : (
             <>
-              <span className="agent-option-label">Role</span>
+              <span className="agent-tile-label">Role</span>
               <p className="agent-member-static-role">Agent</p>
             </>
           )}
         </div>
         <div className="agent-member-field">
-          <label htmlFor={nameId} className="agent-option-label">
+          <label htmlFor={nameId} className="agent-tile-label">
             Name
           </label>
           <Input
@@ -303,7 +305,7 @@ function MemberRowEditor({
           )}
         </div>
         <div className="agent-member-field agent-member-field-address">
-          <label htmlFor={addrId} className="agent-option-label">
+          <label htmlFor={addrId} className="agent-tile-label">
             What The Bot Calls Them
           </label>
           <Input
@@ -322,7 +324,7 @@ function MemberRowEditor({
           )}
         </div>
         <div className="agent-member-field agent-member-field-wide">
-          <label htmlFor={otherId} className="agent-option-label">
+          <label htmlFor={otherId} className="agent-tile-label">
             Other Names
           </label>
           <Textarea
@@ -373,6 +375,15 @@ function focusFirstError(errors: DraftErrors, rows: DraftRow[], refs: Map<string
       return
     }
   }
+}
+
+function MemberGlyph({ bot = false }: { bot?: boolean }) {
+  const Icon = bot ? Bot : User
+  return (
+    <span className="directory-avatar">
+      <Icon size={16} aria-hidden="true" />
+    </span>
+  )
 }
 
 export function AgentMembers({
@@ -924,10 +935,10 @@ export function AgentMembers({
   const switchBots = targetRoster ? targetRoster.people.filter((person) => person.bot) : []
 
   return (
-    <section className="dashboard-pane agent-members" aria-label="Members">
+    <section className="agent-members" aria-label="Members">
       <div className="agent-members-head">
         <div>
-          <h2 className="dashboard-pane-title">Members</h2>
+          <h2 className="chat-section-title">Members</h2>
           {!unsupported && !pendingGroup && roster?.group.name && (
             <p className="agent-members-group-name">{roster.group.name}</p>
           )}
@@ -1064,6 +1075,7 @@ export function AgentMembers({
                                   {switchUnadded.map((person) => (
                                     <li key={person.handle} className="agent-member-row">
                                       <div className="agent-member-summary">
+                                        <MemberGlyph />
                                         <span className="agent-member-name">{personDisplayName(person)}</span>
                                         <span className="agent-member-meta">
                                           <span className="agent-member-badge">Not Added</span>
@@ -1081,6 +1093,7 @@ export function AgentMembers({
                             {switchBots.map((bot) => (
                               <div key={bot.handle} className="agent-member-row">
                                 <div className="agent-member-summary">
+                                  <MemberGlyph bot />
                                   <span className="agent-member-name">This Bot</span>
                                   <span className="agent-member-meta tnum">{bot.lastFour}</span>
                                 </div>
@@ -1142,20 +1155,24 @@ export function AgentMembers({
 
       {loading ? (
         <Loading>Loading…</Loading>
-      ) : loadFailed && !roster && !unsupported ? (
-        <div className="agent-inline-alert" role="alert">
-          <p>Members unavailable.</p>
-          <Button size="sm" onClick={() => void loadRoster()}>
-            Try Again
-          </Button>
-        </div>
-      ) : unsupported ? (
+      ) : unsupported || (loadFailed && !roster) ? (
         <div>
-          <p className="agent-inline-note">{UNSUPPORTED_MESSAGE}</p>
+          {unsupported ? (
+            <p className="agent-inline-note">{UNSUPPORTED_MESSAGE}</p>
+          ) : (
+            <div className="agent-inline-alert" role="alert">
+              <p>Members unavailable.</p>
+              <Button size="sm" onClick={() => void loadRoster()}>
+                Try Again
+              </Button>
+            </div>
+          )}
+          {/* Who is on the list is known without the phone. Who is in the group is not. */}
           <ul className="agent-member-list">
             {fallbackMembers.map((member, index) => (
               <li key={index} className="agent-member-row">
                 <div className="agent-member-summary">
+                  <MemberGlyph />
                   <span className="agent-member-name">{member.name ?? 'Unnamed'}</span>
                   <span className="agent-member-meta">
                     <span>{roleLabel(member.role)}</span>
@@ -1188,11 +1205,12 @@ export function AgentMembers({
 
             {staleSnapshot && editing && (
               <div className="agent-members-stale" role="region" aria-label="Latest members">
-                <p className="agent-option-label">Latest On Server</p>
+                <p className="agent-tile-label">Latest On Server</p>
                 <ul className="agent-member-list">
                   {staleSnapshot.members.map((member) => (
                     <li key={member.key} className="agent-member-row">
                       <div className="agent-member-summary">
+                        <MemberGlyph />
                         <span className="agent-member-name">{member.name ?? 'Unnamed'}</span>
                         <span className="agent-member-meta">
                           <span>{roleLabel(member.role)}</span>
@@ -1218,6 +1236,7 @@ export function AgentMembers({
                     return (
                       <li key={member.key} className="agent-member-row">
                         <div className="agent-member-summary">
+                          <MemberGlyph />
                           <span className="agent-member-name">{member.name ?? 'Unnamed'}</span>
                           <span className="agent-member-meta">
                             <span>{roleLabel(member.role)}</span>
@@ -1242,6 +1261,7 @@ export function AgentMembers({
                       {readUnadded.map((person) => (
                         <li key={person.handle} className="agent-member-row">
                           <div className="agent-member-summary">
+                            <MemberGlyph />
                             <span className="agent-member-name">{personDisplayName(person)}</span>
                             <span className="agent-member-meta">
                               <span className="agent-member-badge">Not Added</span>
@@ -1264,6 +1284,7 @@ export function AgentMembers({
                 {bots.map((bot) => (
                   <div key={bot.handle} className="agent-member-row">
                     <div className="agent-member-summary">
+                      <MemberGlyph bot />
                       <span className="agent-member-name">This Bot</span>
                       <span className="agent-member-meta tnum">{bot.lastFour}</span>
                     </div>
@@ -1296,6 +1317,7 @@ export function AgentMembers({
                       {editUnadded.map((person) => (
                         <li key={person.handle} className="agent-member-row">
                           <div className="agent-member-summary">
+                            <MemberGlyph />
                             <span className="agent-member-name">{personDisplayName(person)}</span>
                             <span className="agent-member-meta">
                               <span className="agent-member-badge">Not Added</span>
@@ -1314,6 +1336,7 @@ export function AgentMembers({
                 {bots.map((bot) => (
                   <div key={bot.handle} className="agent-member-row">
                     <div className="agent-member-summary">
+                      <MemberGlyph bot />
                       <span className="agent-member-name">This Bot</span>
                       <span className="agent-member-meta tnum">{bot.lastFour}</span>
                     </div>
