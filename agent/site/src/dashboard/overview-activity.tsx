@@ -102,14 +102,14 @@ const fullDate = new Intl.DateTimeFormat(undefined, {
 const messages = (count: number) => count.toLocaleString() + ' inbound ' + (count === 1 ? 'message' : 'messages')
 const format = (day: string) => shortDate.format(new Date(day + 'T12:00Z'))
 
-export function ActivityCalendar() {
+export function ActivityCalendar({ load = core.activity }: { load?: typeof core.activity }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof core.activity>> | null>(null)
   const [error, setError] = useState(false)
   const tip = useChartTooltip()
   const [selected, setSelected] = useState<string | null>(null)
   useEffect(() => {
     let live = true
-    core.activity().then(
+    load().then(
       (d) => {
         if (live) setData(d)
       },
@@ -120,7 +120,8 @@ export function ActivityCalendar() {
     return () => {
       live = false
     }
-  }, [])
+    // The caller passes one function for as long as the page is open.
+  }, [load])
   const counts = new Map(data?.counts?.map((row) => [row.day, row.count]))
   const days: string[] = []
   if (data)

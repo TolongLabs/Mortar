@@ -30,6 +30,11 @@ async function signIn(page: Page, origin: string, path = '/chats') {
   await page.getByRole('button', { name: 'Sign in' }).click()
 }
 
+/** Chats shows one group's settings under tabs. The address keeps the tab through a reload. */
+async function openTab(page: Page, name: 'Members' | 'Replies' | 'Commands' | 'Bookings' | 'Locked') {
+  await page.getByRole('tab', { name, exact: true }).click()
+}
+
 it('walks the agent dashboard, switches scope and forgets a chat', async () => {
   const { origin } = await startAgentDashboard()
   const browser = await chromium.launch()
@@ -49,7 +54,8 @@ it('walks the agent dashboard, switches scope and forgets a chat', async () => {
     await nav.getByRole('link', { name: 'Chats' }).click()
     const group = page.getByRole('region', { name: 'External group' })
     await expect(group).toContainText('BK-9009')
-    await expect(group.getByRole('row', { name: /Gin Tan Jia Yi/ })).toContainText('…7890')
+    await expect(group.getByRole('listitem').filter({ hasText: 'Gin Tan Jia Yi' })).toContainText('…7890')
+    await openTab(page, 'Commands')
     const mute = group.getByRole('switch', { name: '/mute', exact: true })
     await mute.click()
     await expect(mute).toHaveAttribute('aria-checked', 'false')
@@ -78,6 +84,7 @@ it('walks the agent dashboard, switches scope and forgets a chat', async () => {
 
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(origin + '/chats')
+    await page.getByRole('group', { name: 'Scope' }).getByText('Internal').click()
     await expect(page.getByRole('region', { name: 'Internal group' })).toBeVisible()
     expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(390)
     await page.evaluate("localStorage.setItem('tolongai-theme', 'dark')")
@@ -101,6 +108,7 @@ it('persists changed settings to the child, handles stale revisions and queues q
     page.on('pageerror', (error) => errors.push(error.message))
 
     await signIn(page, origin, '/chats')
+    await openTab(page, 'Replies')
     const replies = page.getByRole('region', { name: 'Replies' })
     const replyLength = replies.getByRole('group', { name: 'Reply Length' }).first()
     const effort = replies.getByRole('group', { name: 'Effort' }).first()
@@ -192,11 +200,10 @@ it('persists changed settings to the child, handles stale revisions and queues q
       page.getByRole('region', { name: 'External group' }).getByRole('switch', { name: 'Mute', exact: true })
     ).toHaveAttribute('aria-checked', 'true')
 
-    // Locked disclosure is closed by default and has no controls inside its list.
+    // Locked settings wait behind their own tab and have no controls inside their list.
     const lockedSection = page.getByRole('region', { name: 'Locked settings' })
-    const details = lockedSection.locator('details')
-    await expect(details).not.toHaveAttribute('open')
-    await lockedSection.locator('summary').click()
+    await expect(lockedSection).toBeHidden()
+    await openTab(page, 'Locked')
     await expect(lockedSection).toContainText('Fixed in code. No one can change these here.')
     await expect(lockedSection).toContainText('expressions')
     expect(
@@ -229,6 +236,7 @@ it('shows bookings, fetches papers once on open and passes axe at desktop and 39
 
     // External scope at 1440 and 390 px.
     await signIn(page, origin, '/chats')
+    await openTab(page, 'Bookings')
     const externalBookings = page.getByRole('region', { name: 'Bookings This Group Can See' })
     await expect(externalBookings).toContainText('BK-9009')
     await expect(externalBookings).toContainText('Payslip')
@@ -314,6 +322,7 @@ it('switches scope only after a change is saved, and stays when one fails', asyn
   try {
     const page = await (await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage()
     await signIn(page, origin)
+    await openTab(page, 'Replies')
     const scope = page.getByRole('group', { name: 'Scope' }).first()
     const internal = scope.getByRole('button', { name: 'Internal' })
     const replies = page.getByRole('region', { name: 'Replies' })
@@ -337,7 +346,10 @@ it('switches scope only after a change is saved, and stays when one fails', asyn
     for (const change of [
       () => replies.getByRole('button', { name: 'Short' }).click(),
       () => mute.click(),
-      () => help.click()
+      async () => {
+        await openTab(page, 'Commands')
+        await help.click()
+      }
     ]) {
       await change()
       await internal.click()
@@ -351,6 +363,7 @@ it('switches scope only after a change is saved, and stays when one fails', asyn
     await mute.click()
     await internal.click()
     await expect(internal).toHaveAttribute('aria-pressed', 'true')
+    await scope.getByRole('button', { name: 'External' }).click()
     await expect(mute).toHaveAttribute('aria-checked', 'true')
   } finally {
     await browser.close()
@@ -365,6 +378,7 @@ it('reaches both groups on a phone, and keeps true values and focus', async () =
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
     const page = await context.newPage()
     await signIn(page, origin)
+    await openTab(page, 'Replies')
     await expect(page.getByRole('region', { name: 'Replies' })).toBeVisible()
     await shot(page, 'phone-chats')
 
@@ -396,6 +410,7 @@ it('reaches both groups on a phone, and keeps true values and focus', async () =
     await page.unroute(options)
 
     await page.getByRole('group', { name: 'Scope' }).first().getByRole('button', { name: 'Internal' }).click()
+    await openTab(page, 'Bookings')
     const stage = page.getByRole('combobox', { name: 'Stage' })
     await stage.focus()
     await stage.press('Enter')
@@ -407,7 +422,7 @@ it('reaches both groups on a phone, and keeps true values and focus', async () =
     const other = await context.newPage()
     await other.goto(origin + '/chats')
     const muteIn = (tab: Page) =>
-      tab.getByRole('region', { name: 'External group' }).getByRole('switch', { name: 'Mute', exact: true })
+      tab.getByRole('region', { name: 'Internal group' }).getByRole('switch', { name: 'Mute', exact: true })
     await muteIn(other).click()
     await expect(muteIn(other)).toHaveAttribute('aria-checked', 'true')
     await page.evaluate("window.dispatchEvent(new Event('focus'))")
@@ -839,7 +854,12 @@ it('shows each group its rules read-only, fits both widths and passes axe', asyn
             expect(await details.locator('input, textarea, [contenteditable]').count()).toBe(0)
           }
         }
-        expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(width)
+        // The workspace scrolls, not the document.
+        expect(
+          await page.evaluate(
+            "document.querySelector('#workspace').scrollWidth - document.querySelector('#workspace').clientWidth"
+          )
+        ).toBe(0)
         expect(await page.locator('#workspace').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
         await audit(page)
         await shot(page, `card-${file}-${width}`)
@@ -863,6 +883,7 @@ it('keeps the newest state when reads, saves and tabs overlap', async () => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 810 } })
     const page = await context.newPage()
     await signIn(page, origin)
+    await openTab(page, 'Replies')
     const replies = page.getByRole('region', { name: 'Replies' })
     const short = replies.getByRole('button', { name: 'Short' })
     await expect(short).toBeVisible()
@@ -916,8 +937,10 @@ it('keeps the newest state when reads, saves and tabs overlap', async () => {
     await focus()
     await expect(mute).toHaveAttribute('aria-checked', 'false')
     const help = external.getByRole('switch', { name: '/help', exact: true })
+    await openTab(page, 'Commands')
     await help.click()
     await expect(help).toHaveAttribute('aria-checked', 'false')
+    await openTab(page, 'Replies')
     save.settle(false)
     await expect(page.getByText('Saved Reply Length.')).toBeVisible()
 
@@ -934,6 +957,7 @@ it('keeps the newest state when reads, saves and tabs overlap', async () => {
     const other = await context.newPage()
     await other.goto(origin + '/chats')
     await other.getByRole('group', { name: 'Scope' }).first().getByRole('button', { name: 'Internal' }).click()
+    await openTab(other, 'Bookings')
     await expect(other.getByRole('region', { name: 'Bookings This Group Can See' }).getByLabel('Stage')).toBeVisible()
     await other.close()
     const asked: string[] = []
@@ -960,7 +984,7 @@ it('keeps the newest state when reads, saves and tabs overlap', async () => {
     await expect(page.getByText('Not saved. Try again.')).toBeVisible()
     await page.waitForTimeout(500)
     await expect(internal).toHaveAttribute('aria-pressed', 'false')
-    await expect(page).toHaveURL(/\/chats$/)
+    await expect(page).toHaveURL(/\/chats#replies$/)
   } finally {
     await browser.close()
   }
@@ -2658,3 +2682,81 @@ it('setup: signs in with a one-use link, shows empty state, picks both groups an
     await browser.close()
   }
 })
+
+/** A line under or over something, inside a card. A box with a border all round is a control or a notice, not a line. */
+const DIVIDERS = `Array.from(document.querySelectorAll('#workspace *'))
+  .filter((el) => el.getClientRects().length > 0)
+  .filter((el) => {
+    const css = getComputedStyle(el)
+    const on = (side) => css['border' + side + 'Style'] !== 'none' && parseFloat(css['border' + side + 'Width']) > 0
+    const lines = ['Top', 'Bottom'].filter(on).length
+    return el.tagName === 'HR' || (lines > 0 && !on('Left') && !on('Right'))
+  })
+  .map((el) => el.tagName + '.' + el.className)`
+
+it.each([
+  [1440, 'light'],
+  [1440, 'dark'],
+  [390, 'light'],
+  [390, 'dark']
+] as const)(
+  'lays every page out at %i px, %s, with no divider line and no sideways scroll, and passes axe',
+  async (width, theme) => {
+    const stub = await startAgentBookingsStub()
+    const bridge = await startStubBridge({
+      groups: [
+        {
+          id: MEMBERS_EXT,
+          name: 'Buyers Group',
+          people: [
+            { ids: [M_BUYER, M_BUYER_LID], bot: false },
+            { ids: [M_AGENT], bot: false },
+            { ids: [M_STRANGER], bot: false },
+            { ids: [M_BOT], bot: true }
+          ]
+        }
+      ]
+    })
+    bridge.set({ state: 'connected' })
+    const dashboard = await startAgentDashboard({ mortarUrl: stub.url, bridgeUrl: bridge.url, withGateway: true })
+    const pages = [
+      ['overview', 'Healthy', 'Connected', 'BK-9009', 'Nurul Aina', 'inbound message'],
+      ['phone', 'Replies On', 'Connected'],
+      ['chats', 'Gin Tan'],
+      ['chats#replies', 'Tools Per Message'],
+      ['chats#commands', '/mute'],
+      ['chats#bookings', 'BK-9009'],
+      ['chats#locked', 'expressions'],
+      ['characters', 'Core Identity'],
+      ['memory', 'External Group'],
+      ['system', 'Ready'],
+      ['system/settings', 'Tool limits']
+    ] as const
+    const browser = await chromium.launch()
+    try {
+      const page = await (await browser.newContext({ viewport: { width: 1440, height: 810 } })).newPage()
+      await signIn(page, dashboard.origin, '/overview')
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 810 })
+      await page.evaluate(`localStorage.setItem('tolongai-theme', '${theme}')`)
+      for (const [path, ...loaded] of pages) {
+        await page.goto('about:blank')
+        await page.goto(`${dashboard.origin}/${path}`)
+        for (const text of loaded)
+          await expect(
+            page.locator('#workspace').getByText(text, { exact: false }).filter({ visible: true }).first()
+          ).toBeVisible()
+        expect(await page.evaluate(DIVIDERS), `${path} at ${width}`).toEqual([])
+        // The workspace scrolls, not the document.
+        expect(
+          await page.evaluate(
+            "document.querySelector('#workspace').scrollWidth - document.querySelector('#workspace').clientWidth"
+          )
+        ).toBe(0)
+        await audit(page)
+        await shot(page, `layout-${path.replace(/[/#]/g, '-')}-${width}-${theme}`)
+      }
+    } finally {
+      await browser.close()
+    }
+  }
+)
