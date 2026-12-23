@@ -153,6 +153,18 @@ describe('Stop', () => {
     expect(turns()).toHaveLength(1)
   })
 
+  it('still waits for an answer being saved after the question behind it is stopped', async () => {
+    panel()
+    const first = await send('What is stuck?')
+    await first.emit(answer('Two bookings.'))
+    await send('And the oldest?')
+    await stop()
+    await send('Who owns it?')
+    expect(calls).toHaveLength(1)
+    await first.end()
+    expect(calls.map((call) => call.input.question)).toEqual(['What is stuck?', 'Who owns it?'])
+  })
+
   it('keeps the final answer when the connection drops before the stream closes', async () => {
     panel()
     const call = await send('What is stuck?')

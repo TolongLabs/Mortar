@@ -4,6 +4,7 @@
  * theme switch and the Add menu live in the drawer. Mortar AI has no breadcrumbs and is itself where to ask.
  */
 
+import { useRef } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { NotificationPopover } from '@/components/ui/NotificationPopover'
@@ -53,6 +54,7 @@ export function AppNav({ minimal, onMenuClick }: { minimal?: boolean; onMenuClic
   const crumbs = useBreadcrumbs()
   const onAi = useLocation().pathname === '/ai'
   const [ai, onSwitch] = useAiView()
+  const opened = useRef(false)
 
   // Show only the last (current) crumb on mobile to save horizontal space
   const lastCrumb = crumbs[crumbs.length - 1]
@@ -69,11 +71,15 @@ export function AppNav({ minimal, onMenuClick }: { minimal?: boolean; onMenuClic
                   <button
                     type="button"
                     aria-label="Open menu"
-                    // Focus handed back after a tap is not a wish to read the tooltip.
-                    onFocus={(e) => !e.currentTarget.matches(':focus-visible') && e.preventDefault()}
+                    // Focus the drawer hands back is not a wish to read the tooltip.
+                    onFocus={(e) => {
+                      if (opened.current) e.preventDefault()
+                      opened.current = false
+                    }}
                     onClick={(e) => {
                       // Safari leaves a pressed button without focus, and the drawer gives focus back to what had it.
                       e.currentTarget.focus()
+                      opened.current = true
                       onMenuClick()
                     }}
                     className="flex size-9 shrink-0 items-center justify-center rounded-v2-sm text-v2-text-secondary transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover hover:text-v2-text"

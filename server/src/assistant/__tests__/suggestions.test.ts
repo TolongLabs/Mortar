@@ -312,13 +312,12 @@ describe('suggestions only on finished streamed answers', () => {
       return Response.json({ content: [{ type: 'text', text: next.text }], stop_reason: next.finish ?? 'end_turn' })
     }) as unknown as typeof fetch
     const db = makeDb()
+    const settings = { provider: 'anthropic' as const, apiKey: 'test-key', fetchImpl }
     const assistant = createAssistant({
       db: db as unknown as Parameters<typeof createAssistant>[0]['db'],
-      provider: 'anthropic',
-      apiKey: 'test-key',
-      fetchImpl
+      ...settings
     })
-    return { assistant, db, getSuggestionCalls: () => suggestionCalls }
+    return { assistant, settings, db, getSuggestionCalls: () => suggestionCalls }
   }
 
   test('emits answer before suggestions and before saved on stream route', async () => {
@@ -430,6 +429,7 @@ describe('suggestions only on finished streamed answers', () => {
         }
       },
       mcp: { token: 'test-mcp-token-long-enough-1234', profile: MANAGER },
+      assistant: mcpCheck.settings,
       reset: async () => ({ seed: 1, referenceDate: TODAY, resetAt: null })
     })
     const mcpRes = await app.fetch(

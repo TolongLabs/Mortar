@@ -468,7 +468,10 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
         }))
       const finish = () => {
         open.current.delete(controller)
-        if (requests.current.get(chat.id) === request) requests.current.delete(chat.id)
+        if (requests.current.get(chat.id) !== request) return
+        // Stopped while the answer before it was still saving, which the next question has to wait for too.
+        if (before && open.current.has(before.controller)) requests.current.set(chat.id, before)
+        else requests.current.delete(chat.id)
       }
       request.stop = () => {
         // The final answer is here, so there is nothing left to stop.

@@ -197,6 +197,14 @@ describe('NextStepBlock', () => {
     ).toBe(`/api/bookings/${STORY_BOOKING}/call`)
   })
 
+  it('turns red on the day the rule calls it stalled, not the day after', () => {
+    const red = () => document.querySelector('.stroke-v2-danger-fg')
+    const { rerender } = render(page(<NextStepBlock block={{ ...block, waited: { days: 6, limit: 7 } }} />))
+    expect(red()).toBeNull()
+    rerender(page(<NextStepBlock block={{ ...block, waited: { days: 7, limit: 7 } }} />))
+    expect(red()).toBeTruthy()
+  })
+
   it('copies what to say', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })

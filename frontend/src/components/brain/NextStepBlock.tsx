@@ -26,13 +26,13 @@ const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`
 
 /**
  * The five stages on one line. The booking stands at the ring, which fills as its days without an update use up what
- * the rule allows, and is whole and red once they are over it.
+ * the rule allows, and is whole and red once they reach it.
  */
 function Track({ steps, waited, draws }: Pick<NextStepBlockData, 'steps' | 'waited'> & { draws: boolean }) {
   const at = (i: number) => `${((i + 0.5) / steps.length) * 100}%`
   const here = steps.findIndex((s) => s.state === 'current')
   const reached = here >= 0 ? here : steps.map((s) => s.state).lastIndexOf('done')
-  const over = !!waited && waited.days > waited.limit
+  const over = !!waited && waited.days >= waited.limit
   const line = (from: number, to: number, className: string, drawn = false) => (
     <motion.line
       x1={at(from)}

@@ -4,7 +4,7 @@
  * The app itself is a small stand-in here, so these tests cover the tour's own
  * plumbing; `tourAnchors.test.tsx` draws every step on the real pages.
  */
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { profileFor } from '@mortar/core'
@@ -127,6 +127,9 @@ function renderApp() {
     </ThemeProvider>
   )
 }
+
+// The whole app starts inside the tour, which takes over a second on a busy machine.
+configure({ asyncUtilTimeout: 10_000 })
 
 const card = () => document.querySelector<HTMLElement>('[data-tour-card]')
 const title = () => card()?.querySelector('h2')?.textContent

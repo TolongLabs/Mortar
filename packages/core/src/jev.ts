@@ -83,6 +83,7 @@ const EVENT_MAP: Partial<Record<ExtractedEvent, { track: Track; kind: EventKind 
   spa_signed: { track: 'legal', kind: 'spa_signed' }
 }
 
+/** The event kind an extraction records; `no_update` records nothing. */
 export const EXTRACTED_EVENT_KIND: Partial<Record<ExtractedEvent, EventKind>> = Object.fromEntries(
   Object.entries(EVENT_MAP).map(([extracted, target]) => [extracted, target?.kind])
 )

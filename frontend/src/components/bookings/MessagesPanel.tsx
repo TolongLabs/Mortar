@@ -14,8 +14,8 @@
 import { useState, type ReactNode } from 'react'
 import { Check, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import type { CaseEvent, EventKind, Extraction, ExtractedEvent, LoanApplication, Message, Snapshot } from '@mortar/core'
-import { MESSAGE_LOAN_KINDS, JEV_REVIEW_THRESHOLD } from '@mortar/core'
+import type { CaseEvent, Extraction, LoanApplication, Message, Snapshot } from '@mortar/core'
+import { EXTRACTED_EVENT_KIND, MESSAGE_LOAN_KINDS, JEV_REVIEW_THRESHOLD } from '@mortar/core'
 import { JevTag } from '@/components/case/JevTag'
 import { EvidencePill } from '@/components/case/EvidencePill'
 import { DOCUMENT_LABELS, EXTRACTED_EVENT_LABELS, SENDER_ROLE_LABELS, formatDateTime } from './labels'
@@ -54,19 +54,6 @@ const PROBABILITY_NOTE = /^\d+% Probability$/
 export function displayNote(note: string): string {
   const match = PROBABILITY_NOTE.exec(note)
   return match ? certainty(Number.parseInt(match[0], 10) / 100) : note
-}
-
-/** The event kind an extraction records, mirroring `proposalFromExtraction`; `no_update` records nothing. */
-const EXTRACTED_EVENT_KIND: Partial<Record<ExtractedEvent, EventKind>> = {
-  loan_approved: 'loan_approved',
-  loan_rejected: 'loan_rejected',
-  documents_requested: 'documents_requested',
-  documents_received: 'documents_received',
-  valuation_shortfall: 'valuation_shortfall',
-  buyer_hesitant: 'buyer_hesitant',
-  buyer_withdrawing: 'buyer_withdrew',
-  spa_appointment: 'spa_appointment_set',
-  spa_signed: 'spa_signed'
 }
 
 /**
