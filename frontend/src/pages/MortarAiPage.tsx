@@ -240,6 +240,11 @@ function ChatPane({
           transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
           className="shrink-0"
         >
+          {chat.next && (
+            <p role="status" className="px-4 pb-2 text-[13px] leading-[18px] text-v2-text-secondary lg:px-16">
+              <span className={cn(COLUMN, 'block')}>Asking Next: {chat.next}</span>
+            </p>
+          )}
           <Composer
             composer={composer}
             busy={thinking}

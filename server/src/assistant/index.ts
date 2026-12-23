@@ -505,7 +505,8 @@ export function createAssistant(options: AssistantOptions) {
                 status: caller?.aborted ? 'stopped' : 'failed',
                 citations: [],
                 actions: [],
-                blocks: [],
+                // A first-view row's drawing was whole before the model began, and it says which row was asked about.
+                blocks: aboutResult ? toSave : [],
                 suggestions: []
               }),
           bookingIds: [...new Set([...used, ...known])]

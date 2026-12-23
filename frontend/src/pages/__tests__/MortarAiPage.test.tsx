@@ -266,6 +266,103 @@ describe('Mortar AI queue', () => {
     expect(document.activeElement).toBe(screen.getByRole('main'))
   })
 
+  it('asks a row next when its thread is still answering, once however often it is pressed', async () => {
+    mocks.snapshot.current = { ...base, tasks: [task] }
+    let finish = () => {}
+    mocks.ask.mockImplementationOnce(
+      (_input: unknown, onEvent: (e: unknown) => void) =>
+        new Promise<void>((resolve) => {
+          finish = () => {
+            onEvent({ type: 'answer', answer: { answer: 'The first one.', citations: [] } })
+            resolve()
+          }
+        })
+    )
+    const buyer = base.bookings.find((b) => b.id === 'BK-9001')!.buyer.name
+    const today = () => fireEvent.click(screen.getByRole('link', { name: 'Today' }))
+    const press = async () => {
+      today()
+      openLists()
+      await act(async () => fireEvent.click(within(lists()!).getByRole('button', { name: /Call The Banker/ })))
+    }
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'New booking thread' }))
+    fireEvent.click(
+      within(screen.getByRole('list', { name: 'Bookings' })).getByRole('button', { name: new RegExp(buyer) })
+    )
+    send('Anything else?')
+    await press()
+    await press()
+    expect(mocks.ask).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(`Asking Next: What is next for ${buyer}?`)).toBeTruthy()
+    await act(async () => finish())
+    await waitFor(() => expect(mocks.ask).toHaveBeenCalledTimes(2))
+    expect(mocks.ask.mock.calls[1]![0]).toMatchObject({ about: { kind: 'next_step', bookingId: 'BK-9001' } })
+    await answered('Here it is.')
+    expect(screen.queryByText(/^Asking Next/)).toBeNull()
+    expect(mocks.ask).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not ask again for the row it is answering', async () => {
+    mocks.snapshot.current = { ...base, tasks: [task] }
+    let finish = () => {}
+    mocks.ask.mockImplementationOnce(
+      (_input: unknown, onEvent: (e: unknown) => void) =>
+        new Promise<void>((resolve) => {
+          finish = () => {
+            onEvent({ type: 'answer', answer: { answer: 'The first one.', citations: [] } })
+            resolve()
+          }
+        })
+    )
+    const press = async () => {
+      openLists()
+      await act(async () => fireEvent.click(within(lists()!).getByRole('button', { name: /Call The Banker/ })))
+    }
+    await open()
+    await press()
+    fireEvent.click(screen.getByRole('link', { name: 'Today' }))
+    await press()
+    expect(screen.queryByText(/^Asking Next/)).toBeNull()
+    await act(async () => finish())
+    await answered('The first one.')
+    expect(mocks.ask).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks as the row again after a stop, whose drawing stays', async () => {
+    mocks.snapshot.current = { ...base, tasks: [task] }
+    const about = { kind: 'next_step', bookingId: 'BK-9001' }
+    mocks.ask.mockImplementationOnce(
+      (_input: unknown, onEvent: (e: unknown) => void, signal: AbortSignal) =>
+        new Promise<void>((_, reject) => {
+          signal.addEventListener('abort', () => reject(new DOMException('Stopped', 'AbortError')))
+          onEvent({
+            type: 'block',
+            block: {
+              ...about,
+              why: 'Buyer is doubting',
+              whyKind: 'buyer_doubt',
+              channel: 'call',
+              sentence: 'Call the buyer today.',
+              say: null,
+              waited: null,
+              steps: [],
+              closed: null,
+              drawnAt: '2026-12-17T10:00:00+08:00'
+            }
+          })
+        })
+    )
+    await open()
+    openLists()
+    await act(async () => fireEvent.click(within(lists()!).getByRole('button', { name: /Call The Banker/ })))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Stop' })))
+    expect(within(thread()).getByText('Stopped')).toBeTruthy()
+    expect(within(thread()).getByText('Call the buyer today.')).toBeTruthy()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Try Again' })))
+    expect(mocks.ask.mock.calls[1]![0]).toMatchObject({ about })
+  })
+
   it('says a row was settled when the server no longer has it, and keeps the thread', async () => {
     mocks.snapshot.current = { ...base, tasks: [task] }
     mocks.ask.mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 }))

@@ -198,7 +198,7 @@ The page opens on **Today**, your one thread: a question box, three suggested qu
 
 Select a row to start a chat about it in that booking's own thread. A row in `Needs You Today` answers with the next step: whom to reach, why it comes first, where the booking stands, how long it has waited, and what to say with a `Copy` button.
 
-When Mortar matches an incoming buyer message or banker email to a booking, `Waiting For Your Check` shows it. Its row answers with the message, what Mortar AI read in it, and what the booking would wait for if you confirm. `Confirm`, `Dispute` and `Dismiss` work there as on the booking page. Nothing changes until you confirm it. If a confirmed update moves the booking to another desk, its thread closes and Today opens.
+When Mortar matches an incoming buyer message or banker email to a booking, `Waiting For Your Check` shows it. Its row answers with the message, what Mortar AI read in it, and what the booking would wait for if you confirm. A row you select while its thread is still answering is asked next, and the page says so. `Confirm`, `Dispute` and `Dismiss` work there as on the booking page. Nothing changes until you confirm it. If a confirmed update moves the booking to another desk, its thread closes and Today opens.
 
 When a booking's last usual paper is filed, `Waiting For Your Check` lists `Bank Email Ready` first, for Sales Admin, Loan Admin and the Manager. Its row answers with the finished email: To, Subject, the message and the papers attached. `Check And Send` opens the booking's flow page on its email screen, where you check, send and record it. Nothing is sent or recorded from the chat. The email goes away once a paper is undone or removed, drafts are saved or the booking is submitted to a bank.
 
