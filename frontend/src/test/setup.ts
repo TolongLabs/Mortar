@@ -24,3 +24,6 @@ if (!('ResizeObserver' in globalThis)) {
     disconnect() {}
   }
 }
+
+// jsdom has no canvas and prints a stack each time one is asked for a context, so the answer is a plain no.
+HTMLCanvasElement.prototype.getContext = () => null

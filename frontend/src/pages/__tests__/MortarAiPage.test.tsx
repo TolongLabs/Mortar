@@ -758,6 +758,18 @@ describe('Mortar AI booking threads', () => {
     expect(main.queryByRole('button', { name: questions[1]!.label })).toBeNull()
   })
 
+  it('opens Today and a new thread on the scene, and shows none of it once a chat has turns', async () => {
+    const scene = () => screen.getByRole('main').querySelector('[data-opening-scene]')
+    await open()
+    expect(scene()).not.toBeNull()
+    await act(async () => send('zzz'))
+    await waitFor(() => expect(scene()).toBeNull())
+    start(other)
+    await waitFor(() => expect(scene()).not.toBeNull())
+    fireEvent.click(today())
+    expect(scene()).toBeNull()
+  })
+
   it('counts the days as the booking page does, for every booking', () => {
     const { bookings, applications, events } = generate({
       seed: DEFAULT_SEED,
@@ -1302,7 +1314,7 @@ describe('Today once it has started', () => {
     if (how === 'failed') mocks.ask.mockRejectedValue(new Error('offline'))
     await open()
     expect(cards()).toHaveLength(3)
-    expect(screen.getByRole('main').querySelectorAll('img[src^="/heroes/"]')).toHaveLength(4)
+    expect(screen.getByRole('main').querySelectorAll('img[src^="/heroes/"]')).toHaveLength(3)
     await act(async () => send('zzz'))
     if (how === 'stopped') await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Stop' })))
     expect(thread().getAttribute('aria-busy')).toBe('false')
