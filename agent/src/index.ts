@@ -50,6 +50,10 @@ export async function main(): Promise<void> {
   process.on('uncaughtException', onUncaughtException)
 
   try {
+    const agentHostname = process.env['AGENT_HOSTNAME']
+    if (agentHostname !== undefined && agentHostname !== 'external' && agentHostname !== 'internal') {
+      throw new Error('AGENT_HOSTNAME must be external or internal')
+    }
     const installationMode = installationModeFromEnv(process.env)
     const configPath = process.env['AIRA_CONFIG'] ?? 'config.yml'
     const config = withAgentEnv(loadConfig(configPath, { logger: boot }), process.env)

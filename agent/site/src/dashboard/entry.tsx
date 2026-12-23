@@ -1,4 +1,4 @@
-import { authHeaders, requestToken } from '@/lib/api'
+import { authHeaders, requestToken, signInPending } from '@/lib/api'
 import { useCoreTransport } from '@/lib/core'
 import { lazy, startTransition, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
@@ -36,6 +36,7 @@ import './shell.css'
 const agentMode = document.documentElement.dataset.airaInstallMode === 'agent'
 
 useCoreTransport(async (path, init) => {
+  await signInPending()
   const url = path.replace(/^\/api\//, agentMode ? `/api/${agentScope()}/` : '/owner-api/core/')
   const load = () =>
     fetch(url, { ...init, headers: authHeaders(Object.fromEntries(new Headers(init.headers).entries())) })
@@ -194,7 +195,7 @@ function Dashboard() {
     const url = new URL(link.href)
     const next = url.pathname.slice(previewMount.length + 1)
     const isEditor = (route: string) =>
-      (agentMode && route === 'characters') ||
+      (agentMode && (route === 'characters' || route === 'chats')) ||
       route === 'system/settings' ||
       /^characters\/(new|import|simulator|[^/]+\/(edit|footer))$/.test(route)
     if (
@@ -349,7 +350,7 @@ function Dashboard() {
               <div className="workspace-heading">
                 <h1>{title}</h1>
                 <div ref={setToolsHost} className="workspace-tools">
-                  {agentMode && path !== 'characters' && <ScopeSwitch />}
+                  {agentMode && path !== 'characters' && path !== 'phone' && <ScopeSwitch />}
                   {section === 'automations' && (
                     <WorkspaceTabs
                       label="Automation views"

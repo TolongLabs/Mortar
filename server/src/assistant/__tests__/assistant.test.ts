@@ -391,6 +391,12 @@ async function chipsFor(turns: Turn[], ip = '10.0.0.7') {
 }
 
 describe('find_bookings', () => {
+  test('count_sales gives the model its rows and where they came from, with no mark on the data', async () => {
+    const counted = JSON.parse(await runTool('count_sales', {}, manager, new FakeDb() as never))
+    expect(Object.keys(counted)).toEqual(['rows', 'dataUsed'])
+    expect(counted.rows.length).toBeGreaterThan(0)
+  })
+
   test('matches the banker named on an application', async () => {
     const result = await runTool('find_bookings', { text: 'Kelvin' }, manager, new FakeDb() as never)
     expect(result).toContain('BK-9001')

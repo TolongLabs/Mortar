@@ -176,6 +176,8 @@ describe('the agent dashboard', () => {
     expect(page).toContain('data-aira-install-mode="agent"')
     expect(page).toContain('<title>Mortar Agent</title>')
     expect(await (await fetch(`${origin}/characters`)).text()).toContain('data-aira-install-mode="agent"')
+    expect(await (await fetch(`${origin}/phone`)).text()).toContain('data-aira-install-mode="agent"')
+    expect((await fetch(`${origin}/phone/start`)).status).toBe(404)
     const closed = ['/characters/new', '/characters/mortar/edit', '/markets', '/automations/routines', '/library/graph']
     for (const path of [...closed, '/app/markets.html']) {
       expect((await fetch(origin + path)).status).toBe(404)

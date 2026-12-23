@@ -1,0 +1,95 @@
+# Test override for empty-machine.sh: replaces the bridge entrypoint with fake-bridge.mjs and adds loopback stubs.
+services:
+  bridge:
+    healthcheck: { interval: 2s, retries: 30 }
+    entrypoint: ['node', '/test/fake-bridge.mjs']
+    command: []
+    volumes:
+      - ./test/fake-bridge.mjs:/test/fake-bridge.mjs:ro
+
+  external:
+    healthcheck: { interval: 2s, retries: 30 }
+    environment:
+      MORTAR_MCP_URL: http://127.0.0.1:18080/api/mcp
+
+  internal:
+    healthcheck: { interval: 2s, retries: 30 }
+    environment:
+      MORTAR_MCP_URL: http://127.0.0.1:18080/api/mcp
+
+  gateway:
+    healthcheck: { interval: 2s, retries: 30 }
+    environment:
+      MORTAR_URL: http://127.0.0.1:18080
+
+  stub-external:
+    image: ${AGENT_IMAGE:-mortar-agent:local}
+    entrypoint: ['node', '/test/stubs.mjs']
+    healthcheck:
+      test:
+        ['CMD', 'node', '-e', "fetch('http://127.0.0.1:18080/').then(()=>process.exit(0)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+    network_mode: 'service:external'
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    tmpfs: [/tmp]
+    env_file: [{ path: '${MORTAR_AGENT_HOME:-.}/external.env', format: raw }]
+    environment:
+      STUB_PORT: '18080'
+    volumes:
+      - ./test/stubs.mjs:/test/stubs.mjs:ro
+
+  stub-internal:
+    image: ${AGENT_IMAGE:-mortar-agent:local}
+    entrypoint: ['node', '/test/stubs.mjs']
+    healthcheck:
+      test:
+        ['CMD', 'node', '-e', "fetch('http://127.0.0.1:18080/').then(()=>process.exit(0)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+    network_mode: 'service:internal'
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    tmpfs: [/tmp]
+    env_file: [{ path: '${MORTAR_AGENT_HOME:-.}/internal.env', format: raw }]
+    environment:
+      STUB_PORT: '18080'
+    volumes:
+      - ./test/stubs.mjs:/test/stubs.mjs:ro
+
+  stub-gateway:
+    image: ${AGENT_IMAGE:-mortar-agent:local}
+    entrypoint: ['node', '/test/stubs.mjs']
+    healthcheck:
+      test:
+        ['CMD', 'node', '-e', "fetch('http://127.0.0.1:18080/').then(()=>process.exit(0)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+    network_mode: 'service:net'
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    tmpfs: [/tmp]
+    env_file: [{ path: '${MORTAR_AGENT_HOME:-.}/gateway.env', format: raw }]
+    environment:
+      STUB_PORT: '18080'
+    volumes:
+      - ./test/stubs.mjs:/test/stubs.mjs:ro

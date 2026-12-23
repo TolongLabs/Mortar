@@ -225,7 +225,13 @@ describe('ForecastPage', () => {
     const { from, to } = defaultCohortWindow(REFERENCE_DATE)
     const { signedLater, exited, unsigned } = cohortResult(DEMO, from, to, REFERENCE_DATE)
     const rateCard = screen.getByRole('region', { name: '30-Day SPA Rate' })
+    const folded = () =>
+      within(rateCard)
+        .getByText(/signed later/)
+        .closest('[hidden]')
+    expect(folded()).toBeTruthy()
     fireEvent.click(within(rateCard).getByRole('button', { name: 'How This Is Counted' }))
+    expect(folded()).toBeNull()
     expect(rateCard.textContent).toMatch(new RegExp(`\\b${signedLater} signed later`))
     expect(rateCard.textContent).toMatch(new RegExp(`\\b${exited} cancelled or lapsed`))
     expect(rateCard.textContent).toMatch(new RegExp(`\\b${unsigned} have not signed`))
