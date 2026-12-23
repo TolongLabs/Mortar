@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { CARD } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
+import { AskButton } from '../AskButton'
 import { HowThisIsCounted } from './ForecastRate'
 
 const TABLE_TITLE = 'mb-1 text-[14px] leading-5 font-medium tracking-[-0.005em]'
@@ -44,7 +45,10 @@ export function SecondBankCard({ scenario }: { scenario: SecondBankScenario }) {
     >
       <header className="flex flex-wrap items-end justify-between gap-x-12 gap-y-4">
         <div>
-          <h2 className="text-[34px] leading-10 tracking-[-0.04em]">What To Change</h2>
+          <div className="flex items-center gap-3">
+            <h2 className="text-[34px] leading-10 tracking-[-0.04em]">What To Change</h2>
+            <AskButton card="second_bank" about="What To Change" />
+          </div>
           <h3 className="text-[17px] leading-6 font-medium tracking-[-0.01em]">Second Bank After A Rejection</h3>
         </div>
         <dl className="grid grid-cols-1 gap-x-6 gap-y-4 min-[320px]:grid-cols-2 @3xl:flex @3xl:gap-x-10">

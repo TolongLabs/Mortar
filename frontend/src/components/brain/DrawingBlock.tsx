@@ -4,10 +4,12 @@ import { Link } from 'react-router-dom'
 import type { JourneyStep } from '@mortar/core'
 import { PapersStatusBar } from '@/components/case-v2/PapersStatusBar'
 import { paperItems } from '@/components/case-v2/UsualPapersCard'
-import { VerticalBars } from '@/components/forecast/ReportCharts'
+import { BarTrack, ChartBlock, VerticalBars } from '@/components/forecast/ReportCharts'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { StatusPill } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 import type {
+  AnalysisBlock as AnalysisBlockData,
   BookingProgressBlock as BookingProgressBlockData,
   ForecastChartBlock as ForecastChartBlockData
 } from '@/lib/api'
@@ -161,6 +163,102 @@ export function ForecastChartBlock({ block, onNavigate }: { block: ForecastChart
         </p>
       )}
       <BlockFooter drawnAt={block.drawnAt} to="/forecast" linkLabel="Open Forecast" onNavigate={onNavigate} />
+    </BlockFrame>
+  )
+}
+
+const ANALYSES = {
+  nearby_projects: { label: 'Nearby Projects', to: '/forecast' },
+  second_bank: { label: 'Second Bank After A Rejection', to: '/forecast?report=lost' }
+} as const
+/** The table's first column and the bars' labels share one width, so the names read down one line. */
+const NAMES = 'w-[38%]'
+
+/** The takeaway, the table, the bars, then what they are based on. Our own project is in coral on its warm row. */
+export function AnalysisBlock({ block, onNavigate }: { block: AnalysisBlockData; onNavigate?: () => void }) {
+  const { takeaway, table, bars, basis } = block
+  const { label, to } = ANALYSES[block.name]
+  return (
+    <BlockFrame kind="analysis" label={label}>
+      <p className="text-[15px] leading-[22px] tracking-[-0.01em] text-pretty sm:text-[17px] sm:leading-6">
+        {takeaway}
+      </p>
+      {table.rows.length > 0 && (
+        <div className="-mx-1.5">
+          <Table aria-label={label} className="text-[13px] sm:table-fixed sm:text-[14px]">
+            <TableHeader>
+              <TableRow className="in-[thead]:border-b in-[thead]:bg-transparent in-[thead]:hover:bg-transparent">
+                {table.columns.map((column, i) => (
+                  <TableHead
+                    key={column}
+                    scope="col"
+                    className={cn(
+                      'px-1.5 leading-4 tracking-normal text-balance normal-case whitespace-normal',
+                      i === 0 ? NAMES : 'text-right'
+                    )}
+                  >
+                    {column}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {table.rows.map(({ name, note, bookingId, values, ours }) => (
+                <TableRow key={bookingId ?? name} className={cn(ours && 'bg-v2-tint-warm')}>
+                  <TableHead
+                    scope="row"
+                    className="px-1.5 py-1.5 text-[length:inherit] leading-5 whitespace-normal text-v2-text"
+                  >
+                    {bookingId ? (
+                      <Link
+                        to={`/bookings/${encodeURIComponent(bookingId)}`}
+                        onClick={onNavigate}
+                        className="font-v2-mono underline-offset-4 outline-hidden hover:underline focus-visible:rounded-v2-xs focus-visible:ring-2 focus-visible:ring-v2-focus"
+                      >
+                        {name}
+                      </Link>
+                    ) : (
+                      <span className="[overflow-wrap:anywhere]">{name}</span>
+                    )}
+                    {(note ?? bookingId) && (
+                      <span className="block text-[12px] leading-4 font-normal text-v2-text-secondary">
+                        {note ?? bookingId}
+                      </span>
+                    )}
+                  </TableHead>
+                  {values.map((value, i) => (
+                    <TableCell
+                      key={i}
+                      className="px-1.5 text-right text-[length:inherit] leading-5 tabular-nums last:rounded-r-v2-sm"
+                    >
+                      {value}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+      {bars.rows.length > 0 && (
+        <ChartBlock title={bars.title}>
+          <ul className="space-y-2">
+            {bars.rows.map(({ label, value, display, ours }) => (
+              <li key={label} className="flex items-center gap-2 text-[13px] leading-[18px]">
+                <span className={cn(NAMES, 'shrink-0 [overflow-wrap:anywhere]')}>{label}</span>
+                <span className="min-w-0 flex-1">
+                  {value === null ? null : (
+                    <BarTrack share={bars.of ? value / bars.of : 0} fill={ours ? 'ours' : 'foreground'} />
+                  )}
+                </span>
+                <span className="min-w-10 shrink-0 text-right tabular-nums">{display}</span>
+              </li>
+            ))}
+          </ul>
+        </ChartBlock>
+      )}
+      <p className="text-[13px] leading-[18px] text-v2-text-secondary">{basis}</p>
+      <BlockFooter drawnAt={block.drawnAt} to={to} linkLabel="Open Forecast" onNavigate={onNavigate} />
     </BlockFrame>
   )
 }

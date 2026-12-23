@@ -15,6 +15,7 @@ type Bar = { label: string; value: number; display?: string }
 
 const FILLS = {
   foreground: 'bg-v2-data-lavender',
+  ours: 'bg-v2-data-coral',
   info: 'bg-v2-data-blue',
   warning: 'bg-v2-warning-fg',
   positive: 'bg-v2-positive-fg',

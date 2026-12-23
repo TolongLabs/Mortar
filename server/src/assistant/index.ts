@@ -11,9 +11,12 @@
 import type { Database } from '../../db/index'
 import type { Booking, StaffProfile } from '@mortar/core'
 import {
+  ANALYSIS_NAMES,
   ASK_QUESTIONS,
   canAccessBooking,
   createAssignmentAccessContext,
+  FORECAST_CARD_QUESTIONS,
+  NEARBY_PROJECTS,
   QUEUE_QUESTION,
   todayInMalaysia
 } from '@mortar/core'
@@ -42,7 +45,14 @@ import {
 import { createTurnMask } from './mask-turn'
 import { systemPrompt } from './prompt'
 import type { createActions, WriteContext, ActionTurn, AssistantAction } from './actions'
-import { blockKey, isWebBlockTool, runWebBlockTool, WEB_BLOCK_DECLARATIONS, type AssistantBlock } from './blocks'
+import {
+  blockKey,
+  isDrawingBlock,
+  isWebBlockTool,
+  runWebBlockTool,
+  WEB_BLOCK_DECLARATIONS,
+  type AssistantBlock
+} from './blocks'
 import { WRITE_DECLARATIONS, runTool, TOOL_DECLARATIONS, type ToolInput } from './tools'
 import { body, json } from '../util'
 
@@ -66,8 +76,6 @@ export interface AssistantOptions extends AiSettings {
    * loop shares one deadline rather than one per round.
    */
   timeoutMs?: number
-  /** The shared rate limiter; a fresh one when the caller does not pass one. */
-  limiter?: RateLimiter
   /** The server clock; defaults to the real one. */
   now?: () => Date
 }
@@ -97,7 +105,7 @@ export type AssistantStreamEvent =
 export function createAssistant(options: AssistantOptions) {
   /** `null` when no provider is configured: the route answers 503 and the panel falls back. */
   const target = modelTarget(options)
-  const limiter = options.limiter ?? new RateLimiter()
+  const limiter = new RateLimiter()
   const now = options.now ?? (() => new Date())
   const canAccess = async (bookingId: string, profile: StaffProfile): Promise<boolean> => {
     const booking = await options.db.getBooking(bookingId)
@@ -154,11 +162,14 @@ export function createAssistant(options: AssistantOptions) {
     let turn: ActionTurn | undefined
     /** What this answer already shows, so a drawing is not added twice or beside a message on the same booking. */
     const blocks: AssistantBlock[] = []
+    const toSave: TurnInput['blocks'] = []
     const blockKeys = new Set<string>()
     const withExtras = (answer: AssistantAnswer): AssistantAnswer => ({
       ...answer,
       ...(turn?.actions.length ? { actions: turn.actions } : {})
     })
+    /** What stands in for an answer the model did not write. A drawing already holds one. */
+    const nothingSaid = () => (blocks.some(isDrawingBlock) ? SEE_DRAWING : noAnswer(input, Boolean(turn)))
     /** The text the page holds: every delta since the last reset. */
     let shown = ''
     const say = (text: string) => {
@@ -206,6 +217,7 @@ export function createAssistant(options: AssistantOptions) {
       }
       // Nothing the model reads or writes is real: see mask-turn.ts. Only bookings this person may see are ever taught.
       const mask = createTurnMask([
+        ...NEARBY_PROJECTS.map((p) => p.name),
         ...scoped.bookings.flatMap((b) => [b.project, b.legalFirm]),
         ...scoped.applications.map((a) => a.bank)
       ])
@@ -238,6 +250,34 @@ export function createAssistant(options: AssistantOptions) {
       for (const turn of input.history) for (const id of cited(turn.answer, allowedBookingIds)) known.add(id)
       dependenciesRead = true
       teach([...known, ...used, said, ...buyersNamed(said, scoped.bookings)].join(' '))
+      /** Runs one web-only tool, sends what it drew and returns the line the model reads about it. */
+      const draw = async (name: string, args: Record<string, unknown>): Promise<string> => {
+        const label = toolLabel(name)
+        if (label) {
+          usedTools.add(name)
+          emit?.({ type: 'tool_call', label })
+        }
+        const drawing = await runWebBlockTool(name, args, profile!, options.db, blocks, now())
+        const { block, text, bookingIds = [], redraw } = drawing
+        carryOn()
+        for (const id of bookingIds) used.add(id)
+        if (block) {
+          if ('bookingId' in block) for (const id of await inReach(block.bookingId)) known.add(id)
+          const key = blockKey(block)
+          if (!blockKeys.has(key)) {
+            blockKeys.add(key)
+            blocks.push(block)
+            if (block.kind !== 'analysis') toSave.push(block)
+            else if (redraw) toSave.push(redraw)
+            emit?.({ type: 'block', block })
+          }
+        }
+        if (label) emit?.({ type: 'tool_result', label })
+        return text
+      }
+      // A Forecast card's own question always gets its analysis: the model is told of it and never has to pick it.
+      const card = emit && ANALYSIS_NAMES.find((name) => FORECAST_CARD_QUESTIONS[name] === input.question.trim())
+      const drawn = card ? await draw('show_analysis', { analysis: card }) : ''
       const contents: ModelContent[] = [
         ...input.history.flatMap((turn) => [
           { role: 'user' as const, parts: [{ text: mask.mask(turn.question, isOwnQuestion(turn.question)) }] },
@@ -245,7 +285,7 @@ export function createAssistant(options: AssistantOptions) {
         ]),
         {
           role: 'user' as const,
-          parts: userParts(input, asked, Boolean(turn)).map((p) => ({
+          parts: userParts(input, asked, Boolean(turn), drawn).map((p) => ({
             text: mask.mask(p.text, isOwnQuestion(input.question))
           }))
         }
@@ -291,7 +331,7 @@ export function createAssistant(options: AssistantOptions) {
         if (!candidate) {
           // Blocked, or nothing came back. The reason is never the caller's to
           // fix, so it is not sent on.
-          const answer = { answer: noAnswer(input, Boolean(turn)), citations: [] }
+          const answer = { answer: nothingSaid(), citations: [] }
           takeBack()
           conclude(answer)
           return withExtras(answer)
@@ -311,7 +351,7 @@ export function createAssistant(options: AssistantOptions) {
           }
           if (live) release(rest)
           const cut = CUT_SHORT.test(candidate.finishReason ?? '')
-          const text = cut ? `${words} This answer was cut short.`.trim() : words || noAnswer(input, Boolean(turn))
+          const text = cut ? `${words} This answer was cut short.`.trim() : words || nothingSaid()
           const answer = { answer: text, citations: cited(text, known) }
           conclude(answer, cut ? 'cut_short' : 'complete')
           // The answer decides what a person can follow up on, so the chips are
@@ -352,33 +392,7 @@ export function createAssistant(options: AssistantOptions) {
             continue
           }
           if (emit && isWebBlockTool(name)) {
-            const label = toolLabel(name)
-            if (label) {
-              usedTools.add(name)
-              emit({ type: 'tool_call', label })
-            }
-            const result = await runWebBlockTool(
-              name,
-              mask.unmaskDeep(call.args ?? {}),
-              profile!,
-              options.db,
-              blocks,
-              now()
-            )
-            carryOn()
-            if (result.block) {
-              if (result.block.kind !== 'forecast_chart') {
-                for (const id of await inReach(result.block.bookingId)) known.add(id)
-              }
-              const key = blockKey(result.block)
-              if (!blockKeys.has(key)) {
-                blockKeys.add(key)
-                blocks.push(result.block)
-                emit({ type: 'block', block: result.block })
-              }
-            }
-            results.push({ name, text: result.text })
-            if (label) emit({ type: 'tool_result', label })
+            results.push({ name, text: await draw(name, mask.unmaskDeep(call.args ?? {})) })
             continue
           }
           const label = toolLabel(name)
@@ -387,7 +401,7 @@ export function createAssistant(options: AssistantOptions) {
             emit?.({ type: 'tool_call', label })
           }
           const args = mask.unmaskDeep(call.args ?? {})
-          const text = await runTool(name, args as ToolInput, profile!, options.db, Boolean(turn))
+          const text = await runTool(name, args as ToolInput, profile!, options.db, Boolean(turn), used)
           carryOn()
           for (const id of await inReach(text)) known.add(id)
           carryOn()
@@ -405,11 +419,20 @@ export function createAssistant(options: AssistantOptions) {
       }
       // The model was still asking for facts when the cap closed the loop. Its
       // answers so far are not in hand, so say so rather than answer blind.
-      const answer = { answer: noAnswer(input, Boolean(turn)), citations: [] }
+      const answer = { answer: nothingSaid(), citations: [] }
       conclude(answer)
       emit?.({ type: 'follow_ups', questions: followUps(usedTools, []) })
       return withExtras(answer)
     } catch (e) {
+      // An analysis already drawn answers the question without the model.
+      if (!caller?.aborted && blocks.some((b) => b.kind === 'analysis')) {
+        console.error('ask mortar:', e instanceof Error ? e.message : String(e))
+        takeBack()
+        const answer = { answer: nothingSaid(), citations: [] }
+        conclude(answer)
+        emit?.({ type: 'follow_ups', questions: followUps(usedTools, []) })
+        return withExtras(answer)
+      }
       // A failure or the deadline: the route sends its fallback next. A person who stopped is sent nothing.
       unfinished = shown
       if (!caller?.aborted) takeBack()
@@ -429,7 +452,7 @@ export function createAssistant(options: AssistantOptions) {
                 status: final.status,
                 citations: final.citations,
                 actions: turn?.actions ?? [],
-                blocks
+                blocks: toSave
               }
             : {
                 answer: unfinished,
@@ -546,7 +569,8 @@ function toolLabel(name: string): string | null {
     search_playbooks: 'Reading The Playbooks',
     show_buyer_message: 'Drafting A Message To The Buyer',
     show_booking_progress: 'Drawing Booking Progress',
-    show_forecast_chart: 'Drawing The Forecast'
+    show_forecast_chart: 'Drawing The Forecast',
+    show_analysis: 'Working Out The Figures'
   }
   return labels[name] ?? null
 }
@@ -674,13 +698,20 @@ function noAnswer(input: AssistantRequest, canPropose: boolean): string {
   return canPropose && asksChange(input.question) && !named ? WHICH_BOOKING : NO_ANSWER
 }
 
+const SEE_DRAWING = 'Here is what the records show.'
 const NO_ANSWER = "Mortar's data does not hold the answer to that. Try asking which bookings it is waiting on."
 
 /**
  * The question itself. An attached image stays on the server: it cannot be
  * masked, so it is not sent until #679 decides how images may reach the model.
  */
-function userParts(input: AssistantRequest, named: readonly string[], canPropose: boolean): { text: string }[] {
+function userParts(
+  input: AssistantRequest,
+  named: readonly string[],
+  canPropose: boolean,
+  /** What Mortar has already shown for this question. */
+  drawn: string
+): { text: string }[] {
   const buyer = named.length > 0 ? ` That buyer is on ${named.join(', ')}.` : ''
   // Said beside the request, or the model asks "Shall I?" in words and the person never gets a card to approve.
   const change =
@@ -691,7 +722,7 @@ function userParts(input: AssistantRequest, named: readonly string[], canPropose
   const held = input.image
     ? ' The person attached an image, but images are not sent to you. Say you could not read it.'
     : ''
-  return [{ text: `${input.question}${buyer}${onCase}${held}${change}` }]
+  return [{ text: `${input.question}${buyer}${onCase}${held}${change}${drawn && `\n\nMortar's analysis: ${drawn}`}` }]
 }
 
 /** An answer that says a proposal is waiting. */

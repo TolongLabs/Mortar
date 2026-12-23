@@ -62,4 +62,44 @@ describe('ThreadScroller', () => {
     )
     expect(top).toBe(396)
   })
+
+  it('keeps an analysis at its question, so its takeaway is read first, and follows other answers to their end', () => {
+    let top = 0
+    vi.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockImplementation(() => top)
+    let height = 200
+    vi.spyOn(HTMLElement.prototype, 'scrollTop', 'set').mockImplementation(
+      (value) => void (top = Math.min(value, height - 200))
+    )
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => height)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200)
+    // The turn sits 100 px down the thread.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return { top: this.hasAttribute('data-turn') ? 100 - top : 0 } as DOMRect
+    })
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({ scrollPaddingTop: '24px' } as CSSStyleDeclaration)
+    const asked = { id: 0, question: 'Q', answer: null, reply: null, source: 'assistant' as const, tools: [] }
+    const answered = (kind: string) => {
+      top = 0
+      height = 200
+      const chat = { id: kind, history: 'loaded', at: '', turns: [], pending: asked, decisions: {}, due: {} } as Chat
+      const draw = (pending: Chat['pending']) => (
+        <ThreadScroller chat={{ ...chat, pending }} className="">
+          <p data-turn="" />
+        </ThreadScroller>
+      )
+      const view = render(draw(asked))
+      height = 1000
+      view.rerender(
+        draw({
+          ...asked,
+          answer: { text: 'Here.', citations: [] },
+          blocks: [{ kind }] as unknown as NonNullable<Chat['pending']>['blocks']
+        })
+      )
+      view.unmount()
+      return top
+    }
+    expect(answered('analysis')).toBe(76)
+    expect(answered('forecast_chart')).toBe(800)
+  })
 })

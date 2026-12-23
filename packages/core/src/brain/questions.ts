@@ -18,6 +18,7 @@ import { addDays, dateOf, diffDays } from '../sim/dates'
 import type { AskContext, AskQuestion, AskReply, CaseSummary, DocumentKind } from '../types'
 import { usualPapers } from '../usualPapers'
 import { count, days, isLive, isOpen, joinList, percent, rm, rmCompact, sumBy, tally } from './helpers'
+import { CARD_ASK_QUESTIONS } from './cards'
 import { FORECAST_ASK_QUESTIONS } from './forecast'
 /**
  * Document names as a sentence says them: lowercase, except the acronyms,
@@ -481,5 +482,6 @@ export const ASK_QUESTIONS: AskQuestion[] = [
       }
     }
   },
-  ...FORECAST_ASK_QUESTIONS
+  ...FORECAST_ASK_QUESTIONS,
+  ...CARD_ASK_QUESTIONS
 ]

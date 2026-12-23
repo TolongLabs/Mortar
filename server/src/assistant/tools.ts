@@ -9,10 +9,13 @@
  * through the existing buttons.
  */
 import {
+  bookedAgainstExpected,
+  cohortResult,
   DEFAULT_ASSUMPTIONS,
   DEFAULT_UNIT_MODELS,
   ballInCourt,
   currentCaseAssignee,
+  defaultCohortWindow,
   inQueue,
   nextAction,
   NEARBY_PROJECTS,
@@ -85,7 +88,7 @@ export interface SalesRow {
 export function countSales(
   snapshot: Snapshot,
   args: { groupBy?: unknown; withinKm?: unknown }
-): { rows: SalesRow[]; sample: boolean; dataUsed: string } {
+): { rows: SalesRow[]; dataUsed: string } {
   const asked = Array.isArray(args.groupBy) ? args.groupBy.filter((g): g is SalesGroup => SALES_GROUPS.includes(g)) : []
   const groups = new Set<SalesGroup>(asked.length > 0 ? asked : ['project'])
   const km = typeof args.withinKm === 'number' && args.withinKm > 0 ? args.withinKm : null
@@ -127,11 +130,8 @@ export function countSales(
   }
   const rows = [...cells.values()]
   if (groups.has('unit_type')) {
-    // The Bumiputera mark is made up on demo bookings, so a split by it is flagged too.
-    const mark = groups.has('bumiputera')
     return {
       rows,
-      sample: mark,
       dataUsed: 'Our bookings only; the nearby projects have no unit type figures.'
     }
   }
@@ -145,7 +145,6 @@ export function countSales(
   }
   return {
     rows,
-    sample: true,
     dataUsed: `Our bookings, and the nearby projects${km === null ? '' : ` (within ${km} km)`}.`
   }
 }
@@ -522,13 +521,15 @@ export interface ToolInput {
  * Runs one tool call and returns its result as a string for the model, or a
  * plain sentence when the arguments name nothing. A tool that throws would end
  * the request; a tool that finds nothing answers nothing instead.
+ * `counted` collects the bookings behind a total that the result does not name.
  */
 export async function runTool(
   name: string,
   args: ToolInput,
   profile: StaffProfile,
   db: Database,
-  canPropose = false
+  canPropose = false,
+  counted?: Set<string>
 ): Promise<string> {
   const snapshot = scopeSnapshot(await db.snapshot(), profile)
   const cases = casesFor(snapshot)
@@ -627,6 +628,8 @@ export async function runTool(
 
     case 'get_forecast_summary': {
       const insights = forecastInsights(snapshot, snapshot.meta.referenceDate, { model: snapshot.forecastModel })
+      // Waiting, signed or exited, every booking made by then is in a total. The project-wide history rate is shown to all.
+      for (const b of snapshot.bookings) if (b.bookingDate <= insights.asOf) counted?.add(b.id)
       const stageNames = { booked: 'Booked', loan_applied: 'With Bank', lo_issued: 'Loan Approved' }
       const rates = insights.forecast.stageRates
         .filter((rate): rate is typeof rate & { stage: keyof typeof stageNames } => rate.stage in stageNames)
@@ -660,12 +663,23 @@ export async function runTool(
       const historyScope = insights.history.scope === 'project' ? 'project-wide' : 'accessible'
       const turnaround = (medianDays: number | null, sample: number) =>
         `${medianDays === null ? '—' : `${medianDays} days`} (${sample} signed bookings)`
-      const retrySummary =
-        insights.secondBank.resolvedCount > 0
+      const retrySummary = snapshot.signedLeave
+        ? 'A booking leaves this desk when it signs, so how many of them signed is not known.'
+        : insights.secondBank.resolvedCount > 0
           ? `${insights.secondBank.signedCount} of ${insights.secondBank.resolvedCount} completed booking${insights.secondBank.resolvedCount === 1 ? '' : 's'} signed; that may be too few to judge by, and does not guarantee another booking will sign.`
           : 'No completed bookings that went to another bank after a rejection are recorded.'
+      const value = bookedAgainstExpected(insights)
+      const window = defaultCohortWindow(insights.asOf)
+      const cohort = cohortResult(snapshot, window.from, window.to, insights.asOf)
+      const showsRate = cohort.rate !== null && !snapshot.signedLeave
       return [
         `Booking-day-30 outlook: ${estimate}; ${insights.forecast.liveBookings} eligible bookings. ${insights.open.olderCount} older unsigned bookings are outside the estimate.`,
+        `Booked value of the eligible bookings: ${rm(value.bookedRm)}${insights.forecast.support === 'supported' ? `; expected to sign by booking day 30: ${rm(value.expectedRm)}` : ''}.`,
+        ...(showsRate
+          ? [
+              `30-day SPA rate: ${Math.round(cohort.rate! * 100)}%, ${cohort.signedByDay30} of ${cohort.enrolled} bookings made from ${day(cohort.from)} to ${day(cohort.to)} signed by booking day 30. Of the rest, ${cohort.signedLater} signed later, ${cohort.exited} cancelled or lapsed, ${cohort.unsigned} have not signed.`
+            ]
+          : []),
         `History basis: ${insights.history.resolved} resolved bookings, ${insights.history.signed} signed by booking day 30, as of ${day(insights.history.asOf)} (${historyScope} history).`,
         ...(snapshot.forecastModel
           ? [
@@ -677,7 +691,7 @@ export async function runTool(
         `Unsigned waiting queue: ${insights.open.count} bookings, ${rm(insights.open.valueRm)} booked value; ${insights.open.olderCount} at least 30 days old. Waiting groups: ${insights.waiting.groups.map((group) => `${group.holder} ${group.count} (${rm(group.valueRm)})`).join('; ') || 'none'}.`,
         `Conversion history: ${insights.history.resolved} resolved bookings, ${insights.history.signed} signed by booking day 30. Among bookings that reached each stage and have a known 30-day outcome, the rate shows how many signed by day 30. It is not the chance of reaching the next stage. Signed by booking day 30 (signed/known outcomes): ${rates || 'no stage outcomes yet'}. Median booking-to-SPA: ${turnaround(insights.turnaround.bookingToSigning.medianDays, insights.turnaround.bookingToSigning.sample)}; approval-to-SPA: ${turnaround(insights.turnaround.approvalToSigning.medianDays, insights.turnaround.approvalToSigning.sample)}.`,
         `Recorded exits: ${insights.exits.cancelledCount} cancellations, ${insights.exits.lapsedCount} lapses, ${insights.exits.count} exited bookings, ${rm(insights.exits.valueRm)} booked value; this is not recognized revenue lost or permanent stock loss.`,
-        `Second-bank outcomes: ${insights.secondBank.attemptedCount} bookings that went to another bank after a rejection, ${insights.secondBank.resolvedCount} completed booking${insights.secondBank.resolvedCount === 1 ? '' : 's'}, ${insights.secondBank.signedCount} signed, ${insights.secondBank.pendingCount} still open. ${retrySummary} Financing reviews: ${insights.secondBank.followUp.length} open rejected booking${insights.secondBank.followUp.length === 1 ? '' : 's'}; no recoverable money or units forecast.`,
+        `Second-bank outcomes: ${insights.secondBank.attemptedCount} bookings that went to another bank after a rejection${snapshot.signedLeave ? '' : `, ${insights.secondBank.resolvedCount} completed booking${insights.secondBank.resolvedCount === 1 ? '' : 's'}, ${insights.secondBank.signedCount} signed`}, ${insights.secondBank.pendingCount} still open. ${retrySummary} Financing reviews: ${insights.secondBank.followUp.length} open rejected booking${insights.secondBank.followUp.length === 1 ? '' : 's'}; no recoverable money or units forecast.`,
         ...(referenceLines.length > 0 ? [`Case references (at most 12): ${referenceLines.join('; ')}.`] : [])
       ].join('\n')
     }
@@ -708,10 +722,8 @@ export async function runTool(
         .join('\n')
     }
 
-    case 'count_sales': {
-      const { rows, dataUsed } = countSales(snapshot, args)
-      return JSON.stringify({ rows, dataUsed })
-    }
+    case 'count_sales':
+      return JSON.stringify(countSales(snapshot, args))
 
     default:
       return `There is no tool called ${name}. Use one of: ${TOOL_NAMES.join(', ')}.`

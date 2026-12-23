@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { WidgetCard } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
+import { AskButton } from '../AskButton'
 
 export function ForecastRate({
   cohort,
@@ -23,6 +24,7 @@ export function ForecastRate({
       <div data-tour="forecast-rate" className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-3">
         <RateCard
           title="30-Day SPA Rate"
+          ask="rate"
           value={rate}
           recorded
           highlight={cohort.enrolled > 0 ? `${cohort.signedByDay30} of ${cohort.enrolled}` : undefined}
@@ -68,6 +70,7 @@ export function ForecastRate({
         />
         <RateCard
           title="Expected By Day 30"
+          ask="expected"
           value={supported ? <CardMoney value={value.expectedRm} exact={formatRm(value.expectedRm)} /> : 'No Data'}
           highlight={supported ? `${Math.round(value.expectedUnits)} SPAs` : undefined}
           description={supported ? `likely ${value.unitsLow} to ${value.unitsHigh}` : 'More booking history is needed.'}
@@ -119,7 +122,8 @@ function RateCard({
   highlight,
   description,
   method,
-  recorded
+  recorded,
+  ask
 }: {
   title: string
   value: ReactNode
@@ -127,6 +131,7 @@ function RateCard({
   description: string
   method: ReactNode
   recorded?: boolean
+  ask?: 'rate' | 'expected'
 }) {
   return (
     <WidgetCard
@@ -151,7 +156,7 @@ function RateCard({
           )}
           {description}
         </p>
-        <HowThisIsCounted method={method} />
+        <HowThisIsCounted method={method} action={ask && <AskButton card={ask} about={title} />} />
       </div>
     </WidgetCard>
   )
@@ -175,23 +180,26 @@ function Method({ formula, worked, points }: { formula: string; worked?: string;
 }
 
 /** A real button with `aria-expanded` that reveals how a figure is counted, in plain words. */
-export function HowThisIsCounted({ method }: { method: ReactNode }) {
+export function HowThisIsCounted({ method, action }: { method: ReactNode; action?: ReactNode }) {
   const [open, setOpen] = useState(false)
   const contentId = useId()
   return (
     <>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        aria-expanded={open}
-        aria-controls={contentId}
-        onClick={() => setOpen(!open)}
-        className="-ml-2 flex h-6 w-fit px-2"
-      >
-        How This Is Counted
-        <ChevronDown aria-hidden="true" className={cn(open && 'rotate-180')} />
-      </Button>
+      <span className="flex h-6 items-center justify-between gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-expanded={open}
+          aria-controls={contentId}
+          onClick={() => setOpen(!open)}
+          className="-ml-2 flex h-6 w-fit px-2"
+        >
+          How This Is Counted
+          <ChevronDown aria-hidden="true" className={cn(open && 'rotate-180')} />
+        </Button>
+        {action}
+      </span>
       <div id={contentId} hidden={!open} className="text-[13px] leading-[18px] text-v2-text-secondary">
         {method}
       </div>

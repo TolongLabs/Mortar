@@ -27,6 +27,21 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
     setAway(!following.current)
   }
 
+  /** Puts the newest turn at the top of the box, and follows it only when all of it fits. */
+  const place = () => {
+    const box = ref.current!
+    const turns = box.querySelectorAll('[data-turn]')
+    const newest = turns[turns.length - 1]
+    // Only the thread scrolls: `scrollIntoView` would move the whole window too.
+    // The box's scroll padding is the room kept above that turn.
+    const above = parseFloat(getComputedStyle(box).scrollPaddingTop) || 0
+    if (newest) box.scrollTop += newest.getBoundingClientRect().top - box.getBoundingClientRect().top - above
+    // A turn taller than the box is read from its first line, so nothing is followed yet.
+    following.current = gapBelow(box) <= NEAR_PX
+    lastTop.current = box.scrollTop
+    setAway(!following.current)
+  }
+
   // A question just sent, a chat just opened, or its saved turns just read, comes into view once. An empty chat stays
   // at its top.
   const asked = chat.pending?.id
@@ -36,30 +51,23 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
     // The answer ending is neither: nothing moves to the top of its turn then.
     if (asked === undefined && placed.current === opened) return
     placed.current = opened
-    const box = ref.current!
-    const turns = box.querySelectorAll('[data-turn]')
-    const newest = turns[turns.length - 1]
-    // Only the thread scrolls: `scrollIntoView` would move the whole window too.
-    // The box's scroll padding is the room kept above that turn.
-    const above = parseFloat(getComputedStyle(box).scrollPaddingTop) || 0
-    if (newest) box.scrollTop += newest.getBoundingClientRect().top - box.getBoundingClientRect().top - above
-    // A question taller than the box is read from its first line, so nothing is followed yet.
-    following.current = gapBelow(box) <= NEAR_PX
-    lastTop.current = box.scrollTop
-    setAway(!following.current)
+    place()
   }, [opened, asked])
 
   // Empty is left out, so sending a question is not itself a new word to follow.
   const words = chat.pending?.answer?.text || undefined
   const checks = chat.pending?.tools.length || undefined
+  // An analysis leads with its takeaway, so its turn is read from the top rather than followed to its end.
+  const analysed = !!(chat.pending ?? chat.turns[chat.turns.length - 1])?.blocks?.some((b) => b.kind === 'analysis')
   useLayoutEffect(() => {
     const box = ref.current!
     // A move up whose scroll event has not arrived yet still counts.
     if (box.scrollTop < lastTop.current && gapBelow(box) > 1) following.current = false
+    if (following.current && analysed) return place()
     if (following.current) box.scrollTop = box.scrollHeight
     lastTop.current = box.scrollTop
     setAway(!following.current && gapBelow(box) > 1)
-  }, [words, checks, chat.turns.length])
+  }, [words, checks, analysed, chat.turns.length])
 
   const jump = () => {
     const box = ref.current!
