@@ -1,27 +1,26 @@
 /**
- * The v2 sidebar, the app's only navigation (docs/DESIGN.md, Sidebar).
+ * The v2 sidebar, one for the dashboard and Mortar AI (docs/DESIGN.md, Sidebar). It stays on the page when the view
+ * changes, and only the part under Search differs between the two (`SidebarViews`).
  *
- * Expanded (232 px), top to bottom: the brand row with the bell, the view switch,
- * slash search, Add and Ask, the page links with their hero thumbnails, labels and counts
- * under the quiet group labels Work, Bring In and Plan, then the profile trigger
- * and the Light and Dark switch. Collapsed, it is a
- * 72 px rail of the logo, the page tiles, the avatar and a round theme button;
- * hovering the logo shows the toggle in the same tile. Below `lg` the same body
- * opens as a drawer from the top bar's menu button.
- *
- * The shell, the brand row and the collapsed state are shared with Mortar AI's
- * rail (`pages/MortarAiPage.tsx`), so both views collapse as one.
+ * Expanded (232 px), top to bottom: the brand row with the bell, the view switch and slash search, then the view's own
+ * part, then the profile trigger and the Light and Dark switch. On the dashboard that part is Add and Ask over the page
+ * links, with their hero thumbnails, labels and counts under the quiet group labels Work, Bring In and Plan; on
+ * Mortar AI it is Today and its threads (`ThreadRail`). Collapsed, it is a 72 px rail of the logo, the page tiles or
+ * Today, the avatar and a round theme button; hovering the logo shows the toggle in the same tile. Below `lg` the same
+ * body opens as a drawer from the top bar's menu button.
  *
  * The links come from `PERSONA_PAGES`, the same map `PersonaRoute` guards, so
  * a role can never be shown a page it cannot open.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, useLocation, useMatch } from 'react-router-dom'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { Link, matchPath, useLocation } from 'react-router-dom'
+import { motion, useReducedMotion } from 'framer-motion'
 import { PanelLeft, Plus, Sparkles, X } from 'lucide-react'
 import { MortarMark } from '@/components/brand/MortarMark'
 import { AskTrigger } from '@/components/brain/AskTrigger'
+import { useChatStore } from '@/components/brain/chatStore'
+import { ThreadRail } from '@/components/brain/ThreadRail'
 import { NotificationPopover } from '@/components/ui/NotificationPopover'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { managerQueue } from '@/components/manager/managerQueue'
@@ -32,14 +31,18 @@ import { useCases, useSnapshot } from '@/lib/data'
 import { sidebarGroupsFor, usePersona, type PersonaPage } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 import { AddMenu } from './AddMenu'
-import { ModeSwitch } from './ModeSwitch'
+import { ModeSwitch, useAiView } from './ModeSwitch'
 import { ProfileMenu } from './ProfileMenu'
+import { Reveal } from './Reveal'
 import { SidebarGroup } from './SidebarGroup'
 import { SidebarSearch } from './SidebarSearch'
+import { SidebarViews } from './SidebarViews'
 import { ThemeToggle } from './ThemeToggle'
 
-export const SIDEBAR_EXPANDED = 232
-export const SIDEBAR_COLLAPSED = 72
+const SIDEBAR_EXPANDED = 232
+const SIDEBAR_COLLAPSED = 72
+/** How long the drawer slides, `--motion-slow`. */
+const DRAWER_MS = 250
 const COLLAPSED_KEY = 'mortar.sidebar.collapsed'
 const EASE_IN_OUT = [0.4, 0, 0.2, 1] as const
 
@@ -73,8 +76,8 @@ function writeCollapsed(collapsed: boolean) {
   }
 }
 
-/** Whether the sidebar is collapsed: one stored value for the dashboard and Mortar AI. */
-export function useSidebarCollapsed() {
+/** Whether the sidebar is collapsed, as this browser last left it. */
+function useSidebarCollapsed() {
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const toggle = useCallback(() => {
     setCollapsed((was) => {
@@ -118,41 +121,8 @@ function useNavCounts(): Record<string, number | undefined> {
   return { '/chase': queue, '/bookings': bookings }
 }
 
-/** Fades a label in from 4 px left, `index` steps of 40 ms after the width starts to open. */
-export function Reveal({
-  show,
-  index = 0,
-  children,
-  className
-}: {
-  show: boolean
-  index?: number
-  children: ReactNode
-  className?: string
-}) {
-  const reduce = useReducedMotion()
-  return (
-    <AnimatePresence initial={false}>
-      {show && (
-        <motion.span
-          className={className}
-          initial={{ opacity: 0, x: reduce ? 0 : -4 }}
-          animate={{
-            opacity: 1,
-            x: 0,
-            transition: { duration: 0.12, delay: reduce ? 0 : 0.12 + index * 0.04 }
-          }}
-          exit={{ opacity: 0, x: reduce ? 0 : -4, transition: { duration: reduce ? 0.12 : 0.08 } }}
-        >
-          {children}
-        </motion.span>
-      )}
-    </AnimatePresence>
-  )
-}
-
 /** A row that closes to no height when the rail collapses: search, and Add with Ask. */
-export function Collapsible({ show, children }: { show: boolean; children: ReactNode }) {
+function Collapsible({ show, children }: { show: boolean; children: ReactNode }) {
   return (
     <motion.div
       initial={false}
@@ -254,12 +224,11 @@ function NavLink({
 }
 
 /** The logo, the wordmark and the bell. Hovering or focusing the logo shows the collapse toggle in its tile. */
-export function BrandRow({
+function BrandRow({
   expanded,
   onToggle,
   onClose,
-  onNavigate,
-  bell = true
+  onNavigate
 }: {
   expanded: boolean
   /** Desktop: collapses or expands the rail. */
@@ -267,14 +236,13 @@ export function BrandRow({
   /** Drawer: closes it. */
   onClose?: () => void
   onNavigate?: () => void
-  /** Below `lg`, Mortar AI keeps the bell in its top bar. */
-  bell?: boolean
 }) {
+  const { home } = usePersona()
   return (
     <div className="flex shrink-0 items-center gap-3 px-1 py-2">
       <div className="group/logo relative size-9 shrink-0 overflow-hidden rounded-v2-sm bg-v2-surface">
         <Link
-          to="/app"
+          to={home}
           onClick={onNavigate}
           aria-label="Mortar home"
           className="flex size-full items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
@@ -299,7 +267,7 @@ export function BrandRow({
       >
         Mortar
       </Reveal>
-      {bell && expanded && (
+      {expanded && (
         <span className="shrink-0">
           <NotificationPopover />
         </span>
@@ -326,7 +294,7 @@ export function BrandRow({
 }
 
 /** The desktop shell, 232 px open and 72 px collapsed. */
-export function SidebarShell({ collapsed, children }: { collapsed: boolean; children: ReactNode }) {
+function SidebarShell({ collapsed, children }: { collapsed: boolean; children: ReactNode }) {
   const reduce = useReducedMotion()
   const width = collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_EXPANDED
   return (
@@ -366,14 +334,16 @@ function SidebarBody({
 }) {
   const { pathname } = useLocation()
   const { persona } = usePersona()
-  const caseMatch = useMatch('/bookings/:id')
+  const [ai, onSwitch] = useAiView()
+  const reduce = useReducedMotion()
+  // The page to come back to, so its link is lit while the links leave for Mortar AI and as they return.
+  const left = useChatStore()?.dashboard.split('?')[0]
+  const here = pathname === '/ai' && left ? left : pathname
+  const bookingId = matchPath('/bookings/:id', here)?.params.id
   const counts = useNavCounts()
   const groups = useMemo(() => sidebarGroupsFor(persona), [persona])
-  const isActive = (page: PersonaPage) =>
-    pathname === page.to ||
-    pathname.startsWith(`${page.to}/`) ||
-    // A case keeps Bookings highlighted.
-    (page.to === '/bookings' && !!caseMatch)
+  // A case keeps Bookings highlighted.
+  const isActive = ({ to }: PersonaPage) => here === to || here.startsWith(`${to}/`)
 
   return (
     <div className="flex h-full flex-col gap-1 p-3 font-v2-sans">
@@ -381,58 +351,73 @@ function SidebarBody({
 
       {onToggle && (
         <div className="flex w-full shrink-0 flex-col">
-          <ModeSwitch compact={!expanded} />
+          <ModeSwitch ai={ai} onSwitch={onSwitch} compact={!expanded} />
         </div>
       )}
 
-      <Collapsible show={expanded}>
-        <div className="flex flex-col gap-1 pt-2.5">
-          <SidebarSearch onNavigate={onNavigate} />
-          <div className="flex gap-2">
-            <AddMenu persona={persona} bookingId={caseMatch?.params.id}>
-              <button type="button" data-tour="add-menu" className={QUICK}>
-                <Plus aria-hidden="true" className="size-3.5" />
-                Add
-              </button>
-            </AddMenu>
-            {withAsk && (
-              <AskTrigger>
-                <button type="button" data-tour="ask-mortar" aria-label="Ask Mortar AI" className={QUICK}>
-                  <Sparkles aria-hidden="true" className="size-3.5" />
-                  Ask
-                </button>
-              </AskTrigger>
-            )}
+      {/* Over the part below it: Add and Ask come out from behind the search bar. */}
+      <div className="relative z-10 shrink-0">
+        <Collapsible show={expanded}>
+          <div className="pt-2.5">
+            <SidebarSearch onNavigate={onNavigate} />
           </div>
-        </div>
-      </Collapsible>
+        </Collapsible>
+      </div>
 
-      <div aria-hidden="true" className="h-2 shrink-0" />
+      <SidebarViews
+        ai={ai}
+        still={!onToggle || !expanded || !!reduce}
+        threads={<ThreadRail expanded={expanded} onNavigate={onNavigate} />}
+        pages={
+          <>
+            <Collapsible show={expanded}>
+              <div className="flex gap-2 pb-1">
+                <AddMenu persona={persona} bookingId={bookingId}>
+                  <button type="button" data-tour="add-menu" className={QUICK}>
+                    <Plus aria-hidden="true" className="size-3.5" />
+                    Add
+                  </button>
+                </AddMenu>
+                {withAsk && (
+                  <AskTrigger>
+                    <button type="button" data-tour="ask-mortar" aria-label="Ask Mortar AI" className={QUICK}>
+                      <Sparkles aria-hidden="true" className="size-3.5" />
+                      Ask
+                    </button>
+                  </AskTrigger>
+                )}
+              </div>
+            </Collapsible>
 
-      <nav
-        aria-label="Pages"
-        data-tour="sidebar-nav"
-        className={cn(
-          'flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden',
-          expanded ? 'pr-0.5' : 'items-center'
-        )}
-      >
-        {groups.map((group, g) => (
-          <SidebarGroup key={group.id} id={group.id} expanded={expanded} first={g === 0}>
-            {group.pages.map((page, i) => (
-              <NavLink
-                key={page.to}
-                page={page}
-                index={i}
-                expanded={expanded}
-                count={counts[page.to]}
-                onNavigate={onNavigate}
-                active={isActive(page)}
-              />
-            ))}
-          </SidebarGroup>
-        ))}
-      </nav>
+            <div aria-hidden="true" className="h-3 shrink-0" />
+
+            <nav
+              aria-label="Pages"
+              data-tour="sidebar-nav"
+              className={cn(
+                'flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden',
+                expanded ? 'pr-0.5' : 'items-center'
+              )}
+            >
+              {groups.map((group, g) => (
+                <SidebarGroup key={group.id} id={group.id} expanded={expanded} first={g === 0}>
+                  {group.pages.map((page, i) => (
+                    <NavLink
+                      key={page.to}
+                      page={page}
+                      index={i}
+                      expanded={expanded}
+                      count={counts[page.to]}
+                      onNavigate={onNavigate}
+                      active={isActive(page)}
+                    />
+                  ))}
+                </SidebarGroup>
+              ))}
+            </nav>
+          </>
+        }
+      />
 
       <ProfileMenu compact={!expanded} />
       <div className="mt-1 flex w-full shrink-0 justify-center">
@@ -453,6 +438,14 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
   const { pathname } = useLocation()
   const [collapsed, toggle] = useSidebarCollapsed()
   const drawerRef = useRef<HTMLElement>(null)
+  // What is in the drawer stays until it has slid away.
+  const [drawn, setDrawn] = useState(mobileOpen)
+  if (mobileOpen && !drawn) setDrawn(true)
+  useEffect(() => {
+    if (mobileOpen) return
+    const timer = setTimeout(() => setDrawn(false), DRAWER_MS)
+    return () => clearTimeout(timer)
+  }, [mobileOpen])
 
   // Lock body scroll while the drawer is open.
   useEffect(() => {
@@ -508,7 +501,7 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
 
   return (
     <>
-      <SidebarSearch keyOnly />
+      {!drawn && <SidebarSearch keyOnly />}
       <div
         className={`fixed inset-0 z-[70] ${mobileOpen ? '' : 'pointer-events-none'}`}
         aria-hidden={!mobileOpen}
@@ -524,7 +517,7 @@ export function AppSidebar({ mobileOpen = false, onMobileClose }: AppSidebarProp
             mobileOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
-          {mobileOpen && <SidebarBody expanded withAsk={false} onClose={onMobileClose} onNavigate={onMobileClose} />}
+          {drawn && <SidebarBody expanded withAsk={false} onClose={onMobileClose} onNavigate={onMobileClose} />}
         </aside>
       </div>
     </>

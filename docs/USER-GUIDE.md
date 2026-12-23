@@ -22,7 +22,7 @@ Contents:
 1. Open `/sign-in` to **Choose A Desk**. No password is needed.
 2. Pick **Nurul Aina** or **Farah Izzati** (Sales Admin), **Tan Mei Ling** (Loan Admin), **Arvind Raj** (Legal Admin), or **Robert Khoo** (Manager). The scope line says whether the profile can open assigned cases or all cases.
 3. Select **Continue As {Name}**. Every profile opens **Mortar AI** (`/ai`). To work as Manager, pick **Robert Khoo** on **Choose A Desk** and select **Continue As Robert Khoo**.
-4. To change desks, open the profile menu in the sidebar and use **Switch Profile**. The chooser preselects the profile you last used on this browser.
+4. To change desks, open the profile menu in the sidebar and use **Switch Profile**. You stay on the page you are on when the new desk may open it; otherwise its Overview opens. On Mortar AI you stay there, on the new desk's Today. The chooser preselects the profile you last used on this browser.
 
 **Notes:** The sidebar lists only the pages the active persona can open, and the route guard enforces the same map (`PERSONA_PAGES` in `frontend/src/lib/persona.tsx`). The case page (`/bookings/:id`) is open to every persona.
 
@@ -178,9 +178,9 @@ Who can open it: every persona (`/settings`). Only a Manager profile can save or
 
 Who can open it: every signed-in persona.
 
-Mortar AI has two places: the **Mortar AI** page, where you land after sign-in, and the `Ask Mortar AI` panel on every dashboard page. The switch `Mortar AI` / `Dashboard` moves between the two views and keeps your thread. With the sidebar collapsed, one button goes to the other view.
+Mortar AI has two places: the **Mortar AI** page, where you land after sign-in, and the `Ask Mortar AI` panel on every dashboard page. The switch `Mortar AI` / `Dashboard` moves between the two views and keeps your thread. The sidebar stays in place, and only the part under `Search` changes: your threads on Mortar AI, or `Add`, `Ask` and the page links on the dashboard. With the sidebar collapsed, one button goes to the other view.
 
-The page opens on **Today**, your one thread: a question box, three suggested questions as cards, any messages or banker emails waiting for your check, what changed on your bookings, and `Needs You Today`, your queue. Select a card to ask its question. After your first question the box moves to the bottom and the cards leave the chat. `Needs You Today`, at the top right with its count, opens them again in a panel, and a question you were typing is still there when you close it. An approved task joins the queue.
+The page opens on **Today**, your one thread: a question box, three suggested questions as cards, any messages or banker emails waiting for your check, what changed on your bookings, and `Needs You Today`, your queue. Select a card to ask its question. After your first question the box moves to the bottom and the cards leave the chat. `Needs You Today`, at the top right with its count, opens them again in a panel, and a question you were typing is still there when you close it. An approved task joins the queue. Select **Today** in the sidebar at any time to go back to the question box and your newest answer.
 
 When Mortar matches an incoming buyer message or banker email to a booking, `Waiting For Your Check` shows it on Today with its sender, channel, reading, and a `Review Reading` button that opens the booking at that message. Nothing changes until you confirm it.
 
