@@ -16,6 +16,8 @@ let frames: Map<number, FrameRequestCallback>
 let watching: Set<object>
 let clock: number
 let drawn: number
+/** Those of them in the warm inks, which only strong mist brings out. */
+let warm: number
 let hasContext: boolean
 
 /** Runs the frames that are due, `ms` apart. */
@@ -45,6 +47,7 @@ beforeEach(() => {
   watching = new Set()
   clock = 1000
   drawn = 0
+  warm = 0
   hasContext = true
   let id = 0
   vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => {
@@ -65,7 +68,16 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', Observer)
   vi.stubGlobal('IntersectionObserver', Observer)
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 300))
-  const context = { fillRect() {}, beginPath() {}, arc() {}, fill() {}, drawImage: () => void drawn++ }
+  const context = {
+    fillRect() {},
+    beginPath() {},
+    arc() {},
+    fill() {},
+    drawImage(_sheet: unknown, _x: number, y: number, side: number) {
+      drawn++
+      if (y >= INK_COUNT * side) warm++
+    }
+  }
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => (hasContext ? context : null) as never)
 })
 afterEach(() => {
@@ -106,6 +118,33 @@ describe('OpeningScene', () => {
     hidden.mockReturnValue(false)
     fireEvent(document, new Event('visibilitychange'))
     expect(frames.size).toBe(1)
+  })
+
+  it('follows the pointer, more for a quick move than a slow one, and not for arriving', () => {
+    const { container } = render(<Page />)
+    const pane = container.firstElementChild!
+    const field = container.querySelector('textarea')!
+    play(60)
+    /** How much turns warm in 40 frames, the first of them moving so far each. */
+    const after = (step: number, moves: number) => {
+      const before = warm
+      for (let n = 0; n <= moves; n++) {
+        // This jsdom has no PointerEvent, and a plain one would lose its place.
+        fireEvent(field, new MouseEvent('pointermove', { bubbles: true, clientX: 60 + n * step, clientY: 60 }))
+        play(1)
+      }
+      fireEvent.pointerLeave(pane)
+      play(39 - moves)
+      const count = warm - before
+      play(60)
+      return count
+    }
+    expect(after(0, 1)).toBe(0)
+    // The same way, slowly and then at once.
+    const slow = after(10, 24)
+    const quick = after(120, 2)
+    expect(slow).toBeGreaterThan(0)
+    expect(quick).toBeGreaterThan(slow * 2)
   })
 
   it('takes itself off the page when the first question is asked, and stops', () => {
@@ -186,40 +225,29 @@ describe('buildScene', () => {
   const plan: Plan = {
     cols: 190,
     rows: 140,
-    left: 35,
     right: 155,
-    ground: 120,
+    ground: 140,
     tall: true,
     look: 'night',
     quiet: [[35, 12, 120, 9]]
   }
-  const still = { x: 0, y: 0, power: 0 }
 
   it('keeps every dot out from behind the text, even under the pointer', () => {
     const scene = buildScene(plan)
-    scene.pulse(90, 16, 1)
-    for (let t = 0; t < 1; t += 0.05) scene.step(t, 0.05, { x: 90, y: 16, power: 1 }, 1, 0)
-    for (let y = 12; y <= 21; y++) for (let x = 35; x <= 155; x++) expect(scene.cells[y * plan.cols + x]).toBe(0)
-  })
-
-  it("lights a booking's own window, higher for a higher floor", () => {
-    const rowOf = (floor: number) => {
-      const scene = buildScene({ ...plan, look: 'day', home: { floor, unit: 3 } })
-      scene.step(0, 0, still, 1, 0)
-      // By day a booking's is the only lit window, the one full-size accent dot under the roof line.
-      const accent = 10 * SIZES
-      const lit = [...scene.cells].flatMap((c, i) =>
-        c >= accent + 14 && c < accent + SIZES && i % plan.cols > 156 ? [Math.floor(i / plan.cols)] : []
-      )
-      return Math.max(...lit)
+    for (let t = 0; t < 1; t += 0.05) {
+      scene.puff(90, 16, 20, 0, 1)
+      scene.step(t, 0.05, 1, 0)
     }
-    expect(rowOf(25)).toBeLessThan(rowOf(5))
+    expect(Math.max(...scene.cells.slice(24 * plan.cols, 25 * plan.cols))).toBeGreaterThan(0)
+    for (let y = 12; y <= 21; y++) for (let x = 35; x <= 155; x++) expect(scene.cells[y * plan.cols + x]).toBe(0)
   })
 
   it('has a sprite for every dot it asks for', () => {
     const scene = buildScene(plan)
-    scene.pulse(150, 60, 1)
-    for (let t = 0; t < 2; t += 0.1) scene.step(t, 0.1, { x: 165, y: 60, power: 1 }, 1, 0)
-    expect(Math.max(...scene.cells)).toBeLessThan(INK_COUNT * 2 * SIZES)
+    for (let n = 0; n < 9; n++) scene.puff(100, 130, 0, 0, 1)
+    for (let t = 0; t < 0.3; t += 0.1) scene.step(t, 0.1, 1, 0)
+    const most = Math.max(...scene.cells)
+    expect(most).toBeGreaterThanOrEqual(INK_COUNT * SIZES)
+    expect(most).toBeLessThan(INK_COUNT * 2 * SIZES)
   })
 })

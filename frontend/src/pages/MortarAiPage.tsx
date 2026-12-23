@@ -128,7 +128,7 @@ function ChatPane({
         !started && 'overflow-y-auto overflow-x-hidden pb-[76px] lg:pb-10'
       )}
     >
-      <AnimatePresence>{fresh && <OpeningScene unit={booking?.unit} />}</AnimatePresence>
+      <AnimatePresence>{fresh && <OpeningScene />}</AnimatePresence>
       {today ? (
         started && <TodayPanel brief={brief} queue={queue} />
       ) : (
@@ -180,7 +180,7 @@ function ChatPane({
         </div>
       ) : (
         <div
-          className={cn('shrink-0 px-4 pb-6 lg:px-16', today ? 'pt-44 @min-[944px]:pt-24' : 'pt-36 @min-[944px]:pt-16')}
+          className={cn('shrink-0 px-4 pb-6 lg:px-16', today ? 'pt-28 @min-[944px]:pt-24' : 'pt-24 @min-[944px]:pt-16')}
         >
           {/* As tall as one line of the heading, so the composer stays put when it arrives. */}
           <div data-over-scene="" className={cn(COLUMN, 'flex min-h-10 flex-col justify-end sm:min-h-[52px]')}>

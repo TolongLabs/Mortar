@@ -1,12 +1,11 @@
 /**
- * The skyline a new chat opens on, drawn in dots behind the heading: morning in
- * light mode, night in dark. It answers the pointer and typing, and takes itself
- * apart when the first question is asked. Decorative: nothing on the page waits
- * for it.
+ * The open sky and low skyline a new chat opens on, drawn in dots behind the
+ * heading: morning in light mode, night in dark. The pointer stirs it like mist,
+ * and it takes itself apart when the first question is asked. Decorative:
+ * nothing on the page waits for it.
  */
 import { useEffect, useRef } from 'react'
 import { usePresence, useReducedMotion } from 'framer-motion'
-import { parseUnitCode } from '@mortar/core'
 import { useResolvedTheme } from '@/hooks/useTheme'
 import { cn } from '@/lib/utils'
 import { buildScene, INK_COUNT, PALETTES, SIZES, type Look, type Quiet } from './openingScene'
@@ -23,6 +22,8 @@ const SLOW_MS = 6
 /** The narrowest page with room for towers beside its column. */
 const TALL_FROM = 944
 const COLUMN = 720
+/** How far the hand moves, in cells, for each puff of mist it leaves. */
+const PUFF_EVERY = 3
 
 type Rgb = [number, number, number]
 const mix = (a: Rgb, b: Rgb, share: number) => a.map((v, i) => Math.round(v + (b[i]! - v) * share)) as Rgb
@@ -44,7 +45,7 @@ function drawSprites(look: Look, cell: number) {
   const warm = token(look === 'night' ? 'warning-fg' : 'accent')
   Object.values(PALETTES[look]).forEach(([name, share], ink) => {
     const plain = mix(shell, token(name), share)
-    ;[plain, mix(plain, warm, look === 'night' ? 0.6 : 0.4)].forEach((color, tone) => {
+    ;[plain, mix(plain, warm, look === 'night' ? 0.5 : 0.55)].forEach((color, tone) => {
       for (let size = 1; size < SIZES; size++) {
         const level = size / (SIZES - 1)
         ctx.fillStyle = `rgb(${mix(shell, color, 0.6 + level * 0.4).join()})`
@@ -57,7 +58,7 @@ function drawSprites(look: Look, cell: number) {
   return { sheet, shell: `rgb(${shell.join()})` }
 }
 
-export function OpeningScene({ unit }: { /** A booking's unit, whose window stays lit. */ unit?: string }) {
+export function OpeningScene() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const look: Look = useResolvedTheme() === 'dark' ? 'night' : 'day'
   const still = !!useReducedMotion()
@@ -85,8 +86,9 @@ export function OpeningScene({ unit }: { /** A booking's unit, whose window stay
     const box = canvas.parentElement!
     const pane = box.parentElement!
     const texts = [...pane.querySelectorAll('[data-over-scene]')]
-    const pointer = { x: 0, y: 0, power: 0 }
-    let mouse: { x: number; y: number } | null = null
+    /** Where the pointer is on the page, and where on the grid and when it last left a puff. */
+    const mouse = { x: 0, y: 0, on: false }
+    const hand = { x: 0, y: 0, at: 0, on: false }
     let scene: ReturnType<typeof buildScene>
     let sprites: ReturnType<typeof drawSprites>
     let drawn = new Uint16Array(0)
@@ -104,6 +106,7 @@ export function OpeningScene({ unit }: { /** A booking's unit, whose window stay
     let cost = 0
     let seen = true
     let typedAt = 0
+    let side = 1
 
     const paint = () => {
       const { cells } = scene
@@ -152,17 +155,14 @@ export function OpeningScene({ unit }: { /** A booking's unit, whose window stay
       built = now
       const column = Math.min(COLUMN, width) / size
       const heading = quiet[quiet.length - 1]
-      const home = unit ? parseUnitCode(unit) : null
       scene = buildScene({
         cols,
         rows,
-        left: Math.round((cols - column) / 2),
         right: Math.round((cols + column) / 2),
-        ground: tall ? Math.round(rows * 0.87) : Math.round((heading?.[1] ?? rows * 0.6) - 3),
+        ground: tall ? rows : Math.round((heading?.[1] ?? rows * 0.6) - 2),
         tall,
         look,
-        quiet,
-        home: home ?? undefined
+        quiet
       })
       sprites = drawSprites(look, cell)
       drawn = new Uint16Array(cols * rows)
@@ -171,8 +171,41 @@ export function OpeningScene({ unit }: { /** A booking's unit, whose window stay
       canvas.style.width = `${cols * size}px`
       ctx.fillStyle = sprites.shell
       ctx.fillRect(0, 0, canvas.width, canvas.height)
-      scene.step(time, 0, pointer, shown, gone)
+      scene.step(time, 0, shown, gone)
       paint()
+    }
+
+    /** Leaves puffs along the way the hand came: more and stronger ones for a quick move, none for arriving. */
+    const follow = () => {
+      const at = canvas.getBoundingClientRect()
+      const x = (mouse.x - at.x) / size
+      const y = (mouse.y - at.y) / size
+      const dx = x - hand.x
+      const dy = y - hand.y
+      const far = Math.hypot(dx, dy)
+      // Short moves add up to a puff.
+      if (hand.on && far < PUFF_EVERY) return
+      if (hand.on) {
+        const speed = Math.min(1, far / Math.min(0.15, time - hand.at) / 200)
+        const along = (speed * 26) / far
+        const count = Math.min(16, Math.floor(far / PUFF_EVERY))
+        for (let n = 1; n <= count; n++) {
+          // Every other puff goes to the other side, so the mist parts behind the hand.
+          side = -side
+          const apart = (side * (5 + speed * 7)) / far
+          scene.puff(
+            hand.x + (dx * n) / count,
+            hand.y + (dy * n) / count,
+            dx * along - dy * apart,
+            dy * along + dx * apart,
+            0.48 + speed * 0.34
+          )
+        }
+      }
+      hand.x = x
+      hand.y = y
+      hand.at = time
+      hand.on = true
     }
 
     const tick = (now: number) => {
@@ -188,13 +221,8 @@ export function OpeningScene({ unit }: { /** A booking's unit, whose window stay
         arrived.current = shown === 1
       }
       if (leaving.current) gone = Math.min(1, gone + passed / LEAVE_SECONDS)
-      if (mouse) {
-        const at = canvas.getBoundingClientRect()
-        pointer.x = (mouse.x - at.x) / size
-        pointer.y = (mouse.y - at.y) / size
-      }
-      pointer.power += ((mouse ? 1 : 0) - pointer.power) * Math.min(1, dt * 8)
-      scene.step(time, dt, pointer, shown, gone)
+      if (mouse.on) follow()
+      scene.step(time, dt, shown, gone)
       paint()
       cost = performance.now() - started
       if (gone === 1) {
@@ -215,28 +243,35 @@ export function OpeningScene({ unit }: { /** A booking's unit, whose window stay
       frame = requestAnimationFrame(tick)
     }
 
-    const pulseFrom = (x: number, y: number, power: number) => {
+    /** A ring of puffs that open outwards. */
+    const drop = (x: number, y: number, power: number) => {
       if (!scene) return
       const at = canvas.getBoundingClientRect()
-      scene.pulse((x - at.x) / size, (y - at.y) / size, power)
+      const cx = (x - at.x) / size
+      const cy = Math.min((y - at.y) / size, at.height / size)
+      for (let a = 0; a < 6.2; a += 0.7) scene.puff(cx, cy, Math.cos(a) * 26, Math.sin(a) * 26, power)
       touched = performance.now()
     }
     const onMove = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return
-      mouse = { x: e.clientX, y: e.clientY }
+      mouse.x = e.clientX
+      mouse.y = e.clientY
+      mouse.on = true
       touched = performance.now()
     }
     const onLeave = () => {
-      mouse = null
-      touched = performance.now()
+      mouse.on = hand.on = false
     }
-    const onPress = (e: PointerEvent) => pulseFrom(e.clientX, e.clientY, 0.8)
+    const onPress = (e: PointerEvent) => drop(e.clientX, e.clientY, 0.5)
     const onType = (e: Event) => {
       const now = performance.now()
       if (now - typedAt < 260) return
       typedAt = now
-      const at = (e.target as Element).getBoundingClientRect()
-      pulseFrom(at.x + at.width / 2, at.y + at.height / 2, 0.55)
+      // From both ends of the field, where the picture shows beside it.
+      const field = e.target as Element
+      const at = (field.closest('form > div') ?? field).getBoundingClientRect()
+      drop(at.x, at.y + at.height / 2, 0.3)
+      drop(at.right, at.y + at.height / 2, 0.3)
     }
 
     // The theme's class and the fonts are in place by the next frame, and so is the heading's size.
@@ -280,14 +315,14 @@ export function OpeningScene({ unit }: { /** A booking's unit, whose window stay
       pane.removeEventListener('input', onType)
       wake.current = null
     }
-  }, [look, still, unit])
+  }, [look, still])
 
   return (
     <div
       aria-hidden="true"
       data-opening-scene=""
       className={cn(
-        'pointer-events-none absolute inset-x-0 top-0 -z-10 flex h-[340px] justify-center overflow-hidden @min-[944px]:h-full',
+        'pointer-events-none absolute inset-x-0 top-0 -z-10 flex h-[200px] justify-center overflow-hidden @min-[944px]:h-full',
         still && 'transition-opacity duration-[var(--motion-fast)]',
         still && !present && 'opacity-0'
       )}
