@@ -47,7 +47,7 @@ Both children mount the same `config.yml`, which holds no `agent` block: an olde
 | `MORTAR_KEY`       | The scope's own read key, in that child's `.env` only                                                                          |
 | `LLM_API_KEY`      | The model key, in each child's `.env`                                                                                          |
 | `TYPESAFE_API_KEY` | The judge that picks each reply's length and effort, in each child's `.env`. Without it, a reply is an answer at normal effort |
-| `OWNER_TOKEN`      | The dashboard credential, the same in the gateway and both children                                                            |
+| `OWNER_TOKEN`      | A child's own API credential, which the gateway holds as `CHILD_TOKEN_EXTERNAL` or `CHILD_TOKEN_INTERNAL`                      |
 
 The tools reach Mortar through the MCP client over Streamable HTTP ([Tools](tools.md#external-tool-servers)).
 
@@ -100,11 +100,9 @@ given only while waiting for a scan, until `qrExpiresAt`.
   the participant's `id`, `lid` and `phoneNumber` fields and the session's `lid-mapping-*.json` files.
 - **Logs** hold no QR code, number, id, name or message. Baileys and its libraries are silent.
 
-A live host still runs the Hermes bridge, started by `scripts/bridge-once.mjs`.
-
 ## Gateway
 
-`src/group/main.ts` runs on the host, beside the bridge. It needs `WHATSAPP_INTAKE_KEY`, `OWNER_TOKEN` and `GROUP_CONFIG`, a copy of
+`src/group/main.ts` runs in the `gateway` container and shares the `net` container's network with the bridge. It needs `WHATSAPP_INTAKE_KEY`, `OWNER_TOKEN` and `GROUP_CONFIG`, a copy of
 `group.example.yml` with real ids, which git ignores.
 
 - **In.** It polls the bridge each second. A message counts only from a configured member of a configured group, once,
@@ -216,7 +214,7 @@ The dashboard may change each command switch, mute, the owner settings below, th
   bridge with no such route gives `{ "state": "unsupported" }`, and one that does not answer 502
   `bridge_unavailable`. A press carries the `since` of the state it was made on, and a start must: when the state has
   changed, it answers 409 `state_changed` and does nothing. No child route reaches these.
-- Every `/api/` request needs `OWNER_TOKEN`, 64 hex characters, which the gateway and both children share. A request
+- Every `/api/` request needs the gateway's `OWNER_TOKEN`, 64 hex characters. A child's token does not open it. A request
   from another site or under another host name is refused.
 - WhatsApp ids show their last 4 digits only. Memory shows tokens, as the child stores them.
 
@@ -331,8 +329,8 @@ On the Characters page:
   [checks](#checks). The gateway then posts Mortar's own sentence, or nothing.
 - `POST /v1/agent/forget` clears the chat and answers `{ "cleared": true }`. While a turn runs it answers 503 and
   clears nothing, so the caller tries again. The route exists on a child only.
-- Neither route checks a key. Each child publishes its port on 127.0.0.1 only and sits on its own Docker network, so
-  one child cannot reach the other.
+- Neither route checks a key. In `mortar.compose.yml` no child publishes a port, and each sits on its own Docker
+  network, so one child cannot reach the other.
 
 ## Checks
 
@@ -388,22 +386,31 @@ The gateway reads commands in `src/group/commands.ts`, before any model call. A 
 
 ## Updates
 
-`deploy/updater/update.mjs` keeps a host on the newest commit of `main` that changed `agent/` and passed the `Agent`
-workflow. A user timer runs it each minute. It holds no GitHub credential, because the repository is public.
+`deploy/updater/compose-update.mjs` keeps a Compose host on the newest commit of `main` that changed `agent/` and passed
+the `Agent` workflow. The user timer `mortar-compose-updater.timer` runs it each minute. It holds no GitHub credential,
+because the repository is public. `setup.sh` does not install it: the
+[runbook](../../../docs/operations/agent-runbook.md#install-automatic-updates) has the steps.
 
-| Step   | What it does                                                                                                                   |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| Pick   | Finds the last commit that changed `agent/`, and asks GitHub about that commit, not about the tip of `main`                    |
-| Build  | Builds the image, and copies the gateway's files out of it into `releases/<commit>`                                            |
-| Try    | Reads the live config and a copy of the token map with the new code, and starts both children with made-up keys and no network |
-| Switch | Stops the gateway, starts the children on the new image, points `app` at the new release and starts the gateway                |
-| Check  | Needs the gateway, the bridge and both children active, twice. If not, it puts the version before back and refuses the commit  |
+| Step   | What it does                                                                                                                              |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Pick   | Finds the last commit that changed `agent/`, and asks GitHub about that commit, not about the tip of `main`                               |
+| Build  | Builds the agent image from that commit                                                                                                   |
+| Try    | Starts both children in a separate project with made-up keys, and reads the live config and a copy of the token map with the new code     |
+| Switch | Sets `AGENT_IMAGE` in `compose.env`, installs the commit's Compose file when it changed, and recreates the gateway and both children      |
+| Check  | Needs all three healthy on the new commit and the bridge unchanged, twice. If not, it puts the version before back and refuses the commit |
 
-- **It never touches** the bridge, the token map or a memory volume.
-- **A missing, running or cancelled check, or no answer from GitHub, means wait.** A build or trial has three tries.
-- **A person installs** a commit that changes the group config, the token map's format, the config schema or a migration.
-- **To stop it,** create the file `HOLD` in the agent's home folder. A switch that was cut short is still undone.
-- **It does not update itself.** After a change to the script, a person copies it to `updater/` on the host.
+- **It never touches** `net`, the bridge, the WhatsApp session, the token map or a memory volume. Recreating `net` also
+  recreates the bridge, which logs in to WhatsApp again.
+- **It waits** for a missing, running or cancelled check, for GitHub, for 10 GB of free disk, and while the live bot is
+  not healthy. A build or trial has three tries.
+- **A person installs** a commit that changes the group config, the token map's format, the config schema, a migration,
+  `bridge/`, `deploy/bridge.Dockerfile`, `deploy/updater/`, or the `net` or `bridge` service in the Compose file.
+- **To stop it,** run `mortar-agent hold`, which creates `HOLD` in `~/.mortar-agent`. A switch that was cut short is still
+  undone.
+- **It does not update itself.** After a change to the script, a person copies it to `~/.mortar-agent/updater/`.
 
-`updater/update.log` has one line for each decision. `updater/state.json` holds the running commit, which a person sets
-once, before the first update.
+In `~/.mortar-agent/updater/`, `update.log` has one line for each decision, `state.json` holds the running commit, which
+a person sets once before the first update, and an optional `settings.json` replaces the defaults at the top of the script.
+
+`deploy/updater/update.mjs` is the same idea for a host with a gateway outside Docker. It reads its own `HOLD`, in the agent's
+home folder, so `mortar-agent hold` does not stop it.

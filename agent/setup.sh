@@ -301,7 +301,8 @@ case "${1:-help}" in
   open)
     if [ -n "$opener" ]; then
       extra=(LOGIN_TO_PIPE=1)
-      link="$(run login)"
+      # Not the terminal: sudo-rs suspends a command that can read it while its output is captured.
+      link="$(run login </dev/null)"
       # The browser belongs to the person who typed this, never to the bot's user.
       if "$opener" "$link" >/dev/null 2>&1; then
         echo "Opened the dashboard."
