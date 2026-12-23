@@ -252,7 +252,7 @@ export function QueueCards({
   )
   return (
     <div className="@container">
-      <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
+      <div className={cn('grid grid-cols-1 gap-4', !queueFirst && '@xl:grid-cols-2')}>
         {queueFirst && needsYou}
         <ReadyRows ready={brief.brief?.ready ?? []} bookings={bookings} />
         {!unchanged && <BriefCard brief={brief} queue={queue} />}

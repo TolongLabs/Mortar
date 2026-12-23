@@ -219,9 +219,10 @@ describe('saved threads come back', () => {
     mocks.chats.mockImplementation(lists.call)
     mocks.chat.mockResolvedValue({ turns: [turn('Saved one')] })
     await open()
-    expect(screen.getByRole('heading', { name: /What do you need/ })).toBeTruthy()
+    expect(screen.getByText('Loading Thread')).toBeTruthy()
     // Whether Today is new is not known yet, so nothing says it is.
     const opening = () => [
+      ...screen.queryAllByRole('heading', { name: /What do you need/ }),
       ...screen.queryAllByRole('region', { name: /^(Since|Needs You Today)/ }),
       ...screen.queryAllByRole('button', { name: 'What Needs Me Today?' })
     ]

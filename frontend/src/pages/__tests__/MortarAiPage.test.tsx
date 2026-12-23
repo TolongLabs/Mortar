@@ -1201,6 +1201,7 @@ describe('Mortar AI brief', () => {
     expect(urgent.length).toBeGreaterThan(1)
     const quiet = base.bookings.find((x) => x.salesOwner === 'Nurul Aina' && !urgent.includes(x.id))!
     mocks.brief.mockResolvedValue({
+      ready: [],
       first: false,
       rows: [task('quiet', quiet.id), task('second', urgent[1]!), task('first', urgent[0]!)]
     })
@@ -1248,6 +1249,19 @@ describe('Mortar AI brief', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
     await screen.findByRole('region', { name: 'Since You Last Looked' })
     expect(mocks.brief.mock.calls).toEqual([[false], [false]])
+  })
+
+  it('drops a booking the person has lost, even when the next read fails', async () => {
+    const email = { bookingId: a!.id, sentence: 'Papers are in.', bank: 'Apex Bank', banks: 1, notAttached: [] }
+    mocks.brief.mockResolvedValue({ ready: [email], first: false, rows: rows.slice(0, 2) })
+    await open()
+    await screen.findByRole('region', { name: 'Ready To Send' })
+    mocks.brief.mockRejectedValue(new Error('offline'))
+    mocks.snapshot.current = { ...base, bookings: base.bookings.filter((x) => x.id !== a!.id) }
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    await waitFor(() => expect(mocks.brief).toHaveBeenLastCalledWith(true))
+    expect(screen.queryByRole('region', { name: 'Ready To Send' })).toBeNull()
+    expect(listed()).toEqual([`/bookings/${b!.id}`])
   })
 
   it('keeps the brief already shown when a later read fails', async () => {

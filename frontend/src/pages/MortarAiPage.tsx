@@ -127,7 +127,7 @@ function ChatPane({
   const rows = today && <ThreadRows threads={threads} onThread={onThread} />
   const status = (
     <ThreadStatus
-      loading={loading || (!!booking && !started && !fresh)}
+      loading={loading || (!started && !fresh)}
       failed={failed}
       retrying={retrying}
       busy={thinking}
@@ -198,13 +198,14 @@ function ChatPane({
         </div>
       ) : (
         <div className={cn('shrink-0 px-4 pb-6 lg:px-16', today ? 'pt-14 lg:pt-20' : 'pt-10 lg:pt-14')}>
-          <div className={COLUMN}>
-            {today ? (
-              <h2 className={OPENING_TITLE}>What do you need, {profile.callName ?? profile.name.split(' ')[0]}?</h2>
-            ) : fresh ? (
-              <h3 className={OPENING_TITLE}>{opening?.stands}</h3>
-            ) : (
+          {/* As tall as one line of the heading, so the composer stays put when it arrives. */}
+          <div className={cn(COLUMN, 'flex min-h-10 flex-col justify-end sm:min-h-[52px]')}>
+            {!fresh ? (
               status
+            ) : today ? (
+              <h2 className={OPENING_TITLE}>What do you need, {profile.callName ?? profile.name.split(' ')[0]}?</h2>
+            ) : (
+              <h3 className={OPENING_TITLE}>{opening?.stands}</h3>
             )}
           </div>
         </div>
