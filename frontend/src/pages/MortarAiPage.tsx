@@ -1,18 +1,19 @@
 /**
  * Mortar AI, where every persona lands, on Today: the person's one thread, with
  * one thread for each booking they started one for under it. Until the first
- * question a chat opens on a heading over its page's photo, the composer and the
+ * question a chat opens on a heading over a drawn skyline, the composer and the
  * questions to press, with Today's cards under them; after it the composer is
  * pinned under the thread and those cards are in a panel. It runs the same
  * request, answer and approve flow as the Ask Mortar AI modal. Threads are saved
  * by the server, one Today for each day, and an earlier day is read only.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ChevronRight, Menu } from 'lucide-react'
 import { bookingOpening, QUEUE_QUESTION, todayInMalaysia, type Booking } from '@mortar/core'
 import { ChatThread, ThreadStatus } from '@/components/brain/ChatThread'
 import { Composer } from '@/components/brain/Composer'
+import { OpeningScene } from '@/components/brain/OpeningScene'
 import { QuestionCards } from '@/components/brain/QuestionCards'
 import { QueueCards } from '@/components/brain/QueueCards'
 import { SuggestionChips } from '@/components/brain/SuggestionChips'
@@ -35,7 +36,6 @@ import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { useWorkspaceSync } from '@/components/layout/useWorkspaceSync'
 import { NotificationPopover } from '@/components/ui/NotificationPopover'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { useResolvedTheme } from '@/hooks/useTheme'
 import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
@@ -47,25 +47,6 @@ const QUESTIONS = 3
 const COLUMN = 'mx-auto w-full max-w-[720px]'
 const OPENING_TITLE =
   'text-[34px] leading-10 tracking-[-0.04em] text-v2-text [overflow-wrap:anywhere] sm:text-[48px] sm:leading-[52px]'
-
-/** The faint picture behind the heading, faded into the page. */
-function OpeningPhoto({ image }: { image: 'overview' | 'case' }) {
-  const theme = useResolvedTheme()
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[300px] overflow-hidden duration-[var(--motion-slow)] [mask-image:linear-gradient(to_bottom,black_30%,transparent)] animate-in fade-in-0 sm:h-[440px]"
-    >
-      <img
-        src={`/heroes/${image}${theme === 'dark' ? '-dark' : ''}.webp`}
-        alt=""
-        draggable={false}
-        // Wider than the page, so its subject stands clear of the heading.
-        className="min-h-full w-[125%] max-w-none object-cover opacity-50 sm:-translate-y-[17%]"
-      />
-    </div>
-  )
-}
 
 /**
  * One chat. Until its first question it opens on a heading, the composer and what to ask; after it the composer is
@@ -143,17 +124,18 @@ function ChatPane({
     <div
       ref={pane}
       className={cn(
-        'relative isolate flex min-h-0 flex-1 flex-col',
+        '@container relative isolate flex min-h-0 flex-1 flex-col',
         !started && 'overflow-y-auto overflow-x-hidden pb-[76px] lg:pb-10'
       )}
     >
-      {fresh && <OpeningPhoto image={booking ? 'case' : 'overview'} />}
+      <AnimatePresence>{fresh && <OpeningScene />}</AnimatePresence>
       {today ? (
         started && <TodayPanel brief={brief} queue={queue} />
       ) : (
         <nav
           aria-label="Breadcrumb"
-          className="flex shrink-0 items-center gap-2 px-4 pb-2 pt-5 text-[14px] leading-5 sm:px-6"
+          data-over-scene=""
+          className="flex max-w-full shrink-0 items-center gap-2 self-start px-4 pb-2 pt-5 text-[14px] leading-5 sm:px-6"
         >
           <button
             type="button"
@@ -197,9 +179,11 @@ function ChatPane({
           </ThreadScroller>
         </div>
       ) : (
-        <div className={cn('shrink-0 px-4 pb-6 lg:px-16', today ? 'pt-14 lg:pt-20' : 'pt-10 lg:pt-14')}>
+        <div
+          className={cn('shrink-0 px-4 pb-6 lg:px-16', today ? 'pt-28 @min-[944px]:pt-24' : 'pt-24 @min-[944px]:pt-16')}
+        >
           {/* As tall as one line of the heading, so the composer stays put when it arrives. */}
-          <div className={cn(COLUMN, 'flex min-h-10 flex-col justify-end sm:min-h-[52px]')}>
+          <div data-over-scene="" className={cn(COLUMN, 'flex min-h-10 flex-col justify-end sm:min-h-[52px]')}>
             {!fresh ? (
               status
             ) : today ? (
