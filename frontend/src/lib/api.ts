@@ -508,7 +508,8 @@ export type AssistantStreamEvent =
   /** The turn is in its saved thread, so a later read of that thread holds it. */
   | { type: 'saved' }
   | { type: 'answer'; answer: AssistantAnswer }
-  | { type: 'follow_ups'; questions: string[] }
+  /** 1 to 3 short questions the model wrote for this answer. Sent after `answer`, before `saved`; not sent when none passed the checks. */
+  | { type: 'suggestions'; questions: string[] }
   | { type: 'error'; message: string }
 
 /**

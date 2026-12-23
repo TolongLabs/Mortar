@@ -130,8 +130,8 @@ describe('AskPanel', () => {
     mocks.askAssistantStream.mockReset().mockImplementation(async (_input, onEvent) => {
       onEvent({ type: 'answer', answer: { answer: 'Nothing to add.', citations: [] } })
       onEvent({
-        type: 'follow_ups',
-        questions: ['Who owns the next step?', 'What is blocked?', 'Which booking is oldest?', 'What needs follow up?']
+        type: 'suggestions',
+        questions: ['Who Owns The Next Step?', 'What Is Blocked?', 'Which Booking Is Oldest?']
       })
     })
   })
@@ -405,8 +405,8 @@ describe('AskPanel', () => {
         }
       })
       onEvent({
-        type: 'follow_ups',
-        questions: ['Which booking is oldest?', 'Who owns the next step?', 'What is blocked?', 'What needs follow up?']
+        type: 'suggestions',
+        questions: ['Which Booking Is Oldest?', 'Who Owns The Next Step?', 'What Is Blocked?']
       })
     })
     renderPanel()
