@@ -265,7 +265,7 @@ const NOTE_MAX = 300
 const plainRefusal = (message: string) =>
   /^note must be/i.test(message) ? `Keep the note under ${NOTE_MAX} characters.` : message
 
-const EYEBROW = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-v2-text-muted'
+const EYEBROW = 'text-[11px] font-medium uppercase tracking-[0.08em] text-v2-text-muted'
 
 /** Runs when a save stops partway through or leaves a target in doubt. */
 export type PartialSaveDetail = { unknown: boolean }

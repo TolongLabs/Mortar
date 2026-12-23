@@ -288,7 +288,7 @@ export function UploadDocumentPage() {
                 <li key={name} className="relative grid grid-cols-[2rem_minmax(0,1fr)] items-start gap-3">
                   <span
                     aria-hidden="true"
-                    className="z-10 flex size-8 items-center justify-center rounded-full bg-v2-surface text-[13px] font-semibold tabular-nums ring-2 ring-v2-strong ring-inset"
+                    className="z-10 flex size-8 items-center justify-center rounded-full bg-v2-surface text-[13px] font-medium tabular-nums ring-2 ring-v2-strong ring-inset"
                   >
                     {i + 1}
                   </span>

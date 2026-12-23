@@ -51,7 +51,7 @@ export function LoanReadinessFields({
   return (
     <div className="mt-3 flex flex-col gap-3 rounded-v2-xs border border-v2-hairline p-3">
       <div>
-        <h4 className="text-sm font-semibold">Loan Readiness At Booking</h4>
+        <h4 className="text-sm font-medium">Loan Readiness At Booking</h4>
         <p className="text-xs text-v2-text-muted">Optional: never blocks the booking.</p>
       </div>
       <Choice

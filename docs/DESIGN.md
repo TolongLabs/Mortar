@@ -123,6 +123,7 @@ Rules that are not obvious from the table:
 - **Tabular figures:** Figures, money amounts and booking age counters use tabular numerals (`font-variant-numeric: tabular-nums`).
 - **Landing display:** headlines are Manrope Regular at about -0.04em. From 900 px every size is a share of the 1440 px frame, so the page keeps its proportions up to a large monitor. Below 900 px body text keeps its pixel size and only headlines follow the screen: 48 px for the claim, 44 px for section headlines and 58 px for From Booked To Signed and FAQ at 390 px wide.
 - **A lead line is larger, not another family:** `v2/Lead` (the `v2-lead` class) sets a one-line lead sentence and the Ask Mortar AI greeting in Inter at 19 / 27. Suggestions and notes at 15 px are `v2/Body/M`; a Mortar AI answer is 16 / 26. No serif is loaded or declared; `frontend/src/__tests__/typefaces.test.ts` fails if one returns.
+- **Three weights:** Regular (400) is for reading and figures. Medium (500) is for titles, row names, field labels, table headings and one key phrase. Bold (700) is for the wordmark alone. `bun run check` stops a heavier weight anywhere else in the app; the landing page keeps its own type.
 - **Bold by meaning:** In a suggestion or note, Inter Medium may mark the one phrase that carries the meaning (the status or the action, such as "Buyer Withdrawing" or "ask for the missing document"). Never bold a lone figure or ID, and leave the line plain when no phrase is key.
 
 ### Text Case

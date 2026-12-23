@@ -163,7 +163,7 @@ export function DirectTableImport({
     <Card className="border-v2-hairline shadow-v2-card">
       <CardContent className="flex flex-col gap-4 p-4 sm:p-5">
         <div>
-          <h2 className="text-base font-semibold text-v2-text">Type Bookings In</h2>
+          <h2 className="text-base font-medium text-v2-text">Type Bookings In</h2>
           <p className="mt-1 text-sm text-v2-text-secondary">
             Enter Buyer Names And Choose Available Units. Other Buyer Details Are Filled In For You.
           </p>
@@ -197,7 +197,7 @@ export function DirectTableImport({
                 className="rounded-v2-sm border border-v2-hairline p-3 sm:p-4"
               >
                 <div className="mb-3 flex items-center justify-between gap-3">
-                  <h3 className="text-sm font-semibold">Booking {index + 1}</h3>
+                  <h3 className="text-sm font-medium">Booking {index + 1}</h3>
                   {entries.length > 1 && (
                     <Button
                       type="button"

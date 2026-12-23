@@ -492,7 +492,7 @@ function AttachPicker({
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm font-semibold">Pick The Booking</p>
+      <p className="text-sm font-medium">Pick The Booking</p>
       <Input
         placeholder="Search Unit Or Buyer"
         value={query}

@@ -10,7 +10,7 @@ import { RiskChip } from '@/components/case/RiskChip'
 import { SignalsPanel } from './SignalsPanel'
 import { Card, CardContent } from '@/components/ui/card'
 
-const LABEL = 'text-[11px] font-semibold uppercase tracking-[0.08em] text-v2-text-muted'
+const LABEL = 'text-[11px] font-medium uppercase tracking-[0.08em] text-v2-text-muted'
 
 export function CaseDetails({
   booking,

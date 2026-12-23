@@ -40,7 +40,7 @@ import { TaskCloseOut } from './TaskCloseOut'
 import { dueOrOverduePhrase, headlineBlocker } from './today'
 import { RowBlocker, RowDetails, RowIdentity, Worklist, WorklistRow, daysTitle } from './worklist'
 
-export const EYEBROW = 'text-[11px] font-semibold uppercase leading-[14px] tracking-[0.08em] text-v2-text-muted'
+export const EYEBROW = 'text-[11px] font-medium uppercase leading-[14px] tracking-[0.08em] text-v2-text-muted'
 
 /**
  * What the money beside a person's name is, and is not: one hover away

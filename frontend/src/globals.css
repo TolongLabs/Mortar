@@ -726,6 +726,15 @@ h3 {
   }
 }
 
+/* The browser draws these at 700. Medium is the app's one emphasis, and only the wordmark is Bold. */
+@layer base {
+  b,
+  strong,
+  th {
+    font-weight: 500;
+  }
+}
+
 /* Tailwind 4 gives a bare `border` utility currentColor, so every card and hairline would draw in ink. Default it to
    the hairline token, as shadcn expects. */
 @layer base {

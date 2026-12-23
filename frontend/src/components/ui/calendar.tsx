@@ -74,7 +74,7 @@ function Calendar({
         month_grid: cn('w-full border-collapse', defaultClassNames.month_grid),
         weekdays: cn('flex', defaultClassNames.weekdays),
         weekday: cn(
-          'flex-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-v2-text-muted select-none',
+          'flex-1 text-[11px] font-medium uppercase tracking-[0.08em] text-v2-text-muted select-none',
           defaultClassNames.weekday
         ),
         week: cn('mt-2 flex w-full', defaultClassNames.week),

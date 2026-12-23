@@ -104,7 +104,7 @@ export function SheetReview({
     return (
       <Card>
         <CardContent className="flex flex-col gap-2 p-4">
-          <h2 className="text-base font-semibold">Columns Not Found</h2>
+          <h2 className="text-base font-medium">Columns Not Found</h2>
           <p className="text-sm text-v2-text-secondary">
             The Sheet Needs {sheet.missing.map((f) => SHEET_FIELD_LABELS[f]).join(', ')}. Add{' '}
             {sheet.missing.length === 1 ? 'That Column' : 'Those Columns'} And Drop The Sheet Again.
@@ -138,7 +138,7 @@ export function SheetReview({
       <CardContent className="flex flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-base font-semibold">Review</h2>
+            <h2 className="text-base font-medium">Review</h2>
             <StatusPill tone="positive">{ready.toLocaleString()} Ready</StatusPill>
             {toFix > 0 ? <StatusPill tone="warning">{toFix.toLocaleString()} To Fix</StatusPill> : null}
           </div>

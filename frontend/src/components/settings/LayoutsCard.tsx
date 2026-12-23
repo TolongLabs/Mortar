@@ -238,8 +238,7 @@ export function LayoutsCard() {
             {failure && (
               <div role="alert" className="rounded-v2-sm bg-v2-danger-bg p-3 text-sm">
                 <p className="break-words text-[13px] text-v2-danger-fg">
-                  <span className="font-semibold">{failure.file} Could Not Be Read.</span>{' '}
-                  {plainFailure(failure.message)}
+                  <span className="font-medium">{failure.file} Could Not Be Read.</span> {plainFailure(failure.message)}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Button
@@ -369,7 +368,7 @@ export function LayoutsCard() {
           <dl className="flex flex-col gap-2 text-sm">
             {LAYER_HELP.map(([layer, what]) => (
               <div key={layer}>
-                <dt className="font-v2-mono font-semibold">{layer}</dt>
+                <dt className="font-v2-mono font-medium">{layer}</dt>
                 <dd className="text-v2-text-muted">{what}</dd>
               </div>
             ))}

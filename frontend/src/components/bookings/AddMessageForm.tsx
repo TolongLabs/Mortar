@@ -312,7 +312,7 @@ export function AddMessageForm({
   if (!collapsible) {
     return (
       <div className="flex flex-col gap-3 border-t border-v2-hairline pt-4">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-v2-text-muted">Add Message</h3>
+        <h3 className="text-[11px] font-medium uppercase tracking-[0.08em] text-v2-text-muted">Add Message</h3>
         {form}
       </div>
     )

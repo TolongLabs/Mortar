@@ -51,7 +51,7 @@ export function EvidenceLog({
     <Card>
       <CardContent className="flex flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-v2-text-muted">Case History</h2>
+          <h2 className="text-[11px] font-medium uppercase tracking-[0.08em] text-v2-text-muted">Case History</h2>
           {sorted.length > 0 && (
             <Button
               variant="ghost"

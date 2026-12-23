@@ -28,7 +28,7 @@ export function ApplicationsCard({ applications, summary }: { applications: Loan
   return (
     <Card>
       <CardContent className="flex flex-col gap-3 p-4 md:p-6">
-        <h2 className="text-base font-semibold leading-6 tracking-[-0.01em]">Bank Applications</h2>
+        <h2 className="text-base font-medium leading-6 tracking-[-0.01em]">Bank Applications</h2>
         {applications.length === 0 ? (
           <p className="text-sm text-v2-text-muted">No Applications Yet.</p>
         ) : (

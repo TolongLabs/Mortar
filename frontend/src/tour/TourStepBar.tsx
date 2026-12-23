@@ -121,7 +121,7 @@ export function TourStepBar({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="px-2 aria-[current=step]:font-semibold"
+                  className="px-2 aria-[current=step]:bg-v2-hover"
                   aria-current={chapter === current.chapter ? 'step' : undefined}
                   onClick={() => onGoTo(chapterStart(chapter))}
                 >

@@ -34,7 +34,7 @@ export function CaseHeader({
           <span>{booking.project}</span>
           <StagePill stage={summary.stage} />
         </p>
-        <h1 className="mt-1 text-2xl font-semibold leading-8 tracking-[-0.02em]">{booking.buyer.name}</h1>
+        <h1 className="mt-1 text-2xl font-medium leading-8 tracking-[-0.02em]">{booking.buyer.name}</h1>
         <p className="mt-1 text-[13px] leading-[18px] tabular-nums text-v2-text-muted">
           {formatRm(booking.priceRm)} · Booked {formatDate(booking.bookingDate)}
         </p>

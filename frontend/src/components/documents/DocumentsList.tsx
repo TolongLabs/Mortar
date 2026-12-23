@@ -71,7 +71,7 @@ export function DocumentsList({
     <Card>
       <CardContent className="flex flex-col gap-3 p-4 md:p-6">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold tracking-[-0.01em]">Documents</h2>
+          <h2 className="text-base font-medium tracking-[-0.01em]">Documents</h2>
           <Button asChild variant="secondary" size="sm">
             <Link to="/documents/upload">Upload A Document</Link>
           </Button>
