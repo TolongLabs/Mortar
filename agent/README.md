@@ -83,17 +83,29 @@ On a machine that holds your own keys, use a separate Linux user with
 1. Answer its questions. Keys stay hidden while you type. You can stop and run it again at any time: it changes no key and
    nothing that works.
 1. Copy the six variables from `~/.mortar-agent/mortar-variables.txt` to your Mortar server, and restart it.
-1. Open the sign-in link that the setup prints. It works once, for 10 minutes. `./setup.sh login` prints a new one.
+1. Open the sign-in link that the setup prints. It works once, for 10 minutes. `mortar-agent login` prints a new one.
 1. On the **Phone** page, press **Link**. On the spare phone, open WhatsApp, **Linked devices**, **Link a device**, and scan
    the code.
 1. On the spare phone, set the profile name to `Mortar Assistant (Automated)`.
 
-| Command             | What it does                                                              |
-| ------------------- | ------------------------------------------------------------------------- |
-| `./setup.sh`        | Installs, or repairs what is broken                                       |
-| `./setup.sh doctor` | Checks every part and says what to do. It changes nothing                 |
-| `./setup.sh login`  | Prints a new sign-in link                                                 |
-| `./setup.sh reset`  | Clears both memories between two walks. Groups, members and settings stay |
+The setup also installs the `mortar-agent` command. It works from any folder:
+
+| Command               | What it does                                                              |
+| --------------------- | ------------------------------------------------------------------------- |
+| `mortar-agent open`   | Opens the dashboard, signed in                                            |
+| `mortar-agent login`  | Prints a new sign-in link                                                 |
+| `mortar-agent status` | WhatsApp, the five parts, the version and updates                         |
+| `mortar-agent doctor` | Checks every part and says what to do. It changes nothing                 |
+| `mortar-agent logs`   | The bot's last log lines, with numbers hidden                             |
+| `mortar-agent reset`  | Clears both memories between two walks. Groups, members and settings stay |
+| `mortar-agent hold`   | Stops automatic updates, such as before a demo                            |
+| `mortar-agent resume` | Starts them again                                                         |
+
+`./setup.sh` in this folder installs the agent, or repairs what is broken.
+
+When the agent runs as its own Linux user, give your everyday user the command too. As the agent's user, run
+`./setup.sh command > /tmp/mortar-agent`. As yourself, run `install -m 755 /tmp/mortar-agent ~/.local/bin/mortar-agent`.
+It then goes through `sudo` for you.
 
 **If WhatsApp refuses the login,** the bridge stops and does not try again by itself. Read the notice on the spare phone
 before you press **Try Again**. Repeated tries can get the number banned.
@@ -150,7 +162,7 @@ The targets are 20 seconds for a mention, and 45 seconds after the last file for
 1. Clear both children's memory and the stored name codes. It prints `cleared:` and both groups:
 
    ```bash
-   ./setup.sh reset
+   mortar-agent reset
    ```
 
 1. In Mortar, open Settings as Manager. Delete the demo data, then add it again. This removes work added to
