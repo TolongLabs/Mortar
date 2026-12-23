@@ -14,7 +14,7 @@ export function ThreadRows({ threads, onThread }: { threads: Thread[]; onThread:
             <button
               type="button"
               onClick={() => onThread(booking.id)}
-              className="flex h-12 w-full min-w-0 items-center gap-3 rounded-v2-md border border-v2-hairline bg-v2-surface px-4 text-left text-[14px] leading-5 text-v2-text outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus"
+              className="flex h-12 w-full min-w-0 items-center gap-3 rounded-v2-md bg-v2-surface px-4 text-left text-[14px] leading-5 text-v2-text shadow-v2-card outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus"
             >
               <MessageSquare aria-hidden="true" className="size-4 shrink-0 text-v2-text-muted" />
               <span className="flex min-w-0 flex-1 items-baseline gap-1.5">

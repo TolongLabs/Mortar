@@ -11,7 +11,12 @@
  * Copy follows DESIGN.md Plain Language, desk words, no machine vocabulary,
  * and answer prose is sentence case ending in a full stop.
  */
+import { ballInCourt, type BallHolder } from '../ball'
+import { bookingJourney, journeyCurrent, type JourneyStopId } from '../bookingJourney'
+import { assumptionValue, DEFAULT_ASSUMPTIONS } from '../sim/assumptions'
+import { addDays, dateOf, diffDays } from '../sim/dates'
 import type { AskContext, AskQuestion, AskReply, CaseSummary, DocumentKind } from '../types'
+import { usualPapers } from '../usualPapers'
 import { count, days, isLive, isOpen, joinList, percent, rm, rmCompact, sumBy, tally } from './helpers'
 import { CARD_ASK_QUESTIONS } from './cards'
 import { FORECAST_ASK_QUESTIONS } from './forecast'
@@ -105,6 +110,87 @@ function rejectionRates(ctx: AskContext) {
 }
 /** Offered first on the Mortar AI page. The person's own queue answers it, so no scripted answer does. */
 export const QUEUE_QUESTION = { id: 'ASK-MINE', question: 'What Needs Me Today?' }
+
+/** Something a new booking thread offers: what its card says, and what is asked when it is pressed. */
+export interface BookingQuestion {
+  id: 'BOOKING-PAPERS' | 'BOOKING-FOLLOW-UP' | 'BOOKING-CHANGED'
+  label: string
+  /** In sentence case: the server hides names from the model, and reads Title Case as names. */
+  question: string
+}
+
+/** A stage already on the record, as the thing the booking has been at since. The bank's is worded apart. */
+const REACHED: Record<Exclude<JourneyStopId, 'loan_submitted'>, string> = {
+  booked: 'Booked',
+  documents: 'Documents Received',
+  loan_approved: 'Loan Approved',
+  spa_signed: 'SPA Signed'
+}
+/** `null` is a step the developer's own staff owe, so there is nobody to name. */
+const FOLLOW_UP_WITH: Record<BallHolder, string | null> = {
+  buyer: 'Buyer',
+  bank: 'Bank',
+  solicitor: 'Solicitor',
+  developer: null
+}
+
+/**
+ * What a new booking thread opens on: where the booking stands, from the stage its own page shows, and up to three
+ * things to ask. Each is offered only while it is true for the booking.
+ */
+export function bookingOpening(ctx: AskContext, bookingId: string): { stands: string; questions: BookingQuestion[] } {
+  const { snapshot } = ctx
+  const booking = snapshot.bookings.find((b) => b.id === bookingId)!
+  const summary = ctx.cases.find((c) => c.bookingId === bookingId)!
+  const events = snapshot.events.filter((e) => e.bookingId === bookingId)
+  const today = snapshot.meta.referenceDate
+  const model = bookingJourney({ booking, summary, events, applications: snapshot.applications, referenceDate: today })
+  const { holder, nextMove } = ballInCourt(summary)
+
+  const stage = (): string => {
+    if (model.closure) return model.closure.kind === 'cancelled' ? 'Cancelled' : 'Lapsed'
+    if (model.resolution === 'signed') return REACHED.spa_signed
+    if (model.releaseReview) return 'Buyer Withdrew'
+    const current = journeyCurrent(model)
+    if (!current) return REACHED.booked
+    const deciding = openApplications(summary).length
+    if (current.id === 'loan_submitted' && deciding === 0) return 'No Bank Deciding'
+    const at =
+      current.id === 'loan_submitted'
+        ? `With ${deciding === 1 ? 'The Bank' : `${deciding} Banks`}`
+        : !current.current
+          ? REACHED[current.id]
+          : nextMove === 'send_documents'
+            ? 'Papers Ready To Send'
+            : current.caption
+    if (!current.confirmedAt) return at
+    const waited = diffDays(dateOf(current.confirmedAt), today)
+    return waited > 0 ? `${at}, ${waited} ${waited === 1 ? 'Day' : 'Days'}` : at
+  }
+
+  const questions: BookingQuestion[] = []
+  const missing = usualPapers(booking, summary, events).filter((p) => p.state === 'needed').length
+  if (missing > 0)
+    questions.push({
+      id: 'BOOKING-PAPERS',
+      label: `Write A Message For ${missing === 1 ? 'The Missing Paper' : `${missing} Missing Papers`}`,
+      question: `Write a message to the buyer for the ${missing === 1 ? 'missing paper' : `${missing} missing papers`}`
+    })
+  const tomorrow = addDays(today, 1)
+  const planned = snapshot.tasks.some((t) => t.bookingId === bookingId && t.status === 'open' && t.dueOn === tomorrow)
+  if (holder && !planned) {
+    const who = FOLLOW_UP_WITH[holder]
+    questions.push({
+      id: 'BOOKING-FOLLOW-UP',
+      label: `Add A Follow-Up ${who ? `With The ${who} ` : ''}For Tomorrow`,
+      question: `Add a task to follow up ${who ? `with the ${who.toLowerCase()} ` : ''}tomorrow`
+    })
+  }
+  // Recent is the app's own rule for a booking gone quiet, not a second threshold.
+  if (summary.daysSinceEvidence < assumptionValue(DEFAULT_ASSUMPTIONS, 'unknownAfterDays'))
+    questions.push({ id: 'BOOKING-CHANGED', label: 'What Changed Recently?', question: 'What changed recently?' })
+  return { stands: stage(), questions }
+}
 
 export const ASK_QUESTIONS: AskQuestion[] = [
   {
