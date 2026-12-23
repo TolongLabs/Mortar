@@ -14,6 +14,7 @@ import {
   UserX,
   type LucideIcon
 } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 /** Each suggested question's icon, as the Start frame draws them; any other question takes the question mark. */
 const QUESTION_ICONS: Record<string, LucideIcon> = {
@@ -32,20 +33,23 @@ const QUESTION_ICONS: Record<string, LucideIcon> = {
 
 /**
  * Suggested questions. In the modal, Try Asking: the desk's own as a 2 by 2 grid of grey tiles, each with its icon.
- * Under an unanswered question on the Mortar AI page (`icons={false}`), a centred row of pills with no label.
+ * Under an unanswered question on the Mortar AI page (`icons={false}`), a centred row of pills with no label. Under an
+ * answer (`start`), the same pills in line with its words.
  */
 export function SuggestionChips({
   questions,
   onAsk,
-  icons = true
+  icons = true,
+  start = false
 }: {
   questions: { id: string; label?: string; question: string }[]
   onAsk: (question: string) => void
   icons?: boolean
+  start?: boolean
 }) {
   if (!icons)
     return (
-      <div className="flex flex-wrap justify-center gap-2">
+      <div className={cn('flex flex-wrap gap-2', !start && 'justify-center')}>
         {questions.map((q) => (
           <button
             key={q.id}

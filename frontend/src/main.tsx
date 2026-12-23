@@ -53,7 +53,7 @@ createRoot(document.getElementById('root')!).render(
     <AppErrorBoundary>
       <ThemeProvider>
         <PersonaProvider>
-          {/* Above both shells, so the chats outlive a switch, a page and the Guided Tour. */}
+          {/* Above both views, so the chats outlive a switch, a page and the Guided Tour. */}
           <ChatProvider>
             {/* Above the router: the Guided Tour takes the app's place while it runs, on a router of its own. */}
             <TourProvider>

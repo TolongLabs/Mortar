@@ -52,9 +52,22 @@ const bytes = (text: string) => new TextEncoder().encode(text)
 
 /** A stand-in for the API: one scripted reply for each call, ended by the request's signal as `fetch` is. */
 function upstream(...replies: Step[][]) {
-  const seen = { bodies: [] as Record<string, unknown>[], signals: [] as AbortSignal[], cancelled: 0 }
+  const seen = {
+    bodies: [] as Record<string, unknown>[],
+    suggestionBodies: [] as Record<string, unknown>[],
+    signals: [] as AbortSignal[],
+    cancelled: 0
+  }
   const fetchImpl = (async (_url: unknown, init: RequestInit) => {
-    seen.bodies.push(JSON.parse(String(init.body)))
+    const parsed = JSON.parse(String(init.body)) as Record<string, unknown>
+    if (parsed.output_config) {
+      seen.suggestionBodies.push(parsed)
+      return Response.json({
+        content: [{ type: 'text', text: JSON.stringify({ questions: [] }) }],
+        stop_reason: 'end_turn'
+      })
+    }
+    seen.bodies.push(parsed)
     seen.signals.push(init.signal!)
     const steps = [...replies[seen.bodies.length - 1]!]
     const body = new ReadableStream<Uint8Array>({
@@ -330,7 +343,7 @@ describe('an answer that claims a card nobody made', () => {
 
   test('is taken back off the stream before it is asked again', async () => {
     const { events } = await run(LOOK, said('Gin owes 4 papers. ', CLAIM), said('No change was made.'))
-    expect(kinds(events).slice(2)).toEqual(['delta', 'reset', 'delta', 'answer', 'follow_ups'])
+    expect(kinds(events).slice(2)).toEqual(['delta', 'reset', 'delta', 'answer'])
     expect(JSON.stringify(events)).not.toContain('proposed it')
     expect(held(events)).toBe('No change was made.')
     expect(answerIn(events)).toBe('No change was made.')
@@ -404,7 +417,7 @@ describe('what the stream route releases', () => {
   test('before any tool has returned, the text is held until the round ends and sent whole', async () => {
     const api = upstream(said('Which booking ', 'do you mean?'))
     const events = await (await open(assistantOn(api.fetchImpl).assistant)).rest()
-    expect(kinds(events)).toEqual(['delta', 'answer', 'follow_ups'])
+    expect(kinds(events)).toEqual(['delta', 'answer'])
     expect(held(events)).toBe(answerIn(events)!)
     expect(answerIn(events)).toBe('Which booking do you mean?')
   })
@@ -425,7 +438,7 @@ describe('what the stream route releases', () => {
     expect(await stream.next()).toEqual({ type: 'delta', text: ' on a payslip.' })
     end.go()
     const events = await stream.rest()
-    expect(kinds(events)).toEqual(['tool_call', 'tool_result', 'delta', 'delta', 'answer', 'follow_ups'])
+    expect(kinds(events)).toEqual(['tool_call', 'tool_result', 'delta', 'delta', 'answer'])
     expect(held(events)).toBe(answerIn(events)!)
     expect(events.map((e) => e.type)).not.toContain('reset')
   })
@@ -455,7 +468,7 @@ describe('what the stream route releases', () => {
       [...words('Let me look again.'), blockStop(0), ...toolCall('find_bookings', {}, 1)],
       said('BK-9001 waits on a payslip.')
     )
-    expect(kinds(events).filter((k) => k !== 'follow_ups')).toEqual([
+    expect(kinds(events)).toEqual([
       'tool_call',
       'tool_result',
       'delta',
@@ -527,10 +540,15 @@ describe('what the stream route releases', () => {
   test('a provider that does not stream sends its whole text as one piece', async () => {
     const text = 'Ask [NAME_1] about BK-7777.'
     const replies = [{ functionCall: { name: 'find_bookings', args: {} } }, { text }]
-    const fetchImpl = (async () =>
-      Response.json({ candidates: [{ content: { parts: [replies.shift()] } }] })) as unknown as typeof fetch
+    const fetchImpl = (async (_url: unknown, init: RequestInit) => {
+      const parsed = JSON.parse(String(init.body)) as { generationConfig?: { responseMimeType?: string } }
+      if (parsed.generationConfig?.responseMimeType === 'application/json') {
+        return Response.json({ candidates: [{ content: { parts: [{ text: '{"questions":[]}' }] } }] })
+      }
+      return Response.json({ candidates: [{ content: { parts: [replies.shift()] } }] })
+    }) as unknown as typeof fetch
     const events = await (await open(assistantOn(fetchImpl, { provider: 'gemini' }).assistant)).rest()
-    expect(kinds(events)).toEqual(['tool_call', 'tool_result', 'delta', 'answer', 'follow_ups'])
+    expect(kinds(events)).toEqual(['tool_call', 'tool_result', 'delta', 'answer'])
     expect(held(events)).toBe(`Ask ${NAME} about [unavailable booking].`)
     expect(answerIn(events)).toBe(held(events))
   })

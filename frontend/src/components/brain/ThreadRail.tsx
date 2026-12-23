@@ -1,14 +1,16 @@
 /**
- * The Mortar AI rail: the Today tab with its new-thread picker, the booking
- * threads used today indented under it, each with its two options, and then the
- * older threads and earlier days under Earlier.
+ * Mortar AI's part of the sidebar: the Today tab with its new-thread picker, the
+ * booking threads used today indented under it, each with its two options, and
+ * then the older threads and earlier days under Earlier.
  */
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { useReducedMotion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, Calendar, EllipsisVertical, Plus, Trash2 } from 'lucide-react'
 import { todayInMalaysia, type Booking } from '@mortar/core'
 import { FocusScrim } from '@/components/layout/FocusScrim'
-import { Reveal } from '@/components/layout/AppSidebar'
+import { Reveal } from '@/components/layout/Reveal'
 import { searchBookings } from '@/components/layout/searchBookings'
 import { Button } from '@/components/ui/button'
 import {
@@ -30,9 +32,47 @@ import type { Chat } from './chatSessions'
 import { useChatStore } from './chatStore'
 import { dayName } from './dayName'
 import { ThreadName } from './ThreadName'
+import { newestTop } from './ThreadScroller'
 import { useQueue } from './useQueue'
 
 export type Thread = { chat: Chat; booking: Booking }
+
+/** The open chat, Today's when it is none of the others, and the threads the person may open. */
+export function useThreads() {
+  const sessions = useChatStore()!
+  const { snapshot } = useSnapshot()
+  const bookings = useMemo(() => new Map(snapshot?.bookings.map((b) => [b.id, b])), [snapshot])
+  // Only a booking the person may still open has a thread to show, and one Ask opened but never used is not listed.
+  const threads = sessions.threads.flatMap((chat): Thread[] => {
+    const booking = bookings.get(chat.bookingId!)
+    const used = !chat.askOnly || chat.turns.length > 0 || chat.pending || chat.savedId
+    return booking && used ? [{ chat, booking }] : []
+  })
+  const open = threads.find((t) => t.chat.id === sessions.active.id)
+  const earlier = sessions.days.find((c) => c.id === sessions.active.id)
+  return { sessions, threads, open, earlier, chat: open?.chat ?? earlier ?? sessions.today }
+}
+
+/** The question box of the chat beside the sidebar. An earlier day has none. */
+const questionBox = () => document.querySelector<HTMLTextAreaElement>('main textarea')
+
+/**
+ * Shows that Today heard the press: the question box takes the focus, one ring leaves it, and the newest turn comes
+ * into view. From the drawer the box is not focused, so no keyboard opens, and the ring waits for the drawer to go.
+ */
+function answerToday({ drawer, reduce }: { drawer: boolean; reduce: boolean }) {
+  const box = questionBox()!
+  if (!drawer) box.focus({ preventScroll: true })
+  const ring = (color: string, away: number) => ({ outline: `4px solid ${color}`, outlineOffset: `${away}px` })
+  const soft = 'color-mix(in srgb, var(--v2-focus) 32%, transparent)'
+  box.parentElement!.animate?.([ring(soft, 0), ring('transparent', reduce ? 0 : 8)], {
+    duration: 600,
+    delay: drawer ? 200 : 0,
+    easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)'
+  })
+  const thread = document.querySelector<HTMLElement>('main [data-thread]')
+  thread?.scrollTo?.({ top: newestTop(thread), behavior: reduce ? 'instant' : 'smooth' })
+}
 
 /** The focus ring of the rail's controls. */
 const RING = 'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-v2-focus'
@@ -111,13 +151,19 @@ function TodayTab({
   current: boolean
   onOpen: () => void
   onPick: (bookingId: string) => void
-  /** Takes focus once the picker has closed on a pick. Without it, focus returns to +. */
-  onPicked?: () => void
+  /** Takes focus once the picker has closed on a pick. Closed without one, it returns to +. */
+  onPicked: () => void
 }) {
+  const reduce = useReducedMotion()
   const [picking, setPicking] = useState(false)
   const tab = useRef<HTMLDivElement>(null)
   const findTab = useCallback(() => tab.current, [])
   const picked = useRef(false)
+  const press = () => {
+    // The tab is seen to go down and come back however short the press was, and from the keyboard too.
+    tab.current!.animate?.([{ backgroundColor: 'var(--v2-strong)', ...(reduce ? {} : { scale: 0.98 }) }, {}], 240)
+    onOpen()
+  }
 
   // One tree in both widths, so the link stays mounted and moves with the rail.
   return (
@@ -129,9 +175,9 @@ function TodayTab({
             ref={tab}
             data-today-tab=""
             className={cn(
-              'mt-2 flex h-9 shrink-0 items-center overflow-hidden rounded-v2-sm text-v2-text transition-[width,margin] duration-[240ms] motion-reduce:transition-none',
+              'relative isolate mt-2 flex h-9 shrink-0 items-center overflow-hidden rounded-v2-sm text-v2-text transition-[width,margin] duration-[240ms] motion-safe:has-[a:active]:scale-[0.98] motion-reduce:transition-none',
               expanded ? 'w-full' : 'ml-1.5 w-9',
-              current || picking ? 'bg-v2-nav-active shadow-v2-raised' : 'hover:bg-v2-hover'
+              (current || picking) && 'bg-v2-nav-active shadow-v2-raised'
             )}
           >
             <TooltipProvider>
@@ -139,11 +185,13 @@ function TodayTab({
                 <TooltipTrigger asChild>
                   <Link
                     to="/ai"
-                    onClick={onOpen}
+                    onClick={press}
                     aria-current={current ? 'page' : undefined}
                     aria-label={expanded ? undefined : 'Today'}
                     className={cn(
                       'flex h-full min-w-0 flex-1 items-center gap-2 rounded-v2-sm px-[9px] text-[14px] leading-5',
+                      // It lights the whole tab, and + lights only itself, so the two never light together.
+                      'before:absolute before:inset-0 before:-z-10 before:transition-colors before:duration-[var(--motion-fast)] hover:before:bg-v2-text/6 active:before:bg-v2-text/12',
                       RING
                     )}
                   >
@@ -160,9 +208,7 @@ function TodayTab({
                   type="button"
                   aria-label="New booking thread"
                   className={cn(
-                    'mr-0.5 flex size-8 shrink-0 items-center justify-center rounded-v2-sm',
-                    // A tab that is not lit turns the hover colour itself, so the button lifts off it.
-                    current || picking ? 'hover:bg-v2-hover' : 'hover:bg-v2-surface',
+                    'mr-0.5 flex size-8 shrink-0 items-center justify-center rounded-v2-sm transition-colors duration-[var(--motion-fast)] hover:bg-v2-text/6 active:bg-v2-text/12 motion-safe:active:scale-[0.96]',
                     RING
                   )}
                 >
@@ -178,7 +224,7 @@ function TodayTab({
           aria-label="New booking thread"
           collisionPadding={8}
           onCloseAutoFocus={(e) => {
-            if (picked.current && onPicked) {
+            if (picked.current) {
               e.preventDefault()
               onPicked()
             }
@@ -323,31 +369,24 @@ const LIST = 'ml-[17px] flex shrink-0 flex-col gap-0.5 border-l border-v2-hairli
 /** Today and, while the rail is open, the threads under it, newest activity first. */
 export function ThreadRail({
   expanded,
-  threads,
-  days,
-  activeId,
-  onToday,
-  onThread,
-  onDay,
-  onPick,
-  onPicked,
-  onDelete
+  onNavigate
 }: {
   expanded: boolean
-  threads: Thread[]
-  /** Earlier days' chats. */
-  days: Chat[]
-  /** The open chat; Today's when it is none of the others. */
-  activeId: string
-  onToday: () => void
-  onThread: (bookingId: string) => void
-  onDay: (chatId: string) => void
-  /** A booking picked for a thread. */
-  onPick: (bookingId: string) => void
-  onPicked?: () => void
-  /** `false` when the thread could not be deleted, and stays. */
-  onDelete: (chat: Chat) => Promise<boolean>
+  /** In the drawer: closes it. */
+  onNavigate?: () => void
 }) {
+  const { sessions, threads, chat } = useThreads()
+  const { days } = sessions
+  const activeId = chat.id
+  const reduce = !!useReducedMotion()
+  const openThread = (bookingId: string) => {
+    sessions.openThread(bookingId)
+    onNavigate?.()
+  }
+  const openDay = (chatId: string) => {
+    sessions.openChat(chatId)
+    onNavigate?.()
+  }
   const [deleting, setDeleting] = useState(false)
   const [all, setAll] = useState(false)
   const earlierList = useRef<HTMLUListElement>(null)
@@ -372,7 +411,7 @@ export function ThreadRail({
       key={thread.chat.id}
       thread={thread}
       current={thread.chat.id === activeId}
-      onOpen={() => onThread(thread.booking.id)}
+      onOpen={() => openThread(thread.booking.id)}
       onDelete={(dots) => {
         back.current = dots
         setAsked(thread)
@@ -384,10 +423,16 @@ export function ThreadRail({
     <div ref={rail} className="flex min-h-0 flex-1 flex-col">
       <TodayTab
         expanded={expanded}
-        current={!threads.some((t) => t.chat.id === activeId) && !days.some((c) => c.id === activeId)}
-        onOpen={onToday}
-        onPick={onPick}
-        onPicked={onPicked}
+        current={activeId === sessions.today.id}
+        onOpen={() => {
+          // Drawn first, so it is Today's box that answers.
+          flushSync(sessions.openToday)
+          answerToday({ drawer: !!onNavigate, reduce })
+          onNavigate?.()
+        }}
+        onPick={openThread}
+        // The drawer hands focus to its own button, so no keyboard opens.
+        onPicked={() => !onNavigate && questionBox()?.focus()}
       />
       {expanded && (
         <div className="mt-1 flex min-h-0 flex-col overflow-y-auto">
@@ -404,7 +449,7 @@ export function ThreadRail({
                   thread ? (
                     row(thread)
                   ) : (
-                    <DayTab key={chat.id} chat={chat} current={chat.id === activeId} onOpen={() => onDay(chat.id)} />
+                    <DayTab key={chat.id} chat={chat} current={chat.id === activeId} onOpen={() => openDay(chat.id)} />
                   )
                 )}
               </ul>
@@ -448,10 +493,12 @@ export function ThreadRail({
               onClick={async () => {
                 if (!asked) return
                 setDeleting(true)
-                const deleted = await onDelete(asked.chat)
+                const deleted = await sessions.deleteThread(asked.chat)
                 setDeleting(false)
-                if (deleted) back.current = null
-                else notify.error('Could Not Delete The Thread. Try Again.')
+                if (deleted) {
+                  back.current = null
+                  sessions.openToday()
+                } else notify.error('Could Not Delete The Thread. Try Again.')
                 setAsked(null)
               }}
             >

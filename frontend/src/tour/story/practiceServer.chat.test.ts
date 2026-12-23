@@ -1,7 +1,7 @@
 /** Practice answers for Mortar AI chat, brief, and proposal approval in the Guided Tour. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FORECAST_CARD_QUESTIONS, analyse, briefRows, shiftDates, startOfYesterday } from '@mortar/core'
-import { ApiError, type AssistantStreamEvent } from '@/lib/api'
+import { ApiError, type AssistantAbout, type AssistantStreamEvent } from '@/lib/api'
 import { practiceProject, practiceSnapshot, STORY_BOOKING } from './practiceCopy'
 import { createPracticeServer, PRACTICE_APPROVE_ID } from './practiceServer'
 
@@ -118,6 +118,30 @@ describe('practiceServer chat, brief, and approval', () => {
     expect(block.block.takeaway).toBe(expected.takeaway)
     expect(block.block.table).toEqual(expected.table)
     expect(block.block.bars).toEqual(expected.bars)
+  })
+
+  it('draws the reading a row or a step asks about, by its ids alone', async () => {
+    const serve = createPracticeServer(() => practiceSnapshot(project, 'bank-asks'))
+    const ask = (about: AssistantAbout) =>
+      serve('/api/assistant/stream', {
+        method: 'POST',
+        body: JSON.stringify({ question: 'What did Kelvin Teo send us?', bookingId: STORY_BOOKING, about })
+      }) as Promise<AssistantStreamEvent[]>
+    const [first, second] = await ask({ kind: 'reading', bookingId: STORY_BOOKING, eventId: 'EV-9004-asked' })
+    expect(first).toEqual({
+      type: 'block',
+      block: {
+        kind: 'reading',
+        bookingId: STORY_BOOKING,
+        messageId: 'MSG-9004-5',
+        eventId: 'EV-9004-asked',
+        drawnAt: expect.any(String)
+      }
+    })
+    expect(second?.type).toBe('answer')
+    await expect(ask({ kind: 'reading', bookingId: STORY_BOOKING, eventId: 'EV-none' })).rejects.toMatchObject({
+      status: 503
+    })
   })
 
   it('refuses unknown stream questions with 503 so scripted answers fall back cleanly', async () => {

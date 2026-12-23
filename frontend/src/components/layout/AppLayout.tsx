@@ -3,6 +3,8 @@
  * On a plain canvas sit two porcelain shells: the sidebar and the content
  * shell. The window never scrolls; only the inside of the content shell does.
  * Below `lg` the sidebar becomes a drawer opened from a slim top bar.
+ * The dashboard and Mortar AI share it, so what is around the page stays when the
+ * view changes; Mortar AI draws its own content shell, which does not scroll.
  * The app pages carry no site footer; that belongs to the public pages only.
  */
 
@@ -29,10 +31,11 @@ export function AppLayout({ children, minimalNav }: AppLayoutProps) {
   const desktop = useIsDesktop()
   // The dashboard page to come back to after a visit to Mortar AI.
   const { pathname, search } = useLocation()
+  const ai = pathname === '/ai'
   const remember = useChatStore()?.rememberDashboard
   useEffect(() => {
-    remember?.(pathname + search)
-  }, [remember, pathname, search])
+    if (!ai) remember?.(pathname + search)
+  }, [remember, ai, pathname, search])
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
 
   return (
@@ -42,12 +45,16 @@ export function AppLayout({ children, minimalNav }: AppLayoutProps) {
     >
       <AppSidebar mobileOpen={mobileSidebarOpen} onMobileClose={() => setMobileSidebarOpen(false)} />
       {!desktop && <AppNav minimal={minimalNav} onMenuClick={() => setMobileSidebarOpen(true)} />}
-      <main
-        data-content-shell
-        className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-v2-shell [scrollbar-gutter:stable] lg:rounded-v2-xl lg:shadow-v2-shell"
-      >
-        {children}
-      </main>
+      {ai ? (
+        children
+      ) : (
+        <main
+          data-content-shell
+          className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-v2-shell [scrollbar-gutter:stable] lg:rounded-v2-xl lg:shadow-v2-shell"
+        >
+          {children}
+        </main>
+      )}
       <TourButton />
     </div>
   )

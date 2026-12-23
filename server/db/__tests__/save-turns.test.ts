@@ -80,7 +80,14 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
   let replies: Reply[] = []
   let sent: { messages: { role: string; content: unknown }[] }[] = []
   const fetchImpl = (async (_url: unknown, init: RequestInit) => {
-    sent.push(JSON.parse(String(init.body)))
+    const parsed = JSON.parse(String(init.body)) as {
+      output_config?: unknown
+      messages: { role: string; content: unknown }[]
+    }
+    if (parsed.output_config) {
+      return Response.json({ content: [{ type: 'text', text: '{"questions":[]}' }], stop_reason: 'end_turn' })
+    }
+    sent.push(parsed)
     const reply = replies.shift()
     if (!reply) throw new Error('the model was called past its script')
     return reply(init.signal!)
@@ -119,10 +126,10 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
       .map((chunk) => JSON.parse(chunk.slice(6)) as AssistantStreamEvent)
   const ask = async (body: Record<string, unknown> = {}, on = app) => eventsOf(await stream(body, on))
   /** Reads until the words arrive, then closes the page. */
-  const askAndClose = async (body: Record<string, unknown>) => {
+  const askAndClose = async (body: Record<string, unknown>, after = 'delta') => {
     const reader = (await stream(body)).body!.getReader()
     let seen = ''
-    while (!seen.includes('"delta"')) seen += new TextDecoder().decode((await reader.read()).value)
+    while (!seen.includes(`"type":"${after}"`)) seen += new TextDecoder().decode((await reader.read()).value)
     await reader.cancel()
   }
 
@@ -303,6 +310,20 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     expect(turn).toMatchObject({ citations: [], actions: [], blocks: [] })
   })
 
+  test("a first-view row left mid-answer keeps its drawing, which was whole before the model's first word", async () => {
+    const id = await booking()
+    replies = [halfway('The first words are here.')]
+    // Its one sentence is checked whole, so no word has streamed yet.
+    await askAndClose(
+      { question: 'What is next?', bookingId: id, about: { kind: 'next_step', bookingId: id } },
+      'block'
+    )
+    expect((await savedRow()).map((t) => [t.status, t.booking_ids])).toEqual([['stopped', [id]]])
+    const [turn] = await readThread((await threads())[0]!.id)
+    expect(turn!.blocks).toMatchObject([{ kind: 'next_step', bookingId: id }])
+    expect(turn).toMatchObject({ citations: [], actions: [] })
+  })
+
   test("a turn depends on the page's booking, the thread's, every one a tool returned and every one proposed", async () => {
     const [page, own, proposed, typed, ...read] = await bookings(24)
     replies = [calls(...read.map((id): Call => ['get_case', { bookingId: id }]), task(proposed!)), says('Twenty.')]
@@ -346,13 +367,14 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     const id = await booking()
     let release!: () => void
     const gate = new Promise<void>((resolve) => (release = resolve))
-    let saving = false
+    let markSaving!: () => void
+    const savingStarted = new Promise<void>((resolve) => (markSaving = resolve))
     const slow = appOn({
       ...db,
       chats: {
         ...chats,
         saveTurn: async (...args) => {
-          saving = true
+          markSaving()
           await gate
           return chats.saveTurn(...args)
         }
@@ -362,9 +384,16 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     await sql`delete from assistant_actions where booking_id = ${id}`
     replies = [calls(task(id)), says('It is on the card.')]
     const reader = (await stream({ conversation: 'c1' }, slow)).body!.getReader()
-    while (!saving) await reader.read()
+    const drain = (async () => {
+      for (;;) {
+        const { done } = await reader.read()
+        if (done) break
+      }
+    })()
+    await savingStarted
     await reader.cancel()
     release()
+    await drain
     expect((await savedRow())[0]!.status).toBe('complete')
     const proposals = await sql`select status from assistant_actions where booking_id = ${id}`
     expect(proposals.map((p: { status: string }) => p.status)).toEqual(['pending'])
@@ -756,7 +785,7 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     try {
       replies = [says('Secret answer.')]
       const events = await ask({ question: 'secret question' })
-      expect(events.map((e) => e.type)).toEqual(['delta', 'answer', 'follow_ups'])
+      expect(events.map((e) => e.type)).toEqual(['delta', 'answer'])
       expect(spy.mock.calls).toEqual([['chats: save failed', '23514']])
     } finally {
       await sql`alter table assistant_turns drop constraint savetest_refuse`

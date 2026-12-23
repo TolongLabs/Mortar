@@ -8,6 +8,7 @@
  * real one.
  */
 import { DEMO_PROFILES, FORECAST_CARD_QUESTIONS, type StaffProfile } from '@mortar/core'
+import type { AssistantAbout } from '@/lib/api'
 import { PAYSLIP_FILE, STORY_BOOKING, type Beat } from './practiceCopy'
 import { TOUR_MESSAGE_QUESTION, TOUR_PROGRESS_QUESTION, TOUR_REMINDER_QUESTION } from './practiceServer'
 
@@ -15,7 +16,7 @@ export const CHAPTERS = ['The Booking', 'Sales', 'Loans', 'Legal', 'Manager', 'T
 export type Chapter = (typeof CHAPTERS)[number]
 
 /** Something the tour does on the page for the person, so a step opens on what it talks about. */
-export type StageAction = { click: string } | { ask: string }
+export type StageAction = { click: string } | { ask: string; about?: AssistantAbout }
 
 export type TourStep = {
   chapter: Chapter
@@ -55,10 +56,11 @@ const ROBERT = person('manager')
 const tour = (name: string) => `[data-tour="${name}"]`
 const LIMS_ROW = `tr[aria-label="Open Booking ${STORY_BOOKING}"]`
 const CASE = `/bookings/${STORY_BOOKING}`
-/** The case with its waiting reading already open, as Review Reading leaves it. */
-const READING = `${CASE}?view=messages`
-/** The suggestion with the message it was read from. */
-const READ_MESSAGE = `blockquote:has(+ ${tour('case-ai-suggests')}), ${tour('case-ai-suggests')}`
+/** Asks about a message that waits, as pressing its row does. */
+const review = (ask: string, eventId: string): StageAction => ({
+  ask,
+  about: { kind: 'reading', bookingId: STORY_BOOKING, eventId }
+})
 const CONFIRM = { target: tour('case-confirm'), does: 'Confirm' }
 
 export const TOUR_STEPS: readonly TourStep[] = [
@@ -122,8 +124,10 @@ export const TOUR_STEPS: readonly TourStep[] = [
     chapter: 'Sales',
     who: NURUL,
     beat: 'quiet',
-    route: READING,
-    target: READ_MESSAGE,
+    route: '/ai',
+    thread: STORY_BOOKING,
+    stage: [review('What did Lim Wei Keat send us?', 'EV-9004-doubt')],
+    target: tour('ai-reading'),
     title: 'AI Reads, A Person Decides',
     body: 'Lim wrote that a friend found a cheaper home next door. Mortar AI read his message as a buyer having doubts. That is only a suggestion. Nothing changes until Nurul presses Confirm.',
     press: CONFIRM
@@ -175,8 +179,10 @@ export const TOUR_STEPS: readonly TourStep[] = [
     chapter: 'Loans',
     who: MEI_LING,
     beat: 'bank-asks',
-    route: READING,
-    target: READ_MESSAGE,
+    route: '/ai',
+    thread: STORY_BOOKING,
+    stage: [review('What did Kelvin Teo send us about Lim Wei Keat?', 'EV-9004-asked')],
+    target: tour('ai-reading'),
     title: 'Slow Bank, Or Missing Paper?',
     body: "From outside, both look the same: silence. The email settles it. The bank cannot decide until it sees Lim's payslips. Mei Ling checks the suggestion and confirms it.",
     press: CONFIRM

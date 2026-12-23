@@ -107,9 +107,11 @@ export function buildScene(plan: Plan) {
     part[i] = of
   }
 
+  // Low over the roofs beside the cards, so nothing stands level with the centred heading and pulls it to one side.
   const orb = tall
-    ? { x: Math.round((right + cols) / 2), y: Math.round(ground * 0.16), r: night ? 6.4 : 7.4 }
-    : { x: Math.round(cols * 0.82), y: ground - 12, r: night ? 4.4 : 5.4 }
+    ? { x: Math.round((right + cols) / 2), y: ground - (night ? 34 : 28), r: night ? 6.4 : 7.4 }
+    : // In a short window it sets behind the roofs rather than being cut by the top edge.
+      { x: Math.round(cols * 0.82), y: Math.max(6, ground - 12), r: night ? 4.4 : 5.4 }
 
   // The sky is nearly empty overhead, and denser and warmer towards the horizon.
   for (let y = 0; y < ground; y++) {
@@ -122,7 +124,7 @@ export function buildScene(plan: Plan) {
       clouds[y * CLOUD_WIDTH + x] = smooth(clamp((noise(x / 24, y / 5, CLOUD_WIDTH / 24) - 0.64) * 3)) * 0.22
   }
 
-  for (let y = Math.floor(orb.y - orb.r); y <= orb.y + orb.r; y++)
+  for (let y = Math.floor(orb.y - orb.r); y <= orb.y + orb.r && y < ground; y++)
     for (let x = Math.floor(orb.x - orb.r); x <= orb.x + orb.r; x++) {
       if (distance(x - orb.x, y - orb.y) > orb.r) continue
       // The moon is a crescent; the sun thins out into the morning haze.

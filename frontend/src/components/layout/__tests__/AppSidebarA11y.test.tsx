@@ -226,6 +226,11 @@ describe('AppLayout drawer focus return', () => {
     // The dialog stays mounted (inert) but is no longer open.
     expect(document.querySelector('.drawer-scrim')!.getAttribute('data-open')).toBe('false')
     await vi.waitFor(() => expect(document.activeElement).toBe(trigger))
+    // The tooltip would cover the page's first link. Coming to the button by keyboard still shows it.
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    act(() => trigger.blur())
+    act(() => trigger.focus())
+    expect(screen.getByRole('tooltip')).toBeTruthy()
   })
 
   it('returns focus to the Open Menu button when the Close menu button is used', async () => {

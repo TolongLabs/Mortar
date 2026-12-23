@@ -205,7 +205,8 @@ describe.skipIf(!TEST_DATABASE_URL)('saved threads', () => {
         status: 'complete',
         citations: [],
         actions: [],
-        blocks: []
+        blocks: [],
+        suggestions: []
       }
     ])
 

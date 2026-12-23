@@ -300,7 +300,7 @@ The system must support intake of operational spreadsheets and manual entries.
 
 The system must enforce persona routing and adhere to visual design standards.
 
-- **AC-14.1:** The active profile must persist in `localStorage` under key `mortar.profile`, with its persona still written under `mortar.persona`. Navigating to `/app` or switching profile in the top bar's profile menu must navigate to Mortar AI (`/ai`), every persona's home. A retired identifier `finance` must resolve to `legal-admin`.
+- **AC-14.1:** The active profile must persist in `localStorage` under key `mortar.profile`, with its persona still written under `mortar.persona`. Navigating to `/app` must navigate to Mortar AI (`/ai`), every persona's home. Switching profile in the profile menu must keep the current page when the new profile may open it, and open Overview (`/chase`) otherwise. A retired identifier `finance` must resolve to `legal-admin`.
 - **AC-14.2:** Page access must be defined centrally by `PERSONA_PAGES` in `frontend/src/lib/persona.tsx` and guarded by `PersonaRoute.tsx`. Each persona sees only its permitted pages in navigation:
   - Sales Admin: Today (`/chase`), Sales Chart (`/sales-chart`), Bookings (`/bookings`), Add Bookings (`/import`), Forecast (`/forecast`), Settings (`/settings`).
   - Loan Admin: Bookings (`/bookings`), Today (`/chase`), Sales Chart (`/sales-chart`), Forecast (`/forecast`), Settings (`/settings`).
@@ -502,7 +502,7 @@ The prototype build is accepted when the live deployed application executes the 
     - TypeSafe Jev processes the message live and returns the structured extraction in under three seconds: Documents Received · Payslip, updating Apex Bank.
     - Once confirmed, Apex Bank's payslip request clears and the case waits on the bank again.
 5.  **Legal Admin Opens `/forecast`:**
-    - The user switches persona to Legal Admin, which navigates to Legal (`/legal`), then opens `/forecast`.
+    - The user switches persona to Legal Admin, then opens `/forecast`.
     - The headline shows estimated signings by booking day 30, the estimated count range and "Bookings In The Estimate". Older open bookings remain available in the operational reports.
     - The five document covers show calculated findings. Opening a document reveals contributing cases, dates, booked values and sample support.
     - Approval waits, recorded appointments and completed turnaround use their own evidence; the page does not imply legal readiness or cash collection.

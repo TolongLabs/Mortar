@@ -14,8 +14,8 @@
 import { useState, type ReactNode } from 'react'
 import { Check, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import type { CaseEvent, EventKind, Extraction, ExtractedEvent, LoanApplication, Message, Snapshot } from '@mortar/core'
-import { MESSAGE_LOAN_KINDS, JEV_REVIEW_THRESHOLD } from '@mortar/core'
+import type { CaseEvent, Extraction, LoanApplication, Message, Snapshot } from '@mortar/core'
+import { EXTRACTED_EVENT_KIND, MESSAGE_LOAN_KINDS, JEV_REVIEW_THRESHOLD } from '@mortar/core'
 import { JevTag } from '@/components/case/JevTag'
 import { EvidencePill } from '@/components/case/EvidencePill'
 import { DOCUMENT_LABELS, EXTRACTED_EVENT_LABELS, SENDER_ROLE_LABELS, formatDateTime } from './labels'
@@ -54,19 +54,6 @@ const PROBABILITY_NOTE = /^\d+% Probability$/
 export function displayNote(note: string): string {
   const match = PROBABILITY_NOTE.exec(note)
   return match ? certainty(Number.parseInt(match[0], 10) / 100) : note
-}
-
-/** The event kind an extraction records, mirroring `proposalFromExtraction`; `no_update` records nothing. */
-const EXTRACTED_EVENT_KIND: Partial<Record<ExtractedEvent, EventKind>> = {
-  loan_approved: 'loan_approved',
-  loan_rejected: 'loan_rejected',
-  documents_requested: 'documents_requested',
-  documents_received: 'documents_received',
-  valuation_shortfall: 'valuation_shortfall',
-  buyer_hesitant: 'buyer_hesitant',
-  buyer_withdrawing: 'buyer_withdrew',
-  spa_appointment: 'spa_appointment_set',
-  spa_signed: 'spa_signed'
 }
 
 /**
@@ -173,12 +160,13 @@ const MONTHS = [
   'december'
 ]
 
-/** The first `25 September 2026` style day a message names, as `YYYY-MM-DD`; '' when none is a real day. */
+/** A `25 September 2026` style day, as a message writes it. */
+export const DAY_WORDS =
+  /\b(\d{1,2}) (january|february|march|april|may|june|july|august|september|october|november|december) (\d{4})\b/i
+
+/** The first such day a message names, as `YYYY-MM-DD`; '' when none is a real day. */
 export function dayInBody(body: string): string {
-  const m =
-    /\b(\d{1,2}) (january|february|march|april|may|june|july|august|september|october|november|december) (\d{4})\b/i.exec(
-      body
-    )
+  const m = DAY_WORDS.exec(body)
   if (!m) return ''
   const [day, month, year] = [Number(m[1]), MONTHS.indexOf(m[2].toLowerCase()), Number(m[3])]
   const d = new Date(Date.UTC(year, month, day))
@@ -206,17 +194,7 @@ export function NoBankLine({ reason, onRecord }: { reason: string; onRecord?: ()
 /** True when a reading is about a bank's decision or papers, which always belong to one bank. */
 export const isLoanReading = (extraction: Extraction): boolean => MESSAGE_LOAN_KINDS.has(extraction.event.value)
 
-export function ProposalBlock({
-  body,
-  bookingDate,
-  referenceDate,
-  extraction,
-  proposal,
-  applications,
-  pending,
-  onReview,
-  accent = false
-}: {
+type ProposalProps = {
   body: string
   bookingDate?: string
   referenceDate?: string
@@ -227,33 +205,40 @@ export function ProposalBlock({
   onReview: (eventId: string, decision: Decision, appointmentOn?: string) => void
   /** Confirm is the page's one coral button. */
   accent?: boolean
-}) {
-  const [appointmentOn, setAppointmentOn] = useState(() => dayInBody(body))
-  const { event, document, owner, meta } = extraction
-  const needsReview = event.confidence < JEV_REVIEW_THRESHOLD
+}
+
+export function ProposalBlock(props: ProposalProps) {
+  const { event, meta } = props.extraction
   if (event.value === 'no_update') {
     return (
       <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-v2-text-secondary">
         <JevTag meta={meta} />
         <span>No Case Update In This Message.</span>
-        {needsReview && <StatusPill tone="warning">Needs Review</StatusPill>}
+        {event.confidence < JEV_REVIEW_THRESHOLD && <StatusPill tone="warning">Needs Review</StatusPill>}
       </p>
     )
   }
-  // One line, in reading order: what Jev read, the document, who it lands on,
-  // then how sure Jev is. No probability bar and no percentage (DESIGN.md
-  // Plain Language).
+  return (
+    <div data-tour="case-ai-suggests" className="mt-2 rounded-v2-md bg-v2-tint-lavender p-4 font-v2-sans">
+      <ProposalReading extraction={props.extraction} />
+      <ProposalDecision {...props} />
+    </div>
+  )
+}
+
+/**
+ * What Mortar AI read, in reading order: the update, the document, who it lands on, then how sure it is. No
+ * probability bar and no percentage (DESIGN.md Plain Language).
+ */
+export function ProposalReading({ extraction }: { extraction: Extraction }) {
+  const { event, document, owner, meta } = extraction
   const reading = [
     EXTRACTED_EVENT_LABELS[event.value],
     document.value !== 'none' ? DOCUMENT_LABELS[document.value] : null,
     owner.value !== 'none' ? OWNER_ROLE_LABELS[owner.value] : null
   ].filter(Boolean)
-  const bank = proposal ? proposalBank(proposal, applications) : undefined
-  // A bank added a moment ago may not be on this screen yet; nobody confirms a bank they cannot see.
-  const bankUnseen = bank === null && !!proposal?.applicationId
-  const askDate = proposal?.kind === 'spa_appointment_set' && proposal.status !== 'confirmed'
   return (
-    <div data-tour="case-ai-suggests" className="mt-2 rounded-v2-md bg-v2-tint-lavender p-4 font-v2-sans">
+    <>
       <span className="flex items-center gap-1.5 text-[12px] font-medium leading-4 text-v2-link">
         <Sparkles aria-hidden="true" className="size-4" />
         Mortar AI Suggests
@@ -262,60 +247,81 @@ export function ProposalBlock({
       <p className="mt-1 text-[12px] font-medium leading-4 text-v2-text-secondary">{certainty(event.confidence)}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <JevTag meta={meta} />
-        {needsReview && <StatusPill tone="warning">Needs Review</StatusPill>}
+        {event.confidence < JEV_REVIEW_THRESHOLD && <StatusPill tone="warning">Needs Review</StatusPill>}
       </div>
-      {proposal &&
-        (proposal.status === 'provisional' || proposal.status === 'disputed' ? (
-          <>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              {proposal.status === 'disputed' && <EvidencePill status="disputed" />}
-              {bank !== undefined ? (
-                <span className="text-[13px]">
-                  <span className="text-v2-text-muted">Updates </span>
-                  <span className="font-medium">{bank ?? (bankUnseen ? 'A Bank Still Loading' : 'No Bank')}</span>
-                </span>
-              ) : null}
-              {askDate && (
-                <div className="w-44">
-                  <DateField
-                    id={`appointment-${proposal.id}`}
-                    label="Appointment Date"
-                    value={appointmentOn}
-                    onChange={setAppointmentOn}
-                    min={bookingDate}
-                    today={referenceDate ?? bookingDate ?? appointmentOn}
-                  />
-                </div>
-              )}
-              <Button
-                size="sm"
-                data-tour="case-confirm"
-                variant={accent ? 'accent' : 'secondary'}
-                disabled={pending || bankUnseen || (askDate && !appointmentOn)}
-                onClick={() => onReview(proposal.id, 'confirm', askDate ? appointmentOn : undefined)}
-              >
-                <Check className="size-4" />
-                Confirm
-              </Button>
-              {proposal.status === 'provisional' && (
-                <Button size="sm" variant="ghost" disabled={pending} onClick={() => onReview(proposal.id, 'dispute')}>
-                  Dispute
-                </Button>
-              )}
-              <Button size="sm" variant="ghost" disabled={pending} onClick={() => onReview(proposal.id, 'dismiss')}>
-                Dismiss
-              </Button>
-            </div>
-            <p className="mt-1.5 text-[13px] text-v2-text-secondary">
-              {bank !== undefined ? 'Wrong Reading Or Bank?' : 'Wrong Reading?'} Dismiss It, Then Record An Update.
-            </p>
-          </>
-        ) : (
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <EvidencePill status={proposal.status} />
+    </>
+  )
+}
+
+/** Confirm, Dispute and Dismiss for a proposal that waits, with the bank it will update; its outcome once decided. */
+export function ProposalDecision({
+  body,
+  bookingDate,
+  referenceDate,
+  proposal,
+  applications,
+  pending,
+  onReview,
+  accent = false
+}: Omit<ProposalProps, 'extraction'>) {
+  const [appointmentOn, setAppointmentOn] = useState(() => dayInBody(body))
+  if (!proposal) return null
+  if (proposal.status !== 'provisional' && proposal.status !== 'disputed') {
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <EvidencePill status={proposal.status} />
+      </div>
+    )
+  }
+  const bank = proposalBank(proposal, applications)
+  // A bank added a moment ago may not be on this screen yet; nobody confirms a bank they cannot see.
+  const bankUnseen = bank === null && !!proposal.applicationId
+  const askDate = proposal.kind === 'spa_appointment_set'
+  return (
+    <>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {proposal.status === 'disputed' && <EvidencePill status="disputed" />}
+        {bank !== undefined ? (
+          <span className="text-[13px]">
+            <span className="text-v2-text-muted">Updates </span>
+            <span className="font-medium">{bank ?? (bankUnseen ? 'A Bank Still Loading' : 'No Bank')}</span>
+          </span>
+        ) : null}
+        {askDate && (
+          <div className="w-44">
+            <DateField
+              id={`appointment-${proposal.id}`}
+              label="Appointment Date"
+              value={appointmentOn}
+              onChange={setAppointmentOn}
+              min={bookingDate}
+              today={referenceDate ?? bookingDate ?? appointmentOn}
+            />
           </div>
-        ))}
-    </div>
+        )}
+        <Button
+          size="sm"
+          data-tour="case-confirm"
+          variant={accent ? 'accent' : 'secondary'}
+          disabled={pending || bankUnseen || (askDate && !appointmentOn)}
+          onClick={() => onReview(proposal.id, 'confirm', askDate ? appointmentOn : undefined)}
+        >
+          <Check className="size-4" />
+          Confirm
+        </Button>
+        {proposal.status === 'provisional' && (
+          <Button size="sm" variant="ghost" disabled={pending} onClick={() => onReview(proposal.id, 'dispute')}>
+            Dispute
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" disabled={pending} onClick={() => onReview(proposal.id, 'dismiss')}>
+          Dismiss
+        </Button>
+      </div>
+      <p className="mt-1.5 text-[13px] text-v2-text-secondary">
+        {bank !== undefined ? 'Wrong Reading Or Bank?' : 'Wrong Reading?'} Dismiss It, Then Record An Update.
+      </p>
+    </>
   )
 }
 

@@ -1,5 +1,5 @@
 import { StrictMode } from 'react'
-import { act, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Snapshot } from '@mortar/core'
@@ -130,8 +130,8 @@ describe('AskPanel', () => {
     mocks.askAssistantStream.mockReset().mockImplementation(async (_input, onEvent) => {
       onEvent({ type: 'answer', answer: { answer: 'Nothing to add.', citations: [] } })
       onEvent({
-        type: 'follow_ups',
-        questions: ['Who owns the next step?', 'What is blocked?', 'Which booking is oldest?', 'What needs follow up?']
+        type: 'suggestions',
+        questions: ['Who Owns The Next Step?', 'What Is Blocked?', 'Which Booking Is Oldest?']
       })
     })
   })
@@ -405,8 +405,8 @@ describe('AskPanel', () => {
         }
       })
       onEvent({
-        type: 'follow_ups',
-        questions: ['Which booking is oldest?', 'Who owns the next step?', 'What is blocked?', 'What needs follow up?']
+        type: 'suggestions',
+        questions: ['Which Booking Is Oldest?', 'Who Owns The Next Step?', 'What Is Blocked?']
       })
     })
     renderPanel()
@@ -425,7 +425,12 @@ describe('AskPanel', () => {
     ])
     const cited = screen.getByRole('list', { name: 'Bookings Cited' })
     expect(cited.querySelectorAll('li')).toHaveLength(2)
-    expect(screen.queryAllByRole('button').filter((button) => button.textContent?.includes('?'))).toHaveLength(0)
+    const next = within(screen.getByRole('group', { name: 'Suggested Questions' })).getAllByRole('button')
+    expect(next.map((button) => button.textContent)).toEqual([
+      'Which Booking Is Oldest?',
+      'Who Owns The Next Step?',
+      'What Is Blocked?'
+    ])
     expect(screen.queryByRole('button', { name: /check completed/i })).toBeNull()
   })
 

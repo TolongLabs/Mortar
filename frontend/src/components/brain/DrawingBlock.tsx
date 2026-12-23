@@ -30,10 +30,21 @@ function formatDrawnAt(iso: string): string {
   return `As Of ${AS_OF_FORMAT.format(date).replace(/\bam\b|\bpm\b/gi, (m) => m.toLowerCase())}`
 }
 
-export function BlockFrame({ kind, label, children }: { kind: string; label: string; children: ReactNode }) {
+export function BlockFrame({
+  kind,
+  label,
+  tour,
+  children
+}: {
+  kind: string
+  label: string
+  tour?: string
+  children: ReactNode
+}) {
   return (
     <div
       data-block={kind}
+      data-tour={tour}
       role="region"
       aria-label={label}
       className="flex flex-col gap-3 rounded-v2-lg border border-v2-hairline bg-v2-surface px-5 py-[18px] text-v2-text"
@@ -43,18 +54,19 @@ export function BlockFrame({ kind, label, children }: { kind: string; label: str
   )
 }
 
-function BlockFooter({
+export function BlockFooter({
   drawnAt,
   to,
   linkLabel,
   onNavigate
 }: {
-  drawnAt: string
+  /** Left out by a drawing that always shows the present state. */
+  drawnAt?: string
   to: string
   linkLabel: string
   onNavigate?: () => void
 }) {
-  const stamp = formatDrawnAt(drawnAt)
+  const stamp = drawnAt && formatDrawnAt(drawnAt)
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-v2-hairline pt-2.5 text-[12px] leading-4 text-v2-text-muted">
       <span className="tabular-nums">{stamp}</span>
@@ -69,7 +81,7 @@ function BlockFooter({
   )
 }
 
-const STEP_STATE = { done: 'Done', current: 'In Progress', to_come: 'To Come' } as const
+export const STEP_STATE = { done: 'Done', current: 'In Progress', to_come: 'To Come' } as const
 const STEP_BAR = { done: 'bg-v2-inverse', current: 'bg-v2-data-coral', to_come: 'bg-v2-surface-muted' } as const
 
 /**

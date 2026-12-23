@@ -6,11 +6,12 @@
  * persona's two Overview figures), Switch Profile with the five demo profiles
  * (the current one is a grey row with no tick), then More: the pages this
  * persona reaches from the account menu (`group: 'account'` in
- * `PERSONA_PAGES`), and Sign Out. Picking a profile opens that role's home.
+ * `PERSONA_PAGES`), and Sign Out. Picking a profile keeps the page on screen
+ * when that person may open it, and opens their Overview otherwise.
  */
 
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { startTransition, useState } from 'react'
+import { matchPath, useLocation, useNavigate } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
 import {
   Building2,
@@ -23,7 +24,7 @@ import {
   TrendingUp,
   UsersRound
 } from 'lucide-react'
-import { DEMO_PROFILES, type StaffProfile } from '@mortar/core'
+import { canAccessBooking, createAssignmentAccessContext, DEMO_PROFILES, type StaffProfile } from '@mortar/core'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,8 +37,10 @@ import {
 import { DESK_LABELS, DESK_OF_PERSONA } from '@/components/people/RoleLabel'
 import { AvatarPhoto, RoleBadge } from '@/components/people/StaffIdentity'
 import { useTodayFigures } from '@/components/chase/today'
+import { notify } from '@/components/ui/toastConfig'
 import { notificationStore, useNotifications } from '@/lib/notificationStore'
-import { PERSONAS, profileMenuPagesFor, usePersona } from '@/lib/persona'
+import { useSnapshot } from '@/lib/data'
+import { canPersonaOpen, profileMenuPagesFor, usePersona } from '@/lib/persona'
 import { signOut } from '@/lib/session'
 import { useChatStore } from '@/components/brain/chatStore'
 import { cn } from '@/lib/utils'
@@ -69,6 +72,8 @@ const profileTrigger = () => document.querySelector('[data-tour="profile-menu"]'
 export function ProfileMenu({ compact = false }: { compact?: boolean }) {
   const { profile, setProfile, persona } = usePersona()
   const navigate = useNavigate()
+  const { pathname, search, hash } = useLocation()
+  const { snapshot } = useSnapshot()
   const chats = useChatStore()
   const figures = useTodayFigures()
   const [open, setOpen] = useState(false)
@@ -78,10 +83,25 @@ export function ProfileMenu({ compact = false }: { compact?: boolean }) {
   const desk = DESK_OF_PERSONA[profile.persona]
   const more = profileMenuPagesFor(persona)
 
+  /** Whether `next` may open the page on screen: a booking by the server's own rule, on the records shown here. */
+  const mayStay = (next: StaffProfile) => {
+    const id = matchPath('/bookings/:id/*', pathname)?.params.id
+    if (!id) return canPersonaOpen(next.persona, pathname)
+    const booking = snapshot?.bookings.find((b) => b.id === id)
+    return (
+      !!booking &&
+      canAccessBooking(booking, next, createAssignmentAccessContext(snapshot!, snapshot!.meta.referenceDate))
+    )
+  }
   const switchTo = (next: StaffProfile) => {
     if (next.id === profile.id) return
-    setProfile(next)
-    navigate(PERSONAS.find((p) => p.id === next.persona)?.home ?? '/app')
+    const to = mayStay(next) ? pathname + search + hash : '/chase'
+    // One change on screen, so the new person is never drawn on the last one's page.
+    startTransition(() => {
+      notify.clear()
+      setProfile(next)
+      navigate(to, { replace: true })
+    })
   }
 
   return (

@@ -80,6 +80,8 @@ export interface ModelCall {
    * every key as `required` and set `additionalProperties: false`.
    */
   json?: Record<string, unknown>
+  /** Optional cap on output tokens; defaults to each adapter's own cap. */
+  maxTokens?: number
   /**
    * Asks for the reply as it is written, each piece of text passed here as it
    * arrives. Only Anthropic streams; the other adapters ignore it and the text

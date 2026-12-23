@@ -11,7 +11,6 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { ThemeProvider } from '@/hooks/useTheme'
 import type { SavedChat, SavedTurn } from '@/lib/api'
 import { PersonaProvider, usePersona } from '@/lib/persona'
-import { MortarAiPage } from '../MortarAiPage'
 
 configure({ defaultIgnore: 'script, style, [data-announcer]' })
 
@@ -108,6 +107,7 @@ const turn = (question: string, more: Partial<Exclude<SavedTurn, { withheld: tru
   citations: [],
   blocks: [],
   actions: [],
+  suggestions: [],
   ...more
 })
 const card = (id: string, status: 'pending' | 'approved' | 'cancelled' | 'expired' | 'failed') => ({
@@ -181,6 +181,8 @@ beforeEach(() => {
   }) as unknown as typeof window.matchMedia
   mocks.snapshot.current = base
   mocks.ask.mockReset().mockImplementation(async (_input, onEvent) => {
+    // The network never answers in the same tick, so the question is drawn first.
+    await null
     onEvent({ type: 'answer', answer: { answer: 'Here it is.', citations: [] } })
   })
   mocks.decide.mockReset().mockResolvedValue({})
@@ -212,6 +214,22 @@ describe('saved threads come back', () => {
     expect(mocks.chat).toHaveBeenCalledTimes(2)
     // A restored answer is not read out as new.
     expect(said()).toBe('')
+  })
+
+  it('brings back the questions to ask next under the newest answer only, and never in an earlier day', async () => {
+    mocks.chats.mockResolvedValue(list({ today: todayRow(2), earlierDays: [dayRow(1)] }))
+    mocks.chat.mockImplementation(async (id: string) => ({
+      turns: [
+        turn(`${id} one`, { suggestions: ['Old one?'] }),
+        turn(`${id} two`, { suggestions: ['Who is next?', 'Which bank?'] })
+      ]
+    }))
+    await open()
+    const offered = () => within(log()).queryByRole('group', { name: 'Suggested Questions' })
+    expect(offered()!.textContent).toBe('Who is next?Which bank?')
+    await click(within(earlier()!).getByRole('link'))
+    expect(within(log()).getByText('About c-day-1 two')).toBeTruthy()
+    expect(offered()).toBeNull()
   })
 
   it('shows the page at once, keeps what is typed, and adds a question after the saved turns', async () => {
@@ -566,18 +584,18 @@ describe('whose threads', () => {
     )
     const view = render(at(window(first.id)))
     await screen.findByLabelText('Ask about your bookings')
-    view.rerender(at(<MortarAiPage />))
+    view.rerender(at(<App />))
     await screen.findByRole('heading', { name: 'Mortar AI' })
     expect(todaysThreads()).toBeNull()
     view.rerender(at(window(first.id)))
     fireEvent.change(field(), { target: { value: 'Which papers are missing?' } })
     await click(screen.getByRole('button', { name: 'Ask' }))
-    view.rerender(at(<MortarAiPage />))
+    view.rerender(at(<App />))
     await waitFor(() => expect(links(todaysThreads()!)).toHaveLength(1))
     // Open In Mortar AI lists one that was never asked in.
     view.rerender(at(window(second.id)))
     await click(await screen.findByRole('button', { name: 'Open In Mortar AI' }))
-    view.rerender(at(<MortarAiPage />))
+    view.rerender(at(<App />))
     await waitFor(() => expect(links(todaysThreads()!)).toHaveLength(2))
   })
 })

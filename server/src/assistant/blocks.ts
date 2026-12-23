@@ -6,9 +6,15 @@
 import {
   ANALYSIS_NAMES,
   analyse,
+  assumptionValue,
   bookingJourney,
+  DEFAULT_ASSUMPTIONS,
+  DOCUMENT_LABELS,
+  EVENT_KIND_LABELS,
+  EXTRACTED_EVENT_KIND,
   forecastInsights,
   journeySteps,
+  nextAction,
   NO_DATA,
   papersRequestDraft,
   scopeSnapshot,
@@ -17,11 +23,16 @@ import {
   type Analysis,
   type JourneyStep,
   type ReadTyped,
+  type ReadyEmail,
+  type Snapshot,
   type StaffProfile,
+  type TellAction,
   type UsualPaper,
   type WeeklySigning
 } from '@mortar/core'
 import type { Database } from '../../db/index'
+import { factsFor, tellContext } from '../assist/context'
+import type { AssistantAbout } from './guardrails'
 import { casesFor } from './tools'
 
 export type BuyerMessageBlock = {
@@ -60,7 +71,32 @@ export type ForecastChartBlock =
 /** The takeaway, table, bars and basis as Mortar worked them out when it was asked. */
 export type AnalysisBlock = { kind: 'analysis'; drawnAt: string } & Analysis
 
-export type AssistantBlock = BuyerMessageBlock | BookingProgressBlock | ForecastChartBlock | AnalysisBlock
+export type ReadingBlock = { kind: 'reading'; bookingId: string; messageId: string; eventId: string; drawnAt: string }
+export type BankEmailBlock = { kind: 'bank_email'; bookingId: string; drawnAt: string }
+export type NextStepBlock = {
+  kind: 'next_step'
+  bookingId: string
+  /** The dashboard's own action for this booking (`tellAction`), as it stood when asked. */
+  why: string
+  whyKind: TellAction['whyKind']
+  channel: TellAction['channel']
+  sentence: string
+  say: string | null
+  /** Days since the last update, and the days the stall rule allows. `null` when no such rule is running. */
+  waited: { days: number; limit: number } | null
+  steps: JourneyStep[]
+  closed: 'cancelled' | 'lapsed' | null
+  drawnAt: string
+}
+
+export type AssistantBlock =
+  | BuyerMessageBlock
+  | BookingProgressBlock
+  | ForecastChartBlock
+  | AnalysisBlock
+  | ReadingBlock
+  | BankEmailBlock
+  | NextStepBlock
 
 export const isDrawingBlock = (block: AssistantBlock): boolean => block.kind !== 'buyer_message'
 
@@ -259,5 +295,120 @@ export async function runWebBlockTool(
   return {
     block: { kind: 'buyer_message', bookingId: booking.id, en: en.text, ms: ms.text },
     text: `Shown a ready-to-copy message for ${booking.id} (${needed.length} paper${needed.length === 1 ? '' : 's'} missing). Do not write or repeat the message text.`
+  }
+}
+
+export interface AboutBlockResult {
+  block: ReadingBlock | BankEmailBlock | NextStepBlock
+  /** Plain facts sent to the model (masked by the caller). Never holds a message body, email text or event note. */
+  text: string
+  /** One plain sentence from the records used when the model fails or none is configured. */
+  fallback: string
+}
+
+/**
+ * Resolves a first-view row (`about`) against the session profile's scoped records.
+ * Returns `null` when the booking, reading or ready bank email does not exist or is out of reach,
+ * so callers return one identical 404 for both cases.
+ */
+export async function runAboutBlock(
+  about: AssistantAbout,
+  profile: StaffProfile,
+  db: Database,
+  now: Date = new Date(),
+  readyEmails?: (snapshot: Snapshot, profile: StaffProfile) => Promise<ReadyEmail[]>
+): Promise<AboutBlockResult | null> {
+  const scoped = scopeSnapshot(await db.snapshot(), profile)
+  const booking = scoped.bookings.find((b) => b.id === about.bookingId)
+  if (!booking) return null
+  const drawnAt = now.toISOString()
+
+  if (about.kind === 'reading') {
+    const event = scoped.events.find((e) => e.id === about.eventId && e.bookingId === booking.id)
+    if (!event || !event.messageId) return null
+    const extraction = scoped.extractions.find((x) => x.messageId === event.messageId)
+    if (!extraction) return null
+    const expectedKind = EXTRACTED_EVENT_KIND[extraction.event.value]
+    const expectedDoc = extraction.document.value === 'none' ? null : extraction.document.value
+    if (!expectedKind || event.kind !== expectedKind || event.document !== expectedDoc) return null
+    const message = scoped.messages.find((m) => m.id === event.messageId && m.bookingId === booking.id)
+    const waiting = event.status === 'provisional' || event.status === 'disputed'
+    const docPart = event.document ? ` (${DOCUMENT_LABELS[event.document].toLowerCase()})` : ''
+    const app = event.applicationId ? scoped.applications.find((a) => a.id === event.applicationId) : undefined
+    const bankPart = app ? ` for ${app.bank}` : ''
+    const fromPart = message
+      ? ` from ${message.senderName ? message.senderName : 'a sender'} via ${message.channel}`
+      : ''
+    const stateText = waiting
+      ? event.status === 'provisional'
+        ? 'waiting for a person to confirm or dismiss'
+        : 'disputed and waiting for review'
+      : `already decided (${event.status})`
+    return {
+      block: { kind: 'reading', bookingId: booking.id, messageId: event.messageId, eventId: event.id, drawnAt },
+      text:
+        `A reading card is shown under your words for ${booking.id}: ${stateText}, ` +
+        `about ${EVENT_KIND_LABELS[event.kind].toLowerCase()}${docPart}${bankPart}${fromPart}. ` +
+        'Write one short sentence to go above it. Do not invent or quote any message text.',
+      fallback: waiting
+        ? 'Here is the reading waiting for your check.'
+        : 'Here is the reading that was already decided.'
+    }
+  }
+
+  if (about.kind === 'bank_email') {
+    const ready = readyEmails ? await readyEmails(scoped, profile) : []
+    const row = ready.find((r) => r.bookingId === booking.id)
+    if (!row) return null
+    const bankPart = row.bank ? `first bank ${row.bank}, ` : ''
+    const banksWord = row.banks === 1 ? 'bank' : 'banks'
+    const missingPart =
+      row.notAttached.length > 0
+        ? `, ${row.notAttached.length} ${row.notAttached.length === 1 ? 'paper' : 'papers'} without a file`
+        : ''
+    return {
+      block: { kind: 'bank_email', bookingId: booking.id, drawnAt },
+      text:
+        `A bank email card is shown under your words for ${booking.id}: ${bankPart}${row.banks} ${banksWord} ready${missingPart}. ` +
+        'Write one short sentence to go above it. Do not write or quote the email.',
+      fallback: 'Here is the bank email ready to check and send.'
+    }
+  }
+
+  const summary = casesFor(scoped).find((c) => c.bookingId === booking.id)
+  if (!summary) return null
+  const today = scoped.meta.referenceDate
+  const tell = await tellContext({ caseData: async () => scoped, flow: db.flow }, profile, today)
+  const action = nextAction(summary, booking, today, factsFor(tell, booking.id, today))
+  const caseEvents = scoped.events.filter((e) => e.bookingId === booking.id)
+  const journey = bookingJourney({
+    booking,
+    summary,
+    events: caseEvents,
+    applications: scoped.applications,
+    referenceDate: today
+  })
+  const staleLimit = assumptionValue(DEFAULT_ASSUMPTIONS, 'staleEvidenceDays')
+  const waited =
+    journey.resolution === 'open' && staleLimit > 0 ? { days: summary.daysSinceEvidence, limit: staleLimit } : null
+  return {
+    block: {
+      kind: 'next_step',
+      bookingId: booking.id,
+      why: action.why,
+      whyKind: action.whyKind,
+      channel: action.channel,
+      sentence: action.sentence,
+      say: action.say,
+      waited,
+      steps: journeySteps(journey),
+      closed: journey.closure?.kind ?? null,
+      drawnAt
+    },
+    text:
+      `The next step card is shown under your words for ${booking.id}: ${action.why.toLowerCase()}, ${action.sentence}` +
+      `${waited ? ` Last update ${waited.days} days ago (stall rule ${waited.limit} days).` : ''} ` +
+      'Write one short sentence to go above it. The card already shows the reason, action and steps, so repeat none of them.',
+    fallback: action.sentence
   }
 }

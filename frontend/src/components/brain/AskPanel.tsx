@@ -114,6 +114,7 @@ function AskPanelBody({
               chat={chat}
               sessions={sessions}
               context={context}
+              onAsk={pass}
               onRetry={retry}
               onNavigate={onNavigate}
             />

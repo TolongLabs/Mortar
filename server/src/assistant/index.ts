@@ -9,7 +9,7 @@
  * have to be trusted to remember it.
  */
 import type { Database } from '../../db/index'
-import type { Booking, StaffProfile } from '@mortar/core'
+import type { Booking, ReadyEmail, Snapshot, StaffProfile } from '@mortar/core'
 import {
   ANALYSIS_NAMES,
   ASK_QUESTIONS,
@@ -49,14 +49,18 @@ import {
   blockKey,
   isDrawingBlock,
   isWebBlockTool,
+  runAboutBlock,
   runWebBlockTool,
   WEB_BLOCK_DECLARATIONS,
+  type AboutBlockResult,
   type AssistantBlock
 } from './blocks'
+import { generateSuggestions } from './suggestions'
 import { WRITE_DECLARATIONS, runTool, TOOL_DECLARATIONS, type ToolInput } from './tools'
 import { body, json } from '../util'
 
-export type { AssistantBlock } from './blocks'
+export type { AssistantAbout } from './guardrails'
+export type { AssistantBlock, BankEmailBlock, NextStepBlock, ReadingBlock } from './blocks'
 
 /**
  * Four rounds of tools. In practice one does it, a question that needs two is
@@ -78,6 +82,8 @@ export interface AssistantOptions extends AiSettings {
   timeoutMs?: number
   /** The server clock; defaults to the real one. */
   now?: () => Date
+  /** Returns the ready bank emails for a scoped snapshot, shared with `GET /api/brief`. */
+  readyEmails?: (snapshot: Snapshot, profile: StaffProfile) => Promise<ReadyEmail[]>
 }
 
 export interface AssistantAnswer {
@@ -99,7 +105,8 @@ export type AssistantStreamEvent =
   /** The turn is in its saved thread, so a later read of that thread holds it. */
   | { type: 'saved' }
   | { type: 'answer'; answer: AssistantAnswer }
-  | { type: 'follow_ups'; questions: string[] }
+  /** 1 to 3 short questions the model wrote for this answer. Sent after `answer`, before `saved`; not sent when none passed the checks. */
+  | { type: 'suggestions'; questions: string[] }
   | { type: 'error'; message: string }
 
 export function createAssistant(options: AssistantOptions) {
@@ -117,12 +124,13 @@ export function createAssistant(options: AssistantOptions) {
   /** One round trip: the model, its tool calls, the results, and the answer. */
   async function ask(
     input: AssistantRequest,
-    model: ModelTarget,
+    model: ModelTarget | null,
     caller?: AbortSignal,
     emit?: (event: AssistantStreamEvent) => void,
     profile?: StaffProfile,
     write?: WriteContext,
-    thread?: OpenThread
+    thread?: OpenThread,
+    aboutResult?: AboutBlockResult
   ): Promise<AssistantAnswer> {
     // One deadline for the whole request, the tool loop included. A fresh timer
     // per turn would let four rounds outlive the browser's own patience, and a
@@ -139,13 +147,14 @@ export function createAssistant(options: AssistantOptions) {
     /** Every booking id the tools handed over in this request, so only those can become links. */
     let allowedBookingIds = new Set<string>()
     const known = new Set<string>()
-    const usedTools = new Set<string>()
     /** With `known`, every booking a saved turn depends on. */
     const used = new Set<string>()
     /** Until the records are read, nobody can tell which bookings a question names, so its turn is not saved. */
     let dependenciesRead = false
     /** The answer the page was given, which makes a saved turn complete or cut short. */
     let final: (AssistantAnswer & { status: TurnInput['status'] }) | undefined
+    /** Follow-up questions that passed the checks, emitted after `answer` and saved with the turn. */
+    let suggestions: string[] = []
     /** The words the page held when the question ended without an answer. */
     let unfinished = ''
 
@@ -156,7 +165,7 @@ export function createAssistant(options: AssistantOptions) {
             actor: profile,
             channel: 'web' as const,
             // A saved thread is one conversation across refreshes and tabs, so its next question ends its old proposals.
-            conversation: thread ? (input.bookingId ?? 'today') : input.conversation
+            conversation: thread ? (input.bookingId ?? input.about?.bookingId ?? 'today') : input.conversation
           }
         : undefined)
     let turn: ActionTurn | undefined
@@ -235,6 +244,10 @@ export function createAssistant(options: AssistantOptions) {
         }
       }
       if (input.bookingId && allowedBookingIds.has(input.bookingId)) known.add(input.bookingId)
+      if (aboutResult && allowedBookingIds.has(aboutResult.block.bookingId)) {
+        known.add(aboutResult.block.bookingId)
+        used.add(aboutResult.block.bookingId)
+      }
       const page = input.page
       if (page?.bookingId) {
         // allowedBookingIds is scopeSnapshot's result, so this is canAccessBooking for the session.
@@ -250,34 +263,47 @@ export function createAssistant(options: AssistantOptions) {
       for (const turn of input.history) for (const id of cited(turn.answer, allowedBookingIds)) known.add(id)
       dependenciesRead = true
       teach([...known, ...used, said, ...buyersNamed(said, scoped.bookings)].join(' '))
+      const recordBlock = (block: AssistantBlock, redraw?: TurnInput['blocks'][number]) => {
+        const key = blockKey(block)
+        if (!blockKeys.has(key)) {
+          blockKeys.add(key)
+          blocks.push(block)
+          if (block.kind !== 'analysis') toSave.push(block)
+          else if (redraw) toSave.push(redraw)
+          emit?.({ type: 'block', block })
+        }
+      }
       /** Runs one web-only tool, sends what it drew and returns the line the model reads about it. */
       const draw = async (name: string, args: Record<string, unknown>): Promise<string> => {
         const label = toolLabel(name)
-        if (label) {
-          usedTools.add(name)
-          emit?.({ type: 'tool_call', label })
-        }
+        if (label) emit?.({ type: 'tool_call', label })
         const drawing = await runWebBlockTool(name, args, profile!, options.db, blocks, now())
         const { block, text, bookingIds = [], redraw } = drawing
         carryOn()
         for (const id of bookingIds) used.add(id)
         if (block) {
           if ('bookingId' in block) for (const id of await inReach(block.bookingId)) known.add(id)
-          const key = blockKey(block)
-          if (!blockKeys.has(key)) {
-            blockKeys.add(key)
-            blocks.push(block)
-            if (block.kind !== 'analysis') toSave.push(block)
-            else if (redraw) toSave.push(redraw)
-            emit?.({ type: 'block', block })
-          }
+          recordBlock(block, redraw)
         }
         if (label) emit?.({ type: 'tool_result', label })
         return text
       }
-      // A Forecast card's own question always gets its analysis: the model is told of it and never has to pick it.
-      const card = emit && ANALYSIS_NAMES.find((name) => FORECAST_CARD_QUESTIONS[name] === input.question.trim())
-      const drawn = card ? await draw('show_analysis', { analysis: card }) : ''
+      // A Forecast card's own question or a first-view row always draws its block before the model is called.
+      const card =
+        emit && !aboutResult && ANALYSIS_NAMES.find((name) => FORECAST_CARD_QUESTIONS[name] === input.question.trim())
+      let drawn = ''
+      if (aboutResult) {
+        recordBlock(aboutResult.block)
+        drawn = aboutResult.text
+      } else if (card) {
+        drawn = await draw('show_analysis', { analysis: card })
+      }
+      if (!model) {
+        const text = aboutResult?.fallback ?? nothingSaid()
+        const answer = { answer: text, citations: cited(text, known) }
+        conclude(answer)
+        return withExtras(answer)
+      }
       const contents: ModelContent[] = [
         ...input.history.flatMap((turn) => [
           { role: 'user' as const, parts: [{ text: mask.mask(turn.question, isOwnQuestion(turn.question)) }] },
@@ -351,13 +377,28 @@ export function createAssistant(options: AssistantOptions) {
           }
           if (live) release(rest)
           const cut = CUT_SHORT.test(candidate.finishReason ?? '')
-          const text = cut ? `${words} This answer was cut short.`.trim() : words || nothingSaid()
+          const text = cut
+            ? `${words} This answer was cut short.`.trim()
+            : words || (aboutResult?.fallback ?? nothingSaid())
           const answer = { answer: text, citations: cited(text, known) }
           conclude(answer, cut ? 'cut_short' : 'complete')
-          // The answer decides what a person can follow up on, so the chips are
-          // built from its citations rather than from the tools alone: a chip
-          // that named a booking the answer never mentioned would be a guess.
-          emit?.({ type: 'follow_ups', questions: followUps(usedTools, answer.citations) })
+          // Follow-up questions come from the model after a finished streamed answer only;
+          // `answer` is already sent, so a slow or failed call never delays or spoils it.
+          if (emit && !cut && words.length > 0 && !caller?.aborted) {
+            suggestions = await generateSuggestions({
+              model,
+              signal: controller.signal,
+              fetchImpl: options.fetchImpl,
+              persona: input.persona,
+              mask,
+              history: input.history,
+              question: input.question,
+              answer: answer.answer,
+              citations: answer.citations,
+              isOwnQuestion
+            })
+            if (suggestions.length > 0 && !caller?.aborted) emit({ type: 'suggestions', questions: suggestions })
+          }
           return withExtras(answer)
         }
         // Words ahead of a tool call are not the answer.
@@ -396,10 +437,7 @@ export function createAssistant(options: AssistantOptions) {
             continue
           }
           const label = toolLabel(name)
-          if (label) {
-            usedTools.add(name)
-            emit?.({ type: 'tool_call', label })
-          }
+          if (label) emit?.({ type: 'tool_call', label })
           const args = mask.unmaskDeep(call.args ?? {})
           const text = await runTool(name, args as ToolInput, profile!, options.db, Boolean(turn), used)
           carryOn()
@@ -419,18 +457,20 @@ export function createAssistant(options: AssistantOptions) {
       }
       // The model was still asking for facts when the cap closed the loop. Its
       // answers so far are not in hand, so say so rather than answer blind.
-      const answer = { answer: nothingSaid(), citations: [] }
+      const answer = {
+        answer: aboutResult?.fallback ?? nothingSaid(),
+        citations: cited(aboutResult?.fallback ?? '', known)
+      }
       conclude(answer)
-      emit?.({ type: 'follow_ups', questions: followUps(usedTools, []) })
       return withExtras(answer)
     } catch (e) {
-      // An analysis already drawn answers the question without the model.
-      if (!caller?.aborted && blocks.some((b) => b.kind === 'analysis')) {
+      // An analysis or first-view block already drawn answers the question without the model.
+      if (!caller?.aborted && (blocks.some((b) => b.kind === 'analysis') || Boolean(aboutResult))) {
         console.error('ask mortar:', e instanceof Error ? e.message : String(e))
         takeBack()
-        const answer = { answer: nothingSaid(), citations: [] }
+        const text = aboutResult?.fallback ?? nothingSaid()
+        const answer = { answer: text, citations: cited(text, known) }
         conclude(answer)
-        emit?.({ type: 'follow_ups', questions: followUps(usedTools, []) })
         return withExtras(answer)
       }
       // A failure or the deadline: the route sends its fallback next. A person who stopped is sent nothing.
@@ -438,7 +478,7 @@ export function createAssistant(options: AssistantOptions) {
       if (!caller?.aborted) takeBack()
       throw e
     } finally {
-      if (caller?.aborted)
+      if (caller?.aborted && !final)
         await turn?.withdraw().catch((e) => console.error('ask mortar: could not cancel:', String(e)))
       turn?.close()
       clearTimeout(timer)
@@ -452,14 +492,17 @@ export function createAssistant(options: AssistantOptions) {
                 status: final.status,
                 citations: final.citations,
                 actions: turn?.actions ?? [],
-                blocks: toSave
+                blocks: toSave,
+                suggestions
               }
             : {
                 answer: unfinished,
                 status: caller?.aborted ? 'stopped' : 'failed',
                 citations: [],
                 actions: [],
-                blocks: []
+                // A first-view row's drawing was whole before the model began, and it says which row was asked about.
+                blocks: aboutResult ? toSave : [],
+                suggestions: []
               }),
           bookingIds: [...new Set([...used, ...known])]
         })
@@ -497,18 +540,26 @@ export function createAssistant(options: AssistantOptions) {
   }
   handleAssistant.stream = async ({ req, profile }: { req: Request; profile: StaffProfile }): Promise<Response> => {
     const posted = await body(req)
-    const parsed = readAssistantRequest(posted ? { ...posted, persona: profile.persona } : null)
+    const parsed = readAssistantRequest(posted ? { ...posted, persona: profile.persona } : null, { allowAbout: true })
     if (parsed instanceof Response) return parsed
     if (parsed.bookingId) {
       if (!(await canAccess(parsed.bookingId, profile))) return json({ error: 'booking not found' }, 404)
     }
-    if (!target) return json({ fallback: true }, 503)
+    let aboutResult: AboutBlockResult | undefined
+    if (parsed.about) {
+      const resolved = await runAboutBlock(parsed.about, profile, options.db, now(), options.readyEmails)
+      if (!resolved) return json({ error: 'not found' }, 404)
+      aboutResult = resolved
+    }
+    if (!target && !aboutResult) return json({ fallback: true }, 503)
     const model = target
-    const limited = limiter.check(clientIp(req))
-    if (limited) return limited
+    if (model) {
+      const limited = limiter.check(clientIp(req))
+      if (limited) return limited
+    }
     let thread: OpenThread | undefined
     if (posted?.save === true && options.db.chats) {
-      thread = await openThread(options.db.chats, profile.id, parsed.bookingId, now)
+      thread = await openThread(options.db.chats, profile.id, parsed.bookingId ?? parsed.about?.bookingId ?? null, now)
     }
     const encoder = new TextEncoder()
     const disconnect = new AbortController()
@@ -521,7 +572,7 @@ export function createAssistant(options: AssistantOptions) {
         const onAbort = () => disconnect.abort()
         req.signal.addEventListener('abort', onAbort, { once: true })
         if (req.signal.aborted) onAbort()
-        void ask(parsed, model, disconnect.signal, send, profile, undefined, thread)
+        void ask(parsed, model, disconnect.signal, send, profile, undefined, thread, aboutResult)
           .catch((e) => {
             if (disconnect.signal.aborted) return
             console.error('ask mortar:', e instanceof Error ? e.message : String(e))
@@ -575,66 +626,8 @@ function toolLabel(name: string): string | null {
   return labels[name] ?? null
 }
 
-/** Four chips, the number the panel shows. */
-const CHIP_COUNT = 4
-
-/**
- * The four questions offered under an answer, in the tools' own order of
- * specificity: whatever the answer cited first, then the best general question
- * for each tool it used, and finally the general case queue, never fewer, so a
- * model that called nothing at all still offers something to ask.
- *
- * A chip that named a booking the answer did not mention would be a guess at
- * something the person cannot see, so only the answer's own citations are named.
- */
-function followUps(tools: ReadonlySet<string>, cited: readonly string[]): string[] {
-  const [focus] = cited
-  return [
-    ...(focus ? bookingFollowUps(focus) : []),
-    ...[...tools].flatMap((name) => TOOL_FOLLOW_UPS[name] ?? []),
-    ...GENERAL_FOLLOW_UPS
-  ]
-    .filter((question, index, all) => all.indexOf(question) === index)
-    .slice(0, CHIP_COUNT)
-}
-
-/** The chips each tool earns on its own, most specific first, deduped across
- * the tools one answer used. Every tool the assistant can call has a set, so a
- * question never falls through to a set chosen for a different tool. */
-const TOOL_FOLLOW_UPS: Record<string, readonly string[]> = {
-  search_playbooks: [
-    'Which Booking Needs This Next?',
-    'What Should I Ask The Bank?',
-    'Which Documents Are Still Missing?',
-    'Who Owns The Next Step?'
-  ],
-  get_forecast_summary: [
-    'Which Bookings Are At Risk?',
-    'What Could Delay These Signings?',
-    'Which Cases Need Attention Today?',
-    'How Does This Compare By Project?'
-  ],
-  get_case: ['Which Documents Are Still Missing?', 'Who Owns The Next Step?', 'What Should I Ask The Bank?'],
-  find_bookings: ['Which Of These Is The Oldest?', 'Who Owns The Next Step?', 'What Should We Follow Up Today?'],
-  get_my_queue: ['Who Owns The Next Step?', 'What Is Blocking The Case?', 'What Should We Follow Up Today?']
-}
-
-const GENERAL_FOLLOW_UPS = ['Which Booking Is Oldest?', 'Who Owns The Next Step?', 'What Should We Follow Up Today?']
-
-const bookingFollowUps = (id: string) => [
-  `What Is Blocking ${id}?`,
-  `Who Holds ${id} Now?`,
-  `What Changed On ${id} Recently?`
-]
-
-/** Every question Mortar writes on a button, with `BK-0` for the booking. */
-const OWN_QUESTIONS = new Set([
-  QUEUE_QUESTION.question,
-  ...ASK_QUESTIONS.map((q) => q.question),
-  ...bookingFollowUps('BK-0'),
-  ...Object.values(TOOL_FOLLOW_UPS).flat(),
-  ...GENERAL_FOLLOW_UPS
-])
+/** Every question Mortar writes on a button. */
+const OWN_QUESTIONS = new Set([QUEUE_QUESTION.question, ...ASK_QUESTIONS.map((q) => q.question)])
 
 const wordsIn = (text: string, shortest = 3) =>
   new Set(
@@ -685,7 +678,7 @@ function namedAnywhere(text: string, bookings: readonly Booking[]): string[] {
 }
 
 /** Title Case reads as names to the masker, so Mortar's own buttons hide only people taught from a case. */
-const isOwnQuestion = (question: string) => OWN_QUESTIONS.has(question.trim().replace(/\bBK-\d+\b/, 'BK-0'))
+const isOwnQuestion = (question: string) => OWN_QUESTIONS.has(question.trim())
 
 /** What the panel shows when the model gave no answer to ground. */
 const WHICH_BOOKING = 'Which booking? Name it by its id, in the form BK-0042, and ask again.'

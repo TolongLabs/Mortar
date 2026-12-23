@@ -22,6 +22,7 @@ Contents:
 1.  [W6, Mortar AI First (#713)](#w6-mortar-ai-first-713)
 1.  [W13, The Chat Page Feels Like ChatGPT And Claude (#751)](#w13-the-chat-page-feels-like-chatgpt-and-claude-751)
 1.  [W14, The Owner's Refinement List (#802)](#w14-the-owners-refinement-list-802)
+1.  [W15, The Owner's Second List (#837, #838)](#w15-the-owners-second-list-837-838)
 1.  [W7, The Landing Page (#714)](#w7-the-landing-page-714)
 1.  [W8, Scoped Read Keys (#715)](#w8-scoped-read-keys-715)
 1.  [W9, The Agent Core (#716)](#w9-the-agent-core-716)
@@ -320,11 +321,8 @@ DrxgClanPC holds the spare number, so pairing needs both people online at once. 
 1.  Run `--list`, send one message from each phone in each group, and write the config.
 1.  On Render, set `WHATSAPP_INTAKE_KEY`, `WHATSAPP_BOOKINGS=BK-9009` and the four `AGENT_` variables (W8). Setting a variable restarts the service. Check `/api/health` shows Jev on.
 1.  Try the gateway once with the model key unset, to see the fallback sentences.
-1.  Reset the demo data and the agent's memory, then run [The Walk](#the-walk). Repeat until five runs in a row pass.
 
-**Pass rule, written before the runs:** five full walks in a row on the live site, before the walk is recorded. A mention is answered within 20 seconds and a file batch within 45 seconds of its last file, no paper is filed wrongly, no answer holds anything outside its group's scope, and the bot posts nothing outside the rules. One fail starts the count again; a run cut by a deploy does not count and does not reset the count. Record every walk attempt from the first live run. Without a pass, the interview shows the best full recording, and the deck keeps the agent under Still To Build.
-
-**On the day:** check the host is awake, online and running the agent 30 minutes before, and the spare phone is charged and online. Render's paid service does not sleep, so the site needs no warm-up. If an answer takes over 30 seconds, upload the same PDF by hand and carry on. If a group fails, play the recording.
+The work done by hand is tracked outside this spec: the five live runs and their pass rule on #661, the last walk, the rehearsal and the on-the-day steps on #840. "The pass rule" below means the one on #661.
 
 **Afterwards:** the last step of [Security On The Host](#security-on-the-host), the day after the interview.
 
@@ -414,7 +412,7 @@ W6 shipped the layout. The owner judged that it does not feel like ChatGPT or cl
 | #758 | Save each turn | #757, #760 | Cut with #759 |
 | #759 | Threads stay in the rail | #758 | Cut first |
 
-Every merge is followed by Part A on the live site. After the full walk is recorded, no W13 ticket merges unless the full walk is repeated.
+Every merge is followed by Part A on the live site.
 
 **G1 waits for W13.** Both change the provider clients, the masking and the tool loop, and G1's subspec returns only whole answers and keeps history in the browser. G1 moves to After Presentation, and its subspec takes on streaming, Stop and saved chats before it starts.
 
@@ -474,10 +472,37 @@ The owner walked the live site on 23 December and asked for these. The plan was 
 | From then until five live runs pass ([W5](#w5-the-live-run-661)) | Nothing |
 | Thursday night and Friday 25 December | #804, #805, #810, and the rest of #806 and #807 |
 | Friday night | #812 |
-| Saturday 26 December | Nothing. One full walk, then the recording |
+| Saturday 26 December | Nothing |
 | Sunday 27 December | Fixes to the tour only, each followed by a full walk |
 
 The tour that is live today must keep working until #812 replaces it. **If time runs out,** cut #809's decoration first, then #810, then the look in #804. The tour is not cut.
+
+## W15, The Owner's Second List (#837, #838)
+
+The owner approved the living first view (#832) on 24 December, then asked for these. Two pull requests, both on top of #832.
+
+**What is settled, the chat page (#837):**
+
+1.  **One sidebar.** Mortar AI and the dashboard share one desktop sidebar that stays in the page when the view changes, so the brand row, the switch, Search and the profile never move. Under Search, Add and Ask unfold from it and the page links unfold after them. Going back folds them away and Today's list takes the place. It can be reversed halfway. A direct visit and reduced motion do not play it.
+1.  **Today answers a press** in every state: a pressed look, then the question box has the focus and shows it. On a chat with turns it also goes to the newest one.
+1.  **`Needs You Today (20)`** over a started chat is a white pill with its count, clearly a button. Send stays the one coral button.
+1.  **The first view never scrolls,** at any size or shape, and clips nothing. When height runs out, things give way in this order: rows inside the two cards, then the cards become one line each with their count, then the question cards become one line each, then they go. The heading, the question box and a way to open the lists always stay.
+1.  **The heading is centred** over the question box, on Today and on a new booking thread.
+1.  **Two compact cards** side by side under the question cards: **Waiting For Your Check** holds unconfirmed readings and the bank emails that are ready to send, and **Needs You Today** holds the queue. One line a row. Each card opens the panel, which keeps every row and what changed since the last visit.
+1.  **A row starts a chat** in that booking's own thread, never a page change. Three new drawings, filled by the server from the records or drawn from the same data the dashboard reads: the reading (the message, what Mortar read in it, what it would change, with Confirm and Dismiss), the next step (who, why now, what to say, and where the booking stands), and the bank email (with Check And Send). The model writes one sentence above and picks nothing. Without a model the drawing still shows.
+1.  **Switching role keeps the view.** Mortar AI stays on Mortar AI. A dashboard page stays when the new role has it, a booking stays when the new person may open it, and otherwise that role's Overview opens. Signing in still opens Mortar AI.
+1.  **Follow-up questions.** The model writes 1 to 3 after each answer, from the latest turns, and code checks them: short, a question, only bookings the answer already named, nothing hidden, no repeat. They show under the newest answer and are saved with it. There is no written list to fall back on. They replace `follow_ups` and #776.
+
+**What is settled, the dashboard (#838):**
+
+1.  **All Actions** uses the sliding pill of the app's other switches for its view tabs.
+1.  **An Overview for each desk,** with Next Up on all three. Sales is about buyers, Loan is about banks and papers, Legal is about signing dates and law firms. The Manager's page stays as it is.
+1.  **Ask on Nearby Projects** opens the Ask window with two questions to press, about unit types and about Bumiputera units, each answered with the analysis drawing. The Bumiputera answer counts Bumiputera units. Unit type figures for the nearby projects are made up, as every nearby figure is.
+1.  **What Works** plays Scenario A when the page opens. That play keeps no step and undoes none; only a press does.
+
+**Lanes.** 837a is the sidebar, Today and roles. 837b is the first view, the cards and the drawings. 837c is the server for the drawings and the follow-up questions. 838d is the three Overviews and the tabs. 838e is Forecast's questions and What Works. The Guided Tour is brought in line last, with its approved words.
+
+**When they merge.** After five live runs pass and W14 is in, in this order: #832, #837, #838. What is not ready by Friday night waits until after the interview.
 
 ## W7, The Landing Page (#714)
 
@@ -590,7 +615,7 @@ The file ends with **What W6 Takes**: the choices the findings support, one line
 
 Planned in its own subspec, [AI Gateway Refactor](ai-gateway-refactor.md). Every model call goes through one gateway that masks, picks the provider, unmasks, and enforces time and budget limits, so no call path can forget to mask again.
 
-**Gate:** it does not start unless `ai-gateway-refactor.md` is on `main`. It starts only when the W5 pass rule is met and W6, W8 and [W13](#w13-the-chat-page-feels-like-chatgpt-and-claude-751) have merged. If the gate is not met when the full walk is recorded, it moves to After Presentation. It is the first thing cut when time runs short, and the walk never waits for it.
+**Gate:** it does not start unless `ai-gateway-refactor.md` is on `main`. It starts only when the pass rule on #661 is met and W6, W8 and [W13](#w13-the-chat-page-feels-like-chatgpt-and-claude-751) have merged. If the gate is not met by Friday 25 December, it moves to After Presentation. It is the first thing cut when time runs short, and the walk never waits for it.
 
 ## M1, The Agent Moves Into Mortar (#785)
 
@@ -633,7 +658,7 @@ The build runs unattended. Each orchestrator makes its own decisions on the best
 | `r2-mortar`  | Merges #683, #706, #708 and #684, then the fixes on #681, #682 and #685, then W1, W2, W8, W4 and W6                  | Mortar, worktree `mortar-r2-mortar`         |
 | `r2-agent`   | W9, then W3, then W11                                                         | The agent's repository                      |
 | `r2-guard`   | R1, then W12, then W10, then the reset command and the stub-bridge tests W5 needs | Mortar for R1 and W12 (worktree `mortar-r2-guard`), then the agent's repository |
-| Owner        | W7, host setup, pairing, Render variables, live demo resets, #676, W5 runs, P1, cleanup | Outside the three |
+| Owner        | W7, host setup, pairing, Render variables, live demo resets, #676, #661, P1, cleanup | Outside the three |
 
 The owner builds W7 by hand, outside the three. When G1's gate is met, the first orchestrator that is free takes G1, one subspec step at a time.
 
@@ -660,7 +685,7 @@ Every open issue on 21 December 2026, except #75, which is the suggestions threa
 
 | Group                          | Issues                                                     | Why                                                                     |
 | ------------------------------ | ---------------------------------------------------------- | ----------------------------------------------------------------------- |
-| **A, the walk needs it**       | #657 to #661, #713 to #721, #751 to #756, #762, #771, #802 to #812                   | This pass, under #656                                                   |
+| **A, the walk needs it**       | #657 to #661, #713 to #721, #751 to #756, #762, #771, #802 to #812, #832, #837, #838                   | This pass, under #656                                                   |
 | **B, merge first** | #674, #675, #679, #677, #678, #705, #707                   | Their pull requests are in [Open Pull Requests](#open-pull-requests)    |
 | **C, after the interview**     | #695 to #698, #702 to #704, #709, #711, #648               | eSPA steps and dashboard changes. Milestone `After Presentation`       |
 | **D, superseded**              | #686 to #693                                               | Ported by W10. Close when it merges                                     |
@@ -676,6 +701,7 @@ Each merge to `main` deploys the live site. A pull request merges on green CI af
 1.  W12 (#720) after #682. Then set `AI_PROVIDER=anthropic` on Render.
 1.  W13 (#751), in the order of [its table](#w13-the-chat-page-feels-like-chatgpt-and-claude-751).
 1.  W14 (#802), in the windows of [its table](#w14-the-owners-refinement-list-802).
+1.  W15 (#837, #838), after W14, as [its section](#w15-the-owners-second-list-837-838) says.
 1.  G1 (#721), after W13 and its gate, step by step as its subspec orders.
 1.  In the agent's repository, any time: W9, then W3 and W10, then W11. They touch no Mortar code.
 1.  M1 (#785), after those four, step by step as its subspec orders.
@@ -690,10 +716,9 @@ No stage has a date. Each starts as soon as the one before it allows, in priorit
 1.  **Start.** The three orchestrators begin. The owner sets up the host, then pairs the spare number with DrxgClanPC on a call and has both groups created ([W5](#w5-the-live-run-661) steps 1 to 4). `r2-mortar` merges #683, #706, #708 and #684.
 1.  **Foundations.** R1, W12, W1, W2 and W8 merge. The agent's repository is made, and W9 runs.
 1.  **The agent meets Mortar.** W3 and W10 pass against the stub bridge, then in the paired groups against the live site. W4, W6 and W7 merge.
-1.  **First full walk.** W11's kept pages show. The owner sets the Render variables and runs the walk once end to end.
-1.  **Pass or fall back,** by the rule in [W5](#w5-the-live-run-661).
-1.  **Record and match.** Record one full walk. P1 brings the deck and script in line. G1 waits until after the interview.
-1.  **Rehearse** on the live site.
+1.  **Ready for the runs.** W11's kept pages show, and the owner sets the Render variables.
+1.  **Pass or fall back,** by the rule on #661.
+1.  **Match.** P1 brings the deck and script in line. G1 waits until after the interview.
 1.  **Interview.**
 1.  **Clean the host** the day after, as [Security On The Host](#security-on-the-host) says.
 
@@ -712,7 +737,7 @@ Cut from the top. Never cut the last two.
 1.  Part C, the internal group: show it on a slide.
 1.  Part B step 5, the reading of the buyer's question.
 1.  The model: the gateway posts Mortar's ready sentences.
-1.  The live groups: show the recording.
+1.  The live groups.
 1.  Papers filed by rules, with a wrong IC held for staff.
 1.  The rehearsed walk.
 
@@ -765,7 +790,6 @@ Checked on 17 December 2026. Check again before quoting one on stage.
 ## Done
 
 1.  Every acceptance criterion on #656 to #661, #713 to #720, #752 to #760, #762 to #765, #771 and #803 to #812 is ticked, except on a ticket cut by [If We Run Late](#if-we-run-late) and moved to After Presentation, `bun run verify` is green, and the agent repository's tests pass.
-1.  The pass rule in [W5](#w5-the-live-run-661) is met, and the runs are recorded on #661, or its fallback is in place and noted on #661.
 1.  The presentation files match the live site ([P1](#p1-the-presentation-files)).
 1.  Someone outside the build can run the demo from the agent repository's README alone.
 1.  The host is cleaned the day after the interview.

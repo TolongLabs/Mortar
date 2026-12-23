@@ -109,5 +109,8 @@ export const notify = {
       duration: Infinity
     }),
 
-  dismiss: toast.dismiss
+  dismiss: toast.dismiss,
+
+  /** Takes every toast off the screen at once. */
+  clear: () => toast.remove()
 }
