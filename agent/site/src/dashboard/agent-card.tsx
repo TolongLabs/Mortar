@@ -1,3 +1,4 @@
+import { Palette } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button, ConfirmAction } from '@/components/ui'
 import { ApiError, call, STALE_MESSAGE } from './agent'
@@ -311,37 +312,35 @@ export default function AgentCard() {
 
   return (
     <div className="studio-editor agent-card">
-      <div className="studio-head">
-        <h2 className="studio-title">{draft.card.displayName || 'Untitled Card'}</h2>
-        <div className="studio-actions">
-          <a className="studio-button studio-primary" href="#studio-review">
-            Review Changes
-          </a>
+      <section className="chat-context agent-strip" aria-label="Card in use">
+        <span className="directory-avatar">
+          <Palette size={20} aria-hidden="true" />
+        </span>
+        <div>
+          <h2>{draft.card.displayName || 'Untitled Card'}</h2>
+          <p ref={stateLine} tabIndex={-1}>
+            {latest.inUse === 'edited' ? 'Edited here' : 'Default, from GitHub'}
+          </p>
+          {latest.inUse === 'edited' && latest.defaultChanged && <p>The default has changed since.</p>}
+          {latest.broken && <p>The edited card does not load, so the default is in use.</p>}
+          {latest.unknown && <p>The edited card holds files this page does not know.</p>}
+          {latest.stuck && <p>An interrupted change needs a repair on the server. Nothing can be saved until then.</p>}
+          {latest.inUse === 'default' && latest.otherEdited && <p>One group uses an edited card.</p>}
+          {!latest.same && <p>The two groups use different cards. Saving replaces both.</p>}
         </div>
-      </div>
-      <div className="studio-banner agent-card-state" role="region" aria-label="Card in use">
-        <p ref={stateLine} tabIndex={-1}>
-          <strong>{latest.inUse === 'edited' ? 'Edited here' : 'Default, from GitHub'}</strong>
-        </p>
-        {latest.inUse === 'edited' && latest.defaultChanged && <p>The default has changed since.</p>}
-        {latest.broken && <p>The edited card does not load, so the default is in use.</p>}
-        {latest.unknown && <p>The edited card holds files this page does not know.</p>}
-        {latest.stuck && <p>An interrupted change needs a repair on the server. Nothing can be saved until then.</p>}
-        {latest.inUse === 'default' && latest.otherEdited && <p>One group uses an edited card.</p>}
-        {!latest.same && <p>The two groups use different cards. Saving replaces both.</p>}
-        {removable && (
-          <div className="studio-row">
-            {!latest.same && latest.inUse === 'edited' && (
-              <button
-                type="button"
-                className="studio-button"
-                // A draft's own save makes the two the same, so this one is for the card as it stands.
-                disabled={busy || unsaved}
-                onClick={() => void replace('PUT', SAVED)}
-              >
-                Save Again
-              </button>
-            )}
+        <div className="agent-strip-actions">
+          {removable && !latest.same && latest.inUse === 'edited' && (
+            <button
+              type="button"
+              className="studio-button"
+              // A draft's own save makes the two the same, so this one is for the card as it stands.
+              disabled={busy || unsaved}
+              onClick={() => void replace('PUT', SAVED)}
+            >
+              Save Again
+            </button>
+          )}
+          {removable && (
             <ConfirmAction
               label="Back To Default"
               question="Back To Default?"
@@ -351,9 +350,12 @@ export default function AgentCard() {
               disabled={busy || unresolved}
               onConfirm={() => replace('DELETE', BACK)}
             />
-          </div>
-        )}
-      </div>
+          )}
+          <a className="studio-button studio-primary" href="#studio-review">
+            Review Changes
+          </a>
+        </div>
+      </section>
       {status && (
         <p className="studio-banner" role="status">
           {status}
