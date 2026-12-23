@@ -104,17 +104,30 @@ describe.skipIf(!TEST_DATABASE_URL)('countSales', () => {
       expect(await names(bad)).toHaveLength(NEARBY_PROJECTS.length)
   })
 
-  test('by unit type: only our own bookings, every sold booking in exactly one type', async () => {
+  test('by unit type: every sold booking of ours in exactly one type, and the nearby types with their pace', async () => {
     await seed(1, 4, 0)
     const snap = await snapshot()
     const rows = countSales(snap, { groupBy: ['unit_type'] }).rows
-    expect(rows.length).toBeGreaterThan(0)
     for (const r of rows) {
       expect(typeof r.unitType).toBe('string')
-      expect(r.distanceKm).toBeNull()
+      expect(typeof r.soldAMonth).toBe('number')
     }
     const byProject = ours(countSales(snap, { groupBy: ['project'] }).rows)
-    expect(sum(rows)).toBe(sum(byProject))
+    expect(sum(ours(rows))).toBe(sum(byProject))
+    for (const p of NEARBY_PROJECTS) {
+      expect(rows.filter((r) => r.project === p.name).map((r) => [r.unitType, r.sold, r.soldAMonth])).toEqual(
+        p.unitTypes.map((t) => [t.name, t.sold, t.soldAMonth])
+      )
+    }
+  })
+
+  test('a desk whose signed bookings leave it gets no pace of ours, and is told why', async () => {
+    const snap = await snapshot()
+    const { rows, dataUsed } = countSales({ ...snap, signedLeave: true }, { groupBy: ['unit_type'] })
+    expect(ours(rows).length).toBeGreaterThan(0)
+    expect(ours(rows).every((r) => r.soldAMonth === undefined)).toBe(true)
+    expect(rows.some((r) => r.soldAMonth! > 0)).toBe(true)
+    expect(dataUsed).toContain('our pace is not known here')
   })
 
   test('an unknown or missing groupBy counts by project', async () => {
@@ -149,9 +162,10 @@ describe.skipIf(!TEST_DATABASE_URL)('countSales', () => {
     expect(rows.find((r) => r.bumiputera)?.sold).toBe(0)
   })
 
-  test('a split by unit type says it covers our bookings only', async () => {
+  test('a split by unit type and Bumiputera covers our bookings only, and says so', async () => {
     await seed(1, 4, 2)
     const counted = countSales(await snapshot(), { groupBy: ['unit_type', 'bumiputera'] })
-    expect(counted.dataUsed).toBe('Our bookings only; the nearby projects have no unit type figures.')
+    expect(counted.dataUsed).toBe('Our bookings only; the nearby projects have no Bumiputera figures by unit type.')
+    expect(counted.rows.filter((r) => r.distanceKm !== null)).toEqual([])
   })
 })

@@ -7,7 +7,7 @@ import { StatusPill } from '@/components/v2/Card'
 import { mcpAddress, mcpClientSetup, TRY_ASKING } from '@/lib/mcpSetup'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 
-const TABS = 'max-w-full flex-wrap justify-start gap-x-4 gap-y-0'
+const TABS = 'flex-wrap'
 
 const clients = ['claude-code', 'claude-desktop', 'cursor', 'chatgpt', 'other'] as const
 function Setup({ accessKey }: { accessKey: string | null }) {

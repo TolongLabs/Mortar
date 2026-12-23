@@ -23,11 +23,14 @@ export const CARDS = 4
 export function WhatWorksCards({
   last,
   filled,
-  onUndo
+  onUndo,
+  stands = null
 }: {
   last: { result: WhatWorksResult; before: NextStepTried | null } | null
   filled: number
   onUndo: () => void
+  /** A step an earlier press kept, while the cards show a run that changed nothing. */
+  stands?: NextStepTried | null
 }) {
   const row = useRef<HTMLElement>(null)
   const result = last?.result
@@ -84,7 +87,7 @@ export function WhatWorksCards({
           empty={<Closed icon={Scale} />}
           filling={filled === 2}
         >
-          {last && filled > 2 && <Verdict {...last} onUndo={undo} />}
+          {last && filled > 2 && <Verdict {...last} stands={stands} onUndo={undo} />}
         </Card>
         <Card
           title="What Was Hidden"
@@ -237,10 +240,12 @@ const FINDING: Record<TrialResult['finding'], string> = {
 function Verdict({
   result: { outcome, step, trial },
   before,
+  stands,
   onUndo
 }: {
   result: WhatWorksResult
   before: NextStepTried | null
+  stands: NextStepTried | null
   onUndo: () => void
 }) {
   const kept = outcome === 'kept'
@@ -261,7 +266,16 @@ function Verdict({
           <Phrase>{STEP_WORDING[step].name}</Phrase> {FINDING[trial.finding]}
         </p>
       )}
-      {kept ? (
+      {stands ? (
+        <>
+          <p className={TEXT}>
+            <Phrase>{STEP_WORDING[stands].name}</Phrase> still comes first, as your earlier run kept it.
+          </p>
+          <Button type="button" variant="secondary" size="sm" className="self-start" onClick={onUndo}>
+            Undo Kept Step
+          </Button>
+        </>
+      ) : kept ? (
         <NowFirst />
       ) : (
         <p className={TEXT}>

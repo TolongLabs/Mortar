@@ -6,12 +6,14 @@ import { bookedAgainstExpected } from '../sim/planning'
 import { formatDay, insightsFor, report } from './forecast'
 import { count, percent, rm } from './helpers'
 
-/** The two analyses are keyed by name, so the server draws the one its question asks for. */
+/** The analyses are keyed by name, so the server draws the one its question asks for. */
 export const FORECAST_CARD_QUESTIONS = {
   rate: 'How many bookings signed within 30 days, and what happened to the rest?',
   expected: 'How many SPAs do we expect by day 30, and what are they worth?',
   second_bank: 'Which rejected bookings have not gone to a second bank, and how did the others do?',
-  nearby_projects: 'How do we compare with the nearby projects on price, units sold and time to SPA?'
+  nearby_projects: 'How do we compare with the nearby projects on price, units sold and time to SPA?',
+  nearby_unit_types: 'Which unit types sell fastest nearby?',
+  nearby_bumiputera: 'How many Bumiputera units have we sold compared with competitors within 5 km?'
 } as const satisfies Record<AnalysisName | 'rate' | 'expected', string>
 
 function rateAnswer({ snapshot }: AskContext): AskReply {
@@ -83,5 +85,21 @@ export const CARD_ASK_QUESTIONS: AskQuestion[] = [
     desk: 'all',
     predicate: null,
     answer: (context) => analysisAnswer('nearby_projects', context)
+  },
+  {
+    id: 'CARD-UNIT-TYPES',
+    question: FORECAST_CARD_QUESTIONS.nearby_unit_types,
+    tags: ['unit types sell fastest', 'fastest selling unit type nearby', 'bedrooms nearby'],
+    desk: 'all',
+    predicate: null,
+    answer: (context) => analysisAnswer('nearby_unit_types', context)
+  },
+  {
+    id: 'CARD-BUMIPUTERA',
+    question: FORECAST_CARD_QUESTIONS.nearby_bumiputera,
+    tags: ['Bumiputera units sold', 'Bumiputera compared with competitors', 'within 5 km'],
+    desk: 'all',
+    predicate: null,
+    answer: (context) => analysisAnswer('nearby_bumiputera', context)
   }
 ]

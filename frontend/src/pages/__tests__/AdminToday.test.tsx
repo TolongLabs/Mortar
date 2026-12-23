@@ -142,9 +142,9 @@ describe('the desk personas’ Today (#638)', () => {
   it('AC2: the first item is the Do This Now strip for the most urgent stalled case', () => {
     renderToday()
     expect(strip()).toBeTruthy()
-    // Inside the Overview shell the strip is the first card after the hero and the figures, before Next Up and every row.
+    // The strip is the first card after the hero, before Next Up and every row; the desk's own cards follow.
     const cards = [...document.querySelectorAll('section > header h2')].map((title) => title.textContent)
-    expect(cards).toEqual(['Do This Now', 'Who Holds Each Booking', 'Next Up', 'Suggested'])
+    expect(cards).toEqual(['Do This Now', 'Next Up', 'Gone Quiet', 'New Bookings'])
     const nextUp = screen.getByRole('heading', { name: 'Next Up' })
     expect(strip().compareDocumentPosition(nextUp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     for (const row of screen.getAllByTestId(/^today-row-/))
@@ -177,26 +177,70 @@ describe('the desk personas’ Today (#638)', () => {
     expect(screen.getByTestId('where').textContent).toBe('/bookings/BK-0001')
   })
 
-  it('AC3: the next four cases are ranked rows with a why chip, and View All opens the rest', () => {
+  it('AC3: the next cases are ranked rows with a why chip, and View All opens the whole list', () => {
     renderToday()
     const rows = screen.getAllByTestId(/^today-row-/)
     expect(rows.map((r) => r.getAttribute('data-testid'))).toEqual([
       'today-row-BK-0002',
       'today-row-BK-0003',
       'today-row-BK-0004',
-      'today-row-BK-0005'
+      'today-row-BK-0005',
+      'today-row-BK-0006'
     ])
     // Each row shows its place in the whole queue.
-    expect(rows.map((row) => row.querySelector('[aria-hidden="true"]')?.textContent)).toEqual(['2', '3', '4', '5'])
+    expect(rows.map((row) => row.querySelector('[aria-hidden="true"]')?.textContent)).toEqual(['2', '3', '4', '5', '6'])
     expect(rows[0].textContent).toContain('SAMPLE BUYER TWO')
     expect(rows[0].textContent).toContain('no answer for 25 working days')
     expect(within(rows[0]).getByText('Bank is silent')).toBeTruthy()
     expect(rows[3].textContent).toContain('no answer for 12 working days')
     expect(within(rows[3]).getByText('Bank is silent')).toBeTruthy()
-    expect(screen.queryByTestId('today-row-BK-0006')).toBeNull()
-    // The Overview never scrolls, so the rest are one click away rather than folded on the page.
-    fireEvent.click(screen.getByRole('link', { name: /View All 6/ }))
+    // The case in Do This Now is not repeated. Rows that do not fit are one click away.
+    expect(screen.queryByTestId('today-row-BK-0001')).toBeNull()
+    fireEvent.click(screen.getByRole('link', { name: 'View All' }))
     expect(screen.getByTestId('chase-card-BK-0006')).toBeTruthy()
+  })
+
+  it('counts every stalled booking under "stalled", as Bookings does, beside the value of the same ones (#838)', () => {
+    // One of the six waits on Sales Admin, so five need a move from Loan Admin. All six are stalled.
+    CASES = CASES.map((c, i) => (i === 5 ? { ...c, buyerWithdrew: true } : c))
+    renderToday('loan-tan-mei-ling')
+    expect(strip().textContent).toContain('1 of 5')
+    const hero = screen.getByRole('region', { name: 'Overview' })
+    expect(within(hero).getByText('stalled').parentElement!.textContent).toContain('6')
+  })
+
+  it('gives each desk its own cards, with Do This Now and Next Up first on all of them (#838)', () => {
+    const cards = (profile: string) => {
+      const view = renderToday(profile)
+      const titles = [...document.querySelectorAll('section > header h2')].map((title) => title.textContent)
+      view.unmount()
+      return titles
+    }
+    expect(cards('loan-tan-mei-ling')).toEqual([
+      'Do This Now',
+      'Next Up',
+      'With The Banks',
+      'Papers',
+      'Financing To Review'
+    ])
+    expect(cards('legal-admin')).toEqual(['Do This Now', 'Next Up', 'Signings', 'Law Firms'])
+  })
+
+  it('counts the cases to act on in the hero, not the stalled ones the desk can do nothing about (#838)', () => {
+    // Waiting on the solicitor: stalled, but the rules give the legal desk no move.
+    const waits = {
+      stage: 'lo_issued' as const,
+      daysSinceLoIssued: 60,
+      daysSinceSpaSet: 55,
+      stallReasons: ['SPA Appointment Missed 51 Days Ago']
+    }
+    CASES = [
+      stalledCase('BK-0001', waits),
+      stalledCase('BK-0002', { ...waits, daysSinceSpaSet: null, stallReasons: ['SPA Not Scheduled For 12 Days'] })
+    ]
+    renderToday('legal-admin')
+    expect(strip().textContent).toContain('1 of 1')
+    expect(document.body.textContent).toMatch(/1\s*case to act on today\./)
   })
 
   it('names the count and the value waiting', () => {
@@ -287,7 +331,7 @@ describe('the desk personas’ Today (#638)', () => {
 
   it('keeps the whole queue one click away', () => {
     renderToday()
-    fireEvent.click(screen.getByRole('link', { name: /View All 6/ }))
+    fireEvent.click(screen.getByRole('link', { name: 'View All' }))
     expect(screen.getByRole('heading', { name: 'All Actions' })).toBeTruthy()
   })
 

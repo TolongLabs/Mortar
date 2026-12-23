@@ -8,6 +8,7 @@ Contents:
 1.  [Routes and guards](#routes-and-guards)
 1.  [The snapshot provider](#the-snapshot-provider)
 1.  [Personas and sessions](#personas-and-sessions)
+1.  [Overview](#overview)
 1.  [The What Works store](#the-what-works-store)
 1.  [Theme tokens](#theme-tokens)
 1.  [The tour](#the-tour)
@@ -82,6 +83,15 @@ Each page lists the personas that may open it and, in `sidebar`, its slot in eac
 Choose A Desk (`frontend/src/pages/SignInPage.tsx`) presents the five named profiles as one labelled radio group, preselects the stored profile and opens Mortar AI (`/ai`) for the selected persona on submit.
 
 `frontend/src/lib/session.ts` persists the selected profile ID from `DEMO_PROFILES` (`packages/core/src/profiles.ts`) in `localStorage` under `mortar.profile` (wrapped in `try/catch` for private-mode browsers) and migrates legacy `mortar.persona` values (mapping `'finance'` to `'legal-admin'`). `ensureSession()` serializes `POST /api/session` calls so concurrent profile switches never apply a stale cookie, and `signOut()` calls `DELETE /api/session`. `notificationStore` (`frontend/src/lib/notificationStore.ts`) stores notifications in separate `localStorage` namespaces per profile ID. `notify.success` requires an `href` (an app path, or `null` when there is nothing to open): the case for a booking, its list page for a bulk action, the page itself otherwise (a test scans every caller). The path is checked by `isAppPath`; clicking it in the bell marks it read, closes the panel and opens the path with the router. An older entry with no valid `href` shows as plain text, read once the panel opens.
+
+## Overview
+
+`ChasePage` (`frontend/src/pages/ChasePage.tsx`) draws `/chase`: `ManagerOverview` for the Manager, `TodayHome` for the three desks, and All Actions for both at `?view=all`.
+
+- **Composition:** `LAYOUT` in `TodayHome` holds one named CSS grid for each desk, used from the `xl` breakpoint. The markup keeps one order, Do This Now, Next Up, then the desk's cards, for a phone and a screen reader.
+- **Figures:** `overview/desk.ts` turns the snapshot into what each card draws, with the functions other pages use (`ballInCourt`, `usualPapers`, `legalQueue`, `recentBookings`), so a figure is the same on every page. `overview/DeskCards.tsx` only draws.
+- **Fit:** `useFitItems` (`overview/useFitRows.ts`) measures the real rows and hides every row from the first that would be cut. Where nothing is measured, as in jsdom, every row shows.
+- **Tabs:** `components/ui/tabs.tsx` holds the pill switch for All Actions, the report tables and the connection steps in Settings. `SlidingPill` is the pill, and `Your Tasks` uses it for Mine and Everyone.
 
 ## The What Works store
 

@@ -14,7 +14,7 @@ import { PersonaProvider, type Persona } from '@/lib/persona'
 import { SnapshotProvider } from '@/lib/data'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { AppSidebar } from '@/components/layout/AppSidebar'
-import { RoleOverview } from '@/components/overview/RoleOverview'
+import { ManagerOverview } from '@/components/overview/ManagerOverview'
 import { BookingsPage } from '@/pages/BookingsPage'
 import { SalesChartPage } from '@/pages/SalesChartPage'
 import { booking, REFERENCE_DATE, snapshot } from './mockSnapshot'
@@ -138,16 +138,11 @@ describe('Booking counts reconciliation across Sidebar, Overview, Bookings, and 
       <MemoryRouter initialEntries={['/chase']}>
         <PersonaProvider initialPersona="manager">
           <ThemeProvider>
-            <RoleOverview
+            <ManagerOverview
               snapshot={snap}
               cases={cases}
               profile={managerProfile}
               items={[]}
-              stalled={[]}
-              stalledValueRm={0}
-              deskCount={0}
-              due={0}
-              actions={0}
               team={team}
               awaiting={0}
               overdue={0}

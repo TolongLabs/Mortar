@@ -21,6 +21,13 @@ import type { OverdueCase } from '@/components/manager/managerQueue'
 import { OverviewErrorToast } from './Overview'
 import { OVERDUE_DAYS } from './queue'
 
+/** On a desk the Suggestion Card is a card of the page, its actions at the bottom. */
+const TILE =
+  'rounded-v2-lg p-5 shadow-v2-card xl:[@media(max-height:959px)]:gap-2 xl:[@media(max-height:959px)]:p-4 xl:[@media(max-height:895px)]:gap-1.5 xl:[@media(max-height:895px)]:[&>p]:text-[14px] xl:[@media(max-height:895px)]:[&>p]:leading-5 [&>div:last-child]:mt-auto'
+/** As one slim line across the page; on a phone its reason and actions stack like the card's. */
+const ROW =
+  'rounded-v2-lg px-5 shadow-v2-card max-sm:gap-y-3 max-sm:py-5 max-sm:[&>p>span]:mt-3 max-sm:[&>p>span]:ml-0 max-sm:[&>p>span]:block'
+
 export function ManagerSuggested({
   item,
   busy,
@@ -80,8 +87,12 @@ export function OverviewSuggested({
   profile,
   onCreate,
   onChanged,
-  learnedLinkOn = null
+  learnedLinkOn = null,
+  variant = 'card'
 }: {
+  /** One slim line, for a desk whose page has no column for the card. */
+  variant?: 'card' | 'row'
+
   /** The booking whose Learned By Mortar link is already on the page, so this card does not repeat it. */
   learnedLinkOn?: string | null
   snapshot: Snapshot | null
@@ -93,6 +104,7 @@ export function OverviewSuggested({
   onCreate: (booking: Booking, step: NextStep) => Promise<void>
   onChanged: () => Promise<void>
 }) {
+  const tile = variant === 'row' ? ROW : TILE
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<{ id: string; message: string; retry: boolean } | null>(null)
@@ -173,6 +185,8 @@ export function OverviewSuggested({
     <>
       {reading ? (
         <SuggestionCard
+          variant={variant}
+          className={tile}
           suggestion={
             <>
               <strong className="font-medium">{reading.label}</strong> For {reading.event.bookingId}
@@ -198,6 +212,8 @@ export function OverviewSuggested({
         />
       ) : suggestion ? (
         <SuggestionCard
+          variant={variant}
+          className={tile}
           suggestion={`${documentStepLabel(suggestion.step.label, suggestion.step.document)} for ${suggestion.booking.unit}, ${suggestion.booking.buyer.name}.`}
           reason={suggestion.step.learned && suggestion.booking.id !== learnedLinkOn && <LearnedByMortar />}
           actions={
@@ -221,7 +237,7 @@ export function OverviewSuggested({
           }
         />
       ) : (
-        <SuggestionCard suggestion="Nothing needs a decision today." />
+        <SuggestionCard variant={variant} className={tile} suggestion="Nothing needs a decision today." />
       )}
       <OverviewErrorToast show={!!failure} message={failure?.message ?? ''} onRetry={retry} />
     </>

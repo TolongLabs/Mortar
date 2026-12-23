@@ -62,7 +62,8 @@ import {
   coverOfStep,
   dueTodayCount,
   matchesSuggestedTask,
-  headlineFor
+  headlineFor,
+  recentBookings
 } from '@/components/chase/today'
 import { ManagerCard } from '@/components/manager/ManagerCard'
 import { managerQueue } from '@/components/manager/managerQueue'
@@ -73,7 +74,7 @@ import { snoozeTask } from '@/components/chase/snoozeTask'
 import { nextStepFor, stepToTask, type NextStep } from '@/components/case/nextStep'
 import { PERSONA_DESK_ROLE, usePageNumeral, usePersona } from '@/lib/persona'
 import { HeroCard } from '@/components/v2/HeroCard'
-import { RoleOverview } from '@/components/overview/RoleOverview'
+import { ManagerOverview } from '@/components/overview/ManagerOverview'
 import { ManagerSuggested, OverviewSuggested } from '@/components/overview/Suggested'
 import { decisionItem, queueRows, todayActions } from '@/components/overview/queue'
 
@@ -99,18 +100,6 @@ const MANAGER_DESK_OPTIONS: { value: 'all' | OwnerRole; label: string }[] = [
   { value: 'loan_admin', label: 'Loan Admin' },
   { value: 'legal', label: 'Legal Admin' }
 ]
-
-/** Creation time is optional for old/imported rows. Booking dates are not a substitute. */
-function createdWithinLastSevenDays(createdAt: string | null | undefined, referenceDate: string): boolean {
-  if (!createdAt || !/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(createdAt)) return false
-  const createdDate = createdAt.slice(0, 10)
-  const reference = new Date(`${referenceDate}T00:00:00Z`)
-  const created = new Date(`${createdDate}T00:00:00Z`)
-  if (Number.isNaN(reference.getTime()) || Number.isNaN(created.getTime())) return false
-  const firstDate = new Date(reference)
-  firstDate.setUTCDate(firstDate.getUTCDate() - 6)
-  return created >= firstDate && created <= reference
-}
 
 function AdminToday({ all }: { all: boolean }) {
   const { snapshot, loading, error, refresh } = useSnapshot()
@@ -227,16 +216,7 @@ function AdminToday({ all }: { all: boolean }) {
     clear()
   }
 
-  const recentBookings = useMemo(() => {
-    if (!snapshot) return []
-    return snapshot.bookings
-      .filter((b) => createdWithinLastSevenDays(b.createdAt, snapshot.meta.referenceDate))
-      .sort((a, b) => {
-        const dateA = a.createdAt ?? ''
-        const dateB = b.createdAt ?? ''
-        return dateB.localeCompare(dateA) || a.id.localeCompare(b.id)
-      })
-  }, [snapshot])
+  const recent = useMemo(() => (snapshot ? recentBookings(snapshot) : []), [snapshot])
 
   const valueAtRisk = allStalled.reduce((sum, c) => sum + (bookings.get(c.bookingId)?.priceRm ?? 0), 0)
 
@@ -476,11 +456,9 @@ function AdminToday({ all }: { all: boolean }) {
         snapshot={snapshot}
         cases={cases}
         profile={profile}
-        stalled={allStalled}
         stalledValueRm={valueAtRisk}
-        deskCount={headline.count}
+        stalledCount={allStalled.length}
         due={dueToday}
-        actions={queueCount}
         rows={deskRows}
         loading={!snapshot && (loading || !error)}
         failed={!!error && !snapshot}
@@ -489,6 +467,7 @@ function AdminToday({ all }: { all: boolean }) {
         suggested={(heroBookingId) => (
           <OverviewSuggested
             learnedLinkOn={heroBookingId}
+            variant={persona === 'legal-admin' ? 'row' : 'card'}
             snapshot={snapshot}
             cases={cases}
             steps={steps}
@@ -549,7 +528,7 @@ function AdminToday({ all }: { all: boolean }) {
         views={[
           { id: 'actions', label: 'Actions', count: String(queueCount) },
           { id: 'tasks', label: 'Your Tasks', count: String(assignedTasks.length), tourTarget: 'open-tasks' },
-          { id: 'recent', label: 'Recent Bookings', count: String(recentBookings.length) }
+          { id: 'recent', label: 'Recent Bookings', count: String(recent.length) }
         ]}
         panels={{
           actions: (
@@ -700,7 +679,7 @@ function AdminToday({ all }: { all: boolean }) {
           ),
           recent: (
             <RecentBookings
-              bookings={recentBookings}
+              bookings={recent}
               cases={caseMap}
               steps={steps}
               canOpen={(id) => cases.some((c) => c.bookingId === id)}
@@ -866,16 +845,11 @@ function ManagerToday({ all }: { all: boolean }) {
   if (!all) {
     return (
       <>
-        <RoleOverview
+        <ManagerOverview
           snapshot={snapshot}
           cases={cases}
           profile={profile}
           items={queue.decisions.map(decisionItem)}
-          stalled={[]}
-          stalledValueRm={team?.valueAtRisk ?? 0}
-          deskCount={0}
-          due={0}
-          actions={0}
           team={team}
           awaiting={awaiting}
           overdue={overdue}
@@ -1085,25 +1059,14 @@ function TodayViews<V extends string>({
 }) {
   return (
     <Tabs value={value} onValueChange={(v) => onValueChange(v as V)} className="gap-0">
-      <div className="rounded-v2-lg bg-v2-surface px-4 shadow-v2-card">
-        <TabsList
-          variant="line"
-          aria-label="Action List Views"
-          className="h-12 w-full justify-start gap-5 overflow-x-auto md:gap-7"
-        >
-          {views.map((v) => (
-            <TabsTrigger
-              key={v.id}
-              value={v.id}
-              data-tour={v.tourTarget}
-              className="h-full flex-none px-0 text-[13px] focus-visible:outline-offset-[-2px] md:text-sm"
-            >
-              {v.label}
-              <span className="text-xs tabular-nums text-v2-text-muted">{v.count}</span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </div>
+      <TabsList aria-label="Action List Views" className="overflow-x-auto max-sm:w-full">
+        {views.map((v) => (
+          <TabsTrigger key={v.id} value={v.id} data-tour={v.tourTarget} className="max-sm:grow max-sm:px-2.5">
+            {v.label}
+            <span className="tabular-nums">{v.count}</span>
+          </TabsTrigger>
+        ))}
+      </TabsList>
       {views.map((v) => (
         <TabsContent key={v.id} value={v.id} forceMount className="mt-5 data-[state=inactive]:hidden">
           {panels[v.id]}
@@ -1143,6 +1106,7 @@ function TodayLayout({
           title="All Actions"
           meta={lead}
           action={{ label: 'Back To Overview', to: '/chase' }}
+          className="max-sm:[&>div:last-child]:flex-col max-sm:[&>div:last-child]:items-start max-sm:[&>div:last-child]:gap-2"
         />
       </div>
 

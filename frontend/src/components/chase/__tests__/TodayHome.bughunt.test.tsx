@@ -66,11 +66,9 @@ function show(
             snapshot={makeSnapshot({ bookings: rs.map((r) => r.booking) })}
             cases={rs.map((r) => r.summary)}
             profile={profile}
-            stalled={rs.map((r) => r.summary)}
             stalledValueRm={rs.reduce((sum, r) => sum + r.booking.priceRm, 0)}
-            deskCount={rs.length}
+            stalledCount={rs.length}
             due={0}
-            actions={rs.length}
             rows={rs}
             suggested={() => null}
             today="2026-09-18"

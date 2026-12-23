@@ -8,7 +8,7 @@
  * You Sent. No list folds behind a Show More.
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Check, ChevronRight, Clock, ListChecks, Send } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -29,6 +29,7 @@ import {
   useRowSelection
 } from '@/components/ui/RowSelection'
 import { notify } from '@/components/ui/toastConfig'
+import { PILL_OPTION, PILL_TRACK, SlidingPill } from '@/components/ui/tabs'
 import { StatusPill } from '@/components/ui/status-pill'
 import { postTask } from '@/lib/api'
 import { stepToTask, type CaseNextStep } from '@/components/case/nextStep'
@@ -275,6 +276,7 @@ export function YourTasks({
   cases?: ReadonlyMap<string, CaseSummary>
   active?: boolean
 }) {
+  const whosePill = useId()
   const [dialogOpen, setDialogOpen] = useState(false)
   const [closingBatch, setClosingBatch] = useState(false)
   const [submittedTasks, setSubmittedTasks] = useState<Task[] | null>(null)
@@ -402,15 +404,14 @@ export function YourTasks({
         headingId="today-tasks-heading"
         detail={`${tasks.length} Open · Manager Follow-Ups First, Then Due Date`}
       >
-        <div role="group" aria-label="Whose tasks" className="flex rounded-v2-md bg-v2-surface-muted p-0.5">
+        <div role="group" aria-label="Whose tasks" className={PILL_TRACK}>
           {[
             { label: 'Mine', on: mineOnly, value: true },
             { label: 'Everyone', on: !mineOnly, value: false }
           ].map((option) => (
-            <Button
+            <button
               key={option.label}
               type="button"
-              variant="chip"
               aria-pressed={option.on}
               disabled={closingBatch}
               onClick={() => {
@@ -418,9 +419,11 @@ export function YourTasks({
                 pagination.onPageChange(1)
                 clear()
               }}
+              className={cn(PILL_OPTION, option.on ? 'text-v2-text' : 'text-v2-text-secondary hover:text-v2-text')}
             >
+              {option.on && <SlidingPill id={whosePill} chosen={mineOnly} />}
               {option.label}
-            </Button>
+            </button>
           ))}
         </div>
       </ViewHeader>

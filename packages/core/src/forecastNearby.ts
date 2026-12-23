@@ -1,7 +1,7 @@
 import { NEARBY_PROJECTS } from './fixtures/nearbyProjects'
 
 export { NEARBY_PROJECTS }
-import { DEFAULT_PROJECT_SETTINGS, type ProjectSettings } from './projectSettings'
+import { DEFAULT_PROJECT_SETTINGS, type ProjectSettings, type UnitModel } from './projectSettings'
 import type { Booking, CaseEvent } from './types'
 
 /** One project's figures for the Forecast: ours from the bookings, the rest from the labelled sample data. */
@@ -41,6 +41,25 @@ export function soldBookings(bookings: Booking[], events: CaseEvent[]): Booking[
       .map((e) => e.bookingId)
   )
   return bookings.filter((b) => signed.has(b.id) && !exited.has(b.id))
+}
+
+/** The unit model a price is nearest to. */
+export const modelAt = (models: UnitModel[], priceRm: number): UnitModel =>
+  models.reduce((best, m) => (Math.abs(m.priceRm - priceRm) < Math.abs(best.priceRm - priceRm) ? m : best))
+
+/** Our signed bookings by unit model. A month's pace is counted from the first of those bookings to `asOf`. */
+export function ourUnitTypes(
+  data: { bookings: Booking[]; events: CaseEvent[]; projectSettings?: ProjectSettings },
+  asOf: string
+): { model: UnitModel; sold: number; soldAMonth: number }[] {
+  const { models } = data.projectSettings ?? DEFAULT_PROJECT_SETTINGS
+  const sold = soldBookings(data.bookings, data.events)
+  const first = Math.min(...sold.map((b) => Date.parse(b.bookingDate)))
+  const months = Math.max(1, (Date.parse(asOf) - first) / (30 * DAY_MS))
+  return models.map((model) => {
+    const units = sold.filter((b) => modelAt(models, b.priceRm).id === model.id).length
+    return { model, sold: units, soldAMonth: Math.round((units / months) * 10) / 10 }
+  })
 }
 
 /** Our project first, then the nearby ones nearest first. Our share sold is unknown where bookings are left out. */

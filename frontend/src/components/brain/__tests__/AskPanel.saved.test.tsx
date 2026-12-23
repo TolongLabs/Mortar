@@ -12,7 +12,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { PersonaProvider } from '@/lib/persona'
 import { AskPanel } from '../AskPanel'
 import { AskTrigger } from '../AskTrigger'
-import { askMortarAI } from '../askBus'
+import { askMortarAI, offerQuestions } from '../askBus'
 import { ChatProvider } from '../ChatProvider'
 import { useChatStore } from '../chatStore'
 
@@ -278,6 +278,40 @@ describe('AskPanel shared saved chats', () => {
     act(() => askMortarAI('Same question'))
     await waitFor(() => expect(mocks.ask).toHaveBeenCalledTimes(2))
     expect(within(screen.getByRole('log')).getAllByText('Same question')).toHaveLength(2)
+  })
+
+  const OFFER = ['Which unit types sell fastest nearby?', 'How many Bumiputera units have we sold?']
+  const offered = () => OFFER.map((name) => screen.queryByRole('button', { name }))
+
+  it('offers questions above the box without sending, drops the one pressed, and forgets on close', async () => {
+    render(
+      <MemoryRouter initialEntries={['/forecast']}>
+        <PersonaProvider initialPersona="sales-admin">
+          <ChatProvider>
+            <AskTrigger />
+          </ChatProvider>
+        </PersonaProvider>
+      </MemoryRouter>
+    )
+    act(() => offerQuestions(OFFER))
+    await waitFor(() => expect(offered()[0]?.hasAttribute('disabled')).toBe(false))
+    expect(offered()).not.toContain(null)
+    expect(screen.queryByText('Try Asking')).toBeNull()
+    expect(mocks.ask).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'half typed' } })
+    fireEvent.click(offered()[0]!)
+    await waitFor(() => expect(mocks.ask).toHaveBeenCalledTimes(1))
+    expect(mocks.ask.mock.calls[0]![0]).toMatchObject({ question: OFFER[0] })
+    await waitFor(() => expect(screen.getByRole('log').getAttribute('aria-busy')).toBe('false'))
+    expect(offered()).toEqual([null, expect.any(HTMLElement)])
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('half typed')
+
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await shortcut()
+    await waitFor(() => expect(screen.getByRole('textbox')).toBeTruthy())
+    expect(offered()).toEqual([null, null])
   })
 
   const trigger = (path = '/forecast') =>

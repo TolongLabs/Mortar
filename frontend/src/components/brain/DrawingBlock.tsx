@@ -181,7 +181,9 @@ export function ForecastChartBlock({ block, onNavigate }: { block: ForecastChart
 
 const ANALYSES = {
   nearby_projects: { label: 'Nearby Projects', to: '/forecast' },
-  second_bank: { label: 'Second Bank After A Rejection', to: '/forecast?report=lost' }
+  second_bank: { label: 'Second Bank After A Rejection', to: '/forecast?report=lost' },
+  nearby_bumiputera: { label: 'Nearby Bumiputera Units', to: '/forecast' },
+  nearby_unit_types: { label: 'Nearby Unit Types', to: '/forecast' }
 } as const
 /** The table's first column and the bars' labels share one width, so the names read down one line. */
 const NAMES = 'w-[38%]'

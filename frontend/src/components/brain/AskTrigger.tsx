@@ -6,7 +6,8 @@
  * in the nav costs the closed pages nothing. The one thing it does read is the
  * case the route is on, so a person asking from a case gets an answer about
  * that case. A page can also open it with a question already sent
- * (`askMortarAI`), which goes into the same thread as any other.
+ * (`askMortarAI`), which goes into the same thread as any other, or with
+ * questions to press (`offerQuestions`), forgotten when the window closes.
  */
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
 import { useMatch } from 'react-router-dom'
@@ -27,6 +28,7 @@ export function AskTrigger({ children }: { children?: ReactElement } = {}) {
   // A question a page sent, and a counter so the same question twice
   // is sent twice.
   const [pending, setPending] = useState<{ question?: string; bookingId?: string; nonce: number }>({ nonce: 0 })
+  const [offer, setOffer] = useState<readonly string[]>()
   // The case page or its flow, when one is open; nothing on the other routes.
   const caseMatch = useMatch('/bookings/:id/*')
   const bookingId = caseMatch?.params.id
@@ -41,7 +43,10 @@ export function AskTrigger({ children }: { children?: ReactElement } = {}) {
     (next: boolean) => {
       setOpen(next)
       if (next) openedAt.current = performance.now()
-      else asked()
+      else {
+        asked()
+        setOffer(undefined)
+      }
     },
     [asked]
   )
@@ -58,10 +63,12 @@ export function AskTrigger({ children }: { children?: ReactElement } = {}) {
 
   useEffect(() => {
     const onAsk = (event: Event) => {
-      const question = (event as CustomEvent<AskRequest>).detail?.question?.trim()
-      if (!question) return
+      const { detail } = event as CustomEvent<AskRequest>
+      const question = 'question' in detail ? detail.question.trim() : ''
+      if (!question && !('offer' in detail)) return
       askedFrom.current = document.activeElement as HTMLElement | null
-      setPending((previous) => ({ question, bookingId, nonce: previous.nonce + 1 }))
+      if ('offer' in detail) setOffer(detail.offer)
+      else setPending((previous) => ({ question, bookingId, nonce: previous.nonce + 1 }))
       changeOpen(true)
     }
     window.addEventListener(ASK_EVENT, onAsk)
@@ -113,6 +120,7 @@ export function AskTrigger({ children }: { children?: ReactElement } = {}) {
           // Asked about the page it came from, so it is not sent once another booking is on screen.
           initialQuestion={pending.bookingId === bookingId ? pending.question : undefined}
           onAsked={asked}
+          offer={offer}
           onNavigate={() => changeOpen(false)}
         />
       </DialogContent>

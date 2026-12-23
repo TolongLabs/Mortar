@@ -649,7 +649,9 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
   test.each([
     ['nearby_projects' as const, [['spa_signed']] as [string, string?][]],
     ['second_bank' as const, [...REJECTED, ['loan_submitted', 'Bank B'], ['spa_signed']] as [string, string?][]],
-    ['second_bank' as const, REJECTED as [string, string?][]]
+    ['second_bank' as const, REJECTED as [string, string?][]],
+    ['nearby_bumiputera' as const, [['spa_signed']] as [string, string?][]],
+    ['nearby_unit_types' as const, [['spa_signed']] as [string, string?][]]
   ])('%s goes with any booking behind a figure, though its words name none (%j)', async (name, kinds) => {
     const [first, second, unrelated] = await bookings(3)
     await record(first!, ...kinds)

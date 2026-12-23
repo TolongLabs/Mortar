@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { runWhatWorks, type CaseSummary, type SignedCount, type Snapshot } from '@mortar/core'
+import { runWhatWorks, type CaseSummary, type SignedCount, type Snapshot, type WhatWorksSample } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
-import { keptStep, runSample, undoWhatWorks } from '@/lib/whatWorks'
+import { keptStep, undoWhatWorks } from '@/lib/whatWorks'
 import { booking, snapshot, stalledCase } from './mockSnapshot'
 
 const motion = vi.hoisted(() => ({ reduced: false }))
@@ -25,6 +25,9 @@ vi.mock('@/lib/data', () => ({
   useCases: () => cases
 }))
 
+import { nextStepFor } from '@/components/case/nextStep'
+import { NEXT_ACTION_LABELS } from '@/components/chase/chase'
+import { CARDS, WhatWorksCards } from '@/components/what-works/WhatWorksCards'
 import { WhatWorksPage } from '@/pages/WhatWorksPage'
 
 const open = () =>
@@ -35,6 +38,13 @@ const open = () =>
           <WhatWorksPage />
         </PersonaProvider>
       </ThemeProvider>
+    </MemoryRouter>
+  )
+/** The cards of one run, drawn as a press leaves them. */
+const openCards = (sample: WhatWorksSample, run: number) =>
+  render(
+    <MemoryRouter>
+      <WhatWorksCards last={{ result: runWhatWorks(sample, run), before: null }} filled={CARDS} onUndo={() => {}} />
     </MemoryRouter>
   )
 const click = (name: RegExp | string) => fireEvent.click(screen.getByRole('button', { name }))
@@ -56,7 +66,8 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('What Works', () => {
-  it('says what each card will hold before a run, in the order the reasoning goes', () => {
+  it('says what each card will hold before it fills, in the order the reasoning goes', () => {
+    motion.reduced = false
     open()
     expect(
       within(result())
@@ -72,10 +83,59 @@ describe('What Works', () => {
     expect(result().hasAttribute('data-outcome')).toBe(false)
   })
 
+  it('plays Scenario A on arrival, left to right, storing nothing', () => {
+    motion.reduced = false
+    vi.useFakeTimers()
+    open()
+    for (const filled of [0, 1, 2, 3, 4]) {
+      expect(CARD_TITLES.filter((title) => !isFilled(title))).toEqual(CARD_TITLES.slice(filled))
+      act(() => vi.advanceTimersByTime(740))
+    }
+    expect(result().getAttribute('data-outcome')).toBe('dropped')
+    expect(screen.getByRole('button', { name: 'Run Scenario A' }).getAttribute('aria-pressed')).toBe('true')
+    expect(localStorage.getItem('mortar.whatWorks')).toBeNull()
+  })
+
+  it('has the cards filled at once on arrival with reduced motion', () => {
+    open()
+    expect(result().getAttribute('data-outcome')).toBe('dropped')
+  })
+
+  it('starts Scenario B at once when pressed during the arrival play', () => {
+    motion.reduced = false
+    vi.useFakeTimers()
+    open()
+    act(() => vi.advanceTimersByTime(1_000))
+    click('Run Scenario B')
+    expect(isFilled('The Hunch')).toBe(false)
+    for (let i = 0; i < 4; i++) act(() => vi.advanceTimersByTime(740))
+    expect(result().getAttribute('data-outcome')).toBe('kept')
+  })
+
+  it('keeps a step a person kept through leaving and coming back, and lets them undo it', () => {
+    const first = open()
+    click('Run Scenario B')
+    first.unmount()
+    const saved = localStorage.getItem('mortar.whatWorks')
+    open()
+    expect(result().getAttribute('data-outcome')).toBe('dropped')
+    expect(localStorage.getItem('mortar.whatWorks')).toBe(saved)
+    // What Overview reads to choose a booking's step.
+    const concerned = stalledCase('BK-1', { buyerConcern: true })
+    expect(nextStepFor(SNAP.bookings[0]!, concerned, NEXT_ACTION_LABELS).defaultStep.learned).toBe(true)
+    const verdict = card('The Verdict').textContent
+    expect(verdict).toContain('Compare Nearby Projects still comes first')
+    expect(verdict).not.toMatch(/nothing changes|comes first again/i)
+    click('Undo Kept Step')
+    expect(keptStep()).toBeNull()
+    expect(card('The Verdict').textContent).toMatch(/nothing changes/i)
+    expect(document.activeElement).toBe(result())
+  })
+
   it('names the two scenarios apart by letter alone, so neither gives its answer away', () => {
     open()
     const names = screen.getAllByRole('button').map((button) => button.textContent)
-    expect(names).toEqual(['Run Scenario A', 'Run Scenario B'])
+    expect(names).toEqual(['Run Scenario A', 'Run Scenario B', 'Run Again'])
   })
 
   it('fills the cards left to right within about 3 seconds, What Was Hidden last', () => {
@@ -112,7 +172,9 @@ describe('What Works', () => {
         .filter((button) => button.classList.contains('bg-v2-accent'))
         .map((button) => button.textContent)
     open()
-    expect(coral()).toEqual(['Run Scenario A'])
+    expect(coral()).toEqual([])
+    for (let i = 0; i < 4; i++) act(() => vi.advanceTimersByTime(740))
+    expect(coral()).toEqual(['Run Scenario B'])
     click('Run Scenario A')
     expect(coral()).toEqual([])
     for (let i = 0; i < 4; i++) act(() => vi.advanceTimersByTime(740))
@@ -131,7 +193,6 @@ describe('What Works', () => {
 
   it('starts each scenario at run 1, and Run Again moves to the next run', () => {
     open()
-    expect(screen.queryByRole('button', { name: 'Run Again' })).toBeNull()
     const second = runWhatWorks(2, 1)
     const again = runWhatWorks(2, 2)
     click('Run Scenario B')
@@ -150,10 +211,7 @@ describe('What Works', () => {
     ['worse, with fewer in the group that signed as many', 1, 527, 'Dropped', /did clearly worse/, 'Right'],
     ['better, though fewer signed in a smaller group', 2, 191, 'Kept', /did clearly better/, 'Right']
   ] as const)('%s', (_, sample, run, verdict, finding, mortarWas) => {
-    beforeEach(() => {
-      runSample(sample, run)
-      open()
-    })
+    beforeEach(() => void openCards(sample, run))
 
     it('gives the verdict and why', () => {
       const text = card('The Verdict').textContent!
@@ -188,8 +246,7 @@ describe('What Works', () => {
     [1, 718, 'Right'],
     [2, 257, 'Wrong']
   ] as const)('tests and keeps nothing when no step stood out, scenario %i run %i', (sample, run, mortarWas) => {
-    runSample(sample, run)
-    open()
+    openCards(sample, run)
     expect(figuresIn('The Hunch')).toEqual([4, 2_000])
     expect(card('The Hunch').textContent).toContain('No step stood out.')
     expect(card('The Fair Test').textContent).toContain('No test.')
@@ -249,8 +306,7 @@ describe('What Works', () => {
   it('rounds a share of exactly a half up', () => {
     const { asked } = runWhatWorks(2, 197).trial!
     expect([asked.signed, asked.total]).toEqual([276, 480])
-    runSample(2, 197)
-    open()
+    openCards(2, 197)
     expect(figuresIn('The Fair Test').slice(0, 2)).toEqual([1_000, 58])
   })
 

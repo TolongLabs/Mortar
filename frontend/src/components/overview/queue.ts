@@ -48,7 +48,6 @@ export type QueueItem = {
   owner: StaffProfile | null
   overdue: number
   since: number
-  release?: boolean
 }
 
 const DAY_MS = 86_400_000
@@ -96,8 +95,7 @@ export function personalQueue({
       tone: overdue ? 'danger' : readingCount ? 'info' : 'neutral',
       owner: profile,
       overdue,
-      since: summary.daysSinceEvidence,
-      release: next.defaultStep.action === 'review_release'
+      since: summary.daysSinceEvidence
     })
   }
   for (const task of assignedTasks) {
