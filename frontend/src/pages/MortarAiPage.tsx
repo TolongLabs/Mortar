@@ -15,18 +15,20 @@ import { ChatThread, ThreadStatus } from '@/components/brain/ChatThread'
 import { Composer } from '@/components/brain/Composer'
 import { OpeningScene } from '@/components/brain/OpeningScene'
 import { QuestionCards } from '@/components/brain/QuestionCards'
-import { QueueCards } from '@/components/brain/QueueCards'
+import { TodayCards } from '@/components/brain/QueueCards'
 import { SuggestionChips } from '@/components/brain/SuggestionChips'
 import { ThreadName } from '@/components/brain/ThreadName'
 import { ThreadRail, type Thread } from '@/components/brain/ThreadRail'
 import { ThreadRows } from '@/components/brain/ThreadRows'
 import { ThreadScroller } from '@/components/brain/ThreadScroller'
-import { TodayPanel } from '@/components/brain/TodayPanel'
+import { TodayPanel, useTodayPanel } from '@/components/brain/TodayPanel'
 import type { Chat, ChatSessions } from '@/components/brain/chatSessions'
 import { useChatStore } from '@/components/brain/chatStore'
-import { useAsk } from '@/components/brain/useAsk'
+import { askContext, useAsk } from '@/components/brain/useAsk'
 import { useBrief } from '@/components/brain/useBrief'
+import { useFit } from '@/components/brain/useFit'
 import { useQueue } from '@/components/brain/useQueue'
+import { useToday, type TodayRow } from '@/components/brain/useToday'
 import { dayName } from '@/components/brain/dayName'
 import { BrandRow, Collapsible, SidebarShell, useIsDesktop, useSidebarCollapsed } from '@/components/layout/AppSidebar'
 import { ModeSwitch } from '@/components/layout/ModeSwitch'
@@ -46,7 +48,15 @@ const QUESTIONS = 3
 /** One column for the heading, the composer and the cards, so their edges line up. */
 const COLUMN = 'mx-auto w-full max-w-[720px]'
 const OPENING_TITLE =
-  'text-[34px] leading-10 tracking-[-0.04em] text-v2-text [overflow-wrap:anywhere] sm:text-[48px] sm:leading-[52px]'
+  'mx-auto w-fit text-center text-[34px] leading-10 tracking-[-0.04em] text-balance text-v2-text [overflow-wrap:anywhere] sm:text-[48px] sm:leading-[52px] group-data-[gone~=title]/pane:text-[24px] group-data-[gone~=title]/pane:leading-7'
+/**
+ * The room over the heading, from the pane's height alone, so nothing that arrives or gives way moves it. The least of
+ * it holds the button that stands in for the cards, or a thread's top line.
+ */
+const OVER_TITLE = {
+  today: 'pt-[clamp(3.5rem,36cqh-10.8rem,34rem)]',
+  thread: 'pt-[clamp(0.5rem,36cqh-13.8rem,31rem)]'
+}
 
 /**
  * One chat. Until its first question it opens on a heading, the composer and what to ask; after it the composer is
@@ -78,7 +88,10 @@ function ChatPane({
 }) {
   const composer = useAsk(sessions, chat, { bookingId: chat.bookingId })
   const { context, chips, pass, retry } = composer
-  const { profile } = usePersona()
+  const { persona, profile } = usePersona()
+  const { snapshot } = useSnapshot()
+  const lists = useToday(brief, queue)
+  const panel = useTodayPanel()
   const reduce = useReducedMotion()
 
   const thinking = chat.pending !== null
@@ -100,12 +113,20 @@ function ChatPane({
   const started = !!earlierDay || failed || loading || chat.turns.length > 0 || thinking
   // Until its saved turns were looked for, a chat with nothing in it is not known to be new.
   const fresh = !started && chat.history === 'loaded'
+  useFit(pane, fresh)
   const last = chat.turns[chat.turns.length - 1]
   const missed = !thinking && !!last && !last.restored && !last.answer && !last.reply
   const today = !booking && !earlierDay
   const opening = useMemo(() => booking && context && bookingOpening(context, booking.id), [booking, context])
   const questions = booking ? (opening?.questions ?? []) : [QUEUE_QUESTION, ...chips].slice(0, QUESTIONS)
-  const rows = today && <ThreadRows threads={threads} onThread={onThread} />
+  const rows = today && threads.length > 0 && <ThreadRows threads={threads} onThread={onThread} />
+  const askRow = ({ bookingId, question, about }: TodayRow) =>
+    sessions.askAbout(bookingId, { question, about, persona, context: askContext(snapshot!, bookingId) })
+  // A pane that opens on a question was opened by a row of the last one, which took the focus away with it.
+  const fromRow = useRef(thinking)
+  useEffect(() => {
+    if (fromRow.current) pane.current!.closest('main')!.focus()
+  }, [])
   const status = (
     <ThreadStatus
       loading={loading || (!started && !fresh)}
@@ -124,13 +145,25 @@ function ChatPane({
     <div
       ref={pane}
       className={cn(
-        '@container relative isolate flex min-h-0 flex-1 flex-col',
-        !started && 'overflow-y-auto overflow-x-hidden pb-[76px] lg:pb-10'
+        'group/pane relative isolate flex min-h-0 flex-1 flex-col [container-type:size]',
+        // It holds everything (`useFit`), so there is nothing to scroll to.
+        !started && 'overflow-clip'
       )}
     >
       <AnimatePresence>{fresh && <OpeningScene />}</AnimatePresence>
       {today ? (
-        started && <TodayPanel brief={brief} queue={queue} />
+        (started || fresh) && (
+          <TodayPanel
+            panel={panel}
+            today={lists}
+            onRow={askRow}
+            className={
+              started
+                ? 'flex shrink-0 justify-end px-4 pb-1 pt-3 lg:px-6'
+                : 'absolute right-4 top-3 hidden group-data-[gone~=cards]/pane:flex lg:right-6'
+            }
+          />
+        )
       ) : (
         <nav
           aria-label="Breadcrumb"
@@ -167,6 +200,7 @@ function ChatPane({
                 chat={chat}
                 sessions={sessions}
                 context={context}
+                onAsk={pass}
                 onRetry={retry}
                 after={
                   <>
@@ -180,16 +214,27 @@ function ChatPane({
         </div>
       ) : (
         <div
-          className={cn('shrink-0 px-4 pb-6 lg:px-16', today ? 'pt-28 @min-[944px]:pt-24' : 'pt-24 @min-[944px]:pt-16')}
+          data-fit=""
+          className={cn(
+            'shrink-0 px-4 pb-[clamp(0.5rem,3cqh,1.5rem)] lg:px-16',
+            OVER_TITLE[today ? 'today' : 'thread']
+          )}
         >
           {/* As tall as one line of the heading, so the composer stays put when it arrives. */}
-          <div data-over-scene="" className={cn(COLUMN, 'flex min-h-10 flex-col justify-end sm:min-h-[52px]')}>
+          <div
+            className={cn(
+              COLUMN,
+              'flex min-h-10 flex-col items-center justify-end group-data-[gone~=title]/pane:min-h-0 sm:min-h-[52px]'
+            )}
+          >
             {!fresh ? (
               status
             ) : today ? (
-              <h2 className={OPENING_TITLE}>What do you need, {profile.callName ?? profile.name.split(' ')[0]}?</h2>
+              <h2 data-over-scene="" className={OPENING_TITLE}>
+                What do you need, {profile.callName ?? profile.name.split(' ')[0]}?
+              </h2>
             ) : (
-              <h3 data-tour="ai-thread-opening" className={OPENING_TITLE}>
+              <h3 data-over-scene="" data-tour="ai-thread-opening" className={OPENING_TITLE}>
                 {opening?.stands}
               </h3>
             )}
@@ -199,6 +244,7 @@ function ChatPane({
       {/* It moves by transform only, from under the heading to the bottom, on the first question. */}
       {!earlierDay && (
         <motion.div
+          data-fit=""
           layout={reduce ? false : 'position'}
           layoutDependency={started}
           transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
@@ -218,13 +264,17 @@ function ChatPane({
         </motion.div>
       )}
       {fresh && (
-        <div className="shrink-0 px-4 pt-4 lg:px-16">
-          <div className={cn(COLUMN, 'flex flex-col gap-4')}>
-            <div data-tour={booking ? 'ai-thread-opening' : undefined}>
+        // Where the column reaches under the Guided Tour button, the foot leaves that button its corner.
+        <div className="shrink-0 px-4 pb-16 pt-3 group-data-[gone~=cards]/pane:pb-14 group-data-[gone~=cards]/pane:pt-0 sm:pt-4 @min-[832px]:pb-4 lg:px-16 lg:pb-4">
+          <div className={cn(COLUMN, 'flex flex-col gap-3 sm:gap-4')}>
+            <div
+              data-tour={booking ? 'ai-thread-opening' : undefined}
+              className="group-data-[gone~=questions]/pane:hidden"
+            >
               <QuestionCards questions={questions} onAsk={pass} />
             </div>
-            {today && <QueueCards brief={brief} queue={queue} />}
-            {rows}
+            {today && <TodayCards today={lists} panel={panel} onRow={askRow} />}
+            {rows && <div className="group-data-[gone~=threads]/pane:hidden">{rows}</div>}
           </div>
         </div>
       )}

@@ -41,14 +41,14 @@ function StageChat({ step, snapshot }: { step: TourStep; snapshot: Snapshot }) {
   const { active, openThread, send } = useChatStore()!
   const { thread } = step
   const asked = useRef(false)
-  const question = thread ? step.stage?.find((action) => 'ask' in action)?.ask : undefined
+  const asks = thread ? step.stage?.find((action) => 'ask' in action) : undefined
 
   useLayoutEffect(() => {
     if (thread) openThread(thread)
   }, [thread, openThread])
 
   useEffect(() => {
-    if (!question || asked.current || active.bookingId !== thread) return
+    if (!asks || asked.current || active.bookingId !== thread) return
     asked.current = true
     const context = buildAskContext({
       ...snapshot,
@@ -59,8 +59,8 @@ function StageChat({ step, snapshot }: { step: TourStep; snapshot: Snapshot }) {
       messages: snapshot.messages.filter((m) => m.bookingId === thread),
       tasks: snapshot.tasks.filter((t) => t.bookingId === thread)
     })
-    void send(active, { question, context, persona: step.who.persona, bookingId: thread })
-  }, [question, thread, active, send, snapshot, step.who.persona])
+    void send(active, { question: asks.ask, about: asks.about, context, persona: step.who.persona, bookingId: thread })
+  }, [asks, thread, active, send, snapshot, step.who.persona])
 
   return null
 }

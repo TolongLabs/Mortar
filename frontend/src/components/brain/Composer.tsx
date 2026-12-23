@@ -130,7 +130,7 @@ export function Composer({
               placeholder="Ask about your bookings"
               aria-label="Ask about your bookings"
               disabled={!context}
-              className="max-h-40 min-w-0 flex-1 resize-none self-center bg-transparent px-1 text-[15px] leading-[22px] text-v2-text outline-none [field-sizing:content] placeholder:text-v2-text-muted"
+              className="max-h-[min(var(--field,10rem),30cqh)] min-w-0 flex-1 resize-none self-center bg-transparent px-1 text-[15px] leading-[22px] text-v2-text outline-none [field-sizing:content] placeholder:text-v2-text-muted"
             />
           ) : (
             <Input

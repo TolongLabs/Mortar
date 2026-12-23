@@ -102,6 +102,8 @@ type OnEvent = (event: unknown) => void
 const answers =
   (text: string, actions: ReturnType<typeof action>[] = [], citations: string[] = []) =>
   async (_input: unknown, onEvent: OnEvent) => {
+    // The network never answers in the same tick, so the question is drawn first.
+    await null
     for (const a of actions) onEvent({ type: 'action', action: a })
     onEvent({ type: 'answer', answer: { answer: text, citations } })
   }
@@ -228,16 +230,47 @@ describe('Mortar AI queue', () => {
   it('shows the person their cards, and suggested questions under them', async () => {
     mocks.snapshot.current = { ...base, tasks: [task] }
     await open()
-    const queue = screen.getByRole('region', { name: 'Needs You Today' })
-    expect(
-      within(queue)
-        .getByText(/Call The Banker/)
-        .closest('a')
-        ?.getAttribute('href')
-    ).toBe('/bookings/BK-9001')
+    // The card shows its first rows, and its title opens them all.
+    expect(within(queue()).getAllByRole('listitem')).toHaveLength(3)
+    openLists()
+    expect(within(lists()!).getByRole('button', { name: /Call The Banker/ })).toBeTruthy()
     expect(screen.queryByText('Nothing to act on today.')).toBeNull()
+    fireEvent.keyDown(lists()!, { key: 'Escape' })
+    await waitFor(() => expect(lists()).toBeNull())
     fireEvent.click(screen.getByRole('button', { name: 'What Needs Me Today?' }))
     expect(mocks.ask.mock.calls[0]![0]).toMatchObject({ question: 'What Needs Me Today?' })
+    expect(mocks.ask.mock.calls[0]![0].about).toBeUndefined()
+  })
+
+  it('starts a chat in the booking’s own thread from a row, and never leaves the page', async () => {
+    mocks.snapshot.current = { ...base, tasks: [task] }
+    await open()
+    openLists()
+    const buyer = base.bookings.find((b) => b.id === 'BK-9001')!.buyer.name
+    await act(async () => fireEvent.click(within(lists()!).getByRole('button', { name: /Call The Banker/ })))
+    expect(mocks.ask).toHaveBeenCalledTimes(1)
+    expect(mocks.ask.mock.calls[0]![0]).toMatchObject({
+      question: `What is next for ${buyer}?`,
+      bookingId: 'BK-9001',
+      about: { kind: 'next_step', bookingId: 'BK-9001' }
+    })
+    expect(at()).toBe('/ai')
+    expect(lists()).toBeNull()
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toContain(buyer)
+    expect(within(thread()).getByText(`What is next for ${buyer}?`)).toBeTruthy()
+    // The row went away with its pane, so the keyboard carries on from the answer.
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+  })
+
+  it('says a row was settled when the server no longer has it, and keeps the thread', async () => {
+    mocks.snapshot.current = { ...base, tasks: [task] }
+    mocks.ask.mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 }))
+    await open()
+    openLists()
+    await act(async () => fireEvent.click(within(lists()!).getByRole('button', { name: /Call The Banker/ })))
+    expect(within(thread()).getByText('This is no longer waiting for you.')).toBeTruthy()
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeTruthy()
+    expect(screen.queryByText('Counted From Your Bookings')).toBeNull()
   })
 
   it('says calmly when there is nothing to do', async () => {
@@ -274,6 +307,11 @@ describe('Mortar AI on a phone and without data', () => {
 const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
 const queue = () => screen.getByRole('region', { name: 'Needs You Today' })
 const chips = () => screen.queryAllByRole('button', { name: /\?$/ })
+/** The panel that holds every row, opened here from the card's own title. */
+const lists = () => screen.queryByRole('dialog', { name: 'Today' })
+const openLists = () => fireEvent.click(within(queue()).getByRole('button', { name: /^Needs You Today/ }))
+/** The page renders once more over the mocked snapshot. */
+const rerendered = () => fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar', hidden: true }))
 
 describe('Mortar AI opening', () => {
   it('shows Today only: no New Chat and no past chats', async () => {
@@ -1149,94 +1187,108 @@ describe('Mortar AI brief', () => {
     line: `Change ${i + 1}.`,
     at: '2026-09-18T10:00:00+08:00'
   }))
+  const text = (booking: (typeof base.bookings)[number], line: string) =>
+    `${booking.buyer.name} · ${booking.unit}${line}`
   const brief = (name = 'Since You Last Looked') => screen.queryByRole('region', { name })
-  const links = () => within(brief()!).getAllByRole('link')
-  const listed = () => links().map((link) => link.getAttribute('href'))
+  const changes = () => within(within(brief()!).getByRole('list')).getAllByRole('button')
+  const listed = () => changes().map((row) => row.textContent)
+  /** Opens the page, then the panel, once what changed has arrived. */
+  const show = async () => {
+    const view = await open()
+    await act(async () => {})
+    openLists()
+    return view
+  }
 
   it('shows nothing at all when nothing changed', async () => {
-    await open()
-    await act(async () => {})
+    await show()
     expect(mocks.brief).toHaveBeenCalledTimes(1)
+    expect(lists()).toBeTruthy()
     expect(screen.queryByRole('heading', { name: /^Since/ })).toBeNull()
   })
 
-  it('heads a first visit Since Yesterday, above Needs You Today, each row linked to its booking', async () => {
+  it('heads a first visit Since Yesterday, under what needs the person, each row asked in its own thread', async () => {
     mocks.brief.mockResolvedValue({ ready: [], first: true, rows: rows.slice(0, 1) })
-    await open()
-    const region = await screen.findByRole('region', { name: 'Since Yesterday' })
-    expect(before(region, queue())).toBe(true)
-    const link = within(region).getByRole('link')
-    expect(link.getAttribute('href')).toBe(`/bookings/${a!.id}`)
-    expect(link.textContent).toBe(`${a!.buyer.name} · ${a!.unit}Change 1.`)
-    expect(within(region).queryByRole('button')).toBeNull()
+    await show()
+    const region = brief('Since Yesterday')!
+    expect(before(queue(), region)).toBe(true)
+    const row = within(region).getByRole('button')
+    expect(row.textContent).toBe(text(a!, 'Change 1.'))
+    await act(async () => fireEvent.click(row))
+    expect(mocks.ask.mock.calls[0]![0]).toMatchObject({ question: 'What changed recently?', bookingId: a!.id })
+    expect(mocks.ask.mock.calls[0]![0].about).toBeUndefined()
+    expect(at()).toBe('/ai')
   })
 
   it('shows three rows, then opens the rest in place and moves focus to the first of them', async () => {
     mocks.brief.mockResolvedValue({ ready: [], first: false, rows })
-    await open()
-    await screen.findByRole('region', { name: 'Since You Last Looked' })
-    expect(links()).toHaveLength(3)
+    await show()
+    expect(changes()).toHaveLength(3)
     fireEvent.click(within(brief()!).getByRole('button', { name: 'Show All' }))
-    expect(links()).toHaveLength(4)
-    expect(document.activeElement).toBe(links()[3])
-    expect(within(brief()!).queryByRole('button')).toBeNull()
+    expect(changes()).toHaveLength(4)
+    expect(document.activeElement).toBe(changes()[3])
+    expect(within(brief()!).queryByRole('button', { name: 'Show All' })).toBeNull()
     expect(at()).toBe('/ai')
   })
 
-  it('leaves focus where the person is typing when the open brief changes', async () => {
+  it('leaves focus on the row the person is on when the open list changes', async () => {
     mocks.brief.mockResolvedValue({ ready: [], first: false, rows })
-    await open()
-    await screen.findByRole('region', { name: 'Since You Last Looked' })
+    await show()
     fireEvent.click(within(brief()!).getByRole('button', { name: 'Show All' }))
-    const typing = field()
-    typing.focus()
-    const last = listed()[3]!
+    const on = changes()[0]!
+    on.focus()
+    const last = listed()[3]
     const other = base.bookings.filter((booking) => booking.salesOwner === 'Nurul Aina')[4]!
-    const kept = rows.filter((row) => `/bookings/${row.bookingId}` !== last)
+    const kept = rows.filter(
+      (row) =>
+        text(
+          base.bookings.find((x) => x.id === row.bookingId)!,
+          row.line
+        ) !== last
+    )
     mocks.brief.mockResolvedValue({ ready: [], first: false, rows: [...kept, { ...rows[0]!, bookingId: other.id }] })
     mocks.snapshot.current = { ...base }
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    rerendered()
     await waitFor(() => expect(mocks.brief).toHaveBeenLastCalledWith(true))
-    await waitFor(() => expect(listed()[3]).not.toBe(last))
-    expect(document.activeElement).toBe(typing)
+    await waitFor(() => expect(listed()).not.toContain(last))
+    expect(changes()).toHaveLength(4)
+    expect(document.activeElement).toBe(on)
   })
 
   it('puts the queue order first, then the newest as sent', async () => {
     const task = (id: string, bookingId: string) => ({ bookingId, line: id, at: '2026-09-18T10:00:00+08:00' })
-    await open()
-    await act(async () => {})
+    await show()
     const urgent = within(queue())
-      .getAllByRole('link')
-      .map((link) => link.getAttribute('href')!)
-      .filter((href) => href.startsWith('/bookings/'))
-      .map((href) => href.split('/').pop()!)
+      .getAllByRole('listitem')
+      .map((row) => base.bookings.find((x) => row.textContent!.includes(x.unit))!)
     expect(urgent.length).toBeGreaterThan(1)
-    const quiet = base.bookings.find((x) => x.salesOwner === 'Nurul Aina' && !urgent.includes(x.id))!
+    const quiet = base.bookings.find((x) => x.salesOwner === 'Nurul Aina' && !urgent.includes(x))!
+    fireEvent.keyDown(lists()!, { key: 'Escape' })
+    await waitFor(() => expect(lists()).toBeNull())
     mocks.brief.mockResolvedValue({
       ready: [],
       first: false,
-      rows: [task('quiet', quiet.id), task('second', urgent[1]!), task('first', urgent[0]!)]
+      rows: [task('quiet', quiet.id), task('second', urgent[1]!.id), task('first', urgent[0]!.id)]
     })
     fireEvent.click(screen.getByRole('link', { name: 'Dashboard' }))
     fireEvent.click(screen.getByRole('link', { name: 'Mortar AI' }))
-    await screen.findByRole('region', { name: 'Since You Last Looked' })
-    expect(listed()).toEqual([urgent[0], urgent[1], quiet.id].map((id) => `/bookings/${id}`))
+    await act(async () => {})
+    openLists()
+    expect(listed()).toEqual([text(urgent[0]!, 'first'), text(urgent[1]!, 'second'), text(quiet, 'quiet')])
   })
 
   it('counts one visit for the page, and reads again without one when the records change', async () => {
     mocks.brief.mockResolvedValue({ ready: [], first: false, rows: rows.slice(0, 1) })
     const view = await open()
-    await screen.findByRole('region', { name: 'Since You Last Looked' })
     send('What is stuck?')
     await answered('Here it is.')
     fireEvent.click(screen.getByRole('button', { name: /^Needs You Today/ }))
-    await screen.findByRole('region', { name: 'Since You Last Looked' })
+    expect(listed()).toEqual([text(a!, 'Change 1.')])
     expect(mocks.brief.mock.calls).toEqual([[false]])
     mocks.brief.mockResolvedValue({ ready: [], first: false, rows: rows.slice(1, 2) })
     mocks.snapshot.current = { ...base }
-    // The page renders once more over the mocked snapshot.
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar', hidden: true }))
-    await waitFor(() => expect(listed()).toEqual([`/bookings/${b!.id}`]))
+    rerendered()
+    await waitFor(() => expect(listed()).toEqual([text(b!, 'Change 2.')]))
     expect(mocks.brief.mock.calls).toEqual([[false], [true]])
     view.unmount()
   })
@@ -1244,49 +1296,55 @@ describe('Mortar AI brief', () => {
   it('leaves it out of a booking thread', async () => {
     mocks.brief.mockResolvedValue({ ready: [], first: false, rows: rows.slice(0, 1) })
     await open()
-    await screen.findByRole('region', { name: 'Since You Last Looked' })
     fireEvent.click(screen.getByRole('button', { name: 'New booking thread' }))
     const find = within(screen.getByRole('dialog')).getByLabelText('Find a booking')
     fireEvent.change(find, { target: { value: a!.id } })
     fireEvent.keyDown(find, { key: 'Enter' })
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeTruthy()
-    expect(brief()).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Needs You Today' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Needs You Today/ })).toBeNull()
   })
 
   it('says so and offers another try when the brief does not load', async () => {
-    mocks.brief.mockRejectedValueOnce(new Error('offline'))
+    mocks.brief.mockRejectedValue(new Error('offline'))
+    await show()
+    // On the card it would otherwise read as no emails, and in the panel as no changes.
+    expect(within(lists()!).getByText('Could not load your bank emails and what changed.')).toBeTruthy()
+    fireEvent.keyDown(lists()!, { key: 'Escape' })
+    await waitFor(() => expect(lists()).toBeNull())
     mocks.brief.mockResolvedValue({ ready: [], first: false, rows: rows.slice(0, 1) })
-    await open()
-    await screen.findByText('Could not load what changed.')
-    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }))
-    await screen.findByRole('region', { name: 'Since You Last Looked' })
+    const card = screen.getByRole('region', { name: 'Waiting For Your Check' })
+    fireEvent.click(within(card).getByRole('button', { name: /Could not load bank emails.*Try Again/ }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Waiting For Your Check' })).toBeNull())
+    openLists()
+    expect(listed()).toEqual([text(a!, 'Change 1.')])
     expect(mocks.brief.mock.calls).toEqual([[false], [false]])
   })
 
   it('drops a booking the person has lost, even when the next read fails', async () => {
     const email = { bookingId: a!.id, sentence: 'Papers are in.', bank: 'Apex Bank', banks: 1, notAttached: [] }
     mocks.brief.mockResolvedValue({ ready: [email], first: false, rows: rows.slice(0, 2) })
-    await open()
-    await screen.findByRole('region', { name: 'Ready To Send' })
+    await show()
+    expect(brief('Waiting For Your Check')).toBeTruthy()
+    expect(listed()).toHaveLength(2)
     mocks.brief.mockRejectedValue(new Error('offline'))
     mocks.snapshot.current = { ...base, bookings: base.bookings.filter((x) => x.id !== a!.id) }
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    rerendered()
     await waitFor(() => expect(mocks.brief).toHaveBeenLastCalledWith(true))
-    expect(screen.queryByRole('region', { name: 'Ready To Send' })).toBeNull()
-    expect(listed()).toEqual([`/bookings/${b!.id}`])
+    expect(brief('Waiting For Your Check')).toBeNull()
+    expect(listed()).toEqual([text(b!, 'Change 2.')])
   })
 
   it('keeps the brief already shown when a later read fails', async () => {
     mocks.brief.mockResolvedValue({ ready: [], first: false, rows: rows.slice(0, 1) })
-    await open()
-    await screen.findByRole('region', { name: 'Since You Last Looked' })
+    await show()
     mocks.brief.mockRejectedValue(new Error('offline'))
     mocks.snapshot.current = { ...base }
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    rerendered()
     await waitFor(() => expect(mocks.brief).toHaveBeenLastCalledWith(true))
     await act(async () => {})
-    expect(listed()).toEqual([`/bookings/${a!.id}`])
-    expect(screen.queryByText('Could not load what changed.')).toBeNull()
+    expect(listed()).toEqual([text(a!, 'Change 1.')])
+    expect(screen.queryByText(/^Could not load/)).toBeNull()
   })
 })
 
@@ -1302,8 +1360,7 @@ describe('Today once it has started', () => {
     notAttached: []
   }
   const control = () => screen.getByRole('button', { name: /^Needs You Today/ })
-  const panel = () => screen.queryByRole('dialog', { name: 'Today' })
-  const cards = () => screen.queryAllByRole('region', { name: /^(Ready To Send|Since|Needs You Today)/ })
+  const cards = () => screen.queryAllByRole('region', { name: /^(Waiting For Your Check|Since|Needs You Today)/ })
   const never = (_input: unknown, _onEvent: unknown, signal: AbortSignal) =>
     new Promise((_, fail) => signal.addEventListener('abort', () => fail(new Error('aborted'))))
 
@@ -1313,7 +1370,7 @@ describe('Today once it has started', () => {
     if (how === 'stopped') mocks.ask.mockImplementation(never)
     if (how === 'failed') mocks.ask.mockRejectedValue(new Error('offline'))
     await open()
-    expect(cards()).toHaveLength(3)
+    expect(cards()).toHaveLength(2)
     expect(screen.getByRole('main').querySelectorAll('img[src^="/heroes/"]')).toHaveLength(3)
     await act(async () => send('zzz'))
     if (how === 'stopped') await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Stop' })))
@@ -1322,18 +1379,25 @@ describe('Today once it has started', () => {
     expect(screen.getByRole('main').querySelectorAll('img[src^="/heroes/"]')).toHaveLength(0)
   })
 
-  it('counts what needs the person on one button, which opens the cards in a panel', async () => {
+  it('counts what needs the person on one pill, and opens every list from it, that one first', async () => {
     await open()
-    const chip = queue().querySelector('h2 + span')!.textContent
-    expect(Number(chip)).toBeGreaterThan(0)
-    expect(screen.queryByRole('button', { name: /^Needs You Today/ })).toBeNull()
+    const title = within(queue()).getByRole('button', { name: /^Needs You Today/ }).textContent!
+    expect(Number(/\d+$/.exec(title)![0])).toBeGreaterThan(0)
     await act(async () => send('What is stuck?'))
-    expect(control().textContent).toBe(`Needs You Today (${chip})`)
+    expect(control().textContent).toBe(title)
     fireEvent.click(control())
-    const [first, second, third] = within(panel()!).getAllByRole('region')
-    expect(first).toBe(queue())
-    expect(second!.getAttribute('aria-label')).toBe('Ready To Send')
-    expect(third!.getAttribute('aria-label')).toBe('Since You Last Looked')
+    const names = () =>
+      within(lists()!)
+        .getAllByRole('region')
+        .map((region) => region.getAttribute('aria-label'))
+    expect(names()).toEqual(['Needs You Today', 'Waiting For Your Check', 'Since You Last Looked'])
+  })
+
+  it('opens the panel on the list whose title was pressed', async () => {
+    await open()
+    const card = screen.getByRole('region', { name: 'Waiting For Your Check' })
+    fireEvent.click(within(card).getByRole('button', { name: /^Waiting For Your Check/ }))
+    expect(within(lists()!).getAllByRole('region')[0]!.getAttribute('aria-label')).toBe('Waiting For Your Check')
   })
 
   it('shows a bank email that arrives while the panel is open', async () => {
@@ -1341,13 +1405,12 @@ describe('Today once it has started', () => {
     await open()
     await act(async () => send('What is stuck?'))
     fireEvent.click(control())
-    expect(screen.queryByRole('region', { name: 'Ready To Send' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Waiting For Your Check' })).toBeNull()
     mocks.brief.mockResolvedValue({ ready: [email], first: false, rows: [] })
     mocks.snapshot.current = { ...base }
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar', hidden: true }))
-    expect(
-      within(await within(panel()!).findByRole('region', { name: 'Ready To Send' })).getByText('Body')
-    ).toBeTruthy()
+    rerendered()
+    const list = await within(lists()!).findByRole('region', { name: 'Waiting For Your Check' })
+    expect(within(list).getByRole('button', { name: /Bank Email Ready · To Apex Bank/ })).toBeTruthy()
   })
 
   it('gives the draft back its focus and its place when the panel closes', async () => {
@@ -1359,9 +1422,9 @@ describe('Today once it has started', () => {
     // The browser moves focus to a pressed button unless the press is stopped.
     expect(fireEvent.mouseDown(control())).toBe(false)
     fireEvent.click(control())
-    expect(document.activeElement).toBe(panel())
-    fireEvent.keyDown(panel()!, { key: 'Escape' })
-    await waitFor(() => expect(panel()).toBeNull())
+    expect(document.activeElement).toBe(lists())
+    fireEvent.keyDown(lists()!, { key: 'Escape' })
+    await waitFor(() => expect(lists()).toBeNull())
     await waitFor(() => expect(document.activeElement).toBe(field()))
     expect([field().value, field().selectionStart]).toEqual(['Half typed', 4])
   })
@@ -1371,7 +1434,7 @@ describe('Today once it has started', () => {
     await act(async () => send('What is stuck?'))
     control().focus()
     fireEvent.click(control())
-    fireEvent.keyDown(panel()!, { key: 'Escape' })
+    fireEvent.keyDown(lists()!, { key: 'Escape' })
     await waitFor(() => expect(document.activeElement).toBe(control()))
   })
 })
@@ -1391,83 +1454,93 @@ describe('Mortar AI ready emails', () => {
     },
     notAttached: [] as string[]
   }))
-  const region = () => screen.queryByRole('region', { name: 'Ready To Send' })
-  const toggles = () => within(region()!).getAllByRole('button', { expanded: false })
-  const opened = () => within(region()!).getByRole('button', { expanded: true })
-  const show = async (ready: unknown[], changed: unknown[] = []) => {
-    mocks.brief.mockResolvedValue({ ready, first: false, rows: changed })
-    await open()
-    await screen.findByRole('region', { name: 'Ready To Send' })
-  }
-
-  it('shows nothing at all with no ready email', async () => {
+  const card = () => screen.queryByRole('region', { name: 'Waiting For Your Check' })
+  const emails = () => within(card()!).getAllByRole('button', { name: /^Check Bank Email/ })
+  const show = async (ready: unknown[]) => {
+    mocks.brief.mockResolvedValue({ ready, first: false, rows: [] })
+    // The server draws the email by its booking alone; the words come from the brief.
+    mocks.ask.mockImplementation(async ({ about }: { about: { bookingId: string } }, onEvent: OnEvent) => {
+      await null
+      onEvent({
+        type: 'block',
+        block: { kind: 'bank_email', bookingId: about.bookingId, drawnAt: '2026-09-18T10:00:00+08:00' }
+      })
+      onEvent({ type: 'answer', answer: { answer: 'It is ready.', citations: [] } })
+    })
     await open()
     await act(async () => {})
-    expect(screen.queryByRole('heading', { name: 'Ready To Send' })).toBeNull()
+  }
+  const drawn = () => within(screen.getByRole('region', { name: /^Bank Email For/ }))
+  const press = (row: Element) => act(async () => void fireEvent.click(row))
+
+  it('leaves the card out with no ready email, and gives the queue its width', async () => {
+    await open()
+    await act(async () => {})
+    expect(card()).toBeNull()
+    expect(queue().className).toContain('col-span-full')
   })
 
-  it('stands alone when nothing else changed, the first email open', async () => {
+  it('draws the pressed email in its own thread, whole, with the way to check and send it', async () => {
     await show(rows.slice(0, 2))
-    expect(screen.queryByRole('heading', { name: /^Since/ })).toBeNull()
-    expect(opened().textContent).toBe(`${mine[0]!.buyer.name} · ${mine[0]!.unit}To Apex Bank`)
-    const email = within(region()!)
+    expect(emails().map((row) => row.textContent)).toEqual(
+      mine.slice(0, 2).map((b) => `Check Bank Email: ${b.buyer.name} · ${b.unit}Bank Email Ready`)
+    )
+    expect(queue().className).not.toContain('col-span-full')
+    await press(emails()[0]!)
+    expect(mocks.ask.mock.calls[0]![0]).toMatchObject({
+      question: `Show the bank email for ${mine[0]!.buyer.name}`,
+      bookingId: mine[0]!.id,
+      about: { kind: 'bank_email', bookingId: mine[0]!.id }
+    })
+    const email = drawn()
+    expect(email.getByText('To Apex Bank')).toBeTruthy()
     expect(email.getByText('banker@apex.example')).toBeTruthy()
     expect(email.getByText('Subject 1')).toBeTruthy()
     expect(email.getByText('Body 1')).toBeTruthy()
-    expect(email.queryByText('Body 2')).toBeNull()
     const papers = within(email.getByRole('list', { name: 'Attachments' })).getAllByRole('listitem')
     expect(papers.map((item) => item.textContent)).toEqual(['Payslip', 'IC Copy'])
     const send = email.getByRole('link', { name: 'Check And Send' })
     expect(send.getAttribute('href')).toBe(`/bookings/${mine[0]!.id}/flow?email=1`)
-    expect(send.getAttribute('data-variant') ?? send.className).not.toContain('accent')
   })
 
-  it('sits above what changed', async () => {
-    await show(rows.slice(0, 1), [{ bookingId: mine[1]!.id, line: 'Change.', at: '2026-09-18T10:00:00+08:00' }])
-    expect(before(region()!, screen.getByRole('region', { name: 'Since You Last Looked' }))).toBe(true)
-  })
-
-  it('opens the pressed row instead', async () => {
-    await show(rows.slice(0, 2))
-    fireEvent.click(toggles()[0]!)
-    expect(within(region()!).getByText('Body 2')).toBeTruthy()
-    expect(within(region()!).queryByText('Body 1')).toBeNull()
-  })
-
-  it('shows three rows, then opens the rest and moves focus to the first of them', async () => {
+  it('shows three rows on the card and every one in the panel', async () => {
     await show(rows)
-    expect(within(region()!).getAllByRole('button', { expanded: false })).toHaveLength(2)
-    fireEvent.click(within(region()!).getByRole('button', { name: 'Show All' }))
-    expect(toggles()).toHaveLength(3)
-    expect(document.activeElement).toBe(toggles()[2])
+    expect(emails()).toHaveLength(3)
+    const title = within(card()!).getByRole('button', { name: /^Waiting For Your Check/ })
+    expect(title.textContent).toBe('Waiting For Your Check4')
+    fireEvent.click(title)
+    expect(emails()).toHaveLength(4)
+    expect(within(card()!).queryByRole('button', { name: 'Show All' })).toBeNull()
   })
 
-  /** A newer email lands while the page is open. */
+  /** What the server has now, read again while the page is open. */
   const arrives = async (ready: unknown[]) => {
     mocks.brief.mockResolvedValue({ ready, first: false, rows: [] })
     mocks.snapshot.current = { ...base }
     const calls = mocks.brief.mock.calls.length
-    // The page renders once more over the mocked snapshot.
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    rerendered()
     await waitFor(() => expect(mocks.brief.mock.calls.length).toBeGreaterThan(calls))
     await act(async () => {})
   }
 
   it('keeps the email being read open when a newer one arrives', async () => {
     await show(rows.slice(1, 2))
-    const send = within(region()!).getByRole('link', { name: 'Check And Send' })
+    await press(emails()[0]!)
+    const send = drawn().getByRole('link', { name: 'Check And Send' })
     send.focus()
     await arrives(rows.slice(0, 2))
-    expect(opened().textContent).toContain(mine[1]!.unit)
+    expect(drawn().getByText('Body 2')).toBeTruthy()
     expect(document.activeElement).toBe(send)
   })
 
-  it('keeps the open row on the page when newer ones fill the first three', async () => {
-    await show(rows.slice(1, 4))
-    fireEvent.click(toggles()[1]!)
-    expect(opened().textContent).toContain(mine[3]!.unit)
-    await arrives(rows)
-    expect(opened().textContent).toContain(mine[3]!.unit)
+  it('says so once the email it drew is no longer waiting', async () => {
+    await show(rows.slice(0, 1))
+    await press(emails()[0]!)
+    expect(drawn().getByText('Body 1')).toBeTruthy()
+    await arrives([])
+    expect(drawn().getByText('This email is no longer waiting to be sent.')).toBeTruthy()
+    expect(drawn().queryByText('Body 1')).toBeNull()
+    expect(drawn().queryByRole('link', { name: 'Check And Send' })).toBeNull()
   })
 
   it('says how many banks, or what the flow says with no bank', async () => {
@@ -1475,10 +1548,13 @@ describe('Mortar AI ready emails', () => {
       { ...rows[0]!, banks: 3 },
       { ...rows[1]!, bank: null, banks: 0, email: null }
     ])
-    expect(opened().textContent).toContain('Goes to 3 banks')
-    fireEvent.click(toggles()[0]!)
-    expect(opened().textContent).toContain('All papers are in. Submit to the banks?')
-    expect(within(region()!).queryByText('Subject')).toBeNull()
-    expect(within(region()!).getByRole('link', { name: 'Check And Send' })).toBeTruthy()
+    expect(emails().map((row) => row.title)).toEqual([
+      'Bank Email Ready · To 3 Banks',
+      'All papers are in. Submit to the banks?'
+    ])
+    await press(emails()[1]!)
+    expect(drawn().getByText('All papers are in. Submit to the banks?')).toBeTruthy()
+    expect(drawn().queryByText('Subject')).toBeNull()
+    expect(drawn().getByRole('link', { name: 'Check And Send' })).toBeTruthy()
   })
 })

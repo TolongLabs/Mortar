@@ -42,6 +42,7 @@ vi.mock('@/App', async () => {
       return (
         <main>
           <output data-testid="stage-route">{pathname}</output>
+          <output data-testid="stage-thread">{chats.active.bookingId}</output>
           <output data-testid="stage-profile">{profile.name}</output>
           <output data-testid="stage-sees-lim">
             {String(snapshot?.bookings.some((booking) => booking.id === 'BK-9004'))}
@@ -268,7 +269,9 @@ describe('TourProvider', () => {
     expect(within(card()!).getByRole('button', { name: 'Review Reading' })).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: 'Review Reading' }))
     await waitFor(() => expect(title()).toBe(TOUR_STEPS[EMAIL + 1].title))
-    expect(screen.getByTestId('stage-route').textContent).toBe('/bookings/BK-9004')
+    // The next step is that email, in Lim's own thread.
+    expect(screen.getByTestId('stage-route').textContent).toBe('/ai')
+    expect(screen.getByTestId('stage-thread').textContent).toBe('BK-9004')
   })
 
   it('approves step 8 in place without calling the server and turns the card button into Next', async () => {

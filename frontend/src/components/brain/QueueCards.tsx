@@ -1,311 +1,243 @@
-/** What needs the person today, as cards. */
+/** What waits for the person today: two small cards on the first view, and the same lists in full in the panel. */
 import { useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { Link } from 'react-router-dom'
-import type { Booking, ReadyEmail } from '@mortar/core'
-import { useSnapshot } from '@/lib/data'
-import { waitingReadings } from '@/components/bookings/MessagesPanel'
-import { formatDate } from '@/components/case/format'
+import { ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { EmailFrame } from '@/components/flow/EmailFrame'
-import { WidgetLink } from '@/components/overview/Overview'
 import { CARD, WidgetCard } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
-import type { useBrief } from './useBrief'
-import type { useQueue } from './useQueue'
+import { ThreadName } from './ThreadName'
+import type { Lead, TodayPanelState } from './TodayPanel'
+import type { Today, TodayRow } from './useToday'
 
-/** Rows of each kind before View All takes over. */
-const LIMIT = 4
-/** Rows of the brief and of Ready To Send before Show All opens the rest. */
-const BRIEF_LIMIT = 3
+type OnRow = (row: TodayRow) => void
 
+const NOTHING = 'Nothing to act on today.'
 const ROW =
-  '-mx-2 flex min-w-0 flex-col gap-0.5 rounded-v2-xs px-2 py-3 text-v2-text no-underline outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-v2-focus @md:flex-row @md:items-center @md:justify-between @md:gap-4'
-/** A card's rows, parted by hairlines and level with its title and its foot. */
-const ROWS = '-my-3 flex flex-col divide-y divide-v2-hairline'
+  'flex w-full min-w-0 rounded-v2-sm px-2 text-left outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-v2-focus'
 
-/** The booking and its line, inside a row. */
-function RowText({ id, booking, line }: { id: string; booking?: Booking; line: string }) {
+export function Count({ children }: { children: number }) {
   return (
-    <>
-      <span className="break-words text-[14px] font-medium leading-5 @md:shrink-0">
-        {booking ? (
-          <>
-            {booking.buyer.name} · <span className="whitespace-nowrap">{booking.unit}</span>
-          </>
-        ) : (
-          id
-        )}
-      </span>
-      <span className="min-w-0 break-words text-pretty text-[13px] leading-[18px] text-v2-text-secondary @md:text-right">
-        {line}
-      </span>
-    </>
+    <span className="min-w-6 shrink-0 rounded-full bg-v2-surface-muted px-2 py-0.5 text-center text-[12px] font-medium leading-4 tabular-nums text-v2-text-secondary">
+      {children}
+    </span>
   )
 }
 
-/** One booking and its line, linked to the case. */
-function Row(props: { id: string; booking?: Booking; line: string }) {
+function Name({ row }: { row: TodayRow }) {
   return (
-    <div>
-      <Link data-row="" to={`/bookings/${props.id}`} className={ROW}>
-        <RowText {...props} />
-      </Link>
+    <span className="flex min-w-0 text-[14px] font-medium leading-5 text-v2-text">
+      {row.action && <span className="sr-only">{row.action}: </span>}
+      {row.booking ? <ThreadName booking={row.booking} /> : row.bookingId}
+    </span>
+  )
+}
+
+function Failure({ children, onRetry }: { children: ReactNode; onRetry: () => void }) {
+  return (
+    <div className={cn(CARD, 'col-span-full flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-[14px]')}>
+      <p className="text-v2-danger-fg">{children}</p>
+      <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+        Try Again
+      </Button>
     </div>
   )
 }
 
-/** Unconfirmed readings matched to bookings, such as a buyer message or banker email awaiting review. */
-function WaitingReadingsCard({ bookings }: { bookings: Map<string, Booking> }) {
-  const { snapshot } = useSnapshot()
-  const items = waitingReadings(snapshot)
-    .sort((a, b) => b.message.sentAt.localeCompare(a.message.sentAt))
-    .flatMap(({ message, event, label }) => {
-      const booking = bookings.get(message.bookingId)
-      const via = message.channel === 'email' ? ' · Email' : message.channel === 'whatsapp' ? ' · WhatsApp' : ''
-      return booking ? [{ id: event.id, booking, sender: `${message.senderName}${via}`, label }] : []
-    })
-  if (items.length === 0) return null
+/** The rows a card shows, and when each gives way to the rest of the page (`useFit`). */
+const SHOWN = [
+  'group-data-[gone~=rows]/pane:hidden',
+  'group-data-[gone~=row-2]/pane:hidden',
+  'group-data-[gone~=row-3]/pane:hidden'
+]
+
+/** One list, small: its name and count open the panel, and a row starts a chat. */
+function SmallCard({
+  title,
+  rows,
+  opens,
+  onRow,
+  onRetry,
+  tour,
+  className
+}: {
+  title: string
+  rows: TodayRow[]
+  opens: ReturnType<TodayPanelState['opens']>
+  onRow: OnRow
+  /** Given when the bank emails did not load, which would otherwise read as none. */
+  onRetry?: () => void
+  /** The Guided Tour's marks on the card and on its newest reading. */
+  tour?: { card: string; reading: string }
+  className?: string
+}) {
+  const reading = rows.find((row) => row.about?.kind === 'reading')
+  const before = onRetry ? 1 : 0
   return (
-    <CappedCard
-      title="Waiting For Your Check"
-      index={0}
-      className="col-span-full"
-      items={items}
-      tour="ai-readings"
-      row={({ id, booking, sender, label }) => (
-        <div key={id} className="flex items-center justify-between gap-3 py-2.5">
-          <div className="min-w-0">
-            <p className="text-[14px] font-medium leading-5 text-v2-text">
-              {booking.buyer.name} · <span className="whitespace-nowrap">{booking.unit}</span>
-            </p>
-            <p className="text-[13px] leading-[18px] text-v2-text-secondary">
-              {sender} · {label}
-            </p>
-          </div>
-          <Button asChild size="sm" variant="secondary" className="shrink-0">
-            <Link
-              data-row=""
-              data-tour={id === items[0]?.id ? 'ai-review-reading' : undefined}
-              to={`/bookings/${booking.id}?view=messages`}
-            >
-              Review Reading
-            </Link>
-          </Button>
-        </div>
+    <section
+      aria-label={title}
+      data-tour={tour?.card}
+      className={cn(CARD, 'min-w-0 p-2 group-data-[gone~=rows]/pane:py-0.5', className)}
+    >
+      <h3>
+        <button {...opens} className={cn(ROW, 'h-10 items-center gap-2')}>
+          <span className="truncate text-[15px] font-medium leading-5 tracking-[-0.01em] text-v2-text">{title}</span>
+          <Count>{rows.length}</Count>
+          <ChevronRight aria-hidden="true" className="ml-auto size-4 shrink-0 text-v2-text-muted" />
+        </button>
+      </h3>
+      {rows.length === 0 && !onRetry ? (
+        <p className={cn('px-2 pb-2.5 text-[14px] leading-5 text-v2-text-secondary', SHOWN[0])}>{NOTHING}</p>
+      ) : (
+        <ul>
+          {onRetry && (
+            <li className={SHOWN[0]}>
+              <button type="button" onClick={onRetry} className={cn(ROW, 'h-9 items-center justify-between gap-4')}>
+                <span className="truncate text-[14px] leading-5 text-v2-danger-fg">Could not load bank emails.</span>
+                <span className="shrink-0 text-[13px] font-medium leading-[18px] text-v2-link">Try Again</span>
+              </button>
+            </li>
+          )}
+          {rows.slice(0, SHOWN.length - before).map((row, i) => (
+            <li key={row.key} className={SHOWN[i + before]}>
+              <button
+                type="button"
+                title={row.line}
+                data-tour={row === reading ? tour?.reading : undefined}
+                onClick={() => onRow(row)}
+                className={cn(ROW, 'h-9 items-center justify-between gap-4')}
+              >
+                <Name row={row} />
+                <span className="max-w-[55%] shrink-0 truncate text-[13px] leading-[18px] text-v2-text-secondary">
+                  {row.reason}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
-    />
+    </section>
   )
 }
 
-/** A card that shows its first rows, then the rest in place. Each row marks its control `data-row`. */
-function CappedCard<T>({
+/** Under the question cards. They come in together, once both are known, so neither moves the other. */
+export function TodayCards({ today, panel, onRow }: { today: Today; panel: TodayPanelState; onRow: OnRow }) {
+  const { waiting, needsYou, brief } = today
+  if (today.failed) return <Failure onRetry={today.retry}>Could not load your bookings.</Failure>
+  const checks = !!waiting?.length || brief === 'failed'
+  return (
+    <div className="@container group-data-[gone~=cards]/pane:hidden" data-tour="ai-today-cards">
+      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @xl:gap-4">
+        {!waiting || !needsYou || brief === 'loading' ? (
+          [0, 1].map((i) => <Skeleton key={i} className="h-41 rounded-v2-lg group-data-[gone~=rows]/pane:h-11" />)
+        ) : (
+          <>
+            {checks && (
+              <SmallCard
+                title="Waiting For Your Check"
+                rows={waiting}
+                opens={panel.opens('waiting')}
+                onRow={onRow}
+                onRetry={brief === 'failed' ? today.retryBrief : undefined}
+                tour={{ card: 'ai-readings', reading: 'ai-review-reading' }}
+              />
+            )}
+            <SmallCard
+              title="Needs You Today"
+              rows={needsYou}
+              opens={panel.opens('needsYou')}
+              onRow={onRow}
+              className={checks ? undefined : 'col-span-full'}
+            />
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Rows of a list the panel was not opened for, before Show All opens the rest. */
+const LIMIT = 3
+
+/** One list in full. The one the panel was opened from shows every row. */
+function List({
   title,
-  index,
-  className,
-  items,
-  keep,
-  tour,
-  row
+  rows,
+  all: lead = false,
+  empty,
+  onRow
 }: {
   title: string
-  index: number
-  className?: string
-  items: T[]
-  /** A row the person has open, shown even when newer ones push it past the limit. */
-  keep?: (item: T) => boolean
-  tour?: string
-  row: (item: T) => ReactNode
+  rows: TodayRow[]
+  all?: boolean
+  empty?: string
+  onRow: OnRow
 }) {
-  const [all, setAll] = useState(false)
-  const list = useRef<HTMLDivElement>(null)
+  const [all, setAll] = useState(lead)
+  const list = useRef<HTMLUListElement>(null)
   // Show All goes away when pressed, so focus moves to the first row it opened.
   const showAll = () => {
     flushSync(() => setAll(true))
-    list.current?.querySelectorAll<HTMLElement>('[data-row]')[BRIEF_LIMIT]?.focus()
+    list.current!.querySelectorAll('button')[LIMIT]?.focus()
   }
-  const shown = all ? items : items.filter((item, i) => i < BRIEF_LIMIT || keep?.(item))
   return (
     <WidgetCard
       title={title}
       aria-label={title}
-      meta={items.length}
-      index={index}
-      data-tour={tour}
-      className={className}
-      bodyClassName="@container"
+      meta={rows.length}
+      className="shrink-0 gap-2 p-4"
       action={
-        shown.length < items.length && (
+        !all &&
+        rows.length > LIMIT && (
           <Button type="button" size="sm" variant="link" className="-mr-1 h-8 shrink-0 px-1" onClick={showAll}>
             Show All
           </Button>
         )
       }
     >
-      <div ref={list} className={ROWS}>
-        {shown.map(row)}
-      </div>
-    </WidgetCard>
-  )
-}
-
-/** The finished bank emails of bookings whose papers are all in. Nothing is sent or recorded from here. */
-function ReadyRows({ ready, bookings }: { ready: ReadyEmail[]; bookings: Map<string, Booking> }) {
-  // The first row starts open and stays the open one when a newer email arrives; `null` once the person closed it.
-  const [picked, setPicked] = useState<string | null>(ready[0]?.bookingId ?? '')
-  const gone = picked !== null && !ready.some((r) => r.bookingId === picked)
-  const open = gone ? (ready[0]?.bookingId ?? '') : picked
-  if (open !== picked) setPicked(open)
-  if (ready.length === 0) return null
-  return (
-    <CappedCard
-      title="Ready To Send"
-      index={0}
-      className="col-span-full"
-      items={ready}
-      keep={(r) => r.bookingId === open}
-      row={({ bookingId, sentence, bank, banks, email, notAttached }) => {
-        const shown = bookingId === open
-        return (
-          <div key={bookingId} className="flex flex-col">
-            <button
-              data-row=""
-              type="button"
-              aria-expanded={shown}
-              onClick={() => setPicked(shown ? null : bookingId)}
-              className={cn(ROW, 'text-left')}
-            >
-              <RowText
-                id={bookingId}
-                booking={bookings.get(bookingId)}
-                line={!email ? sentence : banks > 1 ? `Goes to ${banks} banks` : `To ${bank}`}
-              />
-            </button>
-            {shown && (
-              <div className="flex flex-col items-start gap-3 pb-3">
-                {email && (
-                  <EmailFrame
-                    draft={email}
-                    notAttached={notAttached}
-                    className="self-stretch"
-                    bodyClassName="max-h-36 overflow-y-auto"
-                  />
-                )}
-                <Button asChild size="sm" variant="outline">
-                  <Link to={`/bookings/${bookingId}/flow?email=1`}>Check And Send</Link>
-                </Button>
-              </div>
-            )}
-          </div>
-        )
-      }}
-    />
-  )
-}
-
-/** What changed since the person last looked, the queue's most urgent first. */
-function BriefCard({
-  brief: { brief, failed, retry },
-  queue
-}: {
-  brief: ReturnType<typeof useBrief>
-  queue: NonNullable<ReturnType<typeof useQueue>>
-}) {
-  // A later read that failed keeps the brief already here; the next change reads it again.
-  if (!brief)
-    return failed ? (
-      <div className={cn(CARD, 'flex flex-wrap content-start items-center gap-3 p-6 text-[14px]')}>
-        <p className="text-v2-danger-fg">Could not load what changed.</p>
-        <Button type="button" size="sm" variant="outline" onClick={retry}>
-          Try Again
-        </Button>
-      </div>
-    ) : (
-      <Skeleton className="min-h-40 rounded-v2-lg" />
-    )
-  const urgency = new Map(queue.actions.map((a, i) => [a.bookingId, i]))
-  const place = (id: string) => urgency.get(id) ?? urgency.size
-  // The server sends newest first, and the sort keeps that order outside the queue.
-  const rows = [...brief.rows].sort((a, b) => place(a.bookingId) - place(b.bookingId))
-  return (
-    <CappedCard
-      title={brief.first ? 'Since Yesterday' : 'Since You Last Looked'}
-      index={3}
-      items={rows}
-      row={(row) => (
-        <Row key={row.bookingId} id={row.bookingId} booking={queue.bookings.get(row.bookingId)} line={row.line} />
-      )}
-    />
-  )
-}
-
-/**
- * Today's cards: the bank emails ready to send, what changed and what needs the person. The last two sit side by side
- * where there is room, and the queue takes the whole width when nothing changed.
- */
-export function QueueCards({
-  brief,
-  queue,
-  queueFirst = false
-}: {
-  brief: ReturnType<typeof useBrief>
-  queue: ReturnType<typeof useQueue>
-  /** The panel is opened by the queue's own name, so it leads there. */
-  queueFirst?: boolean
-}) {
-  const { error, refresh } = useSnapshot()
-
-  if (!queue)
-    return error ? (
-      <div className={cn(CARD, 'flex flex-wrap items-center gap-3 p-6 text-[14px]')}>
-        <p className="text-v2-danger-fg">Could not load your bookings.</p>
-        <Button type="button" size="sm" variant="outline" onClick={() => void refresh()}>
-          Try Again
-        </Button>
-      </div>
-    ) : (
-      <Skeleton className="h-40 shrink-0 rounded-v2-lg" />
-    )
-
-  const { actions, tasks, bookings } = queue
-  const rows = [
-    ...actions.slice(0, LIMIT).map((a) => ({ key: a.bookingId, id: a.bookingId, line: a.line })),
-    ...tasks
-      .slice(0, LIMIT)
-      .map((t) => ({ key: t.id, id: t.bookingId, line: `${t.title} · Due ${formatDate(t.dueOn)}` }))
-  ]
-  const unchanged = brief.brief?.rows.length === 0
-  const needsYou = (
-    <WidgetCard
-      title="Needs You Today"
-      aria-label="Needs You Today"
-      meta={actions.length + tasks.length}
-      index={queueFirst ? 0 : 4}
-      className={unchanged ? 'col-span-full' : undefined}
-      bodyClassName="@container"
-      action={(actions.length > LIMIT || tasks.length > LIMIT) && <WidgetLink to="/chase">View All</WidgetLink>}
-    >
       {rows.length === 0 ? (
-        <p className="v2-body text-v2-text-secondary">Nothing to act on today.</p>
+        <p className="text-[14px] leading-5 text-v2-text-secondary">{empty}</p>
       ) : (
-        <div className={ROWS}>
-          {rows.map((row) => (
-            <Row key={row.key} id={row.id} booking={bookings.get(row.id)} line={row.line} />
+        <ul ref={list} className="-mx-2 -mb-2">
+          {(all ? rows : rows.slice(0, LIMIT)).map((row) => (
+            <li key={row.key}>
+              <button type="button" onClick={() => onRow(row)} className={cn(ROW, 'flex-col gap-0.5 py-2')}>
+                <Name row={row} />
+                <span className="text-pretty text-[13px] leading-[18px] text-v2-text-secondary [overflow-wrap:anywhere]">
+                  {row.line}
+                </span>
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </WidgetCard>
   )
+}
+
+/** The panel's lists, the one it was opened from first. */
+export function TodayLists({ today, lead, onRow }: { today: Today; lead: Lead; onRow: OnRow }) {
+  const { waiting, needsYou, changed, first, brief } = today
+  if (today.failed) return <Failure onRetry={today.retry}>Could not load your bookings.</Failure>
+  if (!waiting || !needsYou || !changed) return <Skeleton className="h-40 shrink-0 rounded-v2-lg" />
+  const waitingFirst = lead === 'waiting'
+  const checks = waiting.length > 0 && (
+    <List key="waiting" title="Waiting For Your Check" rows={waiting} all={waitingFirst} onRow={onRow} />
+  )
   return (
-    <div className="@container" data-tour="ai-today-cards">
-      <div className={cn('grid grid-cols-1 gap-4', !queueFirst && '@xl:grid-cols-2')}>
-        {queueFirst && needsYou}
-        <WaitingReadingsCard bookings={bookings} />
-        <ReadyRows ready={brief.brief?.ready ?? []} bookings={bookings} />
-        {!unchanged && <BriefCard brief={brief} queue={queue} />}
-        {!queueFirst && needsYou}
-      </div>
-    </div>
+    <>
+      {waitingFirst && checks}
+      <List key="needsYou" title="Needs You Today" rows={needsYou} all={!waitingFirst} empty={NOTHING} onRow={onRow} />
+      {!waitingFirst && checks}
+      {brief === 'failed' ? (
+        <Failure onRetry={today.retryBrief}>Could not load your bank emails and what changed.</Failure>
+      ) : brief === 'loading' ? (
+        <Skeleton className="h-40 shrink-0 rounded-v2-lg" />
+      ) : (
+        changed.length > 0 && (
+          <List title={first ? 'Since Yesterday' : 'Since You Last Looked'} rows={changed} onRow={onRow} />
+        )
+      )}
+    </>
   )
 }

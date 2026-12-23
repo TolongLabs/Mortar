@@ -27,8 +27,9 @@ export function QuestionCards({
   const reduce = useReducedMotion()
   // A card alone is as wide as the column, so its picture sits beside its words as on a phone.
   const upright = questions.length > 1 && 'sm:flex-col sm:items-start sm:p-4'
+  // With no room for the pictures (`useFit`) each is one line, side by side as far as they go.
   return (
-    <div className="grid grid-cols-1 gap-3 sm:auto-cols-fr sm:grid-flow-col sm:gap-4">
+    <div className="grid grid-cols-1 gap-3 group-data-[gone~=pictures]/pane:flex group-data-[gone~=pictures]/pane:flex-wrap group-data-[gone~=pictures]/pane:justify-center group-data-[gone~=pictures]/pane:gap-2 sm:auto-cols-fr sm:grid-flow-col sm:gap-4">
       {questions.map(({ id, label, question }, i) => (
         <motion.button
           key={id}
@@ -40,14 +41,15 @@ export function QuestionCards({
           className={cn(
             CARD,
             'flex min-w-0 items-center gap-3 p-3 text-left text-[14px] font-medium leading-5 text-v2-text outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus',
-            upright
+            upright,
+            'group-data-[gone~=pictures]/pane:min-h-9 group-data-[gone~=pictures]/pane:rounded-[18px] group-data-[gone~=pictures]/pane:px-3.5 group-data-[gone~=pictures]/pane:py-1.5 group-data-[gone~=pictures]/pane:text-[13px]'
           )}
         >
           <img
             src={`/heroes/${PICTURES[id] ?? 'bookings'}${theme === 'dark' ? '-dark' : ''}.webp`}
             alt=""
             draggable={false}
-            className="size-10 shrink-0 rounded-v2-sm object-cover"
+            className="size-10 shrink-0 rounded-v2-sm object-cover group-data-[gone~=pictures]/pane:hidden"
           />
           <span className="min-w-0">{label ?? question}</span>
         </motion.button>

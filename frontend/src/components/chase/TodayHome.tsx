@@ -60,7 +60,13 @@ const WHY_TONE: Record<Action['whyKind'], V2Tone> = {
   other: 'neutral'
 }
 
-function Chips({ action, first = false }: { action: Action; first?: boolean }) {
+export function Chips({
+  action,
+  first = false
+}: {
+  action: Pick<Action, 'channel' | 'why' | 'whyKind'>
+  first?: boolean
+}) {
   return (
     <>
       {action.channel ? (
