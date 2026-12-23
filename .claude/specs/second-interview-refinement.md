@@ -322,7 +322,7 @@ DrxgClanPC holds the spare number, so pairing needs both people online at once. 
 1.  On Render, set `WHATSAPP_INTAKE_KEY`, `WHATSAPP_BOOKINGS=BK-9009` and the four `AGENT_` variables (W8). Setting a variable restarts the service. Check `/api/health` shows Jev on.
 1.  Try the gateway once with the model key unset, to see the fallback sentences.
 
-The work done by hand is tracked outside this spec: the five live runs and their pass rule on #661, the last walk and its recording on #839, and the rehearsal and the on-the-day steps on #840. "The pass rule" below means the one on #661.
+The work done by hand is tracked outside this spec: the five live runs and their pass rule on #661, the last walk, the rehearsal and the on-the-day steps on #840. "The pass rule" below means the one on #661.
 
 **Afterwards:** the last step of [Security On The Host](#security-on-the-host), the day after the interview.
 
@@ -412,7 +412,7 @@ W6 shipped the layout. The owner judged that it does not feel like ChatGPT or cl
 | #758 | Save each turn | #757, #760 | Cut with #759 |
 | #759 | Threads stay in the rail | #758 | Cut first |
 
-Every merge is followed by Part A on the live site. After the full walk is recorded, no W13 ticket merges unless the full walk is repeated.
+Every merge is followed by Part A on the live site.
 
 **G1 waits for W13.** Both change the provider clients, the masking and the tool loop, and G1's subspec returns only whole answers and keeps history in the browser. G1 moves to After Presentation, and its subspec takes on streaming, Stop and saved chats before it starts.
 
@@ -472,7 +472,7 @@ The owner walked the live site on 23 December and asked for these. The plan was 
 | From then until five live runs pass ([W5](#w5-the-live-run-661)) | Nothing |
 | Thursday night and Friday 25 December | #804, #805, #810, and the rest of #806 and #807 |
 | Friday night | #812 |
-| Saturday 26 December | Nothing (#839) |
+| Saturday 26 December | Nothing |
 | Sunday 27 December | Fixes to the tour only, each followed by a full walk |
 
 The tour that is live today must keep working until #812 replaces it. **If time runs out,** cut #809's decoration first, then #810, then the look in #804. The tour is not cut.
@@ -502,7 +502,7 @@ The owner approved the living first view (#832) on 24 December, then asked for t
 
 **Lanes.** 837a is the sidebar, Today and roles. 837b is the first view, the cards and the drawings. 837c is the server for the drawings and the follow-up questions. 838d is the three Overviews and the tabs. 838e is Forecast's questions and What Works. The Guided Tour is brought in line last, with its approved words.
 
-**When they merge.** After five live runs pass and W14 is in, in this order: #832, #837, #838. What is not ready by Friday night stays out of Saturday's recording.
+**When they merge.** After five live runs pass and W14 is in, in this order: #832, #837, #838. What is not ready by Friday night waits until after the interview.
 
 ## W7, The Landing Page (#714)
 
@@ -615,7 +615,7 @@ The file ends with **What W6 Takes**: the choices the findings support, one line
 
 Planned in its own subspec, [AI Gateway Refactor](ai-gateway-refactor.md). Every model call goes through one gateway that masks, picks the provider, unmasks, and enforces time and budget limits, so no call path can forget to mask again.
 
-**Gate:** it does not start unless `ai-gateway-refactor.md` is on `main`. It starts only when the pass rule on #661 is met and W6, W8 and [W13](#w13-the-chat-page-feels-like-chatgpt-and-claude-751) have merged. If the gate is not met when the full walk is recorded, it moves to After Presentation. It is the first thing cut when time runs short, and the walk never waits for it.
+**Gate:** it does not start unless `ai-gateway-refactor.md` is on `main`. It starts only when the pass rule on #661 is met and W6, W8 and [W13](#w13-the-chat-page-feels-like-chatgpt-and-claude-751) have merged. If the gate is not met by Friday 25 December, it moves to After Presentation. It is the first thing cut when time runs short, and the walk never waits for it.
 
 ## M1, The Agent Moves Into Mortar (#785)
 
@@ -737,7 +737,7 @@ Cut from the top. Never cut the last two.
 1.  Part C, the internal group: show it on a slide.
 1.  Part B step 5, the reading of the buyer's question.
 1.  The model: the gateway posts Mortar's ready sentences.
-1.  The live groups: show the recording.
+1.  The live groups.
 1.  Papers filed by rules, with a wrong IC held for staff.
 1.  The rehearsed walk.
 
