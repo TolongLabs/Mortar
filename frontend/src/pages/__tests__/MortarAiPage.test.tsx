@@ -18,6 +18,8 @@ import {
 import { App } from '@/App'
 import { ChatProvider } from '@/components/brain/ChatProvider'
 import { AskPanel } from '@/components/brain/AskPanel'
+import type { ChatSessions } from '@/components/brain/chatSessions'
+import { useChatStore } from '@/components/brain/chatStore'
 import { StageTracker } from '@/components/case-v2/StageTracker'
 import { DemoDataCard } from '@/components/settings/DemoDataCard'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -71,11 +73,6 @@ vi.mock('@/lib/session', async (actual) => ({
 }))
 // The dashboard screen is not under test; only the way to it and back.
 vi.mock('@/pages/ChasePage', () => ({ ChasePage: () => <p>Today Screen</p> }))
-// The real dashboard shell, with its sidebar cut down to the switch.
-vi.mock('@/components/layout/AppSidebar', async (actual) => {
-  const { ModeSwitch } = await import('@/components/layout/ModeSwitch')
-  return { ...(await actual<typeof import('@/components/layout/AppSidebar')>()), AppSidebar: () => <ModeSwitch /> }
-})
 
 const base: Snapshot = {
   bookings: STORIES.map((s) => s.booking),
@@ -108,15 +105,22 @@ const answers =
 
 let go: ReturnType<typeof useNavigate>
 let setProfile: ReturnType<typeof usePersona>['setProfile']
+let remember: ChatSessions['rememberDashboard']
 function Probe() {
   const navigate = useNavigate()
   const persona = usePersona()
+  const chats = useChatStore()!
   useEffect(() => {
     go = navigate
     setProfile = persona.setProfile
+    remember = chats.rememberDashboard
   })
   return <output data-testid="location">{useLocation().pathname}</output>
 }
+
+let reads = 0
+/** Renders the sidebar and the page once more, over the mocked snapshot as it is now. */
+const readAgain = () => act(() => remember(`/chase?read=${reads++}`))
 
 /** Renders, and lets the saved threads arrive. */
 async function open(path = '/ai', beside: ReactNode = null) {
@@ -426,7 +430,7 @@ describe('Mortar AI search', () => {
     fireEvent.keyDown(dialog()!, { key: 'Escape' })
     await waitFor(() => expect(dialog()).toBeNull())
     fireEvent.click(screen.getByRole('button', { name: 'Open menu' }))
-    const drawer = await screen.findByRole('dialog', { name: 'Menu' })
+    const drawer = await screen.findByRole('dialog', { name: 'Navigation' })
     fireEvent.click(within(drawer).getByRole('button', { name: 'Search bookings' }))
     fireEvent.click(within(dialog()!).getByRole('button', { name: /BK-9001/ }))
     expect(at()).toBe('/bookings/BK-9001')
@@ -709,8 +713,7 @@ describe('Mortar AI booking threads', () => {
   /** The records as read again: the page renders once more over them. */
   function reread(snapshot: unknown) {
     mocks.snapshot.current = snapshot
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }))
+    readAgain()
   }
   const menu = (b: (typeof mine)[number]) => fireEvent.keyDown(dots(b), { key: 'ArrowDown' })
   async function confirmDelete(b: (typeof mine)[number]) {
@@ -1006,7 +1009,7 @@ describe('Mortar AI booking threads', () => {
     }) as unknown as typeof window.matchMedia
     await open()
     const button = screen.getByRole('button', { name: 'Open menu' })
-    const drawer = () => screen.queryByRole('dialog', { name: 'Menu' })
+    const drawer = () => screen.queryByRole('dialog', { name: 'Navigation' })
     fireEvent.click(button)
     start(due)
     await waitFor(() => expect(drawer()).toBeNull())
@@ -1113,14 +1116,14 @@ describe('Mortar AI booking threads', () => {
     const button = screen.getByRole('button', { name: 'Open menu' })
     fireEvent.click(button)
     start(due)
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Navigation' })).toBeNull())
     fireEvent.click(button)
     menu(due)
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Thread' }))
     const asking = screen.getByRole('dialog', { name: 'Delete This Thread?' })
     // jsdom paints nothing, so the layers are read from the classes; the browser check covers the paint.
     const layer = (el: Element) => Number(/(?:^|\s)z-\[(\d+)\]/.exec(el.className)![1])
-    const drawer = document.querySelector('[data-side="left"]')!
+    const drawer = document.querySelector('.drawer-scrim')!.parentElement!
     const overlay = asking.previousElementSibling!
     expect(layer(overlay)).toBeGreaterThan(layer(drawer))
     expect(layer(asking)).toBeGreaterThan(layer(overlay))
@@ -1195,7 +1198,7 @@ describe('Mortar AI brief', () => {
     const kept = rows.filter((row) => `/bookings/${row.bookingId}` !== last)
     mocks.brief.mockResolvedValue({ ready: [], first: false, rows: [...kept, { ...rows[0]!, bookingId: other.id }] })
     mocks.snapshot.current = { ...base }
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    readAgain()
     await waitFor(() => expect(mocks.brief).toHaveBeenLastCalledWith(true))
     await waitFor(() => expect(listed()[3]).not.toBe(last))
     expect(document.activeElement).toBe(typing)
@@ -1234,8 +1237,7 @@ describe('Mortar AI brief', () => {
     expect(mocks.brief.mock.calls).toEqual([[false]])
     mocks.brief.mockResolvedValue({ ready: [], first: false, rows: rows.slice(1, 2) })
     mocks.snapshot.current = { ...base }
-    // The page renders once more over the mocked snapshot.
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar', hidden: true }))
+    readAgain()
     await waitFor(() => expect(listed()).toEqual([`/bookings/${b!.id}`]))
     expect(mocks.brief.mock.calls).toEqual([[false], [true]])
     view.unmount()
@@ -1270,7 +1272,7 @@ describe('Mortar AI brief', () => {
     await screen.findByRole('region', { name: 'Ready To Send' })
     mocks.brief.mockRejectedValue(new Error('offline'))
     mocks.snapshot.current = { ...base, bookings: base.bookings.filter((x) => x.id !== a!.id) }
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    readAgain()
     await waitFor(() => expect(mocks.brief).toHaveBeenLastCalledWith(true))
     expect(screen.queryByRole('region', { name: 'Ready To Send' })).toBeNull()
     expect(listed()).toEqual([`/bookings/${b!.id}`])
@@ -1282,7 +1284,7 @@ describe('Mortar AI brief', () => {
     await screen.findByRole('region', { name: 'Since You Last Looked' })
     mocks.brief.mockRejectedValue(new Error('offline'))
     mocks.snapshot.current = { ...base }
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    readAgain()
     await waitFor(() => expect(mocks.brief).toHaveBeenLastCalledWith(true))
     await act(async () => {})
     expect(listed()).toEqual([`/bookings/${a!.id}`])
@@ -1344,7 +1346,7 @@ describe('Today once it has started', () => {
     expect(screen.queryByRole('region', { name: 'Ready To Send' })).toBeNull()
     mocks.brief.mockResolvedValue({ ready: [email], first: false, rows: [] })
     mocks.snapshot.current = { ...base }
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar', hidden: true }))
+    readAgain()
     expect(
       within(await within(panel()!).findByRole('region', { name: 'Ready To Send' })).getByText('Body')
     ).toBeTruthy()
@@ -1447,8 +1449,7 @@ describe('Mortar AI ready emails', () => {
     mocks.brief.mockResolvedValue({ ready, first: false, rows: [] })
     mocks.snapshot.current = { ...base }
     const calls = mocks.brief.mock.calls.length
-    // The page renders once more over the mocked snapshot.
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    readAgain()
     await waitFor(() => expect(mocks.brief.mock.calls.length).toBeGreaterThan(calls))
     await act(async () => {})
   }

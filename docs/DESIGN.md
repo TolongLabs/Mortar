@@ -393,6 +393,14 @@ Collapse and expand take 240 ms with ease-in-out:
 1.  The theme segments crossfade into the round button (120 to 240 ms).
 1.  Hover on the logo crossfades the collapse toggle in over 120 ms.
 
+Changing the view takes 300 ms, and only the part under Search moves. Everything else in the sidebar is the same element before and after. To the dashboard:
+
+1.  `Today` and its threads fade and rise 8 px, 0 to 80 ms.
+1.  Add and Ask slide out from behind the search bar, 60 to 200 ms with ease-out.
+1.  The group labels and page links come down 12 px and fade in from top to bottom, 8 ms apart, the last one ending at 300 ms.
+
+To Mortar AI the same play runs in reverse. Pressing the other view halfway turns it round from where it is. It starts at the press and runs on transform and opacity, so it neither waits for the page beside it nor holds it up. The part that leaves is out of the tab order at once, and focus stays on the switch. Back and Forward play it too. A direct visit, a refresh, a sign-in, a collapse and a resize do not, and a collapsed rail, the drawer and reduced motion swap at once.
+
 ### Public Page Motion
 
 The landing's motion has two forms. From 900 px the scroll drives pinned scenes. Below 900 px nothing is pinned and each block fades in once.
@@ -607,10 +615,11 @@ Five stages from booking to signed SPA. Each stage needs its own confirmed evide
 
 ## Mortar AI Page
 
-Mortar AI (`/ai`) is every role's home, in its own shell with no Hero Card.
+Mortar AI (`/ai`) is every role's home, in the app's own shells with no Hero Card.
 
-- **Layout:** the [Sidebar](#sidebar)'s shell and brand row, then the switch, Search, `Today` with a calendar icon and its booking threads, the profile trigger and the theme toggle, beside a centred 720 px column. Below `lg` the rail opens from the menu button in the top bar, and the switch sits in that bar.
-- **Switch:** under the brand row in the rail and the sidebar, and in the top bar below `lg`. Open, it is the words `Mortar AI` and `Dashboard` with no icons, and its white pill slides to the view just opened. It does not slide on a direct visit or with reduced motion. In a collapsed rail it is one 36 px icon button that shows where a click goes: a four-panel grid on Mortar AI, the mascot's face on the dashboard. Its tooltip and accessible name are `Go To Dashboard` or `Go To Mortar AI`. Dashboard returns to the page the person left.
+- **Layout:** the [Sidebar](#sidebar), with `Today`, a calendar icon beside it, and its booking threads under Search, next to a centred 720 px column. Below `lg` the sidebar opens from the menu button in the top bar, and the switch sits in that bar.
+- **Switch:** under the brand row in the sidebar, and in the top bar below `lg`. Open, it is the words `Mortar AI` and `Dashboard` with no icons, and its white pill slides to the view just opened. It does not slide on a direct visit or with reduced motion. In a collapsed rail it is one 36 px icon button that shows where a click goes: a four-panel grid on Mortar AI, the mascot's face on the dashboard. Its tooltip and accessible name are `Go To Dashboard` or `Go To Mortar AI`. Dashboard returns to the page the person left. The sidebar's middle changes with it ([Sidebar Motion](#sidebar-motion)).
+- **Pressing Today:** the whole tab darkens on hover and goes down when pressed, from its own area only: + has its own hover and press, and the two never light together. Then the question box takes the focus, one soft ring leaves it and fades in 600 ms, and the newest turn comes into view. It answers the same way when Today is already open. From the drawer the box is not focused, so no keyboard opens, and the ring shows once the drawer has gone. With reduced motion the ring fades in place.
 - **Today:** the person's one thread for the Malaysian day. There is no New Chat and no titles. It and the booking threads are saved by the server, so they stay after a refresh or a new sign-in. The page is cleared on sign-out, on a profile switch and by Delete Demo Data. At midnight an open page starts a new Today at its next question.
 - **Restoring:** the page shows at once and fills in, with no spinner over the question box. Until the saved list is read, Today and a booking's thread show a quiet `Loading Thread` line where the heading goes, and the composer: neither is shown as new. A thread's turns are read when it is opened, under the same line. A failure shows `Could not load this thread.` with an outline `Try Again`, which stays while it loads; focus then moves to the newest turn. A restored answer is not announced. A withheld turn is one line, `This answer names a booking you can no longer open.` A stopped or failed turn is marked `Stopped` or `Failed`.
 - **New thread:** the + at the right of the Today tab opens a picker, 264 px wide, under the tab: `Find a booking`, then under `Needs You Today` the bookings from Today's own selectors, eight at most. Typing searches every booking the person may open, those first. With nothing due, it lists bookings with no heading. The picker is no taller than the room under the tab, and its list scrolls under the search field. After a pick from `lg` up, focus moves to the composer. A booking has one thread, so picking it again opens it.
@@ -704,11 +713,12 @@ The sidebar is the dashboard's only page navigation. Every role's first item is 
 1.  The brand row: the Mortar mark and the wordmark `Mortar` in `v2/Brand`, no project name, with the notification bell at the right end. The collapse toggle is hidden and appears on hover in exactly the same tile as the logo.
 1.  The [Mortar AI and Dashboard switch](#mortar-ai-page).
 1.  Slash search.
+1.  On Mortar AI, [Today and its threads](#mortar-ai-page) in place of the next two.
 1.  The Add and Ask buttons.
 1.  The page links in three groups, Work, Bring In and Plan, each under a `v2/Nav Group Label`: 12 px muted text with no icon, description, card or fold, so every link shows. A `v2/Nav Link` is a 22 px thumbnail of the page's hero image, the label and a count. Active is a white pill (`bg/nav-active`) with a coral icon.
 1.  At the bottom, the profile trigger (Avatar Photo, name, role) and the Light and Dark segmented theme toggle.
 
-**Collapsed:** a 72 px rail with only the logo (it expands on hover in the logo tile), the switch as one button, the page icon tabs with a 24 px hairline where each later group label was, the profile avatar, and the theme switch as one round button. The bell, search, Add and Ask are hidden.
+**Collapsed:** a 72 px rail with only the logo (it expands on hover in the logo tile), the switch as one button, the page icon tabs with a 24 px hairline where each later group label was (on Mortar AI, Today alone), the profile avatar, and the theme switch as one round button. The bell, search, Add and Ask are hidden.
 
 ### Profile Menu
 
@@ -718,7 +728,7 @@ The sidebar is the dashboard's only page navigation. Every role's first item is 
 1.  Switch Profile: the five demo profiles with Avatar Photos and Role Badges. The current one has a grey row and no tick.
 1.  More: Settings, then Sign Out.
 
-Picking a profile opens that role's home, Mortar AI. Esc closes the menu and returns focus to the trigger.
+Picking a profile keeps the view. Mortar AI stays on Mortar AI, on that person's Today. A dashboard page or a booking stays, with its address, when that person may open it, and otherwise their Overview opens, with no toast. Esc closes the menu and returns focus to the trigger.
 
 ### Add Menu
 

@@ -7,9 +7,9 @@
  * request, answer and approve flow as the Ask Mortar AI modal. Threads are saved
  * by the server, one Today for each day, and an earlier day is read only.
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { ChevronRight, Menu } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { bookingOpening, QUEUE_QUESTION, todayInMalaysia, type Booking } from '@mortar/core'
 import { ChatThread, ThreadStatus } from '@/components/brain/ChatThread'
 import { Composer } from '@/components/brain/Composer'
@@ -18,28 +18,17 @@ import { QuestionCards } from '@/components/brain/QuestionCards'
 import { QueueCards } from '@/components/brain/QueueCards'
 import { SuggestionChips } from '@/components/brain/SuggestionChips'
 import { ThreadName } from '@/components/brain/ThreadName'
-import { ThreadRail, type Thread } from '@/components/brain/ThreadRail'
+import { useThreads, type Thread } from '@/components/brain/ThreadRail'
 import { ThreadRows } from '@/components/brain/ThreadRows'
 import { ThreadScroller } from '@/components/brain/ThreadScroller'
 import { TodayPanel } from '@/components/brain/TodayPanel'
 import type { Chat, ChatSessions } from '@/components/brain/chatSessions'
-import { useChatStore } from '@/components/brain/chatStore'
 import { useAsk } from '@/components/brain/useAsk'
 import { useBrief } from '@/components/brain/useBrief'
 import { useQueue } from '@/components/brain/useQueue'
 import { dayName } from '@/components/brain/dayName'
-import { BrandRow, Collapsible, SidebarShell, useIsDesktop, useSidebarCollapsed } from '@/components/layout/AppSidebar'
-import { ModeSwitch } from '@/components/layout/ModeSwitch'
-import { ProfileMenu } from '@/components/layout/ProfileMenu'
-import { SidebarSearch } from '@/components/layout/SidebarSearch'
-import { ThemeToggle } from '@/components/layout/ThemeToggle'
-import { useWorkspaceSync } from '@/components/layout/useWorkspaceSync'
-import { NotificationPopover } from '@/components/ui/NotificationPopover'
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
-import { TourButton } from '@/tour/TourButton'
 
 /** Suggested questions on the page, `What Needs Me Today?` first. */
 const QUESTIONS = 3
@@ -233,22 +222,11 @@ function ChatPane({
 }
 
 export function MortarAiPage() {
-  const sessions = useChatStore()!
-  const { snapshot } = useSnapshot()
+  const { sessions, threads, open, earlier, chat } = useThreads()
   // Read here, so one opening of the page is one visit however often its pane changes.
   const brief = useBrief()
   const queue = useQueue()
-  const bookings = useMemo(() => new Map(snapshot?.bookings.map((b) => [b.id, b])), [snapshot])
-  // Only a booking the person may still open has a thread to show, and one Ask opened but never used is not listed.
-  const threads = sessions.threads.flatMap((chat) => {
-    const booking = bookings.get(chat.bookingId!)
-    const used = !chat.askOnly || chat.turns.length > 0 || chat.pending || chat.savedId
-    return booking && used ? [{ chat, booking }] : []
-  })
-  const open = threads.find((t) => t.chat.id === sessions.active.id)
-  const earlier = sessions.days.find((c) => c.id === sessions.active.id)
-  const chat = open?.chat ?? earlier ?? sessions.today
-  // A thread's turns are read when it is opened; the first read brings the rail's list with it.
+  // A thread's turns are read when it is opened; the first read brings the sidebar's list with it.
   const { load, reopen, closed } = sessions
   // Opening the page again after a sign-out reads the threads again.
   useEffect(() => reopen(), [reopen])
@@ -258,128 +236,31 @@ export function MortarAiPage() {
   }, [chat, unread, load])
   const usedToday = threads.filter((t) => todayInMalaysia(new Date(t.chat.at)) === todayInMalaysia())
   const main = useRef<HTMLElement>(null)
-  const menuButton = useRef<HTMLButtonElement>(null)
-  const desktop = useIsDesktop()
-  const [railOpen, setRailOpen] = useState(false)
-  const [collapsed, toggle] = useSidebarCollapsed()
-  useWorkspaceSync()
-
-  // A pick in the rail also closes the drawer.
-  const openToday = () => {
-    sessions.openToday()
-    setRailOpen(false)
-  }
-  const openThread = (bookingId: string) => {
-    sessions.openThread(bookingId)
-    setRailOpen(false)
-  }
   /** From inside the page: the control pressed goes away with its pane, so focus moves to the new one. */
   const goTo = (move: () => void) => () => {
     move()
     main.current?.focus()
   }
 
-  // The drawer never collapses, and leaves the bell and the switch to the top bar.
-  const rail = (expanded: boolean) => (
-    <div className="flex h-full flex-col gap-1 p-3">
-      <BrandRow expanded={expanded} onToggle={desktop ? toggle : undefined} bell={desktop} />
-      <div className="flex shrink-0 flex-col">
-        {desktop && <ModeSwitch compact={!expanded} />}
-        <Collapsible show={expanded}>
-          {/* As far down as the dashboard's, so it stays put when the view changes. */}
-          <div className="pt-2.5 lg:pt-3.5">
-            <SidebarSearch onNavigate={() => setRailOpen(false)} />
-          </div>
-        </Collapsible>
-      </div>
-      <ThreadRail
-        expanded={expanded}
-        threads={threads}
-        days={sessions.days}
-        activeId={chat.id}
-        onToday={openToday}
-        onThread={openThread}
-        onDay={(id) => {
-          sessions.openChat(id)
-          setRailOpen(false)
-        }}
-        onPick={openThread}
-        // Below `lg` the drawer closes and keeps focus on its button, so no keyboard opens.
-        onPicked={desktop ? () => main.current?.querySelector('textarea')?.focus() : undefined}
-        onDelete={async (thread) => {
-          const deleted = await sessions.deleteThread(thread)
-          if (deleted) sessions.openToday()
-          return deleted
-        }}
-      />
-      <ProfileMenu compact={!expanded} />
-      <div className="mt-1 flex w-full shrink-0 justify-center">
-        <ThemeToggle compact={!expanded} />
-      </div>
-    </div>
-  )
-
   return (
-    <div
-      data-app-shell=""
-      className="flex h-dvh flex-col overflow-hidden bg-v2-canvas font-v2-sans lg:flex-row lg:gap-4 lg:p-4"
+    <main
+      ref={main}
+      tabIndex={-1}
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-v2-shell outline-none lg:rounded-v2-xl lg:shadow-v2-shell"
     >
-      {desktop ? (
-        <SidebarShell collapsed={collapsed}>{rail(!collapsed)}</SidebarShell>
-      ) : (
-        <>
-          <div className="flex h-14 shrink-0 items-center gap-2 border-b border-v2-hairline bg-v2-sidebar px-3 sm:px-6">
-            <button
-              ref={menuButton}
-              type="button"
-              aria-label="Open menu"
-              onClick={() => setRailOpen(true)}
-              className="flex size-9 shrink-0 items-center justify-center rounded-v2-sm text-v2-text-secondary hover:bg-v2-hover hover:text-v2-text"
-            >
-              <Menu aria-hidden="true" className="size-5" />
-            </button>
-            <ModeSwitch />
-            <span className="flex-1" />
-            <NotificationPopover />
-          </div>
-          <SidebarSearch keyOnly />
-          <Sheet open={railOpen} onOpenChange={setRailOpen}>
-            <SheetContent
-              side="left"
-              aria-describedby={undefined}
-              className="w-[264px] max-w-[85vw] gap-0 bg-v2-sidebar p-0"
-              // The sheet has no trigger of its own to hand focus back to.
-              onCloseAutoFocus={(e) => {
-                e.preventDefault()
-                menuButton.current?.focus()
-              }}
-            >
-              <SheetTitle className="sr-only">Menu</SheetTitle>
-              {rail(true)}
-            </SheetContent>
-          </Sheet>
-        </>
-      )}
-      <main
-        ref={main}
-        tabIndex={-1}
-        className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-v2-shell outline-none lg:rounded-v2-xl lg:shadow-v2-shell"
-      >
-        <h1 className="sr-only">Mortar AI</h1>
-        <ChatPane
-          key={chat.id}
-          chat={chat}
-          sessions={sessions}
-          booking={open?.booking}
-          earlierDay={open ? undefined : earlier?.day}
-          threads={usedToday}
-          brief={brief}
-          queue={queue}
-          onToday={goTo(sessions.openToday)}
-          onThread={(id) => goTo(() => sessions.openThread(id))()}
-        />
-      </main>
-      <TourButton />
-    </div>
+      <h1 className="sr-only">Mortar AI</h1>
+      <ChatPane
+        key={chat.id}
+        chat={chat}
+        sessions={sessions}
+        booking={open?.booking}
+        earlierDay={open ? undefined : earlier?.day}
+        threads={usedToday}
+        brief={brief}
+        queue={queue}
+        onToday={goTo(sessions.openToday)}
+        onThread={(id) => goTo(() => sessions.openThread(id))()}
+      />
+    </main>
   )
 }

@@ -1,14 +1,14 @@
 /**
  * The slim top bar on small screens, below `lg`, where the sidebar is a drawer.
- * Shows the menu button, breadcrumbs and Ask Mortar AI; the profile menu, the
- * theme switch and the Add menu live in the drawer.
+ * Shows the menu button, the view switch, breadcrumbs and Ask Mortar AI; the profile menu, the
+ * theme switch and the Add menu live in the drawer. Mortar AI has no breadcrumbs and is itself where to ask.
  */
 
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { NotificationPopover } from '@/components/ui/NotificationPopover'
 import { AskTrigger } from '@/components/brain/AskTrigger'
-import { ModeSwitch } from './ModeSwitch'
+import { ModeSwitch, useAiView } from './ModeSwitch'
 import { usePersona } from '@/lib/persona'
 import { ChevronRight, Home, Menu } from 'lucide-react'
 
@@ -51,6 +51,8 @@ function useBreadcrumbs(): Crumb[] {
  */
 export function AppNav({ minimal, onMenuClick }: { minimal?: boolean; onMenuClick?: () => void } = {}) {
   const crumbs = useBreadcrumbs()
+  const onAi = useLocation().pathname === '/ai'
+  const [ai, onSwitch] = useAiView()
 
   // Show only the last (current) crumb on mobile to save horizontal space
   const lastCrumb = crumbs[crumbs.length - 1]
@@ -67,7 +69,13 @@ export function AppNav({ minimal, onMenuClick }: { minimal?: boolean; onMenuClic
                   <button
                     type="button"
                     aria-label="Open menu"
-                    onClick={onMenuClick}
+                    // Focus handed back after a tap is not a wish to read the tooltip.
+                    onFocus={(e) => !e.currentTarget.matches(':focus-visible') && e.preventDefault()}
+                    onClick={(e) => {
+                      // Safari leaves a pressed button without focus, and the drawer gives focus back to what had it.
+                      e.currentTarget.focus()
+                      onMenuClick()
+                    }}
                     className="flex size-9 shrink-0 items-center justify-center rounded-v2-sm text-v2-text-secondary transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover hover:text-v2-text"
                   >
                     <Menu className="h-5 w-5" />
@@ -77,8 +85,8 @@ export function AppNav({ minimal, onMenuClick }: { minimal?: boolean; onMenuClic
               </Tooltip>
             </TooltipProvider>
           )}
-          {!minimal && onMenuClick && <ModeSwitch />}
-          {!minimal && (
+          {!minimal && onMenuClick && <ModeSwitch ai={ai} onSwitch={onSwitch} />}
+          {!minimal && !onAi && (
             <>
               {/* Full breadcrumbs at sm+ */}
               <div className="hidden min-w-0 items-center gap-1 text-sm sm:flex">
@@ -113,7 +121,7 @@ export function AppNav({ minimal, onMenuClick }: { minimal?: boolean; onMenuClic
 
         {/* Right: Ask + Notifications */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <AskTrigger />
+          {!onAi && <AskTrigger />}
           <NotificationPopover />
         </div>
       </div>

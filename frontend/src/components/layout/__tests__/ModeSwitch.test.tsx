@@ -1,41 +1,45 @@
-import { useEffect, useState } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { use, useEffect, useLayoutEffect, useState } from 'react'
+import { describe, expect, it } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { PersonaProvider } from '@/lib/persona'
-import { ModeSwitch } from '../ModeSwitch'
-
-const motion = vi.hoisted(() => ({ reduce: false }))
-vi.mock('framer-motion', async (actual) => ({
-  ...(await actual<typeof import('framer-motion')>()),
-  useReducedMotion: () => motion.reduce
-}))
-
-/** Where each word's half of the switch starts. jsdom lays nothing out, so the test says. */
-const LEFT = { 'Mortar AI': 0, Dashboard: 100 }
+import { ModeSwitch, useAiView } from '../ModeSwitch'
 
 let go: ReturnType<typeof useNavigate>
-/** Each view is its own shell with its own switch, as in the app. */
-function Shell({ view }: { view: string }) {
+/** Each view the switch showed, however briefly. */
+let shown: string[]
+/** The one switch, beside the page as in the app. */
+function Sidebar() {
   const navigate = useNavigate()
   useEffect(() => {
     go = navigate
   })
+  const [ai, onSwitch] = useAiView()
+  useLayoutEffect(() => {
+    shown.push(ai ? 'Mortar AI' : 'Dashboard')
+  }, [ai])
   const [compact, setCompact] = useState(false)
   return (
-    <section aria-label={view}>
-      <ModeSwitch compact={compact} />
+    <>
+      <ModeSwitch ai={ai} onSwitch={onSwitch} compact={compact} />
       <button onClick={() => setCompact(true)}>Collapse</button>
-    </section>
+    </>
   )
 }
-function open(path: string) {
+/** A page that is drawn once `ready` settles. */
+function Page({ name, ready }: { name: string; ready?: Promise<void> }) {
+  if (ready) use(ready)
+  return <h1>{name}</h1>
+}
+function open(path: string, dashboard?: Promise<void>) {
+  shown = []
   render(
     <MemoryRouter initialEntries={[path]}>
       <PersonaProvider>
+        <Sidebar />
         <Routes>
-          <Route path="/ai" element={<Shell key="ai" view="Mortar AI" />} />
-          <Route path="*" element={<Shell key="dashboard" view="Dashboard" />} />
+          <Route path="/ai" element={<Page name="Chat" />} />
+          <Route path="*" element={<Page name="Overview" ready={dashboard} />} />
         </Routes>
       </PersonaProvider>
     </MemoryRouter>
@@ -43,91 +47,67 @@ function open(path: string) {
 }
 
 const word = (name: string) => screen.getByRole('link', { name })
-const pill = () => document.querySelector<HTMLElement>('nav [aria-hidden="true"]')!
-/** The word the pill belongs to. */
-const under = () => pill().closest('a')!.textContent
-/** How far the pill is drawn from its own word. */
-const offset = () => Number(/translate(?:3d|X)\((-?[\d.]+)px/.exec(pill().style.transform)?.[1] ?? 0)
-const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)))
-/** Every place the pill is drawn while it settles. */
-async function drawn() {
-  const seen: number[] = []
-  for (let i = 0; i < 30; i++) {
-    seen.push(offset())
-    await wait(10)
-  }
-  return seen
-}
+const pill = () => document.querySelector<HTMLElement>('nav > [aria-hidden="true"]')!
+/** The word the pill is under, and the word marked as the view. jsdom lays nothing out, so the class says where. */
+const view = () => [
+  pill().className.includes('translate-x-') ? 'Dashboard' : 'Mortar AI',
+  document.querySelector('nav a[aria-current]')!.textContent
+]
+const at = (name: string) => [name, name]
+const page = () => screen.getByRole('heading').textContent
 
-beforeEach(() => {
-  motion.reduce = false
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    const left = LEFT[this.closest('nav a')?.textContent as keyof typeof LEFT] ?? 0
-    // A collapsed rail holds the words 6 px further along.
-    return new DOMRect(this.closest('[inert]') ? left + 6 : left, 0, 100, 28)
-  })
-})
-afterEach(async () => {
-  cleanup()
-  // The next visit is a later frame, as in the browser.
-  await wait(50)
-  vi.restoreAllMocks()
-})
-
-describe('ModeSwitch pill', () => {
-  it('slides from the word it left to the word it is on, on a click, Back and Forward', async () => {
+describe('ModeSwitch', () => {
+  it('moves one pill to the word in view on a click, Back and Forward', () => {
     open('/ai')
-    await wait(50)
-    for (const [change, to, from] of [
-      [() => fireEvent.click(word('Dashboard')), 'Dashboard', -100],
-      [() => act(() => go(-1)), 'Mortar AI', 100],
-      [() => act(() => go(1)), 'Dashboard', -100]
+    const one = pill()
+    expect(view()).toEqual(at('Mortar AI'))
+    for (const [change, to] of [
+      [() => fireEvent.click(word('Dashboard')), 'Dashboard'],
+      [() => act(() => go(-1)), 'Mortar AI'],
+      [() => act(() => go(1)), 'Dashboard']
     ] as const) {
       change()
-      expect(under()).toBe(to)
-      const seen = await drawn()
-      // From the other word, always closer, and then still.
-      expect(Math.max(...seen.map((x) => x * Math.sign(from)))).toBeGreaterThan(50)
-      const path = seen.slice(seen.findIndex((x) => x !== 0)).map(Math.abs)
-      expect(path).toEqual([...path].sort((a, b) => b - a))
-      expect(path.at(-1)).toBe(0)
+      expect(view()).toEqual(at(to))
+      expect(pill()).toBe(one)
     }
+    expect(document.querySelectorAll('nav > [aria-hidden="true"]')).toHaveLength(1)
   })
 
-  it('ends on the last word pressed after quick repeats', async () => {
+  it('answers the press before the page it opens is drawn, and turns back when pressed again', async () => {
+    let draw!: () => void
+    open(
+      '/ai',
+      new Promise((resolve) => {
+        draw = resolve
+      })
+    )
+    await act(async () => void fireEvent.click(word('Dashboard')))
+    expect(page()).toBe('Chat')
+    expect(view()).toEqual(at('Dashboard'))
+    await act(async () => void fireEvent.click(word('Mortar AI')))
+    expect(view()).toEqual(at('Mortar AI'))
+    await act(async () => void fireEvent.click(word('Dashboard')))
+    await act(async () => draw())
+    expect(page()).toBe('Overview')
+    expect(view()).toEqual(at('Dashboard'))
+  })
+
+  it('stays when the press opens another tab', () => {
     open('/ai')
-    await wait(50)
-    for (const name of ['Dashboard', 'Mortar AI', 'Dashboard', 'Mortar AI', 'Dashboard']) {
-      fireEvent.click(word(name))
-      await wait(40)
-    }
-    await wait(300)
-    expect(document.querySelectorAll('nav [aria-hidden="true"]')).toHaveLength(1)
-    expect([under(), offset()]).toEqual(['Dashboard', 0])
+    // The browser follows the link itself here, which jsdom cannot.
+    word('Dashboard').addEventListener('click', (e) => e.preventDefault())
+    fireEvent.click(word('Dashboard'), { ctrlKey: true })
+    expect(shown).toEqual(['Mortar AI'])
   })
 
-  it.each([
-    ['/ai', 'Mortar AI'],
-    ['/chase', 'Dashboard']
-  ])('is in place at once on a direct visit to %s', async (path, name) => {
-    open(path)
-    expect(under()).toBe(name)
-    expect(new Set(await drawn())).toEqual(new Set([0]))
-  })
-
-  it('stays under its word while the rail collapses', async () => {
+  it('keeps the focus on the one button of a collapsed rail', () => {
     open('/chase')
-    await wait(50)
     fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
-    expect(new Set(await drawn())).toEqual(new Set([0]))
-  })
-
-  it('is in place at once with reduced motion', async () => {
-    motion.reduce = true
-    open('/ai')
-    await wait(50)
-    fireEvent.click(word('Dashboard'))
-    expect(under()).toBe('Dashboard')
-    expect(new Set(await drawn())).toEqual(new Set([0]))
+    const button = word('Go To Mortar AI')
+    button.focus()
+    fireEvent.click(button)
+    expect(page()).toBe('Chat')
+    expect(document.activeElement).toBe(word('Go To Dashboard'))
+    expect(word('Go To Dashboard')).toBe(button)
   })
 })

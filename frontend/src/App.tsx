@@ -51,9 +51,9 @@ export function App() {
         <Route path="/faq" element={<FaqPage />} />
       </Route>
       <Route path="/app" element={<HomeRedirect />} />
-      {/* Mortar AI has its own shell, and every persona may open it. */}
-      <Route path="/ai" element={<MortarAiPage />} />
       <Route element={<AppShell />}>
+        {/* Every persona may open Mortar AI. */}
+        <Route path="/ai" element={<MortarAiPage />} />
         {/* Open to every role: a case can be handed to any of them. */}
         <Route path="/bookings/:id" element={<BookingDetailPage />} />
         <Route path="/bookings/:id/flow" element={<SimpleFlowPage />} />
