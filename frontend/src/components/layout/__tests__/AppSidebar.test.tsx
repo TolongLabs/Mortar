@@ -235,6 +235,16 @@ describe('AppSidebar', () => {
     expect([inert(words()), inert(one())]).toEqual([false, true])
   })
 
+  it('opens Find A Booking on the slash key while the drawer is closed, not while it is open', () => {
+    const { unmount } = renderSidebar('/chase', false)
+    fireEvent.keyDown(window, { key: '/' })
+    expect(screen.getByRole('dialog', { name: 'Find A Booking' })).toBeTruthy()
+    unmount()
+    renderSidebar('/chase', true)
+    fireEvent.keyDown(window, { key: '/' })
+    expect(screen.queryByRole('dialog', { name: 'Find A Booking' })).toBeNull()
+  })
+
   it('opens Find A Booking on the slash key and goes to the picked case', () => {
     renderSidebar()
     fireEvent.keyDown(window, { key: '/' })

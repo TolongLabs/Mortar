@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { InsightBooking, SecondBankScenario } from '@mortar/core'
 import { SecondBankCard } from '../SecondBankCard'
@@ -44,5 +44,17 @@ describe('SecondBankCard', () => {
     const name = within(table).getByText(LONG_NAME)
     expect(name.classList.contains('truncate')).toBe(true)
     expect(within(table).getByRole('row', { name: new RegExp(LONG_NAME) })).toBeTruthy()
+  })
+
+  it('shows three eligible bookings, and every one of a longer list on demand', () => {
+    const eligible = [1, 2, 3, 4, 5].map((n) => ({ ...booking, bookingId: `BK-900${n}` }))
+    const { rerender } = render(<SecondBankCard scenario={{ ...scenario, eligible }} />, { wrapper: MemoryRouter })
+    const links = () => within(screen.getByRole('table', { name: 'Eligible Now' })).getAllByRole('link')
+    expect(links()).toHaveLength(3)
+    fireEvent.click(screen.getByRole('button', { name: 'Show All 5' }))
+    expect(links()).toHaveLength(5)
+    rerender(<SecondBankCard scenario={{ ...scenario, eligible: eligible.slice(0, 3) }} />)
+    expect(links()).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: /^Show/ })).toBeNull()
   })
 })

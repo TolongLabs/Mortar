@@ -19,7 +19,7 @@ Contents:
 
 ## Signing in and switching profile
 
-1. Open `/sign-in` to **Choose A Desk**. Demo profiles use sample data and need no password.
+1. Open `/sign-in` to **Choose A Desk**. No password is needed.
 2. Pick **Nurul Aina** or **Farah Izzati** (Sales Admin), **Tan Mei Ling** (Loan Admin), **Arvind Raj** (Legal Admin), or **Robert Khoo** (Manager). The scope line says whether the profile can open assigned cases or all cases.
 3. Select **Continue As {Name}**. Every profile opens **Mortar AI** (`/ai`). To work as Manager, pick **Robert Khoo** on **Choose A Desk** and select **Continue As Robert Khoo**.
 4. To change desks, open the profile menu in the sidebar and use **Switch Profile**. The chooser preselects the profile you last used on this browser.
@@ -123,7 +123,7 @@ Who can open it: Legal Admin and Manager (`/legal` in `frontend/src/App.tsx`). L
 
 Who can open it: every persona (`/forecast` in `frontend/src/App.tsx`).
 
-1. As a Sales, Loan or Legal Admin, pick a report in the rail on the left: `Signing Outlook`, `Approved, Awaiting SPA`, `Where Bookings Are Waiting`, `Conversion And Turnaround` or `Lost Bookings`. Each shows its headline figure (`frontend/src/pages/ForecastPage.tsx`). As the Manager, the page opens on the 30-day SPA rate, booked against expected value and What To Change; the five reports sit behind Detailed Reports.
+1. As a Sales, Loan or Legal Admin, pick a report in the rail on the left: `Signing Outlook`, `Approved, Awaiting SPA`, `Where Bookings Are Waiting`, `Conversion And Turnaround` or `Lost Bookings`. Each shows its headline figure (`frontend/src/pages/ForecastPage.tsx`). As the Manager, the page opens on the 30-day SPA rate, booked against expected value and What To Change; the five reports sit behind Detailed Reports. Below them, Nearby Projects shows a map and a table: point at a project, or tap it, for its price, share sold and days to SPA. The map shows distance, not direction.
 2. Read the chosen report beside it: four figures, its charts and its bookings table. Tabs above the table switch the list, and the controls at its bottom right page through it.
 3. Open `How This Is Counted` for the method, the caveats and, on Signing Outlook, the `Expected` versus `Happened` accuracy check. When history is too thin, Signing Outlook says the booking-day-30 estimate is unavailable; the other reports stay available. `Ask Mortar AI` asks about the chosen report.
 4. Reach (whose history counts) follows the persona: Manager sees all, Sales Admin keeps their own, Loan and Legal hold a booking only while it is theirs to move (`frontend/src/pages/ForecastPage.tsx`).
@@ -134,11 +134,11 @@ Who can open it: every persona (`/forecast` in `frontend/src/App.tsx`).
 
 Who can open it: every persona (`/what-works` in `frontend/src/App.tsx`).
 
-1. Choose `Sample 1` or `Sample 2`. Each is 3,000 simulated bookings where the buyer said another project is cheaper. Mortar studies the past ones, tries the best step on new ones, then keeps or drops it, in about 3 seconds.
-2. Read the result: `Kept` or `Dropped`, and how many buyers signed when staff were asked to take the step against when they carried on as usual.
-3. Open `How Mortar Learned This` for what changed, why, how it was checked, what else was tried and what was hidden in the sample. It opens over the page and, on a desktop screen, shows every part for both samples without scrolling.
-4. After `Kept`, follow a buyer's name to a booking the step now leads. The list holds only bookings you may open. The card says “Demo only”, and `Undo` clears the result.
-5. `Run Again` tests the same sample on newly made bookings, so the figures change.
+1. Press `Run Scenario A`, then `Run Scenario B`. In each, buyers have found a cheaper project, and four cards fill from left to right in about 3 seconds.
+2. `The Hunch` names the step that looked best in past bookings. `The Fair Test` shows how many buyers signed when staff were asked to take that step, against when they carried on as usual.
+3. `The Verdict` says `Kept`, `Dropped` or `Nothing Kept`, and what changes. After `Kept`, it counts the open bookings whose first step changes, and `Undo` clears the result.
+4. `What Was Hidden` says what was built into the scenario, and whether Mortar got it right.
+5. `Run Again` tests the same scenario on newly made bookings, so the figures change.
 
 **Notes:** While a comparison is `Kept`, the bookings it helps lead with `Compare Nearby Projects` on every screen, in place of `Call The Buyer`, and the case marks it `Learned By Mortar`. A drop or `Undo` puts `Call The Buyer` back. Ask Mortar AI, Slack and connected agents still say Call The Buyer. The result stays in this browser and changes the suggested next step only. It never changes a booking. See [ADR 0043](/docs/decisions/0043-what-works-fair-test.md).
 

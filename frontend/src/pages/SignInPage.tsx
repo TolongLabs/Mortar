@@ -79,7 +79,7 @@ export function SignInPage() {
           <h1 id="desk-title" className="text-[34px] leading-10 tracking-[-0.04em]">
             Choose A Desk
           </h1>
-          <p className="v2-lead text-v2-text-secondary">Demo profiles with sample data. No password needed.</p>
+          <p className="v2-lead text-v2-text-secondary">No password needed.</p>
           <ProfileChooser value={chosen} onChange={setChosen} onPreview={setPreview} />
           <p id="desk-scope" className="text-sm text-v2-text-secondary">
             {selected.persona === 'manager' ? 'Access to all cases.' : 'Access to your assigned cases only.'}

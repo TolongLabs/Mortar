@@ -28,13 +28,13 @@ afterEach(() => {
 })
 
 describe('landing page', () => {
-  it('states the claim and says the data is a sample', () => {
+  it('states the claim, with no label on the data', () => {
     renderLanding()
     const claim = screen.getByRole('heading', { level: 1 })
     expect(claim.textContent).toBe('Booked Is Not Sold.Signed Is.')
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByText('Mortar names what is stuck on every booking, and who moves next.')).toBeTruthy()
-    expect(within(find('[data-hero-copy]')).getByText('Sample data')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/sample|simulated|example|demo/i)
     expect(text(find('[data-statement]'))).toBe('Most bookings stall between the bank and the SPA.')
   })
 
@@ -58,7 +58,7 @@ describe('landing page', () => {
     expect(links[1].getAttribute('href')).toBe('/sign-in')
     expect(links[0].closest('header')).toBeTruthy()
     expect(links[1].closest('[data-closing]')).toBeTruthy()
-    expect(screen.getByText('Demo profiles with sample data. No password needed.')).toBeTruthy()
+    expect(screen.getByText('No password needed.')).toBeTruthy()
   })
 
   it('points every bar link at a section that exists', () => {
@@ -95,7 +95,7 @@ describe('landing page', () => {
     cards.forEach((card, index) => {
       expect(within(card).getByText(`${index + 1} of 5`)).toBeTruthy()
       expect(card.querySelectorAll('.l-covers li')).toHaveLength(3)
-      expect(within(card).getByText('Sample data from a demo project.')).toBeTruthy()
+      expect(card.textContent).not.toMatch(/sample|simulated|example|demo/i)
     })
   })
 

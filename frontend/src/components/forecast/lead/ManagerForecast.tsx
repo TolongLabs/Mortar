@@ -34,8 +34,6 @@ export function ManagerForecast({ data, children }: { data: ForecastData | null;
   const cohort = data && intake && cohortResult(data.dataset, intake.from, intake.to, data.insights.asOf)
   const supported = data?.insights.forecast.support === 'supported'
   const recordedRate = cohort?.rate == null ? 'No Data' : formatPercent(cohort.rate)
-  const from = cohort && formatDate(cohort.from)
-  const to = cohort && formatDate(cohort.to)
 
   async function copySummary() {
     if (!data) return
@@ -76,76 +74,57 @@ export function ManagerForecast({ data, children }: { data: ForecastData | null;
 
   return (
     <div className="@container mx-auto flex w-full max-w-[1600px] flex-col gap-8 px-2 pt-2 pb-12 font-v2-sans text-v2-text">
-      <div data-tour="forecast-hero">
-        <HeroCard
-          image="forecast"
-          numeral={numeral}
-          title="Forecast"
-          meta={asOf && `Records To ${formatDate(asOf)}`}
-          stats={
-            value
-              ? [
-                  { value: recordedRate, label: '30-day SPA rate' },
-                  { value: supported ? formatRmCompact(value.expectedRm) : 'No Data', label: 'expected by day 30' }
-                ]
-              : []
-          }
-          action={
-            data
-              ? { label: 'Copy Weekly Summary', onClick: () => void copySummary(), tour: 'forecast-copy-summary' }
-              : undefined
-          }
-          secondaryAction={
-            data && channel
-              ? {
-                  label: 'Send Weekly Summary',
-                  onClick: () => void sendSummary(),
-                  disabled: sending,
-                  tour: 'forecast-send-summary'
-                }
-              : undefined
-          }
-          className="@max-3xl:h-auto @max-3xl:min-h-[200px] @max-3xl:pt-14 @max-3xl:pb-5 @max-3xl:[&>div:last-child]:relative @max-3xl:[&>div:last-child]:inset-auto @max-3xl:[&>div:last-child]:mx-5 @max-3xl:[&>div:last-child]:flex-col @max-3xl:[&>div:last-child]:items-start @max-3xl:[&>div:last-child]:gap-3 @max-3xl:[&>div:last-child>div]:flex-wrap @max-3xl:[&_h1]:text-[48px] @max-3xl:[&_h1]:leading-[52px]"
-        />
-      </div>
-      {children}
-      {cohort && value && data ? (
-        <>
-          <section className="space-y-6 px-2 @3xl:px-6">
-            <ForecastSectionHeader title="30-Day SPA Rate">
-              {cohort.enrolled > 0
-                ? `${cohort.signedByDay30} of ${cohort.enrolled} bookings made ${from} to ${to} signed by day 30, with ${cohort.signedLater} signed later, ${cohort.exited} exited and ${cohort.unsigned} unsigned.`
-                : `No bookings were made from ${from} to ${to}.`}
-            </ForecastSectionHeader>
+      {/* The first view fills the window, so Detailed Reports starts under the fold. The cap stops a very tall window stretching it. */}
+      <div className="flex flex-col gap-4 @4xl:min-h-[min(calc(100dvh-56px),65rem)] @4xl:[@media(max-height:859px)]:gap-3">
+        <div data-tour="forecast-hero">
+          <HeroCard
+            image="forecast"
+            numeral={numeral}
+            title="Forecast"
+            meta={asOf && `Records To ${formatDate(asOf)}`}
+            stats={
+              value
+                ? [
+                    { value: recordedRate, label: '30-day SPA rate' },
+                    { value: supported ? formatRmCompact(value.expectedRm) : 'No Data', label: 'expected by day 30' }
+                  ]
+                : []
+            }
+            action={
+              data
+                ? { label: 'Copy Weekly Summary', onClick: () => void copySummary(), tour: 'forecast-copy-summary' }
+                : undefined
+            }
+            secondaryAction={
+              data && channel
+                ? {
+                    label: 'Send Weekly Summary',
+                    onClick: () => void sendSummary(),
+                    disabled: sending,
+                    tour: 'forecast-send-summary'
+                  }
+                : undefined
+            }
+            className="@max-3xl:h-auto @max-3xl:min-h-[200px] @max-3xl:pt-14 @max-3xl:pb-5 @max-3xl:[&>div:last-child]:relative @max-3xl:[&>div:last-child]:inset-auto @max-3xl:[&>div:last-child]:mx-5 @max-3xl:[&>div:last-child]:flex-col @max-3xl:[&>div:last-child]:items-start @max-3xl:[&>div:last-child]:gap-3 @max-3xl:[&>div:last-child>div]:flex-wrap @max-3xl:[&_h1]:text-[48px] @max-3xl:[&_h1]:leading-[52px] @4xl:[@media(max-height:859px)]:h-[136px]"
+          />
+        </div>
+        {children}
+        {cohort && value && data ? (
+          <div className="flex flex-1 flex-col gap-4 px-2 @3xl:px-6 @4xl:[@media(max-height:859px)]:gap-3">
             <ForecastRate cohort={cohort} rate={recordedRate} value={value} supported={supported} />
-          </section>
-          <section
-            id="what-to-change"
-            data-tour="forecast-what-to-change"
-            aria-label="What To Change"
-            className="space-y-6 px-2 @3xl:px-6"
-          >
-            <ForecastSectionHeader title="What To Change">
-              Where one more action could turn a stalled booking into a signing.
-            </ForecastSectionHeader>
             <SecondBankCard scenario={secondBankScenario(data.insights)} />
+          </div>
+        ) : null}
+      </div>
+      {data ? (
+        <>
+          <div className="px-2 @3xl:px-6">
             <DetailedReports {...data} />
-          </section>
+          </div>
           <NearbyForecast dataset={data.dataset} />
         </>
       ) : null}
     </div>
-  )
-}
-
-function ForecastSectionHeader({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <header className="flex flex-col gap-2 @3xl:flex-row @3xl:items-center @3xl:justify-between @3xl:gap-6">
-      <h2 className="text-[34px] leading-10 tracking-[-0.04em]">{title}</h2>
-      <p className="w-full max-w-[420px] text-[15px] leading-[22px] tracking-[-0.005em] text-v2-text-secondary">
-        {children}
-      </p>
-    </header>
   )
 }
 
