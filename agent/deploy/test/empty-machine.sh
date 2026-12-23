@@ -54,7 +54,7 @@ chmod 600 "$TEST_HOME/config.yml"
 echo "1. Running setup.sh non-interactively..."
 MODEL_KEY="made-up-model-key"
 run_setup() {
-  env MORTAR_AGENT_HOME="$TEST_HOME" COMPOSE_PROJECT_NAME="$PROJECT" DASHBOARD_PORT="$PORT" \
+  env MORTAR_AGENT_HOME="$TEST_HOME" MORTAR_AGENT_BIN="$TEST_HOME/bin" COMPOSE_PROJECT_NAME="$PROJECT" DASHBOARD_PORT="$PORT" \
     SETUP_NONINTERACTIVE=1 SETUP_COMPOSE_OVERRIDE="$OVERRIDE" bash "$AGENT_DIR/setup.sh" "$@"
 }
 MORTAR_URL="https://mortar.invalid" LLM_API_KEY="$MODEL_KEY" TYPESAFE_API_KEY="" \
@@ -243,6 +243,26 @@ bridge_before="$(docker inspect --format '{{.Id}} {{.State.StartedAt}}' "$(compo
 run_setup setup > "$TEST_HOME/setup.out"
 [ "$keys_before" = "$(cat "$TEST_HOME"/*.env | sha256sum)" ] || { echo "FAIL: a second setup changed a key" >&2; exit 1; }
 [ "$bridge_before" = "$(docker inspect --format '{{.Id}} {{.State.StartedAt}}' "$(compose ps -q bridge)")" ] || { echo "FAIL: a second setup recreated the bridge" >&2; exit 1; }
+
+echo "8c. The mortar-agent command works from another folder..."
+agent_command() { (cd / && env -u DISPLAY -u WAYLAND_DISPLAY "$TEST_HOME/bin/mortar-agent" "$@"); }
+agent_command status | tee "$TEST_HOME/status.out"
+grep -q '^WhatsApp  Connected since ' "$TEST_HOME/status.out" || { echo "FAIL: status does not say that the phone is connected" >&2; exit 1; }
+grep -q '^Parts     5 of 5 healthy$' "$TEST_HOME/status.out" || { echo "FAIL: status does not count five healthy parts" >&2; exit 1; }
+agent_command open | grep -q '#code=' || { echo "FAIL: without a screen, open did not print the link" >&2; exit 1; }
+if agent_command login | grep -q '#code='; then echo "FAIL: login printed a link into a pipe" >&2; exit 1; fi
+agent_command hold >/dev/null
+[ -e "$TEST_HOME/HOLD" ] && agent_command status | grep -q '^Updates   Held' || { echo "FAIL: hold did not hold updates" >&2; exit 1; }
+agent_command resume >/dev/null
+[ ! -e "$TEST_HOME/HOLD" ] || { echo "FAIL: resume left updates held" >&2; exit 1; }
+agent_command logs 200 > "$TEST_HOME/logs.out"
+[ -s "$TEST_HOME/logs.out" ] || { echo "FAIL: logs printed nothing" >&2; exit 1; }
+if grep -Eq '[0-9]{7,}' "$TEST_HOME/logs.out"; then echo "FAIL: logs printed a long number" >&2; exit 1; fi
+if agent_command nonsense 2>/dev/null; then echo "FAIL: an unknown command passed" >&2; exit 1; fi
+compose stop external >/dev/null
+if agent_command status > "$TEST_HOME/status.out"; then echo "FAIL: status passed with a stopped part" >&2; exit 1; fi
+grep -q 'Not healthy: external' "$TEST_HOME/status.out" || { cat "$TEST_HOME/status.out" >&2; exit 1; }
+compose up -d --no-deps --wait external >/dev/null
 
 echo "9. Restarting all services and checking members and settings persist..."
 compose restart bridge gateway external internal >/dev/null

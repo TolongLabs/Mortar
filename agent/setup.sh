@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Mortar agent installer and checker for Linux and macOS (bash 3.2+).
-# Commands: setup (default), doctor, login.
+# Commands: see usage() below. `mortar-agent`, which the setup installs, runs the same ones from any folder.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -8,6 +8,11 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 CONFIG_DIR="${MORTAR_AGENT_HOME:-$HOME/.mortar-agent}"
 PROJECT="${COMPOSE_PROJECT_NAME:-mortar-agent}"
 COMPOSE_FILE_PATH="$SCRIPT_DIR/deploy/mortar.compose.yml"
+# The updater keeps its own newer copy. Anything but a setup must use it, or it would put an old layout back.
+if [ "${1:-setup}" != setup ] && [ -f "$CONFIG_DIR/updater/mortar.compose.yml" ]; then
+  COMPOSE_FILE_PATH="$CONFIG_DIR/updater/mortar.compose.yml"
+fi
+HOLD_FILE="$CONFIG_DIR/HOLD"
 AGENT_IMAGE="${AGENT_IMAGE:-mortar-agent:local}"
 BRIDGE_IMAGE="${BRIDGE_IMAGE:-mortar-bridge:local}"
 MIN_FREE_KB=$((5 * 1024 * 1024))
@@ -138,12 +143,9 @@ check_prereqs() {
 
 print_login() {
   local link
-  if [ ! -f "$CONFIG_DIR/compose.env" ]; then
-    echo "No config found at $CONFIG_DIR. Run ./setup.sh first." >&2
-    exit 1
-  fi
+  need_config
   if [ ! -t 1 ] && [ "${LOGIN_TO_PIPE:-0}" != "1" ]; then
-    echo "Run ./setup.sh login in a terminal to get the sign-in link."
+    echo "Run mortar-agent login in a terminal to get the sign-in link."
     return 0
   fi
   link="$(compose_cmd exec -T -e LOGIN_TO_PIPE=1 gateway node dist/src/group/main.js --login)"
@@ -248,8 +250,169 @@ cmd_setup() {
   # Before the wait: a gateway without its network never turns healthy. The volumes stay.
   network_is_shared || compose_cmd rm --stop --force bridge gateway
   compose_cmd up -d --wait
+  install_command
   echo "Your sign-in link works once, for 10 minutes:"
   print_login
+}
+
+need_config() {
+  [ -f "$CONFIG_DIR/compose.env" ] && return 0
+  echo "No config found at $CONFIG_DIR. Run ./setup.sh first." >&2
+  exit 1
+}
+
+# The `mortar-agent` command: this script with this user's settings, for any folder. Another user of the machine runs it
+# through sudo, because the keys and Docker belong to this one.
+cmd_command() {
+  need_config
+  local name value
+  echo '#!/usr/bin/env bash'
+  echo '# Written by setup.sh of the Mortar agent. Run it again after you move the folder.'
+  echo 'set -euo pipefail'
+  printf 'owner=%q\nscript=%q\n' "$(id -un)" "$SCRIPT_DIR/setup.sh"
+  printf 'settings=(MORTAR_AGENT_HOME=%q' "$CONFIG_DIR"
+  for name in COMPOSE_PROJECT_NAME DOCKER_HOST XDG_RUNTIME_DIR SETUP_COMPOSE_OVERRIDE; do
+    value="$(printenv "$name" || true)"
+    [ -z "$value" ] || printf ' %s=%q' "$name" "$value"
+  done
+  echo ')'
+  cat <<'COMMAND'
+cd /
+run() {
+  if [ "$(id -un)" = "$owner" ]; then
+    env "${settings[@]}" "${extra[@]}" bash "$script" "$@"
+  else
+    sudo -u "$owner" -H env "${settings[@]}" "${extra[@]}" bash "$script" "$@"
+  fi
+}
+# Never empty: an old bash takes an empty list for an unset one.
+extra=(MORTAR_AGENT_COMMAND=1)
+case "${1:-help}" in
+  open)
+    extra=(LOGIN_TO_PIPE=1 "SSH_CONNECTION=${SSH_CONNECTION:-}")
+    out="$(run login)"
+    link="${out%%$'\n'*}"
+    # The browser belongs to the person who typed this, never to the bot's user.
+    if [ -z "${SSH_CONNECTION:-}" ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open >/dev/null 2>&1; then
+      xdg-open "$link" >/dev/null 2>&1 && echo "Opened the dashboard." && exit 0
+    elif [ -z "${SSH_CONNECTION:-}" ] && [ "$(uname)" = Darwin ]; then
+      open "$link" && echo "Opened the dashboard." && exit 0
+    fi
+    printf '%s\n' "$out"
+    ;;
+  login)
+    extra=("SSH_CONNECTION=${SSH_CONNECTION:-}")
+    run login
+    ;;
+  setup)
+    # Only a person in the folder it was cloned to sets it up again.
+    echo "Run ./setup.sh in $(dirname "$script") for that." >&2
+    exit 1
+    ;;
+  *) run "$@" ;;
+esac
+COMMAND
+}
+
+install_command() {
+  local bin="${MORTAR_AGENT_BIN:-$HOME/.local/bin}"
+  local target="$bin/mortar-agent"
+  if [ -e "$target" ] && ! grep -q 'Written by setup.sh of the Mortar agent' "$target"; then
+    echo "$target is another program, so the mortar-agent command was not installed." >&2
+    return 0
+  fi
+  mkdir -p "$bin"
+  cmd_command > "$target.next"
+  chmod 755 "$target.next"
+  mv "$target.next" "$target"
+  case ":$PATH:" in
+    *":$bin:"*) echo "Installed the command: mortar-agent help" ;;
+    *) echo "Installed the command: $target help" ;;
+  esac
+}
+
+cmd_status() {
+  need_config
+  local svc cid healthy=0 down="" phone version updates issues=0
+  for svc in net bridge gateway external internal; do
+    cid="$(compose_cmd ps -q "$svc" 2>/dev/null || true)"
+    if [ -n "$cid" ] && [ "$(docker inspect --format '{{.State.Health.Status}}' "$cid" 2>/dev/null)" = healthy ]; then
+      healthy=$((healthy + 1))
+    else
+      down="$down $svc"
+    fi
+  done
+  # Only the state and its time leave the container, never the QR code.
+  phone="$(compose_cmd exec -T gateway node -e "
+    fetch('http://127.0.0.1:3010/link', { signal: AbortSignal.timeout(5000) }).then((r) => r.json()).then(({ state, since }) => {
+      const words = String(state).replaceAll('_', ' ')
+      const at = new Date(since).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: process.argv[1] || 'UTC' })
+      console.log(words[0].toUpperCase() + words.slice(1) + ' since ' + at)
+    }).catch(() => console.log('Unknown'))
+  " "$(local_zone)" 2>/dev/null || echo Unknown)"
+  cid="$(compose_cmd ps -q gateway 2>/dev/null || true)"
+  version="$([ -z "$cid" ] || docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$cid" | sed -n 's/^AIRA_BUILD_SHA=//p')"
+  if [ -e "$HOLD_FILE" ]; then
+    updates="Held. mortar-agent resume starts them again"
+  elif command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet mortar-compose-updater.timer 2>/dev/null; then
+    updates="On"
+  else
+    updates="Not installed"
+  fi
+  case "$phone" in Connected*) ;; *) issues=1 ;; esac
+  [ -z "$down" ] || issues=1
+  echo "WhatsApp  $phone"
+  echo "Parts     $healthy of 5 healthy${down:+. Not healthy:$down}"
+  echo "Version   $(printf '%.8s' "${version:-unknown}")"
+  echo "Updates   $updates"
+  return "$issues"
+}
+
+local_zone() {
+  if [ -n "${TZ:-}" ]; then
+    printf '%s' "$TZ"
+  elif [ -L /etc/localtime ]; then
+    readlink /etc/localtime | sed 's|.*/zoneinfo/||'
+  fi
+}
+
+# The bridge's own log names people, so it is left out. A long number is hidden in the rest.
+cmd_logs() {
+  need_config
+  local lines="${1:-40}"
+  case "$lines" in
+    '' | *[!0-9]*) echo "Give a number of lines, such as: mortar-agent logs 100" >&2; exit 1 ;;
+  esac
+  compose_cmd logs --no-color --tail "$lines" gateway external internal | sed -E 's/[0-9]{7,}/(number hidden)/g'
+}
+
+cmd_hold() {
+  need_config
+  : > "$HOLD_FILE"
+  echo "Updates are held. The bot keeps running this version."
+}
+
+cmd_resume() {
+  need_config
+  rm -f "$HOLD_FILE"
+  echo "Updates are on again."
+}
+
+usage() {
+  cat <<'USAGE'
+mortar-agent <command>
+
+  open      Open the dashboard, signed in
+  login     Print a sign-in link. It works once, for 10 minutes
+  status    WhatsApp, the five parts, the version and updates
+  doctor    Check every part and say what to do. It changes nothing
+  logs [n]  The last n lines of the bot's log, with numbers hidden
+  reset     Clear both groups' memory between two walks
+  hold      Stop automatic updates
+  resume    Start automatic updates again
+
+In the agent folder, ./setup.sh installs or repairs the agent.
+USAGE
 }
 
 cmd_doctor() {
@@ -447,16 +610,13 @@ cmd_doctor() {
 
 # Between two walks: both memories and the name codes go, and the groups, members, settings and login stay.
 cmd_reset() {
-  if [ ! -f "$CONFIG_DIR/compose.env" ]; then
-    echo "No config found at $CONFIG_DIR. Run ./setup.sh first." >&2
-    exit 1
-  fi
+  need_config
   # However this ends, also on Ctrl+C, the gateway starts again.
   trap 'compose_cmd up -d --no-deps --wait gateway >/dev/null 2>&1 || { echo "The gateway did not start. Run ./setup.sh." >&2; exit 1; }' EXIT
   trap 'exit 130' INT TERM
   compose_cmd stop gateway >/dev/null 2>&1
   if ! compose_cmd run --rm --no-deps -T gateway node dist/src/group/main.js --reset 2>/dev/null; then
-    echo "Not everything was cleared. Run ./setup.sh doctor, then try again." >&2
+    echo "Not everything was cleared. Run mortar-agent doctor, then try again." >&2
     exit 1
   fi
 }
@@ -467,8 +627,14 @@ case "$cmd" in
   doctor) cmd_doctor ;;
   login) print_login ;;
   reset) cmd_reset ;;
+  status) cmd_status ;;
+  logs) cmd_logs "${2:-}" ;;
+  hold) cmd_hold ;;
+  resume) cmd_resume ;;
+  command) cmd_command ;;
+  help | -h | --help) usage ;;
   *)
-    echo "Usage: $0 [setup|doctor|login|reset]" >&2
+    usage >&2
     exit 1
     ;;
 esac
