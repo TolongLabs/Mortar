@@ -369,8 +369,8 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
     async (chat: Chat): Promise<boolean> => {
       try {
         // Looked up now: a thread first asked here was made by the server, and the page was not told its id.
-        const row = (await fetchChats()).bookings.find((r) => r.bookingId === chat.bookingId)
-        if (row) await deleteChat(row.id)
+        const row = (await reach(saved, fetchChats)).bookings.find((r) => r.bookingId === chat.bookingId)
+        if (row) await reach(saved, () => deleteChat(row.id))
       } catch (error) {
         // Already gone.
         if ((error as { status?: number }).status !== 404) return false
@@ -378,7 +378,7 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
       dropThread(chat.id)
       return true
     },
-    [dropThread]
+    [dropThread, saved]
   )
 
   /** Sends a question into `chat`. Resolves `true` once its turn has been added. */

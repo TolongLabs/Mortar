@@ -208,7 +208,11 @@ export function Spotlight({
       setShowRect((current) =>
         !show
           ? null
-          : current && current.top === show.top && current.left === show.left && current.height === show.height
+          : current &&
+              current.top === show.top &&
+              current.left === show.left &&
+              current.width === show.width &&
+              current.height === show.height
             ? current
             : { top: show.top, left: show.left, width: show.width, height: show.height }
       )
@@ -266,7 +270,7 @@ export function Spotlight({
         if (show && (tall || !seen || seen.width < show.box.width)) {
           const part = show.first as HTMLElement
           const previous = part.style.scrollMarginBottom
-          part.style.scrollMarginBottom = `${BOOKMARK_CLEARANCE}px`
+          part.style.scrollMarginBottom = `${BOOKMARK_CLEARANCE + VIEWPORT_MARGIN}px`
           part.scrollIntoView?.({ behavior: reduce ? 'instant' : 'smooth', block: 'end', inline: 'end' })
           part.style.scrollMarginBottom = previous
           schedule()

@@ -196,10 +196,17 @@ async function walk(cfg) {
       if (!s.cardInView) run.problems.push(`${at}: the card is not fully on screen`)
       if (SHOWN[s.title]) {
         const shown = await page.evaluate((selector) => {
-          const { document, innerHeight, innerWidth } = globalThis
-          const r = document.querySelector(selector)?.getBoundingClientRect()
+          const { document, getComputedStyle, innerHeight, innerWidth } = globalThis
+          const part = document.querySelector(selector)
+          const r = part?.getBoundingClientRect()
           const c = document.querySelector('[data-tour-card]').getBoundingClientRect()
           if (!r || r.top < 0 || r.left < 0 || r.bottom > innerHeight || r.right > innerWidth) return 'off screen'
+          for (let parent = part.parentElement; parent; parent = parent.parentElement) {
+            if (!/auto|scroll/.test(getComputedStyle(parent).overflow)) continue
+            const p = parent.getBoundingClientRect()
+            if (r.top < p.top - 1 || r.bottom > p.bottom + 1 || r.left < p.left - 1 || r.right > p.right + 1)
+              return 'scrolled out of sight'
+          }
           return r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top ? 'under the card' : ''
         }, SHOWN[s.title])
         if (shown) run.problems.push(`${at}: the part its words are about is ${shown}`)
