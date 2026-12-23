@@ -315,7 +315,7 @@ Each desk's Hero Card carries a generated soft-focus image of one simple object 
 
 Each file is 1536 by 1024 WebP; the Hero Card crops it to fill. The page follows the theme: the dark file in Dark mode.
 
-A chat on the [Mortar AI page](#mortar-ai-page) opens over a faint crop of one of these files, and its question cards carry them as 40 px pictures.
+The question cards on the [Mortar AI page](#mortar-ai-page) carry these files as 40 px pictures.
 
 Text on a Hero Card's image uses `text/on-image` over the `v2/Scrim/Hero` gradient. The Meta line sits on the weakest part of the image, so on a pale image the scrim is strengthened at the top right until the line reads.
 
