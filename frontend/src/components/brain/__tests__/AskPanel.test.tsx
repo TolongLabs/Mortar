@@ -3,10 +3,19 @@ import { act, configure, fireEvent, render, screen, waitFor } from '@testing-lib
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Snapshot } from '@mortar/core'
-import { DEFAULT_SEED, FORECAST_DOCUMENT_QUESTIONS, PLAYBOOKS, REFERENCE_DATE, STORIES, generate } from '@mortar/core'
-import { PersonaProvider } from '@/lib/persona'
+import {
+  DEFAULT_SEED,
+  DEMO_PROFILES,
+  FORECAST_DOCUMENT_QUESTIONS,
+  PLAYBOOKS,
+  REFERENCE_DATE,
+  STORIES,
+  generate
+} from '@mortar/core'
+import { PersonaProvider, usePersona } from '@/lib/persona'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { AskPanel } from '../AskPanel'
+import { ChatProvider } from '../ChatProvider'
 
 const mocks = vi.hoisted(() => ({
   decideAssistantAction: vi.fn(),
@@ -43,7 +52,9 @@ configure({ defaultIgnore: 'script, style, [data-announcer]' })
 vi.mock('@/lib/api', () => ({
   decideAssistantAction: mocks.decideAssistantAction,
   askAssistantStream: mocks.askAssistantStream,
-  postTask: mocks.postTask
+  postTask: mocks.postTask,
+  fetchChats: vi.fn().mockResolvedValue({ today: null, earlierDays: [], bookings: [] }),
+  fetchChat: vi.fn().mockResolvedValue({ turns: [] })
 }))
 
 vi.mock('@/components/ui/toastConfig', () => ({
@@ -57,11 +68,13 @@ function renderPanel(path = '/') {
         path: '*',
         element: (
           <PersonaProvider>
-            <Dialog open>
-              <DialogContent>
-                <AskPanel onNavigate={vi.fn()} />
-              </DialogContent>
-            </Dialog>
+            <ChatProvider>
+              <Dialog open>
+                <DialogContent>
+                  <AskPanel onNavigate={vi.fn()} />
+                </DialogContent>
+              </Dialog>
+            </ChatProvider>
           </PersonaProvider>
         )
       }
@@ -77,11 +90,13 @@ function strictPanel(question: string, panelKey = 'profile-a') {
     <StrictMode>
       <MemoryRouter>
         <PersonaProvider initialPersona="sales-admin">
-          <Dialog open>
-            <DialogContent>
-              <AskPanel key={panelKey} onNavigate={vi.fn()} initialQuestion={question} />
-            </DialogContent>
-          </Dialog>
+          <ChatProvider>
+            <Dialog open>
+              <DialogContent>
+                <AskPanel key={panelKey} onNavigate={vi.fn()} initialQuestion={question} />
+              </DialogContent>
+            </Dialog>
+          </ChatProvider>
         </PersonaProvider>
       </MemoryRouter>
     </StrictMode>
@@ -108,6 +123,7 @@ describe('AskPanel', () => {
   }
 
   beforeEach(() => {
+    window.localStorage.clear()
     activeSnapshot = SNAP
     mocks.refresh.mockReset()
     mocks.postTask.mockReset().mockResolvedValue({})
@@ -190,7 +206,7 @@ describe('AskPanel', () => {
     expect(mocks.askAssistantStream.mock.calls[0][0]).toMatchObject({
       question: FORECAST_DOCUMENT_QUESTIONS.outlook,
       persona: 'sales-admin',
-      history: []
+      save: true
     })
   })
 
@@ -230,7 +246,7 @@ describe('AskPanel', () => {
     expect(mocks.askAssistantStream).not.toHaveBeenCalled()
   })
 
-  it('starts a new question on profile-key remount without showing an in-flight old reply', async () => {
+  it('starts a new question on profile switch without showing an in-flight old reply', async () => {
     let finishOld: (() => void) | undefined
     mocks.askAssistantStream
       .mockImplementationOnce(
@@ -243,18 +259,51 @@ describe('AskPanel', () => {
           })
       )
       .mockImplementation(noModel)
-    const view = render(strictPanel(FORECAST_DOCUMENT_QUESTIONS.outlook, 'profile-a'))
+    const otherProfile = DEMO_PROFILES.find((p) => p.persona === 'loan-admin')!
+    function SwitchablePanel({ question }: { question: string }) {
+      const { profile, setProfile } = usePersona()
+      return (
+        <>
+          <button type="button" onClick={() => setProfile(otherProfile)}>
+            Switch Profile
+          </button>
+          <Dialog open>
+            <DialogContent>
+              <AskPanel key={profile.id} onNavigate={vi.fn()} initialQuestion={question} />
+            </DialogContent>
+          </Dialog>
+        </>
+      )
+    }
+    const view = render(
+      <MemoryRouter>
+        <PersonaProvider initialPersona="sales-admin">
+          <ChatProvider>
+            <SwitchablePanel question={FORECAST_DOCUMENT_QUESTIONS.outlook} />
+          </ChatProvider>
+        </PersonaProvider>
+      </MemoryRouter>
+    )
     await waitFor(() => expect(mocks.askAssistantStream).toHaveBeenCalledTimes(1))
     const oldSignal = mocks.askAssistantStream.mock.calls[0][2] as AbortSignal
 
-    view.rerender(strictPanel(FORECAST_DOCUMENT_QUESTIONS.approved, 'profile-b'))
+    fireEvent.click(screen.getByRole('button', { name: 'Switch Profile', hidden: true }))
+    view.rerender(
+      <MemoryRouter>
+        <PersonaProvider initialPersona="sales-admin">
+          <ChatProvider>
+            <SwitchablePanel question={FORECAST_DOCUMENT_QUESTIONS.approved} />
+          </ChatProvider>
+        </PersonaProvider>
+      </MemoryRouter>
+    )
     await waitFor(() => expect(screen.getByText('Counted From Your Bookings')).toBeTruthy())
     expect(oldSignal.aborted).toBe(true)
     expect(mocks.askAssistantStream).toHaveBeenCalledTimes(2)
     expect(mocks.askAssistantStream.mock.calls[1][0]).toMatchObject({
       question: FORECAST_DOCUMENT_QUESTIONS.approved,
-      persona: 'sales-admin',
-      history: []
+      persona: 'loan-admin',
+      save: true
     })
 
     await act(async () => {
@@ -272,9 +321,9 @@ describe('AskPanel', () => {
     expect(screen.queryByText("Answers come from Mortar's data. Check before acting.")).toBeNull()
   })
 
-  it('offers the desk its own questions before anything is typed', () => {
+  it('offers the desk its own questions before anything is typed', async () => {
     renderPanel()
-    const chip = screen.getByText('Which Documents Are We Still Chasing?')
+    const chip = await screen.findByText('Which Documents Are We Still Chasing?')
     expect(chip).toBeTruthy()
     // A tile with its question's icon, as the Start frame draws it.
     expect(chip.closest('button')?.querySelectorAll('svg')).toHaveLength(2)
@@ -290,7 +339,7 @@ describe('AskPanel', () => {
     expect(screen.getByText('Which bookings are stuck with the bank?')).toBeTruthy()
   })
 
-  it('sends the question, the desk, and the last few exchanges', async () => {
+  it('sends the question, the desk, and asks the server to save it', async () => {
     renderPanel()
     ask('Which bookings are stuck with the bank?')
     submit()
@@ -298,7 +347,7 @@ describe('AskPanel', () => {
     expect(mocks.askAssistantStream.mock.calls[0][0]).toMatchObject({
       question: 'Which bookings are stuck with the bank?',
       persona: 'sales-admin',
-      history: []
+      save: true
     })
   })
 
@@ -380,7 +429,7 @@ describe('AskPanel', () => {
     expect(screen.queryByRole('button', { name: /check completed/i })).toBeNull()
   })
 
-  it('reads the next question in the light of the last one', async () => {
+  it('sends the next question in the same saved conversation', async () => {
     renderPanel()
     ask('which bookings are stuck with the bank?')
     submit()
@@ -388,14 +437,16 @@ describe('AskPanel', () => {
     ask('and the oldest one?')
     submit()
     await waitFor(() => expect(mocks.askAssistantStream).toHaveBeenCalledTimes(2))
-    expect(mocks.askAssistantStream.mock.calls[1][0].history).toEqual([
-      { question: 'which bookings are stuck with the bank?', answer: 'Nothing to add.' }
-    ])
+    expect(mocks.askAssistantStream.mock.calls[1][0].conversation).toBe(
+      mocks.askAssistantStream.mock.calls[0][0].conversation
+    )
+    expect(mocks.askAssistantStream.mock.calls[1][0].save).toBe(true)
   })
 
   it('falls back to the scripted answer when the server has no model', async () => {
     mocks.askAssistantStream.mockImplementation(noModel)
     renderPanel()
+    await screen.findByText('Which Documents Are We Still Chasing?')
     chip('Which Documents Are We Still Chasing?')
     await waitFor(() => expect(screen.getByText(/are waiting on a document/)).toBeTruthy())
     expect(screen.getByText('Counted From Your Bookings')).toBeTruthy()
@@ -427,7 +478,7 @@ describe('AskPanel', () => {
     submit()
     await waitFor(() => expect(screen.getByText(/do not hold the answer to that/)).toBeTruthy())
     // The suggestions come back, so a miss still leaves somewhere to go.
-    expect(screen.getByText('Which Documents Are We Still Chasing?')).toBeTruthy()
+    expect(await screen.findByText('Which Documents Are We Still Chasing?')).toBeTruthy()
   })
 
   it('refuses an image that is not one, before it is sent', async () => {
@@ -469,7 +520,7 @@ describe('AskPanel', () => {
     }
   })
 
-  it('keeps an attached photo when New Chat stops the question it went with', async () => {
+  it('shows Open In Mortar AI instead of New Chat while a question is in flight', async () => {
     mocks.askAssistantStream.mockImplementation(
       (_input, _onEvent, signal: AbortSignal) =>
         new Promise<void>((_resolve, reject) => signal.addEventListener('abort', () => reject(new Error('Aborted'))))
@@ -491,11 +542,12 @@ describe('AskPanel', () => {
       ask('what does this letter say?')
       submit()
       await waitFor(() => expect(mocks.askAssistantStream).toHaveBeenCalled())
+      expect(screen.queryByRole('button', { name: 'New Chat' })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Open In Mortar AI' })).toBeTruthy()
       await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'New Chat' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
       })
-      expect(screen.getByText('bank-letter.jpg')).toBeTruthy()
-      expect(screen.queryByText('what does this letter say?')).toBeNull()
+      expect(await screen.findByText('Stopped')).toBeTruthy()
     } finally {
       vi.unstubAllGlobals()
     }
@@ -504,6 +556,7 @@ describe('AskPanel', () => {
   it('raises one chase per booking a scripted answer named, then refreshes', async () => {
     mocks.askAssistantStream.mockImplementation(noModel)
     renderPanel()
+    await screen.findByText('Which Documents Are We Still Chasing?')
     chip('Which Documents Are We Still Chasing?')
     await waitFor(() => expect(screen.getByText(/are waiting on a document/)).toBeTruthy())
     const cited = screen.getAllByRole('link').filter((a) => a.textContent?.startsWith('BK-')).length
@@ -516,6 +569,7 @@ describe('AskPanel', () => {
   it('keeps the answer still once it has been given', async () => {
     mocks.askAssistantStream.mockImplementation(noModel)
     renderPanel()
+    await screen.findByText('Which Documents Are We Still Chasing?')
     chip('Which Documents Are We Still Chasing?')
     await waitFor(() => expect(screen.getByText(/are waiting on a document/)).toBeTruthy())
     const answer = screen.getByText(/are waiting on a document/).textContent

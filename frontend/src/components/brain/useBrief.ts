@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Brief } from '@mortar/core'
 import { fetchBrief } from '@/lib/api'
 import { useSnapshot } from '@/lib/data'
@@ -9,7 +9,7 @@ import { useSnapshot } from '@/lib/data'
  */
 export function useBrief() {
   const { snapshot } = useSnapshot()
-  const [brief, setBrief] = useState<Brief | null>(null)
+  const [read, setRead] = useState<Brief | null>(null)
   const [failed, setFailed] = useState(false)
   const [tries, setTries] = useState(0)
   const visit = useRef<Promise<Brief> | null>(null)
@@ -17,17 +17,17 @@ export function useBrief() {
   useEffect(() => {
     if (!snapshot) return
     let current = true
-    const read = visit.current
+    const reading = visit.current
       ? visit.current.then(() => fetchBrief(true))
       : (visit.current = fetchBrief(false).catch((e: unknown) => {
           // Not counted, so the next read opens the visit.
           visit.current = null
           throw e
         }))
-    read.then(
+    reading.then(
       (next) => {
         if (!current) return
-        setBrief(next)
+        setRead(next)
         setFailed(false)
       },
       () => current && setFailed(true)
@@ -37,6 +37,12 @@ export function useBrief() {
     }
   }, [snapshot, tries])
 
+  // A brief kept after a failed read may name a booking the person has since lost.
+  const brief = useMemo(() => {
+    const held = new Set(snapshot?.bookings.map((b) => b.id))
+    const mine = (x: { bookingId: string }) => held.has(x.bookingId)
+    return read && { ...read, ready: read.ready.filter(mine), rows: read.rows.filter(mine) }
+  }, [read, snapshot])
   const retry = useCallback(() => setTries((n) => n + 1), [])
   return { brief, failed, retry }
 }

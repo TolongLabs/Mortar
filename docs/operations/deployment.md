@@ -37,7 +37,7 @@ The live demo runs as a single Render web service, `mortar-server`, built from t
 | Auto-deploy                | After CI checks pass                                                                              |
 | Repository                 | `https://github.com/TolongLabs/Mortar`, branch `main`                                             |
 | GitHub access              | Render's GitHub App in the TolongLabs organization must list `Mortar` under its repository access |
-| Build filter ignored paths | `docs/**`, `**/*.md`                                                                              |
+| Build filter ignored paths | `docs/**`, `**/*.md`, `agent/**`                                                                  |
 | Health check path          | `/api/health`                                                                                     |
 
 The root `render.yaml` records these settings and the names of the environment variables. The service is not synced from that file, so the dashboard stays the authority: change both in the same pull request.

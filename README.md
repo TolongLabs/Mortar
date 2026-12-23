@@ -104,6 +104,7 @@ The running app on the seeded demo dataset. The data is simulated.
 - **Sales Chart** shows every unit by booking state, as a 3D showhouse model or a grid.
 - **Forecast** counts each booking at the conversion rate of its stage, never at face value.
 - **Email intake** records a client's email on its booking by itself, from known senders only, and Mortar AI proposes the update.
+- **WhatsApp agent** answers which papers a booking still needs, in the group, and files the ones the buyer sends. It runs on its own machine: [setup](agent/README.md), [runbook](docs/operations/agent-runbook.md).
 - **Mortar AI** reads each message and proposes an update. Nothing is recorded until a person confirms it.
 - **Mortar AI** is where each person lands after sign-in: their queue, a chat and past chats. One switch opens the dashboard.
 - **Ask Mortar AI** answers from the case data and can propose a change, such as a task. It runs only when the person who asked clicks Approve.

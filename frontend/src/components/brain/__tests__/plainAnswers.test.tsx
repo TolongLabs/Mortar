@@ -7,6 +7,7 @@ import { DEFAULT_SEED, REFERENCE_DATE, STORIES } from '@mortar/core'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { PersonaProvider } from '@/lib/persona'
 import { AskPanel } from '../AskPanel'
+import { ChatProvider } from '../ChatProvider'
 
 const mocks = vi.hoisted(() => ({ ask: vi.fn(), decide: vi.fn(), error: vi.fn() }))
 
@@ -27,7 +28,13 @@ vi.mock('@/lib/data', () => ({
   useSnapshot: () => ({ snapshot: SNAP, loading: false, error: null, refresh: vi.fn() }),
   useCases: () => []
 }))
-vi.mock('@/lib/api', () => ({ askAssistantStream: mocks.ask, decideAssistantAction: mocks.decide, postTask: vi.fn() }))
+vi.mock('@/lib/api', () => ({
+  askAssistantStream: mocks.ask,
+  decideAssistantAction: mocks.decide,
+  postTask: vi.fn(),
+  fetchChats: vi.fn().mockResolvedValue({ today: null, earlierDays: [], bookings: [] }),
+  fetchChat: vi.fn().mockResolvedValue({ turns: [] })
+}))
 vi.mock('@/components/ui/toastConfig', () => ({ notify: { error: mocks.error, info: vi.fn() } }))
 
 configure({ defaultIgnore: 'script, style, [data-announcer]' })
@@ -66,11 +73,13 @@ const panel = () =>
   render(
     <MemoryRouter>
       <PersonaProvider initialPersona="sales-admin">
-        <Dialog open>
-          <DialogContent>
-            <AskPanel onNavigate={vi.fn()} />
-          </DialogContent>
-        </Dialog>
+        <ChatProvider>
+          <Dialog open>
+            <DialogContent>
+              <AskPanel onNavigate={vi.fn()} />
+            </DialogContent>
+          </Dialog>
+        </ChatProvider>
       </PersonaProvider>
     </MemoryRouter>
   )
@@ -155,10 +164,10 @@ describe('Try Again', () => {
     await click(named('Try Again')[0]!)
     expect(calls).toHaveLength(3)
     expect(calls[2]!.input.question).toBe('Second')
-    expect(calls[2]!.input.history).toEqual([
-      { question: 'First', answer: 'One.' },
-      { question: 'Second', answer: 'Two.' }
-    ])
+    expect((calls[2]!.input as { conversation?: string }).conversation).toBe(
+      (calls[1]!.input as { conversation?: string }).conversation
+    )
+    expect((calls[2]!.input as { save?: boolean }).save).toBe(true)
     expect(field().value).toBe('still typing')
     expect(named('Try Again')).toHaveLength(0)
     await calls[2]!.emit(answer('Two again.'))
