@@ -83,6 +83,10 @@ const EVENT_MAP: Partial<Record<ExtractedEvent, { track: Track; kind: EventKind 
   spa_signed: { track: 'legal', kind: 'spa_signed' }
 }
 
+export const EXTRACTED_EVENT_KIND: Partial<Record<ExtractedEvent, EventKind>> = Object.fromEntries(
+  Object.entries(EVENT_MAP).map(([extracted, target]) => [extracted, target?.kind])
+)
+
 /**
  * Turn an extraction into a provisional event for staff review; `null` for `no_update`,
  * and for a loan update whose bank is unclear or no longer deciding, or a decision no bank can take.

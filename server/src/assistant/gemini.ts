@@ -37,8 +37,8 @@ export async function callGemini(options: GeminiOptions): Promise<ModelResponse>
         // facts until it has enough, then answers.
         ...(options.json ? {} : { toolConfig: { functionCallingConfig: { mode: 'AUTO' } } }),
         generationConfig: options.json
-          ? { maxOutputTokens: 1_024, temperature: 0, responseMimeType: 'application/json' }
-          : { maxOutputTokens: 1_024, temperature: 0.2 }
+          ? { maxOutputTokens: options.maxTokens ?? 1_024, temperature: 0, responseMimeType: 'application/json' }
+          : { maxOutputTokens: options.maxTokens ?? 1_024, temperature: 0.2 }
       }),
       signal: options.signal
     })

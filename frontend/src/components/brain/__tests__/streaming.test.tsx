@@ -142,7 +142,7 @@ describe('Stop', () => {
     await stop()
     expect(call.signal.aborted).toBe(false)
     expect(screen.queryByText('Stopped')).toBeNull()
-    await call.emit({ type: 'follow_ups', questions: ['Who is next?'] })
+    await call.emit({ type: 'suggestions', questions: ['Who is next?'] })
     await call.end()
     // The follow-up buttons are not drawn; Try Again is what the finished answer offers.
     expect(screen.queryByRole('button', { name: 'Who is next?' })).toBeNull()

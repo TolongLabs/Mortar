@@ -476,4 +476,6 @@ create table if not exists assistant_turns (
 );
 -- The web page's blocks as drawn, their free text scrubbed like the answer.
 alter table assistant_turns add column if not exists blocks jsonb not null default '[]';
+-- Up to 3 follow-up questions the model wrote after this answer, scrubbed like the answer.
+alter table assistant_turns add column if not exists suggestions jsonb not null default '[]';
 create index if not exists assistant_turns_chat_idx on assistant_turns (chat_id, id);

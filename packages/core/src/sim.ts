@@ -16,7 +16,7 @@ import type {
   Task
 } from './types'
 import { DEFAULT_SEED, REFERENCE_DATE } from './sim/constants'
-import { DEFAULT_ASSUMPTIONS } from './sim/assumptions'
+import { assumptionValue, DEFAULT_ASSUMPTIONS } from './sim/assumptions'
 import { summarizeCases as summarize } from './sim/cases'
 import { forecast as runForecast, backtest as runBacktest, buildForecastModel } from './sim/forecast'
 import { generateDataset } from './sim/generate'
@@ -31,7 +31,7 @@ export { byOccurred, DOCUMENT_LABELS, SPA_APPOINTMENT_MISSED } from './sim/cases
 export { addWorkDays } from './sim/dates'
 export { FUNNEL_STAGES } from './sim/cases'
 export type { Leakage, LeakageCause, RecoveryEstimate } from './sim/leakage'
-export { DEFAULT_ASSUMPTIONS }
+export { assumptionValue, DEFAULT_ASSUMPTIONS }
 export { buildForecastModel }
 
 export interface GeneratorOptions {
