@@ -7,8 +7,7 @@ import {
   type StaffProfile,
   type NextActionSuggestion
 } from '@mortar/core'
-import { currentProposal, DECISION_TOASTS } from '@/components/bookings/MessagesPanel'
-import { DOCUMENT_LABELS, EXTRACTED_EVENT_LABELS } from '@/components/bookings/labels'
+import { DECISION_TOASTS, waitingReadings } from '@/components/bookings/MessagesPanel'
 import { documentStepLabel } from '@/components/chase/chase'
 import { matchesSuggestedTask } from '@/components/chase/today'
 import { LearnedByMortar } from '@/components/case/LearnedByMortar'
@@ -98,27 +97,16 @@ export function OverviewSuggested({
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<{ id: string; message: string; retry: boolean } | null>(null)
   const byId = new Map(cases.map((summary) => [summary.bookingId, summary]))
-  const extractions = new Map(snapshot?.extractions.map((extraction) => [extraction.messageId, extraction]))
-  const reading = [...(snapshot?.messages ?? [])]
+  const reading = waitingReadings(snapshot)
     .sort(
-      (a, b) =>
+      ({ message: a }, { message: b }) =>
         (byId.get(b.bookingId)?.daysSinceEvidence ?? 0) - (byId.get(a.bookingId)?.daysSinceEvidence ?? 0) ||
         b.sentAt.localeCompare(a.sentAt)
     )
-    .flatMap((message) => {
+    .flatMap(({ message, event, label }) => {
       const summary = byId.get(message.bookingId)
-      const extraction = extractions.get(message.id)
-      if (!summary || !extraction || !readings.has(message.bookingId)) return []
-      const event = currentProposal(snapshot?.events ?? [], message.id, extraction)
-      if (!event || hidden.has(event.id) || (event.status !== 'provisional' && event.status !== 'disputed')) return []
-      const document = event.document ? ` · ${DOCUMENT_LABELS[event.document]}` : ''
-      return [
-        {
-          event,
-          label: `${EXTRACTED_EVENT_LABELS[extraction.event.value]}${document}`,
-          quietDays: summary.daysSinceEvidence
-        }
-      ]
+      if (!summary || !readings.has(message.bookingId) || hidden.has(event.id)) return []
+      return [{ event, label, quietDays: summary.daysSinceEvidence }]
     })[0]
   const suggestion = snapshot?.bookings
     .flatMap((booking) => {
@@ -200,9 +188,7 @@ export function OverviewSuggested({
           actions={
             <>
               <Button asChild variant="secondary" size="sm">
-                <Link data-tour="overview-review-reading" to={`/bookings/${reading.event.bookingId}?view=messages`}>
-                  Review Reading
-                </Link>
+                <Link to={`/bookings/${reading.event.bookingId}?view=messages`}>Review Reading</Link>
               </Button>
               <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={dismissReading}>
                 Dismiss

@@ -1,18 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { canPersonaOpen } from '@/lib/persona'
 import { dayOf } from './story/practiceCopy'
-import { CHAPTERS, TOUR_STEPS, chapterStart, flowsOn } from './story/script'
+import { CHAPTERS, TOUR_STEPS, chapterStart } from './story/script'
 
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length
 const anchor = /\[data-tour="[^"]+"\]/
 
 describe('the tour script', () => {
-  it('tells one story in its chapters, in order, with every chapter used', () => {
+  it('opens on Mortar AI and tells one story in its 27 steps and chapters, in order', () => {
     const order = TOUR_STEPS.map((step) => CHAPTERS.indexOf(step.chapter))
     expect(order.every((at, i) => i === 0 || at >= order[i - 1])).toBe(true)
     expect([...new Set(TOUR_STEPS.map((step) => step.chapter))]).toEqual([...CHAPTERS])
+    expect(TOUR_STEPS).toHaveLength(27)
     expect(TOUR_STEPS[0].card).toBe('story')
+    expect(TOUR_STEPS[0].route).toBe('/ai')
     expect(TOUR_STEPS.at(-1)?.card).toBe('end')
+    expect(TOUR_STEPS.at(-1)?.route).toBe('/ai')
   })
 
   it('opens every desk chapter by introducing its person', () => {
@@ -76,31 +79,14 @@ describe('the tour script', () => {
     expect(days.every((day, i) => i === 0 || day >= days[i - 1])).toBe(true)
   })
 
-  it('walks through every part of Mortar a newcomer should see', () => {
+  it('walks through Mortar AI, Lim’s booking, Upload Document, Legal, Forecast and What Works', () => {
     const pages = new Set(TOUR_STEPS.map((step) => step.route.split('?')[0].replace(/BK-\d+/, ':id')))
-    for (const page of [
-      '/chase',
-      '/bookings/:id',
-      '/bookings',
-      '/documents/upload',
-      '/legal',
-      '/forecast',
-      '/team',
-      '/sales-chart',
-      '/what-works',
-      '/import',
-      '/settings'
-    ])
+    for (const page of ['/ai', '/bookings/:id', '/documents/upload', '/legal', '/forecast', '/what-works'])
       expect(pages, page).toContain(page)
-  })
-
-  it('keeps the page only for the next step on the same screen, and never after it opened something', () => {
-    const compare = TOUR_STEPS.findIndex((step) => step.title === 'Lim Stays')
-    const secondSample = TOUR_STEPS.findIndex((step) => step.title === 'Now Everyone Knows Who To Chase')
-    expect(flowsOn(compare - 1, compare)).toBe(true)
-    expect(flowsOn(compare, compare + 1)).toBe(false)
-    expect(flowsOn(secondSample - 1, secondSample)).toBe(true)
-    expect(flowsOn(compare, compare - 1)).toBe(false)
-    expect(flowsOn(chapterStart('Loans') - 1, chapterStart('Loans'))).toBe(false)
+    for (const removed of ['/chase', '/bookings', '/team', '/sales-chart', '/import', '/settings'])
+      expect(pages, removed).not.toContain(removed)
+    // Steps 1 to 6, 8, 11, 13, 20 and 27 are on Mortar AI (/ai).
+    for (const number of [1, 2, 3, 4, 5, 6, 8, 11, 13, 20, 27])
+      expect(TOUR_STEPS[number - 1].route, `step ${number}`).toBe('/ai')
   })
 })

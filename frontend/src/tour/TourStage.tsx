@@ -6,10 +6,11 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { MemoryRouter, parsePath, useNavigate } from 'react-router-dom'
-import { todayInMalaysia } from '@mortar/core'
+import { MemoryRouter, parsePath } from 'react-router-dom'
+import { buildAskContext, todayInMalaysia, type Snapshot, type Task } from '@mortar/core'
 import { App } from '@/App'
 import { ChatProvider } from '@/components/brain/ChatProvider'
+import { useChatStore } from '@/components/brain/chatStore'
 import { ScrollToTop } from '@/components/layout/ScrollToTop'
 import { PracticeSnapshot } from '@/lib/data'
 import { PracticePersona } from '@/lib/persona'
@@ -22,7 +23,10 @@ import { practiceProject, practiceSnapshot, practiceSnapshotFor } from './story/
 import { createPracticeServer } from './story/practiceServer'
 import { TOUR_STEPS, type TourStep } from './story/script'
 import { useStageActions } from './useStageActions'
-import { useStageGuard } from './useStageGuard'
+import { onStage, useStageGuard } from './useStageGuard'
+
+/** A second press this soon after an approval is a double press, not a wish to move on. */
+const DOUBLE_PRESS_MS = 400
 
 const firstWhatWorks = TOUR_STEPS.findIndex((step) => step.route === '/what-works')
 
@@ -32,16 +36,32 @@ const placeOf = ({ route, drops }: TourStep) => ({
   state: drops ? { bringIn: { files: [new File(['%PDF-1.4'], drops, { type: 'application/pdf' })] } } : null
 })
 
-/** Moves the stage's own router when the story goes to another page. */
-function StageRoute({ step }: { step: TourStep }) {
-  const navigate = useNavigate()
-  const shown = useRef(step.route)
+/** Opens the step's thread and asks its question. Each step has its own chats, so nothing carries over. */
+function StageChat({ step, snapshot }: { step: TourStep; snapshot: Snapshot }) {
+  const { active, openThread, send } = useChatStore()!
+  const { thread } = step
+  const asked = useRef(false)
+  const question = thread ? step.stage?.find((action) => 'ask' in action)?.ask : undefined
+
+  useLayoutEffect(() => {
+    if (thread) openThread(thread)
+  }, [thread, openThread])
+
   useEffect(() => {
-    if (shown.current === step.route) return
-    shown.current = step.route
-    const { state, ...place } = placeOf(step)
-    navigate(place, { state })
-  }, [step, navigate])
+    if (!question || asked.current || active.bookingId !== thread) return
+    asked.current = true
+    const context = buildAskContext({
+      ...snapshot,
+      partial: true,
+      bookings: snapshot.bookings.filter((b) => b.id === thread),
+      applications: snapshot.applications.filter((a) => a.bookingId === thread),
+      events: snapshot.events.filter((e) => e.bookingId === thread),
+      messages: snapshot.messages.filter((m) => m.bookingId === thread),
+      tasks: snapshot.tasks.filter((t) => t.bookingId === thread)
+    })
+    void send(active, { question, context, persona: step.who.persona, bookingId: thread })
+  }, [question, thread, active, send, snapshot, step.who.persona])
+
   return null
 }
 
@@ -52,7 +72,7 @@ export default function TourStage({
   onEnd
 }: {
   index: number
-  /** Changes when the page must be opened fresh rather than carried on from the step before. */
+  /** Changes with every move, so each step opens its own page and chats. */
   scene: number
   onGoTo: (index: number) => void
   onEnd: (finished: boolean) => void
@@ -60,15 +80,41 @@ export default function TourStage({
   const step = TOUR_STEPS[index]
   const last = index === TOUR_STEPS.length - 1
   const [project] = useState(() => practiceProject(todayInMalaysia()))
-  const whole = useMemo(() => practiceSnapshot(project, step.beat), [project, step.beat])
-  const snapshot = useMemo(() => practiceSnapshotFor(project, step.beat, step.who), [project, step.beat, step.who])
+  const [approval, setApproval] = useState<{ key: string; tasks: Task[] } | null>(null)
+  const stepKey = `${index}:${scene}`
+  const approvedHere = approval?.key === stepKey
+  const practiceTasks = useMemo(() => (approvedHere ? approval.tasks : []), [approvedHere, approval])
+
+  const whole = useMemo(() => {
+    const base = practiceSnapshot(project, step.beat)
+    return practiceTasks.length ? { ...base, tasks: [...base.tasks, ...practiceTasks] } : base
+  }, [project, step.beat, practiceTasks])
+  const snapshot = useMemo(() => {
+    const base = practiceSnapshotFor(project, step.beat, step.who)
+    return practiceTasks.length ? { ...base, tasks: [...base.tasks, ...practiceTasks] } : base
+  }, [project, step.beat, step.who, practiceTasks])
+
   const current = useRef(whole)
+  const approvedAt = useRef(0)
+  const approveRef = useRef<(task: Task) => void>(() => {})
   // Set before any page effect runs, so a page's first call already finds the practice server.
   useLayoutEffect(() => {
     current.current = whole
-  }, [whole])
+    approveRef.current = (task) => {
+      approvedAt.current = Date.now()
+      setApproval((prev) => ({
+        key: stepKey,
+        tasks: prev?.key === stepKey ? [...prev.tasks, task] : [task]
+      }))
+    }
+  }, [whole, stepKey])
   useLayoutEffect(() => {
-    const endPractice = startPractice(createPracticeServer(() => current.current))
+    const endPractice = startPractice(
+      createPracticeServer(
+        () => current.current,
+        (task) => approveRef.current(task)
+      )
+    )
     const restoreWhatWorks = practiseWhatWorks()
     return () => {
       restoreWhatWorks()
@@ -101,10 +147,31 @@ export default function TourStage({
     if (index < firstWhatWorks) undoWhatWorks()
   }, [index])
 
-  const next = () => (last ? onEnd(true) : onGoTo(index + 1))
+  const press = step.press && !(step.press.inPlace && approvedHere) ? step.press : undefined
+  const shownStep = press === step.press ? step : { ...step, press: undefined }
+  const advance = () => (last ? onEnd(true) : onGoTo(index + 1))
+  const next = () => {
+    if (Date.now() - approvedAt.current < DOUBLE_PRESS_MS) return
+    if (press?.inPlace) {
+      const target = document.querySelector<HTMLElement>(press.target)
+      if (target) {
+        onStage(() => target.click())
+        return
+      }
+    }
+    advance()
+  }
   const back = () => onGoTo(index - 1)
-  useStageGuard({ overlay, lit: step.press?.target, onNext: next, onBack: back, onEnd: () => onEnd(last) })
-  useStageActions(step, scene)
+  useStageGuard({
+    overlay,
+    lit: press?.target,
+    inPlace: press?.inPlace,
+    explore: step.explore ? step.target : undefined,
+    onNext: advance,
+    onBack: back,
+    onEnd: () => onEnd(last)
+  })
+  useStageActions(step.thread ? { ...step, stage: undefined } : step, scene)
   useEffect(() => {
     layer.querySelector<HTMLElement>('[data-tour-next]')?.focus({ preventScroll: true })
   }, [layer, index])
@@ -114,11 +181,11 @@ export default function TourStage({
     <>
       <PracticePersona profile={step.who}>
         {/* The tour's own unsaved chats: nothing is read from or saved to a real thread. */}
-        <ChatProvider saved={false}>
+        <ChatProvider key={scene} saved={false}>
+          <StageChat step={step} snapshot={snapshot} />
           <PracticeSnapshot snapshot={snapshot}>
-            <MemoryRouter key={scene} initialEntries={[placeOf(step)]}>
+            <MemoryRouter initialEntries={[placeOf(step)]}>
               <ScrollToTop />
-              <StageRoute step={step} />
               <App />
             </MemoryRouter>
           </PracticeSnapshot>
@@ -127,10 +194,10 @@ export default function TourStage({
       {createPortal(
         <>
           <TourStepBar index={index} onGoTo={onGoTo} onEnd={() => onEnd(last)} />
-          {step.target ? (
-            <Spotlight step={{ ...step, target: step.target }} {...controls} />
+          {shownStep.target ? (
+            <Spotlight step={{ ...shownStep, target: shownStep.target }} {...controls} />
           ) : (
-            <StoryCard step={step} snapshot={whole} onRestart={() => onGoTo(0)} {...controls} />
+            <StoryCard step={shownStep} snapshot={whole} onRestart={() => onGoTo(0)} {...controls} />
           )}
         </>,
         layer

@@ -535,8 +535,19 @@ export async function askAssistantStream(
   onEvent: (event: AssistantStreamEvent) => void,
   signal?: AbortSignal
 ): Promise<void> {
-  // The panel then answers from the practice copy by arithmetic, as it does when no model is set up.
-  if (practiceServer()) throw new ApiError('Mortar AI is not used in the Guided Tour.', 503)
+  const practice = practiceServer()
+  if (practice) {
+    const events = (await practice('/api/assistant/stream', {
+      method: 'POST',
+      body: JSON.stringify(input),
+      signal
+    })) as AssistantStreamEvent[]
+    for (const event of events) {
+      signal?.throwIfAborted()
+      onEvent(event)
+    }
+    return
+  }
   const profileId = activeProfileId()
   await ensureSession()
   if (profileId !== activeProfileId()) throw new ApiError('Profile changed. Please try again.', 409)

@@ -15,7 +15,7 @@ import { practiceServer } from '@/lib/practice'
 import { TourButton } from './TourButton'
 import { TourProvider, useTour } from './TourProvider'
 import { practiceProject, practiceSnapshot, practiceSnapshotFor, STORY_BOOKING } from './story/practiceCopy'
-import { createPracticeServer } from './story/practiceServer'
+import { createPracticeServer, PRACTICE_APPROVE_ID } from './story/practiceServer'
 import { TOUR_STEPS, chapterStart } from './story/script'
 
 const pageClick = vi.hoisted(() => vi.fn())
@@ -27,6 +27,7 @@ vi.mock('@/App', async () => {
   const { usePersona } = await import('@/lib/persona')
   const { useSnapshot } = await import('@/lib/data')
   const { useEffect } = await import('react')
+  const { useChatStore } = await import('@/components/brain/chatStore')
   return {
     App: function StagePage() {
       // A page shortcut bound the way the Sales Chart binds its own, when the page first draws.
@@ -34,6 +35,7 @@ vi.mock('@/App', async () => {
         window.addEventListener('keydown', pageShortcut, true)
         return () => window.removeEventListener('keydown', pageShortcut, true)
       }, [])
+      const chats = useChatStore()!
       const { pathname } = useLocation()
       const { profile } = usePersona()
       const { snapshot } = useSnapshot()
@@ -44,10 +46,27 @@ vi.mock('@/App', async () => {
           <output data-testid="stage-sees-lim">
             {String(snapshot?.bookings.some((booking) => booking.id === 'BK-9004'))}
           </output>
-          <section data-tour="overview-suggested">
-            <a data-tour="overview-review-reading" href="#reading">
+          <section data-tour="ai-today-cards">
+            <a data-tour="ai-review-reading" href="#reading">
               Review Reading
             </a>
+          </section>
+          <section data-tour="proposal-card">
+            <button
+              type="button"
+              data-tour="proposal-approve"
+              onClick={() => {
+                pageClick()
+                void chats.decide(chats.active.id, PRACTICE_APPROVE_ID, 'approve', async () => {})
+              }}
+            >
+              Approve
+            </button>
+          </section>
+          <section data-tour="forecast-map">
+            <button type="button" onMouseOver={pageClick}>
+              Map Marker
+            </button>
           </section>
           <button type="button" onClick={pageClick}>
             Page Button
@@ -59,7 +78,10 @@ vi.mock('@/App', async () => {
   }
 })
 
-const QUIET = TOUR_STEPS.findIndex((step) => step.title === 'The Quiet One Comes First')
+const QUIET = TOUR_STEPS.findIndex((step) => step.title === 'It Has Already Looked')
+const APPROVE = TOUR_STEPS.findIndex((step) => step.title === 'Ask, Then Approve')
+const EMAIL = TOUR_STEPS.findIndex((step) => step.title === 'An Email Finds Its Booking')
+const MAP = TOUR_STEPS.findIndex((step) => step.title === 'What Lim Was Looking At')
 const LAST = TOUR_STEPS.length - 1
 
 function RealPage() {
@@ -73,6 +95,15 @@ function RealPage() {
       <output data-testid="real-profile">{profile.id}</output>
       <button type="button" onClick={() => start(QUIET)}>
         Start At The Quiet One
+      </button>
+      <button type="button" onClick={() => start(APPROVE)}>
+        Start At Approve
+      </button>
+      <button type="button" onClick={() => start(EMAIL)}>
+        Start At The Email
+      </button>
+      <button type="button" onClick={() => start(MAP)}>
+        Start At The Map
       </button>
       <button type="button" onClick={() => start(LAST)}>
         Start At The End
@@ -99,7 +130,6 @@ function renderApp() {
 const card = () => document.querySelector<HTMLElement>('[data-tour-card]')
 const title = () => card()?.querySelector('h2')?.textContent
 const layer = () => document.querySelector<HTMLElement>('[data-tour-layer]')
-const next = () => fireEvent.click(card()!.querySelector<HTMLElement>('[data-tour-next]')!)
 
 async function startTour() {
   fireEvent.click(screen.getByRole('button', { name: 'Take A Guided Tour' }))
@@ -111,6 +141,9 @@ async function startAt(name: string, index: number) {
   fireEvent.click(screen.getByRole('button', { name }))
   await waitFor(() => expect(title()).toBe(TOUR_STEPS[index].title))
 }
+
+/** Longer than a double press, so the next press counts as a new one. */
+const pause = () => act(() => new Promise((resolve) => setTimeout(resolve, 450)))
 
 async function endWithEscape() {
   fireEvent.keyDown(document.body, { key: 'Escape' })
@@ -169,7 +202,7 @@ describe('TourProvider', () => {
     renderApp()
     await startTour()
     expect(screen.queryByText('The Real App')).toBeNull()
-    expect(screen.getByTestId('stage-route').textContent).toBe('/chase')
+    expect(screen.getByTestId('stage-route').textContent).toBe('/ai')
     expect(screen.queryByRole('button', { name: 'Take A Guided Tour' })).toBeNull()
     await endWithEscape()
     expect(screen.getByTestId('real-route').textContent).toBe('/bookings?stage=loan_applied')
@@ -195,7 +228,9 @@ describe('TourProvider', () => {
     renderApp()
     await startTour()
     for (let i = 0; i < 12; i++) {
-      act(() => next())
+      act(() => {
+        fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+      })
       await waitFor(() => expect(title()).toBe(TOUR_STEPS[i + 1].title))
     }
     await endWithEscape()
@@ -229,11 +264,109 @@ describe('TourProvider', () => {
 
   it('moves on when the lit button on the page is pressed, as the card’s own button does', async () => {
     renderApp()
-    await startAt('Start At The Quiet One', QUIET)
+    await startAt('Start At The Email', EMAIL)
     expect(within(card()!).getByRole('button', { name: 'Review Reading' })).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: 'Review Reading' }))
-    await waitFor(() => expect(title()).toBe(TOUR_STEPS[QUIET + 1].title))
-    expect(screen.getByTestId('stage-route').textContent).toBe(`/bookings/${STORY_BOOKING}`)
+    await waitFor(() => expect(title()).toBe(TOUR_STEPS[EMAIL + 1].title))
+    expect(screen.getByTestId('stage-route').textContent).toBe('/bookings/BK-9004')
+  })
+
+  it('approves step 8 in place without calling the server and turns the card button into Next', async () => {
+    renderApp()
+    await startAt('Start At Approve', APPROVE)
+    expect(within(card()!).getByRole('button', { name: 'Approve' })).toBeTruthy()
+    fireEvent.click(within(card()!).getByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(within(card()!).getByRole('button', { name: 'Next' })).toBeTruthy())
+    expect(title()).toBe(TOUR_STEPS[APPROVE].title)
+    expect(pageClick).toHaveBeenCalledTimes(1)
+    expect(serverCalls()).toEqual([])
+    await pause()
+    fireEvent.click(within(card()!).getByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(title()).toBe(TOUR_STEPS[APPROVE + 1].title))
+  })
+
+  it('approves step 8 in place when the ringed Approve button on the page is clicked directly', async () => {
+    renderApp()
+    await startAt('Start At Approve', APPROVE)
+    fireEvent.click(document.querySelector<HTMLElement>('[data-tour="proposal-approve"]')!)
+    await waitFor(() => expect(within(card()!).getByRole('button', { name: 'Next' })).toBeTruthy())
+    expect(pageClick).toHaveBeenCalledTimes(1)
+    expect(serverCalls()).toEqual([])
+  })
+
+  it('asks for the approval again when the person comes back to step 8', async () => {
+    renderApp()
+    await startAt('Start At Approve', APPROVE)
+    for (let visit = 1; visit <= 2; visit++) {
+      fireEvent.click(within(card()!).getByRole('button', { name: 'Approve' }))
+      await waitFor(() => expect(within(card()!).getByRole('button', { name: 'Next' })).toBeTruthy())
+      await pause()
+      fireEvent.click(within(card()!).getByRole('button', { name: 'Next' }))
+      await waitFor(() => expect(title()).toBe(TOUR_STEPS[APPROVE + 1].title))
+      fireEvent.click(within(card()!).getByRole('button', { name: 'Back' }))
+      await waitFor(() => expect(title()).toBe(TOUR_STEPS[APPROVE].title))
+    }
+  })
+
+  it('stays on step 8 when Approve is pressed twice quickly', async () => {
+    renderApp()
+    await startAt('Start At Approve', APPROVE)
+    fireEvent.click(within(card()!).getByRole('button', { name: 'Approve' }))
+    const next = await waitFor(() => within(card()!).getByRole('button', { name: 'Next' }))
+    fireEvent.click(next)
+    expect(title()).toBe(TOUR_STEPS[APPROVE].title)
+  })
+
+  it('goes back to the page it covered, even after the browser’s Back', async () => {
+    window.history.replaceState({ at: 'chase' }, '', '/chase')
+    renderApp()
+    await startTour()
+    // What Back does under the tour: the address changes and nothing on the page hears it.
+    window.history.replaceState(null, '', '/ai')
+    await endWithEscape()
+    expect(window.location.pathname).toBe('/chase')
+    expect(window.history.state).toEqual({ at: 'chase' })
+  })
+
+  it('reaches the map with the keyboard on its own step only', async () => {
+    renderApp()
+    await startAt('Start At The Map', MAP)
+    const marker = screen.getByRole('button', { name: 'Map Marker' })
+    const tabbed = () => {
+      const seen = new Set<Element | null>()
+      for (let i = 0; i < 15; i++) {
+        fireEvent.keyDown(document.activeElement!, { key: 'Tab' })
+        seen.add(document.activeElement)
+      }
+      return seen
+    }
+    expect(tabbed().has(marker)).toBe(true)
+    act(() => marker.focus())
+    await act(async () => {})
+    expect(document.activeElement).toBe(marker)
+    fireEvent.click(within(card()!).getByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(title()).toBe(TOUR_STEPS[MAP + 1].title))
+    expect(tabbed().has(screen.getByRole('button', { name: 'Map Marker' }))).toBe(false)
+  })
+
+  it('opens the chapters when the pointer comes to the bookmark from the page', async () => {
+    renderApp()
+    await startTour()
+    const bookmark = layer()!.querySelector<HTMLElement>('[data-tour-bookmark]')!
+    act(() => card()!.querySelector<HTMLElement>('[data-tour-next]')!.focus())
+    fireEvent.mouseOut(screen.getByRole('button', { name: 'Page Button' }), { relatedTarget: bookmark })
+    await waitFor(() => expect(bookmark.getAttribute('aria-expanded')).toBe('true'))
+  })
+
+  it('lets the person point at the map on its own step only', async () => {
+    renderApp()
+    await startAt('Start At The Map', MAP)
+    fireEvent.mouseOver(screen.getByRole('button', { name: 'Map Marker' }))
+    expect(pageClick).toHaveBeenCalledTimes(1)
+    fireEvent.click(within(card()!).getByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(title()).toBe(TOUR_STEPS[MAP + 1].title))
+    fireEvent.mouseOver(screen.getByRole('button', { name: 'Map Marker' }))
+    expect(pageClick).toHaveBeenCalledTimes(1)
   })
 
   it('ignores every other press and keystroke meant for the page', async () => {
@@ -423,9 +556,7 @@ describe('the practice server', () => {
   it('answers the reads the story’s pages make', async () => {
     expect(await serve('/api/health')).toMatchObject({ ok: true })
     expect(await serve('/api/settings')).toHaveProperty('settings.projectName')
-    expect(await serve('/api/oauth/apps')).toEqual({ apps: [] })
-    expect(await serve('/api/connections')).toHaveProperty('slack.status', 'off')
-    expect(await serve('/api/renovation-packages')).toEqual({ packages: [] })
+    expect(await serve('/api/tell-context')).toEqual({ offers: {}, bankers: {} })
   })
 
   it('reads Lim as unsure until he says he is staying', async () => {

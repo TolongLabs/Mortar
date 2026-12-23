@@ -158,7 +158,6 @@ export function Overview({
           )}
           <WidgetCard
             title="Suggested"
-            data-tour="overview-suggested"
             index={4}
             className="gap-3 lg:[@media(max-height:679px)]:p-3 lg:[@media(max-height:759px)]:[&>header]:sr-only lg:max-xl:[&>div>div]:gap-2 lg:max-xl:[&>div>div]:p-3 lg:[@media(max-height:859px)]:[&>div>div]:gap-2 lg:[@media(max-height:859px)]:[&>div>div]:p-3"
           >

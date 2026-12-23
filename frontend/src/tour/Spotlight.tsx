@@ -17,13 +17,33 @@ const STICKY_BAR = 56 + 16
 /** The bottom of the page's pinned title bar, or 0 when none shows. */
 const stickyBottom = () => document.querySelector('[data-hero-sticky]')?.getBoundingClientRect().bottom ?? 0
 
+/** An element's box, less what its scrolling parents cut off, so the light stays on what the person can see. */
+function visibleBox(element: Element): DOMRect | null {
+  const box = element.getBoundingClientRect()
+  let { top, left, bottom, right } = box
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    if (!/auto|scroll/.test(getComputedStyle(parent).overflow)) continue
+    const edge = parent.getBoundingClientRect()
+    top = Math.max(top, edge.top)
+    left = Math.max(left, edge.left)
+    bottom = Math.min(bottom, edge.bottom)
+    right = Math.min(right, edge.right)
+  }
+  return bottom > top && right > left ? new DOMRect(left, top, right - left, bottom - top) : null
+}
+/** The same, or where it went when it is scrolled fully away. */
+const litBox = (element: Element) => visibleBox(element) ?? element.getBoundingClientRect()
+
 /** One box around every element the selector finds, so a step can light a few rows together. */
-function boxOf(selector: string): { box: DOMRect; first: Element } | null {
+function boxOf(
+  selector: string,
+  measure = (element: Element) => element.getBoundingClientRect()
+): { box: DOMRect; first: Element } | null {
   const found = [...document.querySelectorAll(selector)].filter(
     (element) => !element.closest('[inert]') && element.checkVisibility?.() !== false
   )
   if (!found.length) return null
-  const boxes = found.map((element) => element.getBoundingClientRect())
+  const boxes = found.map(measure)
   const top = Math.min(...boxes.map((b) => b.top))
   const left = Math.min(...boxes.map((b) => b.left))
   const bottom = Math.max(...boxes.map((b) => b.bottom))
@@ -40,8 +60,8 @@ function captionPosition(
   viewport: Size,
   bottomClearance: number,
   topClearance: number,
-  /** The button the step lights, which the caption must leave in sight. */
-  press: Rect | null
+  /** The button the step lights or the part its words are about, which the caption must leave in sight. */
+  keep: Rect | null
 ) {
   const minTop = Math.max(VIEWPORT_MARGIN, topClearance + CAPTION_GAP)
   const maxLeft = viewport.width - VIEWPORT_MARGIN - caption.width
@@ -52,11 +72,11 @@ function captionPosition(
   const above = Math.min(maxTop, rect.top - CAPTION_GAP - caption.height)
 
   const clear = (top: number, left: number) =>
-    !press ||
-    left + caption.width <= press.left ||
-    left >= press.left + press.width ||
-    top + caption.height <= press.top ||
-    top >= press.top + press.height
+    !keep ||
+    left + caption.width <= keep.left ||
+    left >= keep.left + keep.width ||
+    top + caption.height <= keep.top ||
+    top >= keep.top + keep.height
   if (below <= maxTop && clear(below, centeredLeft)) return { top: below, left: centeredLeft }
   if (above >= minTop && clear(above, centeredLeft)) return { top: above, left: centeredLeft }
 
@@ -73,7 +93,9 @@ function captionPosition(
   }
 
   // Too tall to stand beside: cover part of it, at the bottom of the screen or the top, whichever leaves the button in sight.
-  const ends = [clamp(below, maxTop), minTop]
+  // Failing both, lower still, where only the open chapter list would meet it.
+  const lowest = viewport.height - BOOKMARK_CLEARANCE - VIEWPORT_MARGIN - caption.height
+  const ends = [clamp(below, maxTop), minTop, lowest]
   return { top: ends.find((top) => clear(top, centeredLeft)) ?? ends[0], left: centeredLeft }
 }
 
@@ -110,6 +132,7 @@ export function Spotlight({
 }: SpotlightProps & { step: TourStep & { target: string } }) {
   const [rect, setRect] = useState<Rect | null>(null)
   const [pressRect, setPressRect] = useState<Rect | null>(null)
+  const [showRect, setShowRect] = useState<Rect | null>(null)
   const [topClearance, setTopClearance] = useState(0)
   const captionRef = useRef<HTMLElement>(null)
   const [captionSize, setCaptionSize] = useState<Size>({ width: 0, height: 0 })
@@ -164,9 +187,14 @@ export function Spotlight({
     let frame = 0
     let observer: ResizeObserver | undefined
     let observedTarget: Element | null = null
+    /** The page has had its first moment to draw, and whether the target was there to scroll to. */
+    let drawn = false
+    let placed = false
     const measure = () => {
-      const found = boxOf(step.target)
+      const found = boxOf(step.target, litBox)
       const target = found?.first ?? null
+      // It came late, such as a sample run that takes a few seconds.
+      if (target && drawn && !placed) scrollToTarget()
       setTopClearance(stickyBottom())
       const press = step.press ? document.querySelector(step.press.target)?.getBoundingClientRect() : undefined
       setPressRect((current) =>
@@ -175,6 +203,18 @@ export function Spotlight({
           : current && current.top === press.top && current.left === press.left && current.width === press.width
             ? current
             : { top: press.top, left: press.left, width: press.width, height: press.height }
+      )
+      const show = step.show ? boxOf(step.show, litBox)?.box : undefined
+      setShowRect((current) =>
+        !show
+          ? null
+          : current &&
+              current.top === show.top &&
+              current.left === show.left &&
+              current.width === show.width &&
+              current.height === show.height
+            ? current
+            : { top: show.top, left: show.left, width: show.width, height: show.height }
       )
       if (target !== observedTarget) {
         observer?.disconnect()
@@ -213,9 +253,11 @@ export function Spotlight({
     }
     window.addEventListener('resize', onResize)
     window.addEventListener('scroll', schedule, true)
-    const scrollToTarget = () => {
+    function scrollToTarget() {
+      drawn = true
       const found = boxOf(step.target)
       if (found) {
+        placed = true
         const target = found.first
         const captionHeight = captionRef.current?.getBoundingClientRect().height ?? 0
         const shellHeight = target.closest('[data-content-shell]')?.clientHeight
@@ -223,6 +265,17 @@ export function Spotlight({
         // Centring leaves half the spare height on each side; when neither half fits the caption,
         // scroll the target's top into view instead and give the caption the room below it.
         const tall = found.box.height > availableHeight - (VIEWPORT_MARGIN + CAPTION_GAP + captionHeight) * 2
+        const show = step.show ? boxOf(step.show) : null
+        const seen = show && visibleBox(show.first)
+        if (show && (tall || !seen || seen.width < show.box.width)) {
+          const part = show.first as HTMLElement
+          const previous = part.style.scrollMarginBottom
+          part.style.scrollMarginBottom = `${BOOKMARK_CLEARANCE + VIEWPORT_MARGIN}px`
+          part.scrollIntoView?.({ behavior: reduce ? 'instant' : 'smooth', block: 'end', inline: 'end' })
+          part.style.scrollMarginBottom = previous
+          schedule()
+          return
+        }
         const margin = tall ? 'scrollMarginTop' : 'scrollMarginBottom'
         // The page's title bar pins itself to the top once it scrolls, so the top of a tall target keeps clear of it.
         const inset = tall ? STICKY_BAR + VIEWPORT_MARGIN : shellHeight ? 0 : bottomClearance + VIEWPORT_MARGIN
@@ -252,10 +305,10 @@ export function Spotlight({
       window.removeEventListener('resize', onResize)
       window.removeEventListener('scroll', schedule, true)
     }
-  }, [step.target, step.press, reduce, bottomClearance, viewport.height])
+  }, [step.target, step.show, step.press, reduce, bottomClearance, viewport.height])
 
   const captionStyle = rect
-    ? captionPosition(rect, captionSize, viewport, bottomClearance, topClearance, pressRect)
+    ? captionPosition(rect, captionSize, viewport, bottomClearance, topClearance, pressRect ?? showRect)
     : { bottom: bottomClearance + VIEWPORT_MARGIN }
   const pad = 8
   const hole = rect

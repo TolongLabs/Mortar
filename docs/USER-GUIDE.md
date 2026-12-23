@@ -180,7 +180,9 @@ Who can open it: every signed-in persona.
 
 Mortar AI has two places: the **Mortar AI** page, where you land after sign-in, and the `Ask Mortar AI` panel on every dashboard page. The switch `Mortar AI` / `Dashboard` moves between the two views and keeps your thread. With the sidebar collapsed, one button goes to the other view.
 
-The page opens on **Today**, your one thread: a question box, three suggested questions as cards, what changed on your bookings, and `Needs You Today`, your queue. Select a card to ask its question. After your first question the box moves to the bottom and the cards leave the chat. `Needs You Today`, at the top right with its count, opens them again in a panel, and a question you were typing is still there when you close it. An approved task joins the queue.
+The page opens on **Today**, your one thread: a question box, three suggested questions as cards, any messages or banker emails waiting for your check, what changed on your bookings, and `Needs You Today`, your queue. Select a card to ask its question. After your first question the box moves to the bottom and the cards leave the chat. `Needs You Today`, at the top right with its count, opens them again in a panel, and a question you were typing is still there when you close it. An approved task joins the queue.
+
+When Mortar matches an incoming buyer message or banker email to a booking, `Waiting For Your Check` shows it on Today with its sender, channel, reading, and a `Review Reading` button that opens the booking at that message. Nothing changes until you confirm it.
 
 When a booking's last usual paper is filed, `Ready To Send` shows its finished bank email on Today, for Sales Admin, Loan Admin and the Manager: To, Subject, the message and the papers attached. `Check And Send` opens the booking's flow page on its email screen, where you check, send and record it. Nothing is sent or recorded from Today. The email goes away once a paper is undone or removed, drafts are saved or the booking is submitted to a bank.
 
@@ -188,7 +190,7 @@ Beside the queue, `Since You Last Looked` (`Since Yesterday` on your first visit
 
 The bookings an answer names are listed under it, each opening its case.
 
-Your threads stay after a refresh or a new sign-in as the same profile, on both the Mortar AI page and the `Ask Mortar AI` panel. On a booking page, `Ask Mortar AI` opens that booking's thread; anywhere else, it opens Today. Nobody else's profile shows them, and Delete Demo Data clears them for everyone. A thread not used for 90 days is deleted. A question the server could not save shows `Not Saved` on that turn. The Guided Tour's practice chat saves nothing and shows no real thread.
+Your threads stay after a refresh or a new sign-in as the same profile, on both the Mortar AI page and the `Ask Mortar AI` panel. On a booking page, `Ask Mortar AI` opens that booking's thread; anywhere else, it opens Today. Nobody else's profile shows them, and Delete Demo Data clears them for everyone. A thread not used for 90 days is deleted. A question the server could not save shows `Not Saved` on that turn. The Guided Tour starts on Mortar AI with 27 steps across Today, Lim's booking thread, Lim's booking, Upload Document, Legal, Forecast, and What Works. Its practice copy saves nothing, calls no `/api` route, and shows no real thread.
 
 Today starts again each day. Under **Today** are the booking threads you asked in today, then `Earlier`: your older booking threads and the earlier days, such as `22 Dec`. It shows ten, then `Show All`. An earlier day is for reading: it has no question box, and `Today` in the line at the top goes back. A card still waiting can be approved after a refresh until it expires. An answer about a booking you can no longer open shows only a line saying so. If a thread does not load, select `Try Again`.
 

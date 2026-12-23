@@ -3,8 +3,18 @@
  * signed-in workspace: while the tour runs neither is on the page, and when it
  * ends both open again where the person left them, with fresh data.
  */
-import { Suspense, createContext, lazy, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
-import { TOUR_STEPS, flowsOn } from './story/script'
+import {
+  Suspense,
+  createContext,
+  lazy,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode
+} from 'react'
+import { TOUR_STEPS } from './story/script'
 
 const TourStage = lazy(() => import('./TourStage'))
 
@@ -35,14 +45,19 @@ export function TourProvider({ children }: { children: ReactNode }) {
 
   const goTo = useCallback((next: number) => {
     if (next < 0 || next >= TOUR_STEPS.length) return
-    setAt((at) => ({ index: next, scene: flowsOn(at.index, next) ? at.scene : at.scene + 1 }))
+    setAt((at) => ({ index: next, scene: at.scene + 1 }))
   }, [])
+  /** The page the tour covers. The browser's Back still works during it, and must not change where it ends. */
+  const page = useRef<{ url: string; state: unknown }>(undefined)
   const start = useCallback((from = 0) => {
+    page.current = { url: window.location.href, state: window.history.state }
     setAt((at) => ({ index: from, scene: at.scene + 1 }))
     setActive(true)
     setEnded(false)
   }, [])
   const end = (finished: boolean) => {
+    if (page.current && page.current.url !== window.location.href)
+      window.history.replaceState(page.current.state, '', page.current.url)
     setLeftAt(finished || index === 0 ? null : index)
     setActive(false)
     setEnded(true)

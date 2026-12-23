@@ -123,6 +123,18 @@ export function readingsByBooking(snapshot: Snapshot | null): Map<string, number
   return out
 }
 
+/** Every message whose reading still waits for a person, with the update it proposes and what to call it. */
+export function waitingReadings(snapshot: Snapshot | null) {
+  const extractions = new Map(snapshot?.extractions.map((extraction) => [extraction.messageId, extraction]))
+  return (snapshot?.messages ?? []).flatMap((message) => {
+    const extraction = extractions.get(message.id)
+    const event = extraction && currentProposal(snapshot?.events ?? [], message.id, extraction)
+    if (!event || (event.status !== 'provisional' && event.status !== 'disputed')) return []
+    const document = event.document ? ` · ${DOCUMENT_LABELS[event.document]}` : ''
+    return [{ message, event, label: `${EXTRACTED_EVENT_LABELS[extraction.event.value]}${document}` }]
+  })
+}
+
 /** Status button on Today and in the case panel: jumps to the case's Messages tab. */
 export function ReadingsToReviewLink({ bookingId, count }: { bookingId: string; count?: number }) {
   if (!count || count <= 0) return null

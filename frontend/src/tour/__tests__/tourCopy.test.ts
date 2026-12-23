@@ -6,14 +6,21 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  analyse,
   ballInCourt,
+  bookingJourney,
+  bookingOpening,
+  buildAskContext,
   compareNearby,
   currentCaseAssignee,
   DEFAULT_PROJECT_SETTINGS,
   forecastInsights,
+  journeySteps,
+  papersRequestDraft,
   profileFor,
   shiftDates,
   summarizeCases,
+  usualPapers,
   type Snapshot
 } from '@mortar/core'
 import {
@@ -40,7 +47,55 @@ describe('the tour tells the truth about the practice copy', () => {
     const quiet = lim(at('quiet'))
     expect(quiet.daysSinceEvidence).toBeGreaterThanOrEqual(10)
     expect(quiet.buyerConcern).toBe(false)
-    expect(step('The Quiet One Comes First').who.name).toBe('Nurul Aina')
+    expect(step('It Has Already Looked').who.name).toBe('Nurul Aina')
+  })
+
+  it('opens Lim’s thread on where he stands, with the bank', () => {
+    const nurulQuiet = practiceSnapshotFor(project, 'quiet', profileFor('sales-nurul-aina')!)
+    const opening = bookingOpening(buildAskContext(nurulQuiet), STORY_BOOKING)
+    expect(opening.stands).toMatch(/^With The Bank/)
+  })
+
+  it('matches the banker email to Lim’s booking as a waiting reading on Mei Ling’s Today', () => {
+    const meiLing = practiceSnapshotFor(project, 'bank-asks', profileFor('loan-tan-mei-ling')!)
+    const email = meiLing.messages.find((m) => m.bookingId === STORY_BOOKING && m.channel === 'email')
+    expect(email?.senderRole).toBe('banker')
+    const event = meiLing.events.find((e) => e.messageId === email?.id)
+    expect(event?.status).toBe('provisional')
+    expect(event?.document).toBe('payslip')
+  })
+
+  it('drafts the missing payslip message in English and Bahasa Malaysia from the booking', () => {
+    const meiLing = practiceSnapshotFor(project, 'ask-confirmed', profileFor('loan-tan-mei-ling')!)
+    const limBooking = meiLing.bookings.find((b) => b.id === STORY_BOOKING)!
+    const limSummary = lim(meiLing)
+    const needed = usualPapers(
+      limBooking,
+      limSummary,
+      meiLing.events.filter((e) => e.bookingId === STORY_BOOKING)
+    )
+      .filter((p) => p.state === 'needed')
+      .map((p) => p.document)
+    expect(needed).toEqual(['payslip'])
+    expect(papersRequestDraft(limBooking, needed, 'en')?.text).toContain('Payslip')
+    expect(papersRequestDraft(limBooking, needed, 'ms')?.text).toContain('slip gaji')
+  })
+
+  it('draws every stage as done after signing, and computes the nearby comparison from records', () => {
+    const signed = practiceSnapshotFor(project, 'signed', profileFor('sales-nurul-aina')!)
+    const limBooking = signed.bookings.find((b) => b.id === STORY_BOOKING)!
+    const journey = bookingJourney({
+      booking: limBooking,
+      summary: lim(signed),
+      events: signed.events.filter((e) => e.bookingId === STORY_BOOKING),
+      applications: signed.applications,
+      referenceDate: signed.meta.referenceDate
+    })
+    expect(journeySteps(journey).every((s) => s.state === 'done')).toBe(true)
+    const manager = practiceSnapshotFor(project, 'next-morning', profileFor('manager')!)
+    const { analysis } = analyse('nearby_projects', manager)
+    expect(analysis.table.rows.length).toBeGreaterThan(1)
+    expect(analysis.bars.rows.length).toBe(analysis.table.rows.length)
   })
 
   it('changes the plan to calling Lim, named to Nurul, once she confirms', () => {

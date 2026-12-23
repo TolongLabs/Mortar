@@ -10,6 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { AskReply, AskContext, Persona } from '@mortar/core'
 import { askBrain, todayInMalaysia } from '@mortar/core'
 import { usePersona } from '@/lib/persona'
+import { pastPractice } from '@/lib/practice'
 import {
   askAssistantStream,
   decideAssistantAction,
@@ -118,6 +119,9 @@ const newChatEntry = (saved: boolean, about: { bookingId?: string } = {}): Chat 
 
 /** Opened on the page, so it is listed from here on. */
 const opened = (chat: Chat): Chat => (chat.askOnly ? { ...chat, askOnly: undefined } : chat)
+
+/** Saved chats outlive the Guided Tour starting, so what they still wait for goes to the real server. */
+const reach = <T>(saved: boolean, call: () => T): T => (saved ? pastPractice(call) : call())
 
 function freshStore(owner: string, saved: boolean) {
   const chat = newChatEntry(saved)
@@ -249,7 +253,7 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
       if (had) return had
       const read = async () => {
         if (listing.current?.key !== key) {
-          const list = fetchChats().then((rows) => {
+          const list = reach(saved, fetchChats).then((rows) => {
             setStore((s) => (s.key === key ? withList(s, rows) : s))
             return rows
           })
@@ -265,7 +269,7 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
           ? rows.bookings.find((r) => r.bookingId === chat.bookingId)
           : [rows.today, ...rows.earlierDays].find((r) => r?.day === chat.day)
         const id = chat.savedId ?? row?.id
-        const turns = id ? (await fetchChat(id)).turns : []
+        const turns = id ? (await reach(saved, () => fetchChat(id))).turns : []
         // The update is by chat id, so one that was cleared or switched away from is not there to change.
         // At midnight Today starts again under the same id, and these are the old day's.
         update(chat.id, (c) => (c.day === chat.day ? withTurns(c, turns) : c))
@@ -286,7 +290,7 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
       reading.current.set(chat.id, result)
       return result
     },
-    [key, update]
+    [key, saved, update]
   )
 
   /** Forgets every chat and stops every request: sign-out and Delete Demo Data. */
@@ -365,8 +369,8 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
     async (chat: Chat): Promise<boolean> => {
       try {
         // Looked up now: a thread first asked here was made by the server, and the page was not told its id.
-        const row = (await fetchChats()).bookings.find((r) => r.bookingId === chat.bookingId)
-        if (row) await deleteChat(row.id)
+        const row = (await reach(saved, fetchChats)).bookings.find((r) => r.bookingId === chat.bookingId)
+        if (row) await reach(saved, () => deleteChat(row.id))
       } catch (error) {
         // Already gone.
         if ((error as { status?: number }).status !== 404) return false
@@ -374,7 +378,7 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
       dropThread(chat.id)
       return true
     },
-    [dropThread]
+    [dropThread, saved]
   )
 
   /** Sends a question into `chat`. Resolves `true` once its turn has been added. */
@@ -491,18 +495,20 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
       }
       // What arrived decides the turn, so a connection that drops after the final answer cannot take it back.
       let lost = false
-      await askAssistantStream(
-        {
-          conversation: chat.id,
-          question,
-          persona: input.persona,
-          ...(input.bookingId ? { bookingId: input.bookingId } : {}),
-          ...(input.page ? { page: input.page } : {}),
-          ...(saved ? { save: true } : { history }),
-          ...(input.image ? { image: input.image } : {})
-        },
-        handleEvent,
-        controller.signal
+      await reach(saved, () =>
+        askAssistantStream(
+          {
+            conversation: chat.id,
+            question,
+            persona: input.persona,
+            ...(input.bookingId ? { bookingId: input.bookingId } : {}),
+            ...(input.page ? { page: input.page } : {}),
+            ...(saved ? { save: true } : { history }),
+            ...(input.image ? { image: input.image } : {})
+          },
+          handleEvent,
+          controller.signal
+        )
       ).catch((error: { status?: number }) => {
         // The server says this thread's booking is no longer theirs, so the records here are too old to answer from.
         lost = !!chat.bookingId && error.status === 404

@@ -430,12 +430,12 @@ The system must provide Ask MortarAI, the panel where staff question MortarAI's 
 
 ### FR-24: Guided Tour
 
-Every signed-in page offers a help button that starts one Guided Tour: the story of one booking, Lim Wei Keat's B-15-08, from a quiet morning to a signed SPA, through the Sales, Loans, Legal and Manager desks.
+Every signed-in page offers a help button that starts one 27-step Guided Tour beginning on Mortar AI: the story of one booking, Lim Wei Keat's B-15-08, from a quiet morning to a signed SPA, through the Sales, Loans, Legal and Manager desks. It covers Mortar AI Today, Lim's booking thread (with a proposal card approved in practice, a drafted message for a missing payslip, and the signed progress drawing), Lim's booking, Upload Document, Legal, Forecast (including the nearby projects map and an Ask analysis), and both What Works scenarios.
 
 - **AC-24.1:** The tour has no role to pick. It starts the same story for every profile and changes desks by itself, showing each step as the person whose screen it is, without signing in as them.
-- **AC-24.2:** The tour runs on a practice copy made in the browser. From start to end it makes no call to Mortar's API and changes no booking, profile, setting or saved What Works result. Ending it, or reloading, throws the copy away and returns the app to the page and profile it was on.
-- **AC-24.3:** Each step has a title and at most 45 words, and SPA is explained before it is used. The card stands beside what the step lights and never covers the button it lights.
-- **AC-24.4:** Where a person decides in real life, pressing the lit button or the card's own button moves the story on. Every other control on the page ignores the person while the tour runs.
+- **AC-24.2:** The tour runs on a practice copy made in the browser with its own unsaved chat store. From start to end it makes no call to Mortar's API and changes no booking, profile, chat, brief visit, setting or saved What Works result. Ending it, or reloading, throws the copy away and returns the app to the page and profile it was on.
+- **AC-24.3:** Each step has a title and at most 45 words, and SPA is explained before it is used. Every step opens by itself from a chapter jump, Back or a direct start. The card stands beside what the step lights and never covers the button it lights.
+- **AC-24.4:** Where a person decides in real life, pressing the lit button or the card's own button moves the story on; on the chat proposal step, approving updates the practice copy in place so the card shows `Approved` before moving on. The map can be pointed at. Every other control on the page ignores the person while the tour runs.
 - **AC-24.5:** Next, Back, the arrow keys, Escape, Tab, jumping to a chapter and starting again work with mouse, touch and keyboard, and focus stays in the story. A tour left part way offers to carry on.
 
 ### FR-25: Sales Chart
