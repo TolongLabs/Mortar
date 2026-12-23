@@ -71,6 +71,8 @@ export function useStageGuard({
   // Bound before the page's own effects run, so on a page opened fresh the guard hears every event first.
   useLayoutEffect(() => {
     const own = (node: EventTarget | null) => node instanceof Node && overlay.current?.contains(node) === true
+    const within = (node: EventTarget | null, part: string | undefined) =>
+      !!part && node instanceof Element && !!node.closest(part)
     const swallow = (event: Event) => {
       event.preventDefault()
       event.stopImmediatePropagation()
@@ -79,11 +81,11 @@ export function useStageGuard({
     const onPress = (event: Event) => {
       if (directing || own(event.target)) return
       const { lit, inPlace, explore, onNext } = latest.current
-      const hits = (part: string | undefined) =>
-        !!part && event.target instanceof Element && !!event.target.closest(part)
-      const hitLit = hits(lit)
+      // The pointer leaves the page for the story: without this the story never hears it arrive.
+      if (event instanceof MouseEvent && event.type.endsWith('out') && own(event.relatedTarget)) return
+      const hitLit = within(event.target, lit)
       if (inPlace && hitLit) return
-      if (hits(explore)) {
+      if (within(event.target, explore)) {
         // A press on the part's background would drop focus out of the story.
         if (event.type === 'mousedown') event.preventDefault()
         return
@@ -96,6 +98,7 @@ export function useStageGuard({
     // Focus arriving in the story is stopped by the story's own layer, after the story has heard it.
     // A page part that takes focus by itself, such as a dialog the story opened, hands it back to the story.
     const onFocus = (event: FocusEvent) => {
+      if (within(event.target, latest.current.explore)) return
       if (event.type === 'focusout' && !own(event.target) && own(event.relatedTarget)) event.stopPropagation()
       if (event.type !== 'focusin' || own(event.target)) return
       queueMicrotask(() => {
@@ -106,8 +109,8 @@ export function useStageGuard({
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (directing) return
-      const { onNext, onBack, onEnd } = latest.current
-      const inside = own(event.target)
+      const { explore, onNext, onBack, onEnd } = latest.current
+      const inside = own(event.target) || within(event.target, explore)
       if (event.key === 'Escape') {
         swallow(event)
         onEnd()
@@ -118,7 +121,8 @@ export function useStageGuard({
       } else if (event.key === 'Tab') {
         swallow(event)
         const stops = [
-          ...(overlay.current?.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]') ?? [])
+          ...(overlay.current?.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]') ?? []),
+          ...(explore ? document.querySelectorAll<HTMLElement>(`${explore} button`) : [])
         ].filter((stop) => !stop.closest('[inert]'))
         if (!stops.length) return
         const at = stops.indexOf(document.activeElement as HTMLElement)

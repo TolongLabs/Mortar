@@ -242,7 +242,7 @@ export function AnalysisBlock({ block, onNavigate }: { block: AnalysisBlockData;
       )}
       {bars.rows.length > 0 && (
         <ChartBlock title={bars.title}>
-          <ul className="space-y-2">
+          <ul data-tour="analysis-bars" className="space-y-2">
             {bars.rows.map(({ label, value, display, ours }) => (
               <li key={label} className="flex items-center gap-2 text-[13px] leading-[18px]">
                 <span className={cn(NAMES, 'shrink-0 [overflow-wrap:anywhere]')}>{label}</span>

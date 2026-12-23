@@ -211,6 +211,7 @@ export function LegalQueueTable({
                   <TableCell className="whitespace-normal">{booking.buyer.name}</TableCell>
                   <TableCell className="whitespace-normal text-v2-text-secondary">{booking.legalFirm}</TableCell>
                   <TableCell
+                    data-tour="legal-days"
                     className={cn(
                       'text-right tabular-nums text-v2-text-secondary',
                       flagged && 'font-medium text-v2-danger-fg'
@@ -218,7 +219,7 @@ export function LegalQueueTable({
                   >
                     {daysWaiting}
                   </TableCell>
-                  <TableCell className="text-v2-text-secondary">
+                  <TableCell data-tour="legal-date" className="text-v2-text-secondary">
                     {passed ? (
                       <StatusPill tone="danger">Was On {formatDate(appointment)}</StatusPill>
                     ) : appointment ? (

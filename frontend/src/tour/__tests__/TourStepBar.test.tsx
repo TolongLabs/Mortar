@@ -34,6 +34,11 @@ describe('TourStepBar', () => {
     expect(bar().className).not.toContain('opacity-100')
   })
 
+  it('is a live region, which a dialog on the page does not hide from screen readers', () => {
+    renderBar()
+    expect(bookmark().closest('[aria-live="off"]')).toBeTruthy()
+  })
+
   it('names the chapter the story is in on the tab', () => {
     renderBar(LOANS)
     expect(bookmark(`Loans · ${LOANS + 1} Of ${TOTAL}`)).toBeTruthy()

@@ -25,6 +25,9 @@ import { TOUR_STEPS, type TourStep } from './story/script'
 import { useStageActions } from './useStageActions'
 import { onStage, useStageGuard } from './useStageGuard'
 
+/** A second press this soon after an approval is a double press, not a wish to move on. */
+const DOUBLE_PRESS_MS = 400
+
 const firstWhatWorks = TOUR_STEPS.findIndex((step) => step.route === '/what-works')
 
 /** Where a step happens, with the files it hands the page. */
@@ -92,11 +95,13 @@ export default function TourStage({
   }, [project, step.beat, step.who, practiceTasks])
 
   const current = useRef(whole)
+  const approvedAt = useRef(0)
   const approveRef = useRef<(task: Task) => void>(() => {})
   // Set before any page effect runs, so a page's first call already finds the practice server.
   useLayoutEffect(() => {
     current.current = whole
     approveRef.current = (task) => {
+      approvedAt.current = Date.now()
       setApproval((prev) => ({
         key: stepKey,
         tasks: prev?.key === stepKey ? [...prev.tasks, task] : [task]
@@ -146,6 +151,7 @@ export default function TourStage({
   const shownStep = press === step.press ? step : { ...step, press: undefined }
   const advance = () => (last ? onEnd(true) : onGoTo(index + 1))
   const next = () => {
+    if (Date.now() - approvedAt.current < DOUBLE_PRESS_MS) return
     if (press?.inPlace) {
       const target = document.querySelector<HTMLElement>(press.target)
       if (target) {

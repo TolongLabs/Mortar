@@ -49,6 +49,14 @@ const RUNS = [
   { profile: 'sales-nurul-aina', w: 390, h: 844, theme: 'dark', reducedMotion: 'no-preference' },
   { profile: 'manager', w: 1440, h: 900, theme: 'light', reducedMotion: 'reduce' }
 ]
+// What a step's words are about, where that is only part of what it lights.
+const SHOWN = {
+  'Nobody Had To Tell Him': '[data-tour="legal-no-appointment"] tr[aria-label*="BK-9004"] [data-tour="legal-days"]',
+  'A Date For The Signing': '[data-tour="legal-appointment-set"] tr[aria-label*="BK-9004"] [data-tour="legal-date"]',
+  'Just Ask': '[data-tour="analysis-bars"]',
+  'Does Comparing Homes Really Help?': '[data-tour="what-works-verdict"]',
+  'Keep What Works': '[data-tour="what-works-verdict"]'
+}
 const results = []
 const b = await chromium.launch(process.env.USE_SYSTEM_CHROMIUM ? {} : { executablePath })
 
@@ -186,6 +194,23 @@ async function walk(cfg) {
       if (s.lights.includes('target') && !s.lit) run.problems.push(`${at}: it lights nothing on the page`)
       if (s.lights.includes('press') && !s.ringed) run.problems.push(`${at}: the button to press has no ring`)
       if (!s.cardInView) run.problems.push(`${at}: the card is not fully on screen`)
+      if (SHOWN[s.title]) {
+        const shown = await page.evaluate((selector) => {
+          const { document, getComputedStyle, innerHeight, innerWidth } = globalThis
+          const part = document.querySelector(selector)
+          const r = part?.getBoundingClientRect()
+          const c = document.querySelector('[data-tour-card]').getBoundingClientRect()
+          if (!r || r.top < 0 || r.left < 0 || r.bottom > innerHeight || r.right > innerWidth) return 'off screen'
+          for (let parent = part.parentElement; parent; parent = parent.parentElement) {
+            if (!/auto|scroll/.test(getComputedStyle(parent).overflow)) continue
+            const p = parent.getBoundingClientRect()
+            if (r.top < p.top - 1 || r.bottom > p.bottom + 1 || r.left < p.left - 1 || r.right > p.right + 1)
+              return 'scrolled out of sight'
+          }
+          return r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top ? 'under the card' : ''
+        }, SHOWN[s.title])
+        if (shown) run.problems.push(`${at}: the part its words are about is ${shown}`)
+      }
       if (!s.litOnScreen) run.problems.push(`${at}: what it lights is off screen`)
       if (s.pressCovered) run.problems.push(`${at}: the card covers the button it lights`)
       if (s.pressOnScreen === false) run.problems.push(`${at}: the button it lights is off screen`)

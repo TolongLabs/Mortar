@@ -5,13 +5,14 @@
  */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { todayInMalaysia } from '@mortar/core'
+import { buildAskContext, todayInMalaysia } from '@mortar/core'
 import { ChatProvider } from '@/components/brain/ChatProvider'
 import { useChatStore } from '@/components/brain/chatStore'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { PersonaProvider } from '@/lib/persona'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { TourProvider, useTour } from '../TourProvider'
+import { practiceProject, practiceSnapshot } from '../story/practiceCopy'
 import { onStage } from '../useStageGuard'
 
 const REAL_TURN = {
@@ -83,6 +84,21 @@ function RealApp() {
       <button type="button" onClick={() => void store.load(store.today)}>
         Load Real Today
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          void store.send(store.today, {
+            question: 'Asked before the tour',
+            context: buildAskContext({
+              ...practiceSnapshot(practiceProject(todayInMalaysia()), 'quiet'),
+              partial: true
+            }),
+            persona: 'sales-admin'
+          })
+        }
+      >
+        Ask For Real
+      </button>
       <button type="button" onClick={() => start(0)}>
         Start Tour
       </button>
@@ -151,5 +167,35 @@ describe('Guided Tour Ask isolation', () => {
     })
     expect(await screen.findByTestId('real-questions')).toBeTruthy()
     expect(screen.getByTestId('real-questions').textContent).toBe('Real morning question')
+  })
+
+  it('sends a question asked before the tour to the real server, not the practice one', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const real = fetchSpy.getMockImplementation()!
+    fetchSpy.mockImplementation(async (url) => {
+      if (String(url).includes('/api/assistant/stream')) return new Response('', { status: 500 })
+      if (String(url).endsWith('/api/assistant/chats')) await held
+      return real(url)
+    })
+    render(
+      <ThemeProvider>
+        <PersonaProvider initialPersona="sales-admin">
+          <ChatProvider>
+            <TourProvider>
+              <RealApp />
+            </TourProvider>
+          </ChatProvider>
+        </PersonaProvider>
+      </ThemeProvider>
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Ask For Real' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start Tour' }))
+    await screen.findByTestId('stage-turn-count', undefined, { timeout: 5000 })
+    release()
+    const calls = () => fetchSpy.mock.calls.map(([url]) => String(url))
+    await waitFor(() => expect(calls().some((url) => url.includes('/api/assistant/stream'))).toBe(true))
+    expect(calls().some((url) => url.includes('/api/assistant/chats/c-real'))).toBe(true)
+    fetchSpy.mockImplementation(real)
   })
 })

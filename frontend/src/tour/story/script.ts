@@ -27,6 +27,8 @@ export type TourStep = {
   thread?: string
   /** What the step lights. Without one, the card stands in the middle of the screen. */
   target?: string
+  /** The part of `target` the words are about, brought into sight when the whole does not fit. */
+  show?: string
   title: string
   body: string
   /**
@@ -51,9 +53,12 @@ const ARVIND = person('legal-admin')
 const ROBERT = person('manager')
 
 const tour = (name: string) => `[data-tour="${name}"]`
+const LIMS_ROW = `tr[aria-label="Open Booking ${STORY_BOOKING}"]`
 const CASE = `/bookings/${STORY_BOOKING}`
 /** The case with its waiting reading already open, as Review Reading leaves it. */
 const READING = `${CASE}?view=messages`
+/** The suggestion with the message it was read from. */
+const READ_MESSAGE = `blockquote:has(+ ${tour('case-ai-suggests')}), ${tour('case-ai-suggests')}`
 const CONFIRM = { target: tour('case-confirm'), does: 'Confirm' }
 
 export const TOUR_STEPS: readonly TourStep[] = [
@@ -118,7 +123,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     who: NURUL,
     beat: 'quiet',
     route: READING,
-    target: tour('case-ai-suggests'),
+    target: READ_MESSAGE,
     title: 'AI Reads, A Person Decides',
     body: 'Lim wrote that a friend found a cheaper home next door. Mortar AI read his message as a buyer having doubts. That is only a suggestion. Nothing changes until Nurul presses Confirm.',
     press: CONFIRM
@@ -171,7 +176,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     who: MEI_LING,
     beat: 'bank-asks',
     route: READING,
-    target: tour('case-ai-suggests'),
+    target: READ_MESSAGE,
     title: 'Slow Bank, Or Missing Paper?',
     body: "From outside, both look the same: silence. The email settles it. The bank cannot decide until it sees Lim's payslips. Mei Ling checks the suggestion and confirms it.",
     press: CONFIRM
@@ -222,7 +227,8 @@ export const TOUR_STEPS: readonly TourStep[] = [
     who: ARVIND,
     beat: 'at-legal',
     route: '/legal',
-    target: `${tour('legal-no-appointment')} tr[aria-label="Open Booking ${STORY_BOOKING}"]`,
+    target: `${tour('legal-no-appointment')} ${LIMS_ROW}`,
+    show: `${tour('legal-no-appointment')} ${LIMS_ROW} ${tour('legal-days')}`,
     title: 'Nobody Had To Tell Him',
     body: "The moment the loan was confirmed, Lim's booking moved to Arvind's list by itself. It needs a signing date, and Mortar is already counting the days."
   },
@@ -231,7 +237,8 @@ export const TOUR_STEPS: readonly TourStep[] = [
     who: ARVIND,
     beat: 'date-set',
     route: '/legal',
-    target: `${tour('legal-appointment-set')} tr[aria-label="Open Booking ${STORY_BOOKING}"]`,
+    target: `${tour('legal-appointment-set')} ${LIMS_ROW}`,
+    show: `${tour('legal-appointment-set')} ${LIMS_ROW} ${tour('legal-date')}`,
     title: 'A Date For The Signing',
     body: 'Arvind agrees a date with the law firm and records it. If that day passes with no signature, Lim comes back to the top of this list, marked as missed.'
   },
@@ -292,6 +299,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     route: '/forecast',
     stage: [{ ask: FORECAST_CARD_QUESTIONS.nearby_projects }],
     target: tour('ask-answer'),
+    show: tour('analysis-bars'),
     title: 'Just Ask',
     body: 'Robert does not build a report. He asks how we compare, and gets the answer, a table and a chart. Mortar works out every figure from its records. The AI only picks which comparison to show.'
   },
@@ -302,6 +310,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     route: '/what-works',
     stage: [{ click: `${tour('what-works-samples')} button:nth-of-type(1)` }],
     target: `${tour('what-works-result')}[data-outcome="dropped"]`,
+    show: tour('what-works-verdict'),
     title: 'Does Comparing Homes Really Help?',
     body: 'Comparing seemed to work for Lim. Was it luck? Mortar tries a step on some buyers, leaves others as they were, and counts who signs. In this scenario it made no clear difference, so Mortar drops it.'
   },
@@ -312,6 +321,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     route: '/what-works',
     stage: [{ click: `${tour('what-works-samples')} button:nth-of-type(2)` }],
     target: `${tour('what-works-result')}[data-outcome="kept"]`,
+    show: tour('what-works-verdict'),
     title: 'Keep What Works',
     body: 'In this second scenario, the buyers staff were asked to compare for clearly signed more. Mortar keeps the step and suggests it first from now on. A person can undo it.'
   },
