@@ -1,7 +1,6 @@
 import {
   ArrowUpRight,
   BookOpen,
-  ChevronDown,
   ChevronRight,
   CircleAlert,
   CircleCheck,
@@ -11,9 +10,10 @@ import {
   Palette,
   Radio,
   Settings,
-  Smartphone
+  Smartphone,
+  Users
 } from 'lucide-react'
-import { Fragment, lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, type KeyboardEvent, lazy, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { Button, ConfirmAction, Input, Segmented, Toggle } from '@/components/ui'
 import { authHeaders, requestToken, signInPending } from '@/lib/api'
 import { core, type CoreConfigStatus, type CoreHealth } from '@/lib/core'
@@ -72,38 +72,47 @@ export function agentTitle(path: string): string | undefined {
   return agentDestinations.find(({ key }) => key === path.split('/')[0])?.label
 }
 
-export function ScopeSwitch() {
+async function switchScope(scope: Scope) {
+  if (scope === agentScope()) return
+  // A change that failed keeps the page, and its message, where they are.
+  while (saving > 0) if (!(await saves)) return
+  // Kept only when the page really goes: the owner may choose to stay with an unsaved edit.
+  const keep = () => keepScope(scope)
+  let asked = false
+  const stayed = () => {
+    if (asked) {
+      window.removeEventListener('pagehide', keep)
+      window.removeEventListener('beforeunload', stayed)
+    }
+    asked = true
+  }
+  window.addEventListener('pagehide', keep)
+  window.addEventListener('beforeunload', stayed)
+  // Every open view reads from the other child, so the page starts again.
+  location.reload()
+}
+
+/** Without storage the page opens on External. */
+function keepScope(scope: Scope) {
+  try {
+    localStorage.setItem(scopeKey, scope)
+  } catch {
+    /* session-only */
+  }
+}
+
+/** The pages that show one group at a time. The rest show both, or neither. */
+const SCOPED = new Set(['chats', 'memory', 'system', 'system/health', 'system/settings'])
+
+export function ScopeSwitch({ path }: { path: string }) {
+  if (!SCOPED.has(path)) return null
   return (
-    <div role="group" aria-label="Scope">
-      <Segmented<Scope>
-        value={agentScope()}
-        options={['external', 'internal']}
-        labels={{ external: 'External', internal: 'Internal' }}
-        onChange={async (scope) => {
-          // A change that failed keeps the page, and its message, where they are.
-          while (saving > 0) if (!(await saves)) return
-          // Kept only when the page really goes: the owner may choose to stay with an unsaved edit.
-          const keep = () => {
-            try {
-              localStorage.setItem(scopeKey, scope)
-            } catch {
-              // The page opens on External, as without storage.
-            }
-          }
-          let asked = false
-          const stayed = () => {
-            if (asked) {
-              window.removeEventListener('pagehide', keep)
-              window.removeEventListener('beforeunload', stayed)
-            }
-            asked = true
-          }
-          window.addEventListener('pagehide', keep)
-          window.addEventListener('beforeunload', stayed)
-          // Every open view reads from the other child, so the page starts again.
-          location.reload()
-        }}
-      />
+    <div role="group" aria-label="Scope" className="workspace-tabs">
+      {(['external', 'internal'] as const).map((scope) => (
+        <button key={scope} type="button" aria-pressed={agentScope() === scope} onClick={() => void switchScope(scope)}>
+          {words(scope)}
+        </button>
+      ))}
     </div>
   )
 }
@@ -226,7 +235,33 @@ function useLoad<T>(load: () => Promise<T>) {
 const loadGroups = () => call<{ groups: AgentGroup[] }>('gateway/groups').then((body) => body.groups)
 const loadServices = () =>
   call<{ services: Record<string, string> }>('gateway/services').then((body) => Object.entries(body.services))
-const loadPhoneState = () => call<{ state: string }>('phone').then((body) => body.state)
+const loadPhoneState = () => call<{ state: string; since?: string }>('phone')
+/** Both groups' messages, day by day. */
+const loadActivity = async () => {
+  type Days = Awaited<ReturnType<typeof core.activity>>
+  const [external, internal] = await Promise.all([call<Days>('external/activity'), call<Days>('internal/activity')])
+  return { ...external, counts: sumDays([...external.counts, ...internal.counts]) }
+}
+function sumDays(rows: { day: string; count: number }[]) {
+  const days = new Map<string, number>()
+  for (const { day, count } of rows) days.set(day, (days.get(day) ?? 0) + count)
+  return Array.from(days, ([day, count]) => ({ day, count }))
+}
+const PHONE_STATES: Record<string, string> = {
+  connected: 'Connected',
+  not_linked: 'Not Linked',
+  waiting_for_scan: 'Waiting For Scan',
+  disconnected: 'Disconnected',
+  refused: 'Refused By WhatsApp',
+  stopped: 'Stopped',
+  unsupported: 'Linked On The Host'
+}
+const shortTime = (at: string) =>
+  new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+/** What a group is about, as people say it: its booking, or the name in a staff profile such as `sales-nurul-aina`. */
+const aboutName = (about: string) =>
+  about.startsWith('BK-') ? about : about.split('-').slice(1).map(words).join(' ') || about
+const people = (count: number) => `${count} ${count === 1 ? 'Member' : 'Members'}`
 const words = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 // The studio's editor is large, so only its own page loads it.
@@ -236,7 +271,13 @@ const AgentPhone = lazy(() => import('./phone'))
 
 export function AgentView({ path }: { path: string }) {
   if (path === 'characters') return <AgentCard />
-  if (path === 'phone') return <AgentPhone />
+  if (path === 'phone')
+    return (
+      <div className="agent-columns">
+        <AgentPhone />
+        <PhoneGroups />
+      </div>
+    )
   if (path === 'overview') return <AgentOverview />
   if (path === 'chats') return <AgentChats />
   if (path === 'memory') return <AgentMemory />
@@ -251,9 +292,8 @@ function AgentOverview() {
   const phone = useLoad(loadPhoneState)
   const units = services.data ?? []
   const online = units.filter(([, state]) => state === 'active').length
-  const chosenGroups = (groups.data ?? []).filter((group) => !group.needsGroup)
   const missing: { key: string; label: string; href: string; scope?: Scope }[] = []
-  if (phone.data && phone.data !== 'connected' && phone.data !== 'unsupported') {
+  if (phone.data && phone.data.state !== 'connected' && phone.data.state !== 'unsupported') {
     missing.push({ key: 'phone', label: 'Link Phone', href: dashboardHref('phone') })
   }
   if (groups.data?.some((group) => group.scope === 'external' && group.needsGroup)) {
@@ -283,17 +323,7 @@ function AgentOverview() {
           <ul className="agent-setup-list">
             {missing.map((item) => (
               <li key={item.key}>
-                <a
-                  href={item.href}
-                  onClick={() => {
-                    if (!item.scope) return
-                    try {
-                      localStorage.setItem(scopeKey, item.scope)
-                    } catch {
-                      /* session-only */
-                    }
-                  }}
-                >
+                <a href={item.href} onClick={() => item.scope && keepScope(item.scope)}>
                   <span>{item.label}</span>
                   <ArrowUpRight aria-hidden="true" />
                 </a>
@@ -361,31 +391,103 @@ function AgentOverview() {
           </>
         )}
       </div>
-      <a className="insight insight-chats" href={dashboardHref('chats')}>
+      <a className="insight agent-wide" href={dashboardHref('phone')}>
         <div className="insight-heading">
-          <MessagesSquare aria-hidden="true" />
-          <h2>Chats</h2>
+          <Smartphone aria-hidden="true" />
+          <h2>WhatsApp</h2>
           <ArrowUpRight aria-hidden="true" />
         </div>
-        {groups.failed ? (
-          <p>Chats unavailable.</p>
-        ) : !groups.data ? (
+        {phone.failed ? (
+          <p>Phone unavailable.</p>
+        ) : !phone.data ? (
           <Loading layout="metric" />
         ) : (
-          <>
-            <div className="insight-count">
-              {chosenGroups.length}
-              <span>groups</span>
+          <div className="readiness">
+            <span className="agent-badge" data-state={phone.data.state}>
+              {phone.data.state === 'connected' ? (
+                <CircleCheck aria-hidden="true" />
+              ) : (
+                <CircleAlert aria-hidden="true" />
+              )}
+            </span>
+            <div>
+              <strong>{PHONE_STATES[phone.data.state] ?? words(phone.data.state)}</strong>
+              {phone.data.since && <span>Since {shortTime(phone.data.since)}</span>}
             </div>
-            <div className="chat-legend">
-              <strong>{chosenGroups.filter((group) => !group.muted).length} Active</strong>
-              <span>{chosenGroups.filter((group) => group.muted).length} Muted</span>
-            </div>
-          </>
+          </div>
         )}
       </a>
-      <ActivityCalendar />
+      {(['external', 'internal'] as const).map((scope) => {
+        const group = groups.data?.find((item) => item.scope === scope)
+        return (
+          <a key={scope} className="insight" href={dashboardHref('chats')} onClick={() => keepScope(scope)}>
+            <div className="insight-heading">
+              <MessagesSquare aria-hidden="true" />
+              <h2>{words(scope)}</h2>
+              <ArrowUpRight aria-hidden="true" />
+            </div>
+            {groups.failed ? (
+              <p>Group unavailable.</p>
+            ) : !groups.data ? (
+              <Loading layout="metric" />
+            ) : !group || group.needsGroup ? (
+              <strong className="agent-figure">No Group Yet</strong>
+            ) : (
+              <>
+                <strong className="agent-figure">{aboutName(group.about)}</strong>
+                <ul className="unit-matrix">
+                  <li data-state={group.muted ? 'inactive' : 'active'}>
+                    {group.muted ? <CirclePause aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
+                    <span>{group.muted ? 'Muted' : 'Replies On'}</span>
+                  </li>
+                  <li>
+                    <Users aria-hidden="true" />
+                    <span>{people(group.members.length)}</span>
+                  </li>
+                </ul>
+              </>
+            )}
+          </a>
+        )
+      })}
+      <ActivityCalendar load={loadActivity} />
     </div>
+  )
+}
+
+/** The groups this phone answers in, beside its link. */
+function PhoneGroups() {
+  const groups = useLoad(loadGroups)
+  return (
+    <section className="dashboard-pane" aria-label="Groups">
+      <h2 className="dashboard-pane-title">Groups</h2>
+      {groups.failed ? (
+        <p>Groups unavailable.</p>
+      ) : !groups.data ? (
+        <Loading>Loading…</Loading>
+      ) : (
+        <ul className="agent-links">
+          {groups.data.map((group) => (
+            <li key={group.chat}>
+              <a href={dashboardHref('chats')} onClick={() => keepScope(group.scope)}>
+                <span className="directory-avatar">
+                  <MessagesSquare size={16} aria-hidden="true" />
+                </span>
+                <span>
+                  <strong>{words(group.scope)}</strong>
+                  <small>
+                    {group.needsGroup
+                      ? 'No Group Yet'
+                      : `${group.muted ? 'Muted' : 'Replies On'} · ${people(group.members.length)}`}
+                  </small>
+                </span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 
@@ -560,8 +662,8 @@ function AgentReplies({
     '1' | '2' | '3'
 
   return (
-    <section className="dashboard-pane" aria-label="Replies">
-      <h2 className="dashboard-pane-title">Replies</h2>
+    <section aria-label="Replies">
+      <h2 className="chat-section-title">Replies</h2>
       {conflictMessage && (
         <div className="agent-inline-alert" role="alert">
           <p>{conflictMessage}</p>
@@ -577,10 +679,10 @@ function AgentReplies({
           </Button>
         </div>
       ) : (
-        <div>
-          <div className="agent-option-row">
-            <span className="agent-option-label">Reply Length</span>
-            <div className="agent-option-control" role="group" aria-label="Reply Length">
+        <div className="agent-tiles">
+          <div className="agent-tile">
+            <span className="agent-tile-label">Reply Length</span>
+            <div role="group" aria-label="Reply Length">
               <Segmented<'auto' | 'short' | 'default' | 'long'>
                 options={['auto', 'short', 'default', 'long'] as const}
                 labels={{ auto: 'Auto', short: 'Short', default: 'Default', long: 'Long' }}
@@ -591,9 +693,9 @@ function AgentReplies({
             </div>
           </div>
 
-          <div className="agent-option-row">
-            <span className="agent-option-label">Effort</span>
-            <div className="agent-option-control" role="group" aria-label="Effort">
+          <div className="agent-tile">
+            <span className="agent-tile-label">Effort</span>
+            <div role="group" aria-label="Effort">
               <Segmented<'auto' | 'light' | 'normal' | 'deep'>
                 options={['auto', 'light', 'normal', 'deep'] as const}
                 labels={{ auto: 'Auto', light: 'Light', normal: 'Normal', deep: 'Deep' }}
@@ -604,8 +706,8 @@ function AgentReplies({
             </div>
           </div>
 
-          <div className="agent-option-row">
-            <span className="agent-option-label">Language</span>
+          <div className="agent-tile">
+            <span className="agent-tile-label">Language</span>
             <div className="agent-option-select">
               <FormSelect<string>
                 id="agent-language"
@@ -621,38 +723,9 @@ function AgentReplies({
             </div>
           </div>
 
-          <div className="agent-option-row">
-            <Toggle
-              label="Memory"
-              checked={memoryOn}
-              disabled={busy || Boolean(savingKeys['features.memory'])}
-              onChange={(next) => onChange('features.memory', next, 'Memory')}
-            />
-          </div>
-
-          <div className="agent-option-row">
-            <Toggle
-              label="Recent Chat"
-              checked={contextOn}
-              disabled={busy || Boolean(savingKeys['features.context'])}
-              onChange={(next) => onChange('features.context', next, 'Recent Chat')}
-            />
-          </div>
-
-          {contextOn && (
-            <div className="agent-option-row">
-              <span className="agent-option-label">Recent Messages</span>
-              <RecentMessagesField
-                value={maxMessages}
-                disabled={busy || Boolean(savingKeys['context.maxMessages'])}
-                onSave={(next) => onChange('context.maxMessages', next, 'Recent Messages')}
-              />
-            </div>
-          )}
-
-          <div className="agent-option-row">
-            <span className="agent-option-label">Tools Per Message</span>
-            <div className="agent-option-control" role="group" aria-label="Tools Per Message">
+          <div className="agent-tile">
+            <span className="agent-tile-label">Tools Per Message</span>
+            <div role="group" aria-label="Tools Per Message">
               <Segmented<'1' | '2' | '3'>
                 options={['1', '2', '3'] as const}
                 value={maxTools}
@@ -660,6 +733,31 @@ function AgentReplies({
                 onChange={(next) => onChange('tools.maxPerMessage', Number(next), 'Tools Per Message')}
               />
             </div>
+          </div>
+
+          <div className="agent-tile">
+            <Toggle
+              label="Recent Chat"
+              checked={contextOn}
+              disabled={busy || Boolean(savingKeys['features.context'])}
+              onChange={(next) => onChange('features.context', next, 'Recent Chat')}
+            />
+            {contextOn && (
+              <RecentMessagesField
+                value={maxMessages}
+                disabled={busy || Boolean(savingKeys['context.maxMessages'])}
+                onSave={(next) => onChange('context.maxMessages', next, 'Recent Messages')}
+              />
+            )}
+          </div>
+
+          <div className="agent-tile">
+            <Toggle
+              label="Memory"
+              checked={memoryOn}
+              disabled={busy || Boolean(savingKeys['features.memory'])}
+              onChange={(next) => onChange('features.memory', next, 'Memory')}
+            />
           </div>
         </div>
       )}
@@ -746,9 +844,9 @@ function AgentBookings({ scope }: { scope: Scope }) {
   }
 
   return (
-    <section className="dashboard-pane" aria-label="Bookings This Group Can See">
+    <section aria-label="Bookings This Group Can See">
       <div className="agent-bookings-head">
-        <h2 className="dashboard-pane-title">Bookings This Group Can See</h2>
+        <h2 className="chat-section-title">Bookings This Group Can See</h2>
         {scope === 'internal' && (
           <div className="agent-bookings-meta">
             {data && !loading && !failed && (
@@ -865,30 +963,151 @@ function AgentLocked({
 }) {
   return (
     <section aria-label="Locked settings">
-      <div className="agent-locked core-groups">
-        <details className="dashboard-pane">
-          <summary>
-            <span>Locked</span>
-            <ChevronDown size={16} aria-hidden="true" />
-          </summary>
-          <p className="agent-locked-note">Fixed in code. No one can change these here.</p>
-          {loading ? (
-            <Loading>Loading…</Loading>
-          ) : loadFailed ? (
-            <p className="agent-locked-note">Options unavailable.</p>
-          ) : (
-            <dl>
-              {locked.map((item) => (
-                <div key={item.key}>
-                  <dt>{item.key}</dt>
-                  <dd>{formatLockedValue(item.value)}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </details>
-      </div>
+      <h2 className="chat-section-title">Locked</h2>
+      <p className="agent-inline-note">Fixed in code. No one can change these here.</p>
+      {loading ? (
+        <Loading>Loading…</Loading>
+      ) : loadFailed ? (
+        <p className="agent-inline-note">Options unavailable.</p>
+      ) : (
+        <dl className="agent-locked">
+          {locked.map((item) => (
+            <div key={item.key}>
+              <dt>{item.key}</dt>
+              <dd>{formatLockedValue(item.value)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
     </section>
+  )
+}
+
+/** The commands a group may use, each with its switch. */
+function AgentCommands({ group, trackGroup }: { group: AgentGroup; trackGroup: (save: Promise<boolean>) => void }) {
+  return (
+    <section aria-label="Commands">
+      <h2 className="chat-section-title">Commands</h2>
+      {group.needsGroup ? (
+        <p className="agent-inline-note">No group yet.</p>
+      ) : (
+        <ul className="agent-tiles">
+          {group.commands.map((command) => (
+            <li key={command.name} className="agent-tile agent-tile-row">
+              <Toggle
+                label={'/' + command.name}
+                checked={command.on}
+                onChange={(on) =>
+                  trackGroup(
+                    call('gateway/command', { chat: group.chat, command: command.name, on }).then(
+                      () => true,
+                      () => {
+                        toast('Not saved. Try again.', false)
+                        return false
+                      }
+                    )
+                  )
+                }
+              />
+              <span className="agent-inline-note">{command.staffOnly ? 'Staff' : 'Everyone'}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+const CHAT_TABS = [
+  { key: 'members', label: 'Members' },
+  { key: 'replies', label: 'Replies' },
+  { key: 'commands', label: 'Commands' },
+  { key: 'bookings', label: 'Bookings' },
+  { key: 'locked', label: 'Locked' }
+] as const
+type ChatTab = (typeof CHAT_TABS)[number]['key']
+const tabInAddress = (): ChatTab => CHAT_TABS.find(({ key }) => '#' + key === location.hash)?.key ?? 'members'
+
+/** One group at a time, as in the owner dashboard's Chat Settings. Every panel stays mounted, so an edit that is not
+ * saved, or a save on its way, outlives a look at another tab. */
+function ChatTabs({ panels }: { panels: Record<ChatTab, ReactNode> }) {
+  const [tab, setTab] = useState<ChatTab>(tabInAddress)
+  useEffect(() => {
+    const follow = () => setTab(tabInAddress())
+    window.addEventListener('hashchange', follow)
+    return () => window.removeEventListener('hashchange', follow)
+  }, [])
+  function choose(next: ChatTab) {
+    setTab(next)
+    // The address holds the tab, so a reload or a switch of group comes back to it.
+    history.replaceState(history.state, '', '#' + next)
+  }
+  function move(event: KeyboardEvent, index: number) {
+    const last = CHAT_TABS.length - 1
+    const steps: Record<string, number> = {
+      ArrowDown: index === last ? 0 : index + 1,
+      ArrowRight: index === last ? 0 : index + 1,
+      ArrowUp: index === 0 ? last : index - 1,
+      ArrowLeft: index === 0 ? last : index - 1,
+      Home: 0,
+      End: last
+    }
+    const next = CHAT_TABS[steps[event.key] ?? -1]
+    if (!next) return
+    event.preventDefault()
+    choose(next.key)
+    document.getElementById('chat-tab-' + next.key)?.focus()
+  }
+  return (
+    <div className="agent-chat-body">
+      <div role="tablist" aria-label="Group settings">
+        {CHAT_TABS.map(({ key, label }, index) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            id={'chat-tab-' + key}
+            aria-controls={'chat-panel-' + key}
+            aria-selected={tab === key}
+            tabIndex={tab === key ? 0 : -1}
+            onClick={() => choose(key)}
+            onKeyDown={(event) => move(event, index)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {CHAT_TABS.map(({ key }) => (
+        <div
+          key={key}
+          role="tabpanel"
+          id={'chat-panel-' + key}
+          aria-labelledby={'chat-tab-' + key}
+          hidden={tab !== key}
+        >
+          {panels[key]}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** The bar that says which group a page is about. */
+function GroupStrip({ group, note, children }: { group: AgentGroup; note?: string; children?: ReactNode }) {
+  return (
+    <div className="chat-context agent-strip">
+      <span className="directory-avatar">
+        <MessagesSquare size={20} aria-hidden="true" />
+      </span>
+      <div>
+        <strong>{aboutName(group.about)}</strong>
+        <small>
+          {words(group.scope)} Group ·{' '}
+          {note ?? (group.needsGroup ? 'No Group Yet' : group.muted ? 'Muted' : 'Replies On')}
+        </small>
+      </div>
+      {children && <div className="agent-strip-actions">{children}</div>}
+    </div>
   )
 }
 
@@ -1053,13 +1272,10 @@ function AgentChats() {
 
   if (groupsFailed && !groupList) return <p role="alert">Chats unavailable.</p>
   if (!groupList) return <Loading>Loading…</Loading>
-  const scopeGroup = groupList.find((item) => item.scope === scope)
-  const scrollScopeMuteIntoView = () => {
-    const el = document.querySelector(`[aria-label="${words(scope)} group"]`)
-    el?.scrollIntoView({ behavior: 'auto', block: 'nearest' })
-  }
+  const group = groupList.find((item) => item.scope === scope)
+  if (!group) return <p role="alert">Chats unavailable.</p>
   return (
-    <div className="agent-chats-page">
+    <section className="chat-detail agent-chats-page" aria-label={words(scope) + ' group'}>
       <Toaster />
       {groupsFailed && (
         <div className="agent-inline-alert" role="alert">
@@ -1069,127 +1285,54 @@ function AgentChats() {
           </Button>
         </div>
       )}
-      <div className="agent-chats">
-        {groupList.map((group) => (
-          <section className="dashboard-pane" key={group.chat} aria-label={words(group.scope) + ' group'}>
-            <div className="agent-group-heading">
-              <h2 className="dashboard-pane-title">{words(group.scope)}</h2>
-              {!group.needsGroup && (
-                <Toggle
-                  label="Mute"
-                  checked={group.muted}
-                  disabled={Boolean(muting[group.chat])}
-                  onChange={(on) => trackGroup(toggleMute(group, on))}
-                />
-              )}
-            </div>
-            <dl className="system-facts">
-              <dt>{group.scope === 'external' ? 'Booking' : 'Staff profile'}</dt>
-              <dd>{group.about}</dd>
-              {group.needsGroup ? (
-                <>
-                  <dt>Group</dt>
-                  <dd>No group yet.</dd>
-                </>
-              ) : (
-                <>
-                  <dt>Replies</dt>
-                  <dd>{group.muted ? 'Muted' : 'On'}</dd>
-                </>
-              )}
-            </dl>
-            {!group.needsGroup && (
-              <>
-                <table className="agent-table">
-                  <caption>Members</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Name</th>
-                      <th scope="col">Role</th>
-                      <th scope="col">WhatsApp</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {group.members.map((member, index) => (
-                      <tr key={index}>
-                        <td>{member.name ?? '—'}</td>
-                        <td>{words(member.role)}</td>
-                        <td>{member.ids.join(', ')}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <table className="agent-table">
-                  <caption>Commands</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Command</th>
-                      <th scope="col">Who</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {group.commands.map((command) => (
-                      <tr key={command.name}>
-                        <td>
-                          <Toggle
-                            label={'/' + command.name}
-                            checked={command.on}
-                            onChange={(on) => {
-                              const save = call('gateway/command', {
-                                chat: group.chat,
-                                command: command.name,
-                                on
-                              }).then(
-                                () => true,
-                                () => {
-                                  toast('Not saved. Try again.', false)
-                                  return false
-                                }
-                              )
-                              trackGroup(save)
-                            }}
-                          />
-                        </td>
-                        <td>{command.staffOnly ? 'Staff' : 'Everyone'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </>
-            )}
-          </section>
-        ))}
-      </div>
-      {scopeGroup && (
-        <AgentMembers
-          key={scopeGroup.chat}
-          chat={scopeGroup.chat}
-          scope={scope}
-          needsGroup={Boolean(scopeGroup.needsGroup)}
-          fallbackMembers={scopeGroup.members}
-          onRefreshGroups={readGroups}
-          onGroupChanged={async () => {
-            await readGroups()
-            scrollScopeMuteIntoView()
-          }}
-        />
-      )}
-      <AgentReplies
-        loading={optionsLoading}
-        loadFailed={optionsFailed}
-        values={optionValues}
-        saving={savingOptions}
-        busy={refreshing}
-        conflictMessage={conflictMessage}
-        onReload={() => {
-          setConflictMessage(null)
-          void loadOptions()
+      <GroupStrip group={group}>
+        {!group.needsGroup && (
+          <Toggle
+            label="Mute"
+            checked={group.muted}
+            disabled={Boolean(muting[group.chat])}
+            onChange={(on) => trackGroup(toggleMute(group, on))}
+          />
+        )}
+      </GroupStrip>
+      <ChatTabs
+        panels={{
+          members: (
+            <AgentMembers
+              key={group.chat}
+              chat={group.chat}
+              scope={scope}
+              needsGroup={Boolean(group.needsGroup)}
+              fallbackMembers={group.members}
+              onRefreshGroups={readGroups}
+              onGroupChanged={async () => {
+                await readGroups()
+                // The new group starts muted, and its switch is in the bar above.
+                document.querySelector('.agent-strip')?.scrollIntoView({ block: 'nearest' })
+              }}
+            />
+          ),
+          replies: (
+            <AgentReplies
+              loading={optionsLoading}
+              loadFailed={optionsFailed}
+              values={optionValues}
+              saving={savingOptions}
+              busy={refreshing}
+              conflictMessage={conflictMessage}
+              onReload={() => {
+                setConflictMessage(null)
+                void loadOptions()
+              }}
+              onChange={changeOption}
+            />
+          ),
+          commands: <AgentCommands group={group} trackGroup={trackGroup} />,
+          bookings: <AgentBookings scope={scope} />,
+          locked: <AgentLocked locked={optionsData?.locked ?? []} loading={optionsLoading} loadFailed={optionsFailed} />
         }}
-        onChange={changeOption}
       />
-      <AgentBookings scope={scope} />
-      <AgentLocked locked={optionsData?.locked ?? []} loading={optionsLoading} loadFailed={optionsFailed} />
-    </div>
+    </section>
   )
 }
 
@@ -1206,12 +1349,12 @@ function AgentMemory() {
   if (failed) return <p role="alert">Memory unavailable.</p>
   if (!data) return <Loading>Loading…</Loading>
   const { group, memory } = data
+  if (!group) return <p role="alert">Memory unavailable.</p>
   const empty = !memory.items.length && !memory.messages.length
   return (
-    <section className="dashboard-pane agent-memory">
-      <div className="agent-memory-heading">
-        <h2 className="dashboard-pane-title">{group ? group.about : 'No group'}</h2>
-        {group && !group.needsGroup && !empty && (
+    <div className="chat-detail agent-memory">
+      <GroupStrip group={group} note={empty ? 'Nothing remembered.' : `${memory.messages.length} Recent Messages`}>
+        {!group.needsGroup && !empty && (
           <ConfirmAction
             label="Forget"
             confirmLabel="Forget"
@@ -1223,26 +1366,38 @@ function AgentMemory() {
             }}
           />
         )}
-      </div>
-      {empty && <p>Nothing remembered.</p>}
-      {memory.items.length > 0 && (
-        <ul>
-          {memory.items.map((item, index) => (
-            <li key={item.id ?? index}>{[item.key, item.value].filter(Boolean).join(': ')}</li>
-          ))}
-        </ul>
+      </GroupStrip>
+      {!empty && (
+        <div className="agent-columns">
+          <section className="dashboard-pane" aria-label="Recent messages">
+            <h2 className="dashboard-pane-title">Recent Messages</h2>
+            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a list that scrolls must take the arrow keys */}
+            <ol className="agent-messages" tabIndex={0} aria-label="Messages">
+              {memory.messages.map((message, index) => (
+                <li key={index} data-role={message.role}>
+                  <small>
+                    {message.role === 'assistant' ? 'Agent' : 'Group'} · {shortTime(message.at)}
+                  </small>
+                  <p>{message.content}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+          <section className="dashboard-pane" aria-label="Notes">
+            <h2 className="dashboard-pane-title">Notes</h2>
+            {memory.items.length === 0 ? (
+              <p className="agent-inline-note">No notes yet.</p>
+            ) : (
+              <ul className="agent-notes">
+                {memory.items.map((item, index) => (
+                  <li key={item.id ?? index}>{[item.key, item.value].filter(Boolean).join(': ')}</li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       )}
-      <ol className="agent-messages">
-        {memory.messages.map((message, index) => (
-          <li key={index} data-role={message.role}>
-            <small>
-              {message.role === 'assistant' ? 'Agent' : 'Group'} · {new Date(message.at).toLocaleString()}
-            </small>
-            <p>{message.content}</p>
-          </li>
-        ))}
-      </ol>
-    </section>
+    </div>
   )
 }
 
@@ -1259,23 +1414,28 @@ function AgentHealth() {
   const services = useLoad(loadServices)
   const child = useLoad(loadHealth)
   return (
-    <div className="system-health">
-      <section className="dashboard-pane health-services">
+    <div className="agent-columns agent-even">
+      <section className="dashboard-pane">
         <h2 className="dashboard-pane-title">Service Health</h2>
         {services.failed ? (
           <p role="alert">Service status unavailable.</p>
         ) : !services.data ? (
           <Loading>Loading…</Loading>
         ) : (
-          <dl className="system-facts">
-            {services.data.flatMap(([name, state]) => [
-              <dt key={name}>{words(name)}</dt>,
-              <dd key={name + ' state'}>{state === 'active' ? 'Online' : 'Down'}</dd>
-            ])}
-          </dl>
+          <ul className="unit-matrix agent-services">
+            {services.data.map(([name, state]) => (
+              <li key={name} data-state={state}>
+                {state === 'active' ? <CircleCheck aria-hidden="true" /> : <CirclePause aria-hidden="true" />}
+                <span>
+                  {words(name)}
+                  <small>{state === 'active' ? 'Online' : 'Down'}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
-      <section className="dashboard-pane health-diagnostics">
+      <section className="dashboard-pane">
         <h2 className="dashboard-pane-title">{words(agentScope())} Child</h2>
         {child.failed ? (
           <p role="alert">Child unavailable.</p>
@@ -1296,7 +1456,7 @@ function AgentHealth() {
                   : 'Not configured'}
             </dd>
             <dt>Running since</dt>
-            <dd>{new Date(child.data.config.appliedAt).toLocaleString()}</dd>
+            <dd>{shortTime(child.data.config.appliedAt)}</dd>
           </dl>
         )}
       </section>

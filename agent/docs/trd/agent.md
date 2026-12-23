@@ -170,7 +170,7 @@ It is the owner site ([Site](site.md)) in agent mode: the same shell, theme and 
 
 | Page       | Shows                                                                                                                    |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Overview   | Which services answer, the groups, and the inbound activity of the scope                                                 |
+| Overview   | Which services answer, the phone's link, each group, and both groups' inbound activity                                   |
 | Phone      | The bot's [WhatsApp link](#phone-page): its state, the QR code to scan, Link, Stop and Try Again                         |
 | Chats      | Each group's scope, booking or staff profile, members with roles, edit members, change group, mute, and command switches |
 | Characters | The one [card](#card) both groups share, in the studio's editor, and each scope's rules, read only                       |
