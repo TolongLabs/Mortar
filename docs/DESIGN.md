@@ -518,7 +518,7 @@ Component names are the Figma names. Every component has Light and Dark modes fr
 | `v2/Button`            | Style Primary, Accent, Secondary, Ghost. Size Default, Small. State Default, Hover, Focus, Disabled. Icon slots. | Primary is the ink pill (`bg/primary`). Accent is coral (`bg/accent`, `text/on-accent`). A Destructive action is a Secondary or Primary button with a danger label and always confirms in a Dialog. Disabled never uses opacity. Press scales to 98%. |
 | `v2/Icon Button`       | Ghost, Secondary, Raised. Badge.                                                                                 | Round. Needs an `aria-label` and a Tooltip.                                                                                                                                                                                                           |
 | `v2/Segmented Control` | Two or more segments.                                                                                            | The active pill slides. The theme toggle is a Light and Dark segmented control.                                                                                                                                                                       |
-| `v2/Tabs`              | Tab row.                                                                                                         | The active pill slides.                                                                                                                                                                                                                               |
+| `v2/Tabs`              | Tab row.                                                                                                         | The Segmented Control's track and white raised pill, which slides. Too narrow for one row, it wraps or scrolls sideways.                                                                                                                              |
 | `v2/Search Field`      | With key chip.                                                                                                   | The sidebar search shows the `/` key chip.                                                                                                                                                                                                            |
 | `v2/Field`             | Text, Select, Date. Default, Focus, Error, Disabled.                                                             | A visible label in `v2/Label/S` sits above every field. The error message sits below in `status/danger/fg`. No native select, date input, number spinner or browser autofill colour.                                                                  |
 | `v2/Checkbox`          | Unchecked, Checked, Indeterminate, Disabled.                                                                     | The label is part of the hit area. Space toggles. Indeterminate shows on a table's select-all.                                                                                                                                                        |
@@ -660,17 +660,26 @@ Below the hero come sections. A section opens with a header row: the big title l
 
 ### Overview
 
-Overview (`/chase`) is the first sidebar item. It is a bento of widgets that never scrolls: a KPI strip, then rows of `v2/Widget Card` that share the shell height (CSS grid with `fr` rows and `minmax`). One Warm card per page at most.
+Overview (`/chase`) is the first sidebar item. It is a bento of `v2/Widget Card` that fits the window and never scrolls from 1280 x 720 up. One Warm card per page at most.
 
-Below a set height the lowest-priority widget hides first, then lists show fewer rows with a View All link.
+Each role has its own composition, so the page says whose desk it is with the names covered. A figure one card shows is not repeated in another.
 
-| Role                    | Widgets                                                                                          |
-| ----------------------- | ------------------------------------------------------------------------------------------------ |
-| Sales Admin, Loan Admin | KPI strip, Do This Now, Who Holds Each Booking, Next Up, Suggested. No forecast figure or chart. |
-| Legal Admin             | KPI strip, Do This Now, Panel Load, Next Up, Suggested. No forecast figure or chart.             |
-| Manager                 | 30-Day SPA Rate (Warm), Team Load, Legal Panel Load, Decisions For You, Suggested.               |
+| Role        | The page is about | Cards, in reading order                                                                                                                                                      |
+| ----------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sales Admin | People            | Do This Now, Next Up with buyer initials, Gone Quiet (a bar for each buyer with no update for 10 days or more), New Bookings (initials over the last seven days), Suggested. |
+| Loan Admin  | Banks and papers  | Do This Now, Next Up, With The Banks (each loan a dot at its working days, against the usual nine), Papers (missing, and to send), Financing To Review, Suggested.           |
+| Legal Admin | Dates             | Do This Now, Next Up, Signings (Missed, the next seven days, Later when there are any, No Date Yet), Law Firms, Suggested as one line.                                       |
+| Manager     | The team          | KPI strip, 30-Day SPA Rate (Warm), Team Load, Legal Panel Load, Decisions For You, Suggested.                                                                                |
 
-For the desk roles, Do This Now holds the most urgent stalled case: its next step and buyer, a days-stalled pill, the unit and any specific blocker, and `Not Now` as a Ghost button in its header, which moves to the next case for this visit only and saves nothing. The hero's Accent action is `Open The Case`, for that case. Next Up lists the next cases in urgency order, ranked, each with a days-stalled pill, as many as fit and at most four, and `View All` opens the rest in All Actions.
+No desk shows a forecast figure or chart. The bars and dots follow the report charts: coral for the longest, or for a loan at or past the usual days, and lavender for the rest. Amber marks a signing late to be booked and red a missed one.
+
+- **Do This Now:** the first case to act on: the channel, `Why first`, the next step and what to say. `Snooze` is a Ghost button in its header. The hero's Accent action is `Open The Case`, for that case, and is the page's only coral button.
+- **Next Up:** the cases after it in rank order, each with its buyer, unit, reason and next step in full. It shows as many whole rows as fit, and `View All` opens All Actions.
+- **Fit:** a shorter window shows fewer rows, never half a row. A long name wraps, and the Status Pill beside it goes under it before a word breaks.
+- **Phone:** one column that scrolls, Do This Now and Next Up first.
+- **Empty desk:** every card stays, each with one line that says what is clear.
+
+All Actions (`/chase?view=all`) switches its lists with `v2/Tabs`, each with its count.
 
 Suggested always sits inside a [Suggestion Card](#suggestion-card). For every persona but the Manager, a reading to review leads, from the booking that has gone longest without an update, and a Status Pill says how long: `No Update For 10 Days`.
 

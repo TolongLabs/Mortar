@@ -1,13 +1,6 @@
-import {
-  DEMO_PROFILES,
-  type CaseSummary,
-  type CohortResult,
-  type ForecastInsights,
-  type TeamSummary
-} from '@mortar/core'
+import { DEMO_PROFILES, type CohortResult, type ForecastInsights, type TeamSummary } from '@mortar/core'
 import { Link } from 'react-router-dom'
-import { countBookingHolders } from '@/components/bookings/bookingHolders'
-import { formatDate, formatRm, formatRmCompact } from '@/components/case'
+import { formatDate, formatRm } from '@/components/case'
 import type { FirmLoad } from '@/components/legal/legal'
 import { AvatarPhoto } from '@/components/people/StaffIdentity'
 import { STALLED_VALUE_DEFINITION } from '@/components/chase/TodayRail'
@@ -30,52 +23,15 @@ export function expectedFigure({ forecast }: ForecastInsights) {
   return forecast.support === 'supported' ? Math.round(forecast.expectedSignings) : EMPTY_FIGURE
 }
 
-export function BookingHolders({ cases }: { cases: readonly CaseSummary[] }) {
-  const counts = countBookingHolders(cases)
-  const holders = [
-    { label: 'Buyer', count: counts.buyer.total, colour: 'bg-v2-data-lavender' },
-    { label: 'Bank', count: counts.bank.total, colour: 'bg-v2-data-purple' },
-    { label: 'Solicitor', count: counts.solicitor.total, colour: 'bg-v2-data-blue' },
-    { label: 'Signed', count: counts.spa.total, colour: 'bg-v2-data-lavender-soft' },
-    { label: 'Us', count: counts.developer.total, colour: 'bg-v2-data-coral' }
-  ]
-  const total = holders.reduce((sum, holder) => sum + holder.count, 0)
-  return (
-    <WidgetCard title="Who Holds Each Booking" meta={total} index={1} className="gap-2">
-      {total === 0 ? (
-        <WidgetNote>No booking is held by anyone yet.</WidgetNote>
-      ) : (
-        <>
-          <div aria-hidden="true" className="flex h-3 gap-0.5 overflow-hidden rounded-full">
-            {holders
-              .filter((holder) => holder.count > 0)
-              .map((holder) => (
-                <div key={holder.label} className={holder.colour} style={{ flex: holder.count }} />
-              ))}
-          </div>
-          <ul className="mt-3 flex flex-wrap gap-x-2 gap-y-1 text-[12px] leading-4 text-v2-text-secondary">
-            {holders.map((holder) => (
-              <li key={holder.label} className="flex items-center gap-1">
-                <span aria-hidden="true" className={cn('size-1.5 rounded-full', holder.colour)} />
-                {holder.label} <span className="tabular-nums">{holder.count}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </WidgetCard>
-  )
-}
-
-export function PanelLoad({ firms, count, manager = false }: { firms: FirmLoad[]; count: number; manager?: boolean }) {
+export function PanelLoad({ firms }: { firms: FirmLoad[] }) {
   const peak = firms[0]?.awaiting ?? 0
   const top = Math.min(firms.length, 5)
-  const [fit, shown] = useFitRows(top, manager ? 16 : 66, manager ? 4 : 8, manager ? undefined : 104)
+  const [fit, shown] = useFitRows(top, 16, 4)
   return (
     <WidgetCard
-      title={manager ? 'Legal Panel Load' : 'Panel Load'}
-      meta={manager ? 'Awaiting SPA' : count}
-      index={manager ? 2 : 0}
+      title="Legal Panel Load"
+      meta="Awaiting SPA"
+      index={2}
       action={viewAll('/legal', shown, firms.length)}
       className="gap-1.5"
     >
@@ -83,35 +39,20 @@ export function PanelLoad({ firms, count, manager = false }: { firms: FirmLoad[]
         <WidgetNote>No firm is waiting on a signing.</WidgetNote>
       ) : (
         <div ref={fit} className="h-full min-h-0 overflow-hidden">
-          <ul
-            className={cn(
-              'text-[12px] leading-4',
-              manager ? 'space-y-1' : 'grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-2'
-            )}
-          >
+          <ul className="space-y-1 text-[12px] leading-4">
             {firms.slice(0, shown).map((firm, index) => (
               <li
                 key={firm.firm}
-                className={cn(
-                  'min-w-0',
-                  manager ? 'grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_1rem] items-center gap-2' : 'space-y-1'
-                )}
+                className="grid min-w-0 grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_1rem] items-center gap-2"
               >
                 <span className="block truncate text-[11px]">{firm.firm}</span>
-                {!manager && <span className="block text-[17px] tabular-nums">{firm.awaiting}</span>}
                 <Bar
                   value={firm.awaiting}
                   max={peak}
                   highlight={index === 0}
                   tip={`${firm.firm}: ${firm.awaiting} awaiting SPA`}
                 />
-                {manager ? (
-                  <span className="text-right tabular-nums">{firm.awaiting}</span>
-                ) : (
-                  <span className="block whitespace-nowrap text-[11px] text-v2-text-muted">
-                    {firm.medianDays} d · {formatRmCompact(firm.valueRm)}
-                  </span>
-                )}
+                <span className="text-right tabular-nums">{firm.awaiting}</span>
               </li>
             ))}
           </ul>

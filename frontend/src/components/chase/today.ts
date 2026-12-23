@@ -60,6 +60,25 @@ export function assignedTasksFor(openTasks: readonly Task[], profile: StaffProfi
   )
 }
 
+/** Creation time is optional for old/imported rows. Booking dates are not a substitute. */
+function createdWithinLastSevenDays(createdAt: string | null | undefined, referenceDate: string): boolean {
+  if (!createdAt || !/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(createdAt)) return false
+  const createdDate = createdAt.slice(0, 10)
+  const reference = new Date(`${referenceDate}T00:00:00Z`)
+  const created = new Date(`${createdDate}T00:00:00Z`)
+  if (Number.isNaN(reference.getTime()) || Number.isNaN(created.getTime())) return false
+  const firstDate = new Date(reference)
+  firstDate.setUTCDate(firstDate.getUTCDate() - 6)
+  return created >= firstDate && created <= reference
+}
+
+/** The bookings added in the last seven days, newest first: Recent Bookings on All Actions and New Bookings on Overview. */
+export function recentBookings(snapshot: Snapshot): Booking[] {
+  return snapshot.bookings
+    .filter((b) => createdWithinLastSevenDays(b.createdAt, snapshot.meta.referenceDate))
+    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '') || a.id.localeCompare(b.id))
+}
+
 /** Tasks due on or before the reference date. */
 export function dueTodayCount(tasks: readonly Task[], referenceDate: string): number {
   return tasks.filter((t) => t.dueOn <= referenceDate).length

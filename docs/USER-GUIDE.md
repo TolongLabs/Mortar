@@ -43,7 +43,21 @@ Who can open it: Sales Admin, Manager (`/import` in `frontend/src/App.tsx`).
 
 Who can open it: every persona (`/chase` in `frontend/src/App.tsx`). Sales Admin and Manager see the whole chase; Loan Admin and Legal Admin open on their own desk.
 
-Sales, Loan and Legal Admin open on Overview with no forecast. `Do This Now` names the most urgent stalled case and its next step; `Open The Case` in the header opens it, and `Not Now` moves to the next case for this visit only. `Next Up` ranks the cases after it, and `View All` opens the full `All Actions` list below (`frontend/src/components/chase/TodayHome.tsx`).
+Sales, Loan and Legal Admin open on Overview with no forecast (`frontend/src/components/chase/TodayHome.tsx`). On every desk:
+
+- `Do This Now` names the first case to act on, why it comes first, the next step and what to say. `Open The Case` in the header opens it. `Snooze` takes it off the list until the day you pick.
+- `Next Up` ranks the cases after it, as many as fit your window. `View All` opens the full `All Actions` list below.
+- `Mortar AI Suggests` holds one reading or step for you to confirm or dismiss.
+
+The other cards belong to the desk (`frontend/src/components/overview/DeskCards.tsx`):
+
+| Desk        | Cards                                                                                                                                                                                                                        |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sales Admin | `Gone Quiet`: buyers with no update for 10 days or more, longest first. `New Bookings`: bookings added in the last seven days.                                                                                               |
+| Loan Admin  | `With The Banks`: the loans each bank has yet to decide, by working days waited. `Papers`: how many of each paper are missing or still to send. `Financing To Review`: loans every bank rejected, or valued below the price. |
+| Legal Admin | `Signings`: missed signings with the days since, the next seven days, and bookings with no date yet with the days since the loan was approved. `Law Firms`: how many bookings awaiting SPA each firm holds.                  |
+
+On `All Actions`:
 
 1. Read the figures strip first: stalled counts and `Stalled Booking Value` (full booking prices of stalled bookings, not a loss estimate or collected revenue), plus your tasks due today.
 2. Work the `Actions` view (`Recommended Actions`). Each card names the booking, what blocks it, and the next step; `Create Task` raises that step as a task, and the unit and buyer name open the same case panel the ledger uses.

@@ -174,7 +174,7 @@ describe('Today tells me what to do (#652)', () => {
 
   it('AC1: the next cases follow in rankQueue order, each with its sentence and why chip', () => {
     renderToday()
-    expect(rowIds()).toEqual(['BK-0001', 'BK-0005', 'BK-0002', 'BK-0006'])
+    expect(rowIds()).toEqual(['BK-0001', 'BK-0005', 'BK-0002', 'BK-0006', 'BK-0004'])
     const row = screen.getByTestId('today-row-BK-0005')
     expect(row.textContent).toContain('WhatsApp SAMPLE BUYER FIVE: papers missing.')
     expect(within(row).getByText('Papers missing')).toBeTruthy()
