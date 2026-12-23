@@ -152,7 +152,6 @@ describe.skipIf(!TEST_DATABASE_URL)('countSales', () => {
   test('a split by unit type says it covers our bookings only', async () => {
     await seed(1, 4, 2)
     const counted = countSales(await snapshot(), { groupBy: ['unit_type', 'bumiputera'] })
-    expect(counted.sample).toBe(true)
     expect(counted.dataUsed).toBe('Our bookings only; the nearby projects have no unit type figures.')
   })
 })

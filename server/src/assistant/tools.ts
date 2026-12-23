@@ -88,7 +88,7 @@ export interface SalesRow {
 export function countSales(
   snapshot: Snapshot,
   args: { groupBy?: unknown; withinKm?: unknown }
-): { rows: SalesRow[]; sample: boolean; dataUsed: string } {
+): { rows: SalesRow[]; dataUsed: string } {
   const asked = Array.isArray(args.groupBy) ? args.groupBy.filter((g): g is SalesGroup => SALES_GROUPS.includes(g)) : []
   const groups = new Set<SalesGroup>(asked.length > 0 ? asked : ['project'])
   const km = typeof args.withinKm === 'number' && args.withinKm > 0 ? args.withinKm : null
@@ -130,11 +130,8 @@ export function countSales(
   }
   const rows = [...cells.values()]
   if (groups.has('unit_type')) {
-    // The Bumiputera mark is made up on demo bookings, so a split by it is flagged too.
-    const mark = groups.has('bumiputera')
     return {
       rows,
-      sample: mark,
       dataUsed: 'Our bookings only; the nearby projects have no unit type figures.'
     }
   }
@@ -148,7 +145,6 @@ export function countSales(
   }
   return {
     rows,
-    sample: true,
     dataUsed: `Our bookings, and the nearby projects${km === null ? '' : ` (within ${km} km)`}.`
   }
 }
@@ -726,10 +722,8 @@ export async function runTool(
         .join('\n')
     }
 
-    case 'count_sales': {
-      const { rows, dataUsed } = countSales(snapshot, args)
-      return JSON.stringify({ rows, dataUsed })
-    }
+    case 'count_sales':
+      return JSON.stringify(countSales(snapshot, args))
 
     default:
       return `There is no tool called ${name}. Use one of: ${TOOL_NAMES.join(', ')}.`
