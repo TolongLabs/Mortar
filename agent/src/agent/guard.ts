@@ -4,7 +4,7 @@ import type { ModelMessage } from '../models/types.js'
 import { ModelError } from '../models/types.js'
 import { outcomePayload } from '../tools/outcomes.js'
 import type { OfferedTool, TurnContext, TurnRunner } from '../turn/types.js'
-import { checkReply, type Evidence, hideDetails, newEvidence, paperList, readPapers } from './reply-check.js'
+import { checkReply, type Evidence, hideDetails, newEvidence, paperList, readPapers, trimReply } from './reply-check.js'
 import type { AgentScope } from './scope.js'
 
 // The checks around every model call and every tool call of a Mortar child (docs/trd/agent.md#checks). They wrap the
@@ -158,7 +158,8 @@ export function guardRunner(inner: TurnRunner, { scope, booking, now = Date.now 
           // call as text, or says that it cannot read the papers.
           `\n\nMortar has already answered for this turn, so there is no tool to call. This is its result: ${JSON.stringify(context.mortarFacts)}\n` +
           'It is current and complete: answer from it, and never say that you cannot read the papers. "needed" lists the ' +
-          'papers still to be sent. "filed" lists what this message brought, and is empty when it brought no file.'
+          'papers still to be sent. "filed" lists what this message brought. When it is empty, an answer about papers names ' +
+          'the ones needed and stops there: others may already be on file.'
         : ''
 
       // The gateway already asked Mortar about these files, so the child answers from that and calls nothing.
@@ -191,7 +192,7 @@ export function guardRunner(inner: TurnRunner, { scope, booking, now = Date.now 
       // A runner can finish late in spite of the signal. By then the gateway has moved on.
       if (now() >= state.endsAt) throw new ModelError('transient', 'the turn used its time')
       let rule = ''
-      const checked = checkReply(run.text, evidence, pinned, (name) => (rule = name))
+      const checked = checkReply(trimReply(run.text), evidence, pinned, (name) => (rule = name))
       // For a buyer the gateway has Mortar's own sentence. Staff get the papers of the one case that was read.
       const list = checked === undefined && scope === 'internal' ? paperList(evidence) : undefined
       const called = /^(?:\[[^\]\n]*\] )?From: the \w+\nAddress them as: (\[NAME_\d+\])\n/.exec(
