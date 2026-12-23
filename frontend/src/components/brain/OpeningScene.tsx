@@ -105,6 +105,7 @@ export function OpeningScene() {
     let touched = -Infinity
     let cost = 0
     let seen = true
+    let live = true
     let typedAt = 0
     let side = 1
 
@@ -233,7 +234,8 @@ export function OpeningScene() {
     const run = () => {
       cancelAnimationFrame(frame)
       frame = 0
-      if (still) return
+      // The browser may still report on a picture that has left the page.
+      if (still || !live) return
       if (!scene || document.hidden || !seen) {
         // Nobody can see it go.
         leaving.current?.()
@@ -245,7 +247,7 @@ export function OpeningScene() {
 
     /** A ring of puffs that open outwards. */
     const drop = (x: number, y: number, power: number) => {
-      if (!scene) return
+      if (!frame) return
       const at = canvas.getBoundingClientRect()
       const cx = (x - at.x) / size
       const cy = Math.min((y - at.y) / size, at.height / size)
@@ -265,7 +267,7 @@ export function OpeningScene() {
     const onPress = (e: PointerEvent) => drop(e.clientX, e.clientY, 0.5)
     const onType = (e: Event) => {
       const now = performance.now()
-      if (now - typedAt < 260) return
+      if (!frame || now - typedAt < 260) return
       typedAt = now
       // From both ends of the field, where the picture shows beside it.
       const field = e.target as Element
@@ -303,6 +305,7 @@ export function OpeningScene() {
       wake.current = run
     }
     return () => {
+      live = false
       cancelAnimationFrame(first)
       cancelAnimationFrame(frame)
       clearTimeout(timer)

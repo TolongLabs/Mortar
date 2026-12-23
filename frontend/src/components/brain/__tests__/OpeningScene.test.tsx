@@ -19,6 +19,8 @@ let drawn: number
 /** Those of them in the warm inks, which only strong mist brings out. */
 let warm: number
 let hasContext: boolean
+/** Tells the scene whether it is on screen, as the browser does. */
+let report: (isIntersecting: boolean) => void
 
 /** Runs the frames that are due, `ms` apart. */
 const play = (count: number, ms = 40) =>
@@ -66,7 +68,15 @@ beforeEach(() => {
     }
   }
   vi.stubGlobal('ResizeObserver', Observer)
-  vi.stubGlobal('IntersectionObserver', Observer)
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class extends Observer {
+      constructor(onChange: (entries: { isIntersecting: boolean }[]) => void) {
+        super()
+        report = (isIntersecting) => onChange([{ isIntersecting }])
+      }
+    }
+  )
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 300))
   const context = {
     fillRect() {},
@@ -117,6 +127,20 @@ describe('OpeningScene', () => {
     expect(frames.size).toBe(0)
     hidden.mockReturnValue(false)
     fireEvent(document, new Event('visibilitychange'))
+    expect(frames.size).toBe(1)
+  })
+
+  it('does no work for typing or a press while it is off screen', () => {
+    const { container } = render(<Page />)
+    play(3)
+    report(false)
+    expect(frames.size).toBe(0)
+    const measured = vi.mocked(HTMLElement.prototype.getBoundingClientRect).mock.calls.length
+    const field = container.querySelector('textarea')!
+    fireEvent.input(field, { target: { value: 'W' } })
+    fireEvent.pointerDown(field)
+    expect(vi.mocked(HTMLElement.prototype.getBoundingClientRect).mock.calls.length).toBe(measured)
+    report(true)
     expect(frames.size).toBe(1)
   })
 
@@ -186,18 +210,19 @@ describe('OpeningScene', () => {
   })
 
   it('leaves nothing running or listening once it is gone, mounted twice or not', () => {
-    const bound = new Map<string, number>()
-    const count = (by: number) => (type: string) => void bound.set(type, (bound.get(type) ?? 0) + by)
+    /** What still listens, by its own function: taking off another one leaves it here. */
+    const bound = new Map<unknown, unknown>()
+    const listening = (type: string) => [...bound.values()].filter((t) => t === type).length
     const { container, rerender, unmount } = render(<div data-testid="pane" />)
     const pane = container.firstElementChild!
     for (const target of [pane, document]) {
       const { addEventListener, removeEventListener } = target
       vi.spyOn(target, 'addEventListener').mockImplementation(function (this: EventTarget, ...args: unknown[]) {
-        count(1)(args[0] as string)
+        bound.set(args[1], args[0])
         Reflect.apply(addEventListener, target, args)
       })
       vi.spyOn(target, 'removeEventListener').mockImplementation(function (this: EventTarget, ...args: unknown[]) {
-        count(-1)(args[0] as string)
+        if (bound.get(args[1]) === args[0]) bound.delete(args[1])
         Reflect.apply(removeEventListener, target, args)
       })
     }
@@ -209,12 +234,14 @@ describe('OpeningScene', () => {
       </div>
     )
     play(3)
-    expect(bound.get('pointermove')).toBe(1)
-    expect(bound.get('visibilitychange')).toBe(1)
+    expect(listening('pointermove')).toBe(1)
+    expect(listening('visibilitychange')).toBe(1)
     expect(frames.size).toBe(1)
     expect(watching.size).toBe(2)
     rerender(<div data-testid="pane" />)
-    expect([...bound].filter(([, left]) => left !== 0)).toEqual([])
+    expect([...bound.values()]).toEqual([])
+    // A report the browser had already queued starts nothing.
+    report(true)
     expect(frames.size).toBe(0)
     expect(watching.size).toBe(0)
     unmount()
