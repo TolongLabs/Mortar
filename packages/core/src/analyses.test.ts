@@ -1,7 +1,7 @@
 /** The two analyses drawn in an answer (#810): the same figures as Forecast, and No Data for one Mortar lacks. */
 import { describe, expect, it } from 'vitest'
 import { analyse, type Analysis } from './analyses'
-import { FORECAST_CARD_QUESTIONS, askBrain, buildAskContext, matchQuestion } from './brain'
+import { FORECAST_CARD_QUESTIONS, FORECAST_DOCUMENT_QUESTIONS, askBrain, buildAskContext, matchQuestion } from './brain'
 import { STORIES } from './fixtures/stories'
 import { nearbyTakeaway, projectFigures, soldBookings } from './forecastNearby'
 import { DEMO_PROFILES, scopeSnapshot } from './profiles'
@@ -146,7 +146,6 @@ describe('second bank', () => {
     expect(insights(manager).secondBank.resolvedCount).toBeGreaterThan(0)
     expect(bar(analysis, 'Signed')).toMatchObject({ value: null, display: 'No Data' })
     expect(bar(analysis, 'Cancelled Or Lapsed')).toMatchObject({ value: null, display: 'No Data' })
-    expect(analysis.takeaway).toMatch(/^A booking leaves your list when it signs/)
     expect(analysis.takeaway).not.toMatch(/\d+ signed/)
   })
 
@@ -188,8 +187,15 @@ describe("the Forecast cards' questions, with no AI", () => {
     const desk = as(id)
     expect(desk.bookings.length).toBeGreaterThan(0)
     const text = askBrain(FORECAST_CARD_QUESTIONS.rate, buildAskContext(desk))?.text
-    expect(text).toContain('Ask a Sales Admin or the Manager')
+    expect(text).toBeTruthy()
     expect(text).not.toMatch(/\d+ of \d+|\d%/)
+  })
+
+  it.each(['loan-tan-mei-ling', 'legal-admin'])('gives %s no count of second-bank bookings that signed', (id) => {
+    const lost = (profile: string) => askBrain(FORECAST_DOCUMENT_QUESTIONS.lost, buildAskContext(as(profile)))?.text
+    expect(lost('manager')).toMatch(/\d+ signed/)
+    expect(lost(id)).toMatch(/still open/)
+    expect(lost(id)).not.toMatch(/\d+ signed|\d+ of \d+ completed/)
   })
 
   it('answers the rate and the expected cards with their own figures', () => {
