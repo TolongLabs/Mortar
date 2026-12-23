@@ -457,7 +457,7 @@ function AdminToday({ all }: { all: boolean }) {
         cases={cases}
         profile={profile}
         stalledValueRm={valueAtRisk}
-        deskCount={headline.count}
+        stalledCount={allStalled.length}
         due={dueToday}
         rows={deskRows}
         loading={!snapshot && (loading || !error)}

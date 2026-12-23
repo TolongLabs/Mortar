@@ -67,7 +67,7 @@ function show(
             cases={rs.map((r) => r.summary)}
             profile={profile}
             stalledValueRm={rs.reduce((sum, r) => sum + r.booking.priceRm, 0)}
-            deskCount={rs.length}
+            stalledCount={rs.length}
             due={0}
             rows={rs}
             suggested={() => null}

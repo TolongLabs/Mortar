@@ -196,8 +196,17 @@ describe('the desk personas’ Today (#638)', () => {
     expect(within(rows[3]).getByText('Bank is silent')).toBeTruthy()
     // The case in Do This Now is not repeated. Rows that do not fit are one click away.
     expect(screen.queryByTestId('today-row-BK-0001')).toBeNull()
-    fireEvent.click(screen.getByRole('link', { name: /View All 6/ }))
+    fireEvent.click(screen.getByRole('link', { name: 'View All' }))
     expect(screen.getByTestId('chase-card-BK-0006')).toBeTruthy()
+  })
+
+  it('counts every stalled booking under "stalled", as Bookings does, beside the value of the same ones (#838)', () => {
+    // One of the six waits on Sales Admin, so five need a move from Loan Admin. All six are stalled.
+    CASES = CASES.map((c, i) => (i === 5 ? { ...c, buyerWithdrew: true } : c))
+    renderToday('loan-tan-mei-ling')
+    expect(strip().textContent).toContain('1 of 5')
+    const hero = screen.getByRole('region', { name: 'Overview' })
+    expect(within(hero).getByText('stalled').parentElement!.textContent).toContain('6')
   })
 
   it('gives each desk its own cards, with Do This Now and Next Up first on all of them (#838)', () => {
@@ -322,7 +331,7 @@ describe('the desk personas’ Today (#638)', () => {
 
   it('keeps the whole queue one click away', () => {
     renderToday()
-    fireEvent.click(screen.getByRole('link', { name: /View All 6/ }))
+    fireEvent.click(screen.getByRole('link', { name: 'View All' }))
     expect(screen.getByRole('heading', { name: 'All Actions' })).toBeTruthy()
   })
 

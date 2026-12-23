@@ -180,7 +180,7 @@ describe('Today tells me what to do (#652)', () => {
     expect(within(row).getByText('Papers missing')).toBeTruthy()
     expect(row.getAttribute('title')).toContain('Ask what to do next.')
     expect(screen.queryByRole('button', { name: '1 More Case' })).toBeNull()
-    expect(screen.getByRole('link', { name: /View All 6/ })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'View All' })).toBeTruthy()
   })
 
   it('has no Not Now: Snooze replaces it', () => {
@@ -204,7 +204,7 @@ describe('Today tells me what to do (#652)', () => {
     expect(screen.queryByRole('button', { name: /How Mortar Chooses The Order/ })).toBeNull()
     expect(screen.queryByText('A loan offer is about to end')).toBeNull()
     expect(screen.queryByRole('button', { name: '1 More Case' })).toBeNull()
-    const viewAll = screen.getByRole('link', { name: /View All 6/ })
+    const viewAll = screen.getByRole('link', { name: 'View All' })
     expect(viewAll.getAttribute('href')).toBe('/chase?view=all')
     fireEvent.click(viewAll)
     expect(screen.getByRole('heading', { name: 'All Actions' })).toBeTruthy()

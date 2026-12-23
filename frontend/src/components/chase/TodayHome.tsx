@@ -152,7 +152,7 @@ export function TodayHome({
   cases,
   profile,
   stalledValueRm,
-  deskCount,
+  stalledCount,
   due,
   rows,
   suggested,
@@ -168,8 +168,8 @@ export function TodayHome({
   cases: CaseSummary[]
   profile: StaffProfile
   stalledValueRm: number
-  /** The desk's stalled bookings, as All Actions counts them. */
-  deskCount: number
+  /** Every stalled booking the person can open, as Bookings counts them and as `stalledValueRm` adds them up. */
+  stalledCount: number
   /** The person's own tasks due today or overdue. */
   due: number
   rows: TodayRow[]
@@ -212,7 +212,7 @@ export function TodayHome({
                 }
               ]
             : [
-                { label: 'stalled', value: deskCount },
+                { label: 'stalled', value: stalledCount },
                 { label: 'due or overdue', value: due },
                 { label: 'stalled value', value: formatRmCompact(stalledValueRm) }
               ]
@@ -508,7 +508,7 @@ function NextUp({ rows, faces }: { rows: TodayRow[]; faces: boolean }) {
       title="Next Up"
       meta={Math.max(0, rows.length - 1)}
       index={1}
-      action={<WidgetLink to={ALL_ACTIONS}>View All{rows.length > 0 ? ` ${rows.length}` : ''}</WidgetLink>}
+      action={<WidgetLink to={ALL_ACTIONS}>View All</WidgetLink>}
       data-tour="open-tasks"
       className={cn(DESK_CARD, AREA.next, 'outline-none focus-visible:ring-2 focus-visible:ring-v2-focus')}
       bodyClassName="flex flex-col"
