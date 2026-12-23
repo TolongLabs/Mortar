@@ -466,6 +466,10 @@ describe('tokens', () => {
   it.each([
     '012.345.6789',
     '012.345.67.89',
+    '0123.45.67.89',
+    '(012).345.67.89',
+    '012/345/6789',
+    '+60 12.345.67.89',
     '01.2345.6789',
     '+60.12.345.67.89',
     '03.1234.56.78',
@@ -484,10 +488,27 @@ describe('tokens', () => {
     expect(g.state.forModel(EXT, 'IC 000000.00.9019 ok', [])).toBe('IC [IC_1] ok')
   })
 
+  it('hides a Chinese name inside a sentence with no spaces', async () => {
+    const g = await setup()
+    expect(g.state.forModel(EXT, '我是陈大文先生', ['陈大文'])).toBe('我是[NAME_1]先生')
+  })
+
+  it('keeps an amount before a year an amount', async () => {
+    const g = await setup()
+    expect(g.state.forMortar(EXT, 'Price 650000.00 2026 launch', [])).toBe('Price 650000.00 2026 launch')
+  })
+
   it('leaves a dotted date and its time readable', async () => {
     const g = await setup()
-    expect(g.state.forModel(EXT, 'Signed 01.12.2026, seen 02.12.2026', [])).toBe('Signed 01.12.2026, seen 02.12.2026')
-    expect(g.state.forModel(EXT, 'Version 1.0.12.345', [])).toBe('Version 1.0.12.345')
+    for (const text of [
+      'Signed 01.12.2026',
+      '01-12-2026-1030',
+      '01.12.2026.10.30',
+      '01-05-12-2026',
+      'Version 1.0.12.345.678'
+    ]) {
+      expect(g.state.forModel(EXT, text, [])).toBe(text)
+    }
     expect(g.state.forModel(EXT, 'Signed 12.03.2026 1030', [])).toBe('Signed 12.03.2026 1030')
   })
 
