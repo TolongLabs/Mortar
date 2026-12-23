@@ -1,5 +1,5 @@
 import { checkOwnerResponse } from './owner-response'
-import { signInToken } from './sign-in'
+import { signInCode, signInToken } from './sign-in'
 /* The one door to the brain.
  *
  * Reads are open on loopback; off-loopback the sensitive ones (and every
@@ -10,9 +10,51 @@ import { signInToken } from './sign-in'
  * only in the fragment, which is removed before the first request. */
 
 const TOKEN_KEY = 'tolongai-token'
+const CODE_REFUSED_MESSAGE = 'Sign-in link refused. Paste the owner token or make a new link.'
+let signInRefused = false
+let signInDone: Promise<void> = Promise.resolve()
+
+/** Resolves once any `#code=` exchange started on page load has finished. */
+export const signInPending = (): Promise<void> => signInDone
 
 ;(function takeSignInLink() {
   try {
+    const code = signInCode(window.location.hash)
+    if (code !== undefined) {
+      // Remove the fragment first, so the code leaves the address bar and history even if storage is blocked.
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+      if (!code) {
+        signInRefused = true
+        return
+      }
+      signInDone = fetch('/api/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code }),
+        cache: 'no-store'
+      })
+        .then(async (response) => {
+          if (!response.ok) {
+            signInRefused = true
+            return
+          }
+          const body = (await response.json()) as { token?: unknown }
+          if (typeof body.token !== 'string' || !body.token) {
+            signInRefused = true
+            return
+          }
+          localStorage.setItem(TOKEN_KEY, body.token)
+          signInRefused = false
+          if (window.location.pathname !== '/overview') {
+            window.history.replaceState(null, '', '/overview')
+            window.dispatchEvent(new PopStateEvent('popstate'))
+          }
+        })
+        .catch(() => {
+          signInRefused = true
+        })
+      return
+    }
     const token = signInToken(window.location.hash)
     if (token === undefined) return
     // Remove the fragment first, so the token leaves the address bar even if storage is blocked.
@@ -54,17 +96,22 @@ export async function ownerImage(path: string, signal: AbortSignal): Promise<Blo
 const pending = new Map<string, Promise<void>>()
 
 /** Ask for a token, once per storage key, no matter how many calls 401 at once. */
-export function requestToken(
-  key: string = TOKEN_KEY,
-  message = document.documentElement.dataset.airaInstallMode === 'agent'
-    ? 'Sign in: paste the owner token from the agent host.'
-    : 'Sign in: on the AIRA host, run `aira login` and open the link it prints. Or paste the owner token here.'
-): Promise<void> {
+export function requestToken(key: string = TOKEN_KEY, message?: string): Promise<void> {
   const open = pending.get(key)
   if (open) return open
+  const promptMessage =
+    message ??
+    (signInRefused
+      ? CODE_REFUSED_MESSAGE
+      : document.documentElement.dataset.airaInstallMode === 'agent'
+        ? 'Sign in: paste the owner token from the agent host.'
+        : 'Sign in: on the AIRA host, run `aira login` and open the link it prints. Or paste the owner token here.')
   const asking = new Promise<void>((resolve) => {
     const done = (value: string) => {
-      if (value) localStorage.setItem(key, value)
+      if (value) {
+        localStorage.setItem(key, value)
+        signInRefused = false
+      }
       bar.remove()
       pending.delete(key)
       resolve()
@@ -72,11 +119,11 @@ export function requestToken(
 
     const bar = document.createElement('div')
     bar.className =
-      'fixed inset-x-0 bottom-0 z-50 flex flex-wrap items-center gap-3 ' +
+      'owner-sign-in fixed inset-x-0 bottom-0 z-50 flex flex-wrap items-center gap-3 ' +
       'border-t border-line bg-card px-5 py-4 text-[0.95rem] shadow-float'
     const msg = document.createElement('p')
     msg.className = 'm-0 text-muted'
-    msg.textContent = message
+    msg.textContent = promptMessage
     const input = document.createElement('input')
     input.type = 'password'
     input.autocomplete = 'off'
