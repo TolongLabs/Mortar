@@ -54,8 +54,7 @@ it('walks the agent dashboard, switches scope and forgets a chat', async () => {
     await nav.getByRole('link', { name: 'Chats' }).click()
     const group = page.getByRole('region', { name: 'External group' })
     await expect(group).toContainText('BK-9009')
-    await expect(group).toContainText('Gin Tan Jia Yi')
-    await expect(group).toContainText('…7890')
+    await expect(group.getByRole('listitem').filter({ hasText: 'Gin Tan Jia Yi' })).toContainText('…7890')
     await openTab(page, 'Commands')
     const mute = group.getByRole('switch', { name: '/mute', exact: true })
     await mute.click()
@@ -855,7 +854,12 @@ it('shows each group its rules read-only, fits both widths and passes axe', asyn
             expect(await details.locator('input, textarea, [contenteditable]').count()).toBe(0)
           }
         }
-        expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(width)
+        // The workspace scrolls, not the document.
+        expect(
+          await page.evaluate(
+            "document.querySelector('#workspace').scrollWidth - document.querySelector('#workspace').clientWidth"
+          )
+        ).toBe(0)
         expect(await page.locator('#workspace').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
         await audit(page)
         await shot(page, `card-${file}-${width}`)
@@ -2716,8 +2720,8 @@ it.each([
     bridge.set({ state: 'connected' })
     const dashboard = await startAgentDashboard({ mortarUrl: stub.url, bridgeUrl: bridge.url, withGateway: true })
     const pages = [
-      ['overview', 'WhatsApp'],
-      ['phone', 'Replies On'],
+      ['overview', 'Healthy', 'Connected', 'BK-9009', 'Nurul Aina', 'inbound message'],
+      ['phone', 'Replies On', 'Connected'],
       ['chats', 'Gin Tan'],
       ['chats#replies', 'Tools Per Message'],
       ['chats#commands', '/mute'],
@@ -2734,12 +2738,20 @@ it.each([
       await signIn(page, dashboard.origin, '/overview')
       await page.setViewportSize({ width, height: width === 390 ? 844 : 810 })
       await page.evaluate(`localStorage.setItem('tolongai-theme', '${theme}')`)
-      for (const [path, text] of pages) {
+      for (const [path, ...loaded] of pages) {
         await page.goto('about:blank')
         await page.goto(`${dashboard.origin}/${path}`)
-        await expect(page.locator('#workspace').getByText(text, { exact: false }).first()).toBeVisible()
+        for (const text of loaded)
+          await expect(
+            page.locator('#workspace').getByText(text, { exact: false }).filter({ visible: true }).first()
+          ).toBeVisible()
         expect(await page.evaluate(DIVIDERS), `${path} at ${width}`).toEqual([])
-        expect(await page.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(width)
+        // The workspace scrolls, not the document.
+        expect(
+          await page.evaluate(
+            "document.querySelector('#workspace').scrollWidth - document.querySelector('#workspace').clientWidth"
+          )
+        ).toBe(0)
         await audit(page)
         await shot(page, `layout-${path.replace(/[/#]/g, '-')}-${width}-${theme}`)
       }

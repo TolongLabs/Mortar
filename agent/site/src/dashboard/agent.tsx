@@ -235,7 +235,11 @@ function useLoad<T>(load: () => Promise<T>) {
 const loadGroups = () => call<{ groups: AgentGroup[] }>('gateway/groups').then((body) => body.groups)
 const loadServices = () =>
   call<{ services: Record<string, string> }>('gateway/services').then((body) => Object.entries(body.services))
-const loadPhoneState = () => call<{ state: string; since?: string }>('phone')
+/** A connection that dropped with no reason given is trying again, as the Phone page says. */
+const loadPhoneState = () =>
+  call<{ state: string; since?: string; reason?: string }>('phone').then((phone) =>
+    phone.state === 'disconnected' && !phone.reason ? { ...phone, state: 'connecting' } : phone
+  )
 /** Both groups' messages, day by day. */
 const loadActivity = async () => {
   type Days = Awaited<ReturnType<typeof core.activity>>
@@ -251,6 +255,7 @@ const PHONE_STATES: Record<string, string> = {
   connected: 'Connected',
   not_linked: 'Not Linked',
   waiting_for_scan: 'Waiting For Scan',
+  connecting: 'Connecting',
   disconnected: 'Disconnected',
   refused: 'Refused By WhatsApp',
   stopped: 'Stopped',
@@ -1084,6 +1089,7 @@ function ChatTabs({ panels }: { panels: Record<ChatTab, ReactNode> }) {
           id={'chat-panel-' + key}
           aria-labelledby={'chat-tab-' + key}
           hidden={tab !== key}
+          tabIndex={0}
         >
           {panels[key]}
         </div>
@@ -1344,6 +1350,11 @@ const loadMemory = async (): Promise<{ group: AgentGroup | undefined; memory: Me
   return { group, memory: await call<Memory>(`${agentScope()}/memory?chat=${encodeURIComponent(chat.chatId)}`) }
 }
 
+/** The list opens at the newest message, which stands last. */
+const toNewest = (list: HTMLElement | null) => {
+  if (list) list.scrollTop = list.scrollHeight
+}
+
 function AgentMemory() {
   const { data, failed, reload } = useLoad(loadMemory)
   if (failed) return <p role="alert">Memory unavailable.</p>
@@ -1371,17 +1382,18 @@ function AgentMemory() {
         <div className="agent-columns">
           <section className="dashboard-pane" aria-label="Recent messages">
             <h2 className="dashboard-pane-title">Recent Messages</h2>
-            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a list that scrolls must take the arrow keys */}
-            <ol className="agent-messages" tabIndex={0} aria-label="Messages">
-              {memory.messages.map((message, index) => (
-                <li key={index} data-role={message.role}>
-                  <small>
-                    {message.role === 'assistant' ? 'Agent' : 'Group'} · {shortTime(message.at)}
-                  </small>
-                  <p>{message.content}</p>
-                </li>
-              ))}
-            </ol>
+            <div className="agent-scroll" role="region" aria-label="Messages" tabIndex={0} ref={toNewest}>
+              <ol className="agent-messages">
+                {[...memory.messages].reverse().map((message, index) => (
+                  <li key={index} data-role={message.role}>
+                    <small>
+                      {message.role === 'assistant' ? 'Agent' : 'Group'} · {shortTime(message.at)}
+                    </small>
+                    <p>{message.content}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
           </section>
           <section className="dashboard-pane" aria-label="Notes">
             <h2 className="dashboard-pane-title">Notes</h2>

@@ -512,6 +512,9 @@
   background: var(--active);
   color: var(--chart-ink);
 }
+.agent-badge:is([data-state='unsupported'], [data-state='connecting']) {
+  color: var(--muted);
+}
 .agent-badge svg {
   width: 44%;
   height: 44%;
@@ -684,12 +687,13 @@
 .agent-messages small {
   color: var(--muted);
 }
-/* The newest message comes first in the page and stands last on the screen, so the list opens at the newest. */
-.agent-messages {
-  display: flex;
-  flex-direction: column-reverse;
+.agent-scroll {
   max-height: 60vh;
   overflow-y: auto;
+}
+.agent-messages {
+  display: flex;
+  flex-direction: column;
 }
 .agent-messages li {
   align-self: start;
@@ -714,11 +718,11 @@
   background: var(--tile-inset);
   overflow-wrap: anywhere;
 }
-.workspace-tabs > button {
+[data-aira-install-mode='agent'] .workspace-tabs > button {
   cursor: pointer;
   font: inherit;
 }
-.dashboard-shell .workspace-tabs > button[aria-pressed='true'] {
+[data-aira-install-mode='agent'] .dashboard-shell .workspace-tabs > button[aria-pressed='true'] {
   background: var(--active);
   font-weight: 650;
 }
