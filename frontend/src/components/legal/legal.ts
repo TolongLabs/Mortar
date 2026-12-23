@@ -87,7 +87,7 @@ export const LEGAL_FIRST_DIR: Record<LegalSortKey, SortDir> = {
 }
 
 /** The appointment's date as written in its note, `''` when none is set, so unset ones sort first. */
-function appointmentDate(row: LegalRow): string {
+export function appointmentDate(row: LegalRow): string {
   return /\d{4}-\d{2}-\d{2}/.exec(row.appointmentNote ?? '')?.[0] ?? ''
 }
 

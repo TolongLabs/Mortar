@@ -1,63 +1,75 @@
 import * as React from 'react'
-import { cva, type VariantProps } from 'class-variance-authority'
-import { cn } from '@/lib/utils'
+import { motion, useReducedMotion } from 'framer-motion'
 import { Tabs as TabsPrimitive } from 'radix-ui'
+import { cn } from '@/lib/utils'
 
-function Tabs({ className, orientation = 'horizontal', ...props }: React.ComponentProps<typeof TabsPrimitive.Root>) {
+/** The app's switch: a quiet track with one white raised pill, as in the sidebar's switches. */
+export const PILL_TRACK = 'isolate flex max-w-full gap-1 rounded-v2-sm bg-v2-hover p-1'
+export const PILL_OPTION =
+  'relative inline-flex h-7 items-center justify-center gap-1.5 rounded-v2-xs px-3 font-v2-sans text-[12px] font-medium leading-4 whitespace-nowrap outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-v2-focus disabled:pointer-events-none disabled:text-v2-text-muted'
+
+/** The chosen option draws the pill. Options of one switch share an `id`, so it slides when `chosen` changes. */
+export function SlidingPill({ id, chosen }: { id: string; chosen: unknown }) {
+  const reduce = useReducedMotion()
   return (
-    <TabsPrimitive.Root
-      data-slot="tabs"
-      data-orientation={orientation}
-      orientation={orientation}
-      className={cn('group/tabs flex gap-2 data-[orientation=horizontal]:flex-col', className)}
-      {...props}
+    <motion.span
+      aria-hidden="true"
+      layoutId={reduce ? undefined : id}
+      layoutDependency={chosen}
+      transition={{ duration: 0.12, ease: [0.4, 0, 0.2, 1] }}
+      className="absolute inset-0 -z-10 rounded-v2-xs bg-v2-surface shadow-v2-raised"
     />
   )
 }
 
-const tabsListVariants = cva(
-  'group/tabs-list inline-flex h-auto w-fit items-center gap-6 bg-transparent p-0 group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col group-data-[orientation=vertical]/tabs:items-stretch',
-  {
-    variants: {
-      variant: {
-        default: '',
-        line: ''
-      }
-    },
-    defaultVariants: {
-      variant: 'default'
-    }
-  }
-)
+const ActiveTab = React.createContext<{ value?: string; pill: string }>({ pill: '' })
 
-function TabsList({
+function Tabs({
   className,
-  variant = 'default',
+  value,
+  defaultValue,
+  onValueChange,
   ...props
-}: React.ComponentProps<typeof TabsPrimitive.List> & VariantProps<typeof tabsListVariants>) {
+}: React.ComponentProps<typeof TabsPrimitive.Root>) {
+  const [own, setOwn] = React.useState(defaultValue)
+  const pill = React.useId()
+  const active = value ?? own
   return (
-    <TabsPrimitive.List
-      data-slot="tabs-list"
-      data-variant={variant}
-      className={cn(tabsListVariants({ variant }), className)}
-      {...props}
-    />
+    <ActiveTab.Provider value={{ value: active, pill }}>
+      <TabsPrimitive.Root
+        data-slot="tabs"
+        className={cn('flex flex-col gap-2', className)}
+        value={active}
+        onValueChange={(next) => {
+          setOwn(next)
+          onValueChange?.(next)
+        }}
+        {...props}
+      />
+    </ActiveTab.Provider>
   )
 }
 
-function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
+function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
+  return <TabsPrimitive.List data-slot="tabs-list" className={cn(PILL_TRACK, 'w-fit', className)} {...props} />
+}
+
+function TabsTrigger({ className, value, children, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
+  const active = React.useContext(ActiveTab)
   return (
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
+      value={value}
       className={cn(
-        'relative inline-flex flex-1 items-center justify-center gap-1.5 rounded-v2-xs py-1 pb-3.5 font-v2-sans text-sm font-medium tracking-[-0.07px] whitespace-nowrap text-v2-text-muted hover:text-v2-text data-[state=active]:text-v2-text',
-        'outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus',
-        'after:absolute after:inset-x-0 after:bottom-1 after:h-0.5 after:w-full after:rounded-full after:bg-transparent data-[state=active]:after:bg-v2-text motion-safe:transition-colors motion-safe:after:transition-colors motion-safe:duration-[var(--motion-fast)] motion-safe:after:duration-[var(--motion-fast)]',
-        "group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start disabled:pointer-events-none disabled:text-v2-text-muted [&>span]:text-xs [&>span]:font-normal [&>span]:tracking-normal [&>span]:text-v2-text-muted [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        PILL_OPTION,
+        'shrink-0 text-v2-text-secondary hover:text-v2-text data-[state=active]:text-v2-text [&>span]:font-normal [&>span]:text-v2-text-muted',
         className
       )}
       {...props}
-    />
+    >
+      {active.value === value && <SlidingPill id={active.pill} chosen={value} />}
+      {children}
+    </TabsPrimitive.Trigger>
   )
 }
 
@@ -74,4 +86,4 @@ function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPr
   )
 }
 
-export { Tabs, TabsList, TabsTrigger, TabsContent, tabsListVariants }
+export { Tabs, TabsList, TabsTrigger, TabsContent }
