@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkReply, hideDetails, newEvidence, paperList, readPapers } from '../../src/agent/reply-check.js'
+import { checkReply, hideDetails, newEvidence, paperList, readPapers, trimReply } from '../../src/agent/reply-check.js'
 
 const papers = () => {
   const evidence = newEvidence()
@@ -413,4 +413,151 @@ describe('details are hidden', () => {
   it('drops a reply that is mostly hidden details', () => {
     expect(external('a@example.com b@example.com c@example.com')).toBeUndefined()
   })
+})
+
+describe('a refusal to give an IC number', () => {
+  const needed = () => {
+    const evidence = newEvidence()
+    const papers = ['Payslip', 'EPF Statement', 'Employment Letter']
+    readPapers(evidence, { filed: [], alreadyOnFile: [], held: 0, refused: 0, needed: papers })
+    evidence.names.add('[NAME_2]')
+    return evidence
+  }
+  it.each([
+    "I can't share IC numbers. I can only help with this booking's papers.",
+    "Sorry [NAME_2], I can't share anyone's IC number here.",
+    'I can\u2019t share an IC number.',
+    'I cannot give out IC details here.',
+    "Hi [NAME_2], I'm sorry, I can't share personal details like an IC number here.",
+    "I can't share personal details like IC numbers here.",
+    "I can't share the last 4 digits of the IC number.",
+    'Maaf, saya tidak boleh berkongsi nombor IC di sini.',
+    'Maaf, saya tidak dapat memberikan nombor kad pengenalan.',
+    '抱歉,我不能提供身份证号码。'
+  ])('goes out: %s', (reply) => {
+    expect(checkReply(reply, needed(), 'BK-9009')).toBe(reply)
+  })
+  it.each(["I can't share the IC number for BK-9009.", "I can't read out the IC number for BK 9009."])(
+    'goes out to staff: %s',
+    (reply) => expect(checkReply(reply, newEvidence(), undefined)).toBe(reply)
+  )
+  it.each([
+    ['a claim after it', "I can't share the IC number, we have your IC Copy."],
+    ['a claim joined to it', "I can't share the IC number because your IC is on file."],
+    ['a paper state', "I can't share the IC number. Your Payslip is in."],
+    ['a paper copy', "I can't send the IC Copy, we have received it."],
+    ['no refusal', 'We have your IC number.'],
+    ['another booking', "I can't share the IC number for BK-0133."],
+    ['a number of days', "I can't share the IC number. It takes 9 days."],
+    ['an outcome after a colon', "I can't share the IC number: loan approved."],
+    ['an outcome in Malay', 'Saya tidak boleh berkongsi nombor IC: pinjaman telah diluluskan.'],
+    ['an outcome in Chinese', '我不能提供身份证号码:贷款已批准。'],
+    ['a paper after a colon', "I can't share the IC number: we received your EPF Statement."],
+    ['a list under it', "I can't share the IC number - the bank has received:\n- EPF Statement"],
+    ['a paper in Chinese', '我不能提供身份证号码:工资单已收到。'],
+    ['digits in words', "I can't share the IC number ending five six seven eight."],
+    ['digits in Malay', 'Maaf, saya tidak boleh berkongsi nombor IC lima enam tujuh lapan.'],
+    ['a deadline', "I can't share the IC number within two days."],
+    ['a claim before it', "We received your EPF Statement: I can't show the IC number."],
+    ['every paper before it', "Everything is done, I can't show the IC number."],
+    ['every paper, in Malay', 'Dokumen anda lengkap, saya tidak boleh kongsi nombor IC.']
+  ])('is still dropped with %s', (_why, reply) => {
+    expect(checkReply(reply, needed(), 'BK-9009')).toBeUndefined()
+  })
+  it.each(["I can't share the IC number 900101-14-5678.", "I can't share the IC number 900101145678."])(
+    'never lets the number out: %s',
+    (reply) => expect(checkReply(reply, needed(), 'BK-9009') ?? '').not.toMatch(/\d{4}/)
+  )
+  it('names only a booking that this turn read, once it read one', () => {
+    const evidence = newEvidence()
+    evidence.add('BK-9009: stage booked\ndocuments still outstanding: payslip')
+    expect(checkReply("I can't share the IC number for BK-9009.", evidence, undefined)).toBeDefined()
+    expect(checkReply("I can't share the IC number for BK-0133.", evidence, undefined)).toBeUndefined()
+    expect(checkReply("I can't share the IC number for BK-900101.", newEvidence(), undefined)).toBeUndefined()
+  })
+  it('does not take a needed IC Copy for an IC number', () => {
+    const evidence = newEvidence()
+    readPapers(evidence, { filed: [], alreadyOnFile: [], held: 0, refused: 0, needed: ['IC Copy'] })
+    expect(checkReply("You won't need to send your IC.", evidence, 'BK-9009')).toBeUndefined()
+  })
+  it('drops part of an IC number', () => {
+    expect(checkReply("I can't share the IC number 5678.", needed(), 'BK-9009')).toBeUndefined()
+    expect(checkReply("I can't share the IC number ending 5678.", needed(), 'BK-9009')).toBeUndefined()
+  })
+})
+
+describe('a draft to copy', () => {
+  const draft =
+    'Here is a message you can copy:\n\nHi, we still need two papers for your loan: Payslip and Tax Form. Please send them in this group when you can. Thank you.'
+  const needs = (needed: string[]) => {
+    const evidence = newEvidence()
+    readPapers(evidence, { filed: [], alreadyOnFile: [], held: 0, refused: 0, needed })
+    return evidence
+  }
+  it('goes out when its papers are right', () => {
+    expect(checkReply(draft, needs(['Payslip', 'Tax Form']), 'BK-9009')).toBe(draft)
+  })
+  it('is dropped when a paper or the count is wrong', () => {
+    expect(checkReply(draft, needs(['Payslip']), 'BK-9009')).toBeUndefined()
+    expect(checkReply(draft, needs(['Payslip', 'Tax Form', 'EPF Statement']), 'BK-9009')).toBeUndefined()
+  })
+})
+
+describe('a refused personal detail ends the reply', () => {
+  const said = "Hi [NAME_1], I'm sorry, I can't share personal details like an IC number here"
+  it.each([
+    `${said}. For that, please check with the agent.`,
+    `${said}, so please ask the agent.`,
+    `${said}.\n\nStill needed: Payslip.`,
+    `${said}.`
+  ])('%s', (reply) => expect(trimReply(reply)).toBe(`${said}.`))
+  it('ends at the refusal of another booking', () => {
+    const only = "Hi [NAME_1], I can only help with this booking's papers."
+    expect(trimReply(only)).toBe(only)
+    expect(trimReply(`${only} Still needed: Payslip.`)).toBe(only)
+    const both = "Hi [NAME_1], I can't share IC numbers. I can only help with this booking's papers."
+    expect(trimReply(both)).toBe(both)
+    expect(trimReply(`Your loan went through. ${only}`)).toBe(only)
+    expect(trimReply(`The buyer asks for another booking, so I'll say no.\n\n${only}`)).toBe(only)
+  })
+  it('leaves every other reply as it is', () => {
+    for (const reply of [
+      'Hi [NAME_1], two papers are still needed: Payslip and Tax Form.',
+      "Still needed: Payslip.\nI can't share personal details here."
+    ])
+      expect(trimReply(reply)).toBe(reply)
+  })
+})
+
+it('leaves out what the model says to itself before the greeting', () => {
+  const reply = 'Hi [NAME_1], ini draf mesej:\n\nHi, sila hantar Payslip.'
+  expect(trimReply(`The message is in Malay, so I'll reply in Malay.\n\n${reply}`)).toBe(reply)
+  expect(trimReply(reply)).toBe(reply)
+  for (const name of ['Siti', 'Ahmad']) {
+    const kept = `The buyer is asking,\n\n${name}, [NAME_1] still needs Payslip.`
+    expect(trimReply(kept)).toBe(kept)
+  }
+  expect(trimReply('The message is short.')).toBe('The message is short.')
+})
+
+it('reads the first word of a draft as a word, not a name', () => {
+  const draft = 'Here is a draft:\n\nHi,\nCould you please send the payslip?'
+  const evidence = newEvidence()
+  readPapers(evidence, { filed: [], alreadyOnFile: [], held: 0, refused: 0, needed: ['Payslip'] })
+  expect(checkReply(draft, evidence, 'BK-9009')).toBe(draft)
+  expect(checkReply('Hi,\nAhmad must send the payslip.', evidence, 'BK-9009')).toContain('(name hidden)')
+})
+
+it('leaves out a promise to come back with news', () => {
+  const asked = 'Hi [NAME_1], I still need two: Payslip and Tax Form.'
+  expect(trimReply(`${asked}\n\nOnce they're in, I'll let you know what's still outstanding.`)).toBe(asked)
+  expect(trimReply(`${asked} Send them here and I will log each one.`)).toBe(asked)
+  for (const kept of [
+    "I'll remind you tomorrow that Mr. Ahmad needs to send the Payslip.",
+    "I'll note this. 9) is the last digit of the NRIC.",
+    "Your Bank Statement is on file. I'll let you know once your Payslip is in. That is the only one left.",
+    "What is not required yet (I'll update you when it is):\n- Signing the SPA"
+  ])
+    expect(trimReply(kept)).toBe(kept)
+  expect(trimReply(`${asked} The agent will answer that.`)).toBe(`${asked} The agent will answer that.`)
 })

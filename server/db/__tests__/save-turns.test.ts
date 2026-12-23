@@ -337,10 +337,13 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
   test('an answer from the forecast totals goes with any booking counted in them, shown to the model or not', async () => {
     await clean()
     const ids = await bookings(6)
-    replies = [calls(['get_forecast_summary', {}]), says(`They are ${ids.join(', ')}.`)]
+    // The totals name only a few bookings, and those can be ones another suite left in this database.
+    const idsIn = (text: string) => [...new Set(text.match(/\bBK-\d+\b/g))]
+    const answer = () => says(`They are ${[...idsIn(JSON.stringify(sent[1]!.messages.slice(-1))), ...ids].join(', ')}.`)
+    replies = [calls(['get_forecast_summary', {}]), (signal) => answer()(signal)]
     await ask()
-    const result = JSON.stringify(sent[1]!.messages.slice(-1))
-    const [named, unnamed] = [ids.filter((id) => result.includes(id)), ids.filter((id) => !result.includes(id))]
+    const named = idsIn(JSON.stringify(sent[1]!.messages.slice(-1)))
+    const unnamed = ids.filter((id) => !named.includes(id))
     expect(named.length).toBeGreaterThan(0)
     expect(unnamed.length).toBeGreaterThan(0)
     expect((await turnRows())[0]!.booking_ids).toEqual(expect.arrayContaining(ids))
