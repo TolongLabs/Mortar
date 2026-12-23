@@ -173,6 +173,13 @@ describe('maskForAi (AC-B7)', () => {
 })
 
 describe('maskForAi single name words (#212)', () => {
+  test('two known names with no Latin letter keep their own placeholder', () => {
+    const known = ['陈大文', '李小明'].map((value) => ({ kind: 'name' as const, value }))
+    const { masked, placeholders } = maskForAi('陈大文, 李小明', known)
+    expect(masked).toBe('[NAME_1], [NAME_2]')
+    expect(placeholders).toEqual({ '[NAME_1]': '陈大文', '[NAME_2]': '李小明' })
+  })
+
   test('masks a one-word mention of a known buyer name in Title Case and ALL CAPS', () => {
     const known = [{ kind: 'name' as const, value: 'Sample Aminah binti Rahman' }]
     const { masked } = maskForAi('Dear Rahman, please confirm. ATTN: RAHMAN.', known)

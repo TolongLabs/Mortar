@@ -1,5 +1,5 @@
 // Copied from Mortar (`server/src/documents/mask.ts`), so both sides hide the same things. Change it there first.
-// One difference: step 3 also finds a phone written with dots or brackets.
+// One difference: steps 2 and 3 also find an IC written with dots, and a phone written with dots or brackets.
 /**
  * Masking for the AI backup reader. The model sees text only, with every
  * personal value swapped for an indexed placeholder; the map back to the real
@@ -103,7 +103,7 @@ const phoneKey = (s: string) => digitsOnly(s).replace(/^(?:60|0)/, '')
 const nameKey = (s: string) =>
   s
     .toUpperCase()
-    .replace(/[^A-Z0-9/@]+/g, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}/@]+/gu, ' ')
     .trim()
 const isDate = (s: string) => /^(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4})$/.test(s.trim())
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -221,7 +221,7 @@ export function maskForAi(text: string, knownValues: KnownValue[] = [], max = MA
   scrubKnown()
 
   // 2. IC, with spaces, dashes and O/0, I/l/1 confusions inside the digit groups
-  sub(/(?<![0-9A-Za-z])[0-9OoIl]{6}[\s-]{0,3}[0-9OoIl]{2}[\s-]{0,3}[0-9OoIl]{4}(?![0-9A-Za-z])/g, (m) =>
+  sub(/(?<![0-9A-Za-z])[0-9OoIl]{6}(?:[\s-]{0,3}|\.)[0-9OoIl]{2}(?:[\s-]{0,3}|\.)[0-9OoIl]{4}(?![0-9A-Za-z])/g, (m) =>
     (m.match(/\d/g) ?? []).length >= 8 ? put('IC', canonicalIc(m), canonicalIc(m)) : m
   )
   // 3. phones
@@ -231,6 +231,11 @@ export function maskForAi(text: string, knownValues: KnownValue[] = [], max = MA
   sub(/(?<![\d+]|\d\.)\(?(?:\+?60[\s().-]{0,3}|0)[3-9][\s().-]{0,3}\d{3,4}[\s.-]?\d{4}(?!\d)/g, (m) =>
     put('PHONE', phoneKey(m), m)
   )
+  // A phone split anywhere by one repeated dot or dash, such as 012.345.67.89. A date has 8 digits, so it stays.
+  sub(/(?<![\d.+-])(?:\+?60[.-]?|0)\d{1,2}([.-])\d{2,5}(?:\1\d{2,5}){1,3}(?![.-]?\d)/g, (m) => {
+    const digits = digitsOnly(m).length
+    return digits >= 9 && digits <= 12 ? put('PHONE', phoneKey(m), m) : m
+  })
   // 4. money
   sub(
     /(?:RM|MYR)\s*[\d,]+(?:\.\d{1,2})?|(?<![\d.,])\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?(?!\d)|(?<![\d.])\d+\.\d{2}(?!\d|\.\d)/gi,

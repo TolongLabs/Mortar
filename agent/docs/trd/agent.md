@@ -114,6 +114,8 @@ given only while waiting for a scan, until `qrExpiresAt`.
 - **To Mortar.** A buyer's files and words, and the fact of an agent's mention, never its words. A network error, a 429
   or a 5xx is tried again after 2, 5 and 15 seconds. The files are deleted once Mortar answers 200.
   A phone number or an IC in a file name becomes the word hidden.
+- **No answer.** When the child gives none, a buyer or an agent in the external group gets Mortar's own paper list. A banker,
+  a solicitor and the internal group get one fixed sentence that says so.
 - **To a child.** The role, the form of address, the booking ID and the tokenised words, with Mortar's facts in a `mortar_facts` field of
   their own, because a member can type anything into a message. A `null` reply calls no model. A
   banker's or a solicitor's mention, and an internal group's, goes to the child alone.

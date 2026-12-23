@@ -452,17 +452,42 @@ describe('tokens', () => {
     expect(g.state.restoreNames(EXT, hidden)).toBe('Tan Mei Ling says ok')
   })
 
-  it.each(['012.345.6789', '(012) 345 6789', '+60 (12) 345-6789', '(03) 1234 5678', '012-345 6789'])(
-    'hides the phone number %s from the child and from Mortar',
-    async (phone) => {
-      const g = await setup()
-      expect(g.state.forModel(EXT, `Call ${phone} today`, [])).toBe('Call [PHONE_1] today')
-      expect(g.state.forMortar(EXT, `Call ${phone} today`, [])).toBe('Call [PHONE_1] today')
-    }
-  )
+  it.each([
+    ['陈大文', '李小明'],
+    ['முருகன்', 'குமார்'],
+    ['陈大文', 'Tan Mei Ling']
+  ])('keeps %s and %s apart', async (one, two) => {
+    const g = await setup()
+    const hidden = g.state.forModel(EXT, `${one}, then ${two}`, [one, two])
+    expect(hidden).toMatch(/^\[NAME_\d\], then \[NAME_\d\]$/)
+    expect(g.state.restoreNames(EXT, hidden)).toBe(`${one}, then ${two}`)
+  })
+
+  it.each([
+    '012.345.6789',
+    '012.345.67.89',
+    '01.2345.6789',
+    '+60.12.345.67.89',
+    '03.1234.56.78',
+    '(012) 345 6789',
+    '+60 (12) 345-6789',
+    '(03) 1234 5678',
+    '012-345 6789'
+  ])('hides the phone number %s from the child and from Mortar', async (phone) => {
+    const g = await setup()
+    expect(g.state.forModel(EXT, `Call ${phone} today`, [])).toBe('Call [PHONE_1] today')
+    expect(g.state.forMortar(EXT, `Call ${phone} today`, [])).toBe('Call [PHONE_1] today')
+  })
+
+  it('hides an IC written with dots', async () => {
+    const g = await setup()
+    expect(g.state.forModel(EXT, 'IC 000000.00.9019 ok', [])).toBe('IC [IC_1] ok')
+  })
 
   it('leaves a dotted date and its time readable', async () => {
     const g = await setup()
+    expect(g.state.forModel(EXT, 'Signed 01.12.2026, seen 02.12.2026', [])).toBe('Signed 01.12.2026, seen 02.12.2026')
+    expect(g.state.forModel(EXT, 'Version 1.0.12.345', [])).toBe('Version 1.0.12.345')
     expect(g.state.forModel(EXT, 'Signed 12.03.2026 1030', [])).toBe('Signed 12.03.2026 1030')
   })
 
@@ -562,6 +587,14 @@ describe('mentions', () => {
     g.say('buyer', 'BK-9009 documents?', g.mention)
     await vi.waitFor(() => expect(g.sent).toHaveLength(3))
     expect(g.sent[2]?.message).not.toContain('/bookings/')
+  })
+
+  it('tells a banker so when the child gives no answer', async () => {
+    const g = await setup()
+    g.external.state.delay = 600
+    g.say('banker', 'Is the loan approved?', g.mention)
+    await vi.waitFor(() => expect(g.sent).toHaveLength(1))
+    expect(g.sent[0]?.message).toBe("Sorry, I could not answer that one. I can only help with this booking's papers.")
   })
 
   it('answers an internal group through its own child and says so when it fails', async () => {

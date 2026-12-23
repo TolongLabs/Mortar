@@ -101,7 +101,7 @@ const phoneKey = (s: string) => digitsOnly(s).replace(/^(?:60|0)/, '')
 const nameKey = (s: string) =>
   s
     .toUpperCase()
-    .replace(/[^A-Z0-9/@]+/g, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}/@]+/gu, ' ')
     .trim()
 const isDate = (s: string) => /^(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4})$/.test(s.trim())
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
