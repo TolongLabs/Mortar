@@ -593,7 +593,7 @@ describe('Analysis block', () => {
     ).toBeNull()
   })
 
-  it('answers in words from the records when the model fails part way, with no drawing left behind', async () => {
+  it('answers in words from the records when the connection drops part way, with no drawing left behind', async () => {
     panel()
     const call = await send(FORECAST_CARD_QUESTIONS.nearby_projects)
     await call.emit(analysisEvent)

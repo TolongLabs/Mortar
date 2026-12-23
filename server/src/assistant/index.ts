@@ -162,6 +162,7 @@ export function createAssistant(options: AssistantOptions) {
     let turn: ActionTurn | undefined
     /** What this answer already shows, so a drawing is not added twice or beside a message on the same booking. */
     const blocks: AssistantBlock[] = []
+    const toSave: TurnInput['blocks'] = []
     const blockKeys = new Set<string>()
     const withExtras = (answer: AssistantAnswer): AssistantAnswer => ({
       ...answer,
@@ -256,7 +257,8 @@ export function createAssistant(options: AssistantOptions) {
           usedTools.add(name)
           emit?.({ type: 'tool_call', label })
         }
-        const { block, text, bookingIds = [] } = await runWebBlockTool(name, args, profile!, options.db, blocks, now())
+        const drawing = await runWebBlockTool(name, args, profile!, options.db, blocks, now())
+        const { block, text, bookingIds = [], redraw } = drawing
         carryOn()
         for (const id of bookingIds) used.add(id)
         if (block) {
@@ -265,6 +267,8 @@ export function createAssistant(options: AssistantOptions) {
           if (!blockKeys.has(key)) {
             blockKeys.add(key)
             blocks.push(block)
+            if (block.kind !== 'analysis') toSave.push(block)
+            else if (redraw) toSave.push(redraw)
             emit?.({ type: 'block', block })
           }
         }
@@ -397,7 +401,7 @@ export function createAssistant(options: AssistantOptions) {
             emit?.({ type: 'tool_call', label })
           }
           const args = mask.unmaskDeep(call.args ?? {})
-          const text = await runTool(name, args as ToolInput, profile!, options.db, Boolean(turn))
+          const text = await runTool(name, args as ToolInput, profile!, options.db, Boolean(turn), used)
           carryOn()
           for (const id of await inReach(text)) known.add(id)
           carryOn()
@@ -420,6 +424,15 @@ export function createAssistant(options: AssistantOptions) {
       emit?.({ type: 'follow_ups', questions: followUps(usedTools, []) })
       return withExtras(answer)
     } catch (e) {
+      // An analysis already drawn answers the question without the model.
+      if (!caller?.aborted && blocks.some((b) => b.kind === 'analysis')) {
+        console.error('ask mortar:', e instanceof Error ? e.message : String(e))
+        takeBack()
+        const answer = { answer: nothingSaid(), citations: [] }
+        conclude(answer)
+        emit?.({ type: 'follow_ups', questions: followUps(usedTools, []) })
+        return withExtras(answer)
+      }
       // A failure or the deadline: the route sends its fallback next. A person who stopped is sent nothing.
       unfinished = shown
       if (!caller?.aborted) takeBack()
@@ -439,7 +452,7 @@ export function createAssistant(options: AssistantOptions) {
                 status: final.status,
                 citations: final.citations,
                 actions: turn?.actions ?? [],
-                blocks
+                blocks: toSave
               }
             : {
                 answer: unfinished,

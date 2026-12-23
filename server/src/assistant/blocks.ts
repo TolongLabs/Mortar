@@ -16,6 +16,7 @@ import {
   weeklySignings,
   type Analysis,
   type JourneyStep,
+  type ReadTyped,
   type StaffProfile,
   type UsualPaper,
   type WeeklySigning
@@ -119,7 +120,8 @@ export const isWebBlockTool = (name: string): boolean => WEB_BLOCK_NAMES.has(nam
 /**
  * Builds one block from current scoped records and returns a short plain line
  * for the model without the block's message text or extra arguments.
- * `bookingIds` are the bookings behind an analysis, which the block does not name one by one.
+ * `bookingIds` are the bookings behind an analysis, which the block does not name one by one, and `redraw` makes the
+ * same analysis for a saved turn.
  */
 export async function runWebBlockTool(
   name: string,
@@ -128,7 +130,12 @@ export async function runWebBlockTool(
   db: Database,
   existing: readonly AssistantBlock[] = [],
   now: Date = new Date()
-): Promise<{ block: AssistantBlock | null; text: string; bookingIds?: string[] }> {
+): Promise<{
+  block: AssistantBlock | null
+  text: string
+  bookingIds?: string[]
+  redraw?: (read: ReadTyped) => AnalysisBlock
+}> {
   if (!isWebBlockTool(name)) {
     return { block: null, text: `There is no block tool called ${name}.` }
   }
@@ -178,6 +185,7 @@ export async function runWebBlockTool(
     ]
     return {
       block: { kind: 'analysis', ...analysis, drawnAt },
+      redraw: (read) => ({ kind: 'analysis', ...analyse(asked, scoped, read).analysis, drawnAt }),
       bookingIds,
       text:
         `Shown under your words, with this takeaway: ${analysis.takeaway}\n${facts.join('\n')}\n${analysis.basis}\n` +

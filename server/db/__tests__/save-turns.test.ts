@@ -5,8 +5,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test'
 import { SQL } from 'bun'
 import type { BookingDraft, JevService } from '@mortar/core'
-import { DEMO_PROFILES, FORECAST_CARD_QUESTIONS } from '@mortar/core'
+import { DEFAULT_PROJECT_SETTINGS, DEMO_PROFILES, FORECAST_CARD_QUESTIONS } from '@mortar/core'
 import { createApp } from '../../src/app'
+import type { AnalysisBlock } from '../../src/assistant/blocks'
 import { createAssistant, type AssistantStreamEvent } from '../../src/assistant/index'
 import { createDatabase, type Database } from '../index'
 import { applySchema } from '../reset'
@@ -310,6 +311,24 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     const [turn] = await turnRows()
     expect(read).toHaveLength(20)
     expect([...turn!.booking_ids].sort()).toEqual([page!, own!, proposed!, typed!, ...read].sort())
+  })
+
+  test('an answer from the forecast totals goes with any booking counted in them, shown to the model or not', async () => {
+    await clean()
+    const ids = await bookings(6)
+    replies = [calls(['get_forecast_summary', {}]), says(`They are ${ids.join(', ')}.`)]
+    await ask()
+    const result = JSON.stringify(sent[1]!.messages.slice(-1))
+    const [named, unnamed] = [ids.filter((id) => result.includes(id)), ids.filter((id) => !result.includes(id))]
+    expect(named.length).toBeGreaterThan(0)
+    expect(unnamed.length).toBeGreaterThan(0)
+    expect((await turnRows())[0]!.booking_ids).toEqual(expect.arrayContaining(ids))
+    const chat = (await threads())[0]!.id
+    // Only a booking the model was shown becomes a link.
+    expect([...(await readThread(chat))[0]!.citations!].sort()).toEqual(named.sort())
+
+    await reassign(unnamed[0]!)
+    expect((await readThread(chat))[0]).toMatchObject({ withheld: true })
   })
 
   test("a booking the person may not open is no dependency, even as the page's", async () => {
@@ -623,47 +642,74 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     expect(still!.withheld).toBeUndefined()
   })
 
-  test('a saved analysis keeps its project and units, and no number typed into a name', async () => {
-    const chat = (await chats.ensure(OWNER, { kind: 'day', day: '2026-12-16' }, CLOCK))!
-    const analysis = (name: string) => ({
-      kind: 'analysis' as const,
-      name: 'nearby_projects' as const,
-      takeaway: `${name} asks RM 639 a sq ft more than the nearby average.`,
-      table: {
-        columns: ['Project', 'Sold'],
-        rows: [
-          { name: `${name} (ours)`, values: ['7%'], ours: true },
-          { name: 'A-12-03', bookingId: 'BK-0042', values: ['RM 1,356,000'] }
-        ]
-      },
-      bars: {
-        title: 'Share Of Units Sold',
-        of: 100,
-        rows: [{ label: `${name} (ours)`, value: 7, display: '7%', ours: true }]
-      },
-      basis: 'From 64 signed bookings and 3 nearby projects.',
-      drawnAt: CLOCK.toISOString()
-    })
-    await chats.saveTurn(
-      OWNER,
-      chat,
-      {
-        question: 'How do we compare?',
-        answer: 'See below.',
-        status: 'complete',
-        citations: [],
-        bookingIds: [],
-        actions: [],
-        blocks: [analysis('Residensi Persiaran Seri Phase Three'), analysis('Aster Heights 012-000 0000')]
-      },
-      CLOCK
-    )
-    const { blocks } = (await readThread(chat))[0]!
-    // A name that reads as an address takes no figure beside it along.
-    expect(blocks).toEqual([
-      analysis('Residensi Persiaran Seri Phase Three'),
-      analysis('Aster Heights [hidden]')
-    ] as Turn['blocks'])
+  const analysisFrom = async (name: 'nearby_projects' | 'second_bank', on = app) => {
+    replies = [says('Here it is.')]
+    const events = await ask({ question: FORECAST_CARD_QUESTIONS[name] }, on)
+    const [saved] = (await readThread((await threads())[0]!.id))[0]!.blocks!
+    return {
+      drawn: events.flatMap((e) => (e.type === 'block' && e.block.kind === 'analysis' ? [e.block] : []))[0]!,
+      saved: saved as unknown as AnalysisBlock
+    }
+  }
+
+  test.each([
+    ['Aster Heights', 'Aster Heights'],
+    ['Aster Heights 012-000 0000', 'Aster Heights [hidden]'],
+    ['12 JALAN EXAMPLE', '12 [hidden]'],
+    ['Residensi Persiaran Seri Phase Three', 'Residensi [hidden]']
+  ])('a saved analysis reads the project name %p as other typed text, and keeps every figure', async (typed, kept) => {
+    const [signed] = await bookings(1)
+    await record(signed!, ['spa_signed'])
+    const named = async (projectName: string) => {
+      const snapshot = await db.snapshot()
+      const projectSettings = { ...(snapshot.projectSettings ?? DEFAULT_PROJECT_SETTINGS), projectName }
+      return { ...snapshot, projectSettings }
+    }
+    const on = (projectName: string) => appOn({ ...db, snapshot: () => named(projectName) })
+    const { drawn, saved } = await analysisFrom('nearby_projects', on(typed))
+    expect(drawn.table.rows[0]!.name).toBe(`${typed} (ours)`)
+    expect(drawn.takeaway).toContain(`${typed} asks RM`)
+    await sql`delete from assistant_chats`
+    // What the same records draw for a project of the cleaned name.
+    expect(saved).toEqual((await analysisFrom('nearby_projects', on(kept))).drawn)
+  })
+
+  test('a saved analysis hides a number typed as a unit, and never a part of another unit or an amount', async () => {
+    const units = ['12,345,678', '12345678', '1234567800000000', 'Lot 1', 'Lot 12']
+    const ids = await bookings(units.length)
+    for (const [i, id] of ids.entries()) {
+      await record(id, ...REJECTED)
+      await sql`update bookings set unit = ${units[i]!}, price_rm = 12345678 where id = ${id}`
+    }
+    db.forgetSnapshot()
+    const { drawn, saved } = await analysisFrom('second_bank')
+    expect(drawn.table.rows.map((row) => row.name).sort()).toEqual([...units].sort())
+    expect(drawn.table.rows.map((row) => row.values[1])).toEqual(units.map(() => 'RM 12,345,678'))
+    const rows = drawn.table.rows.map((row) => ({ ...row, name: '[hidden]' }))
+    expect(saved).toEqual({ ...drawn, table: { ...drawn.table, rows } })
+  })
+
+  test.each<[string, string, Reply[]]>([
+    ['refuses the question', FORECAST_CARD_QUESTIONS.second_bank, [() => new Response('{}', { status: 500 })]],
+    ['breaks part way', FORECAST_CARD_QUESTIONS.second_bank, [halfway('The first words', true)]],
+    [
+      'breaks after it picked the analysis itself',
+      'Which ones were rejected?',
+      [calls(['show_analysis', { analysis: 'second_bank' }]), halfway('The first words are here.', true)]
+    ]
+  ])('an analysis already drawn stays, on the page and saved, when the model %s', async (_, question, script) => {
+    await clean()
+    const id = await booking()
+    await record(id, ...REJECTED)
+    replies = script
+    const events = await ask({ question })
+    const drawn = events.flatMap((e) => (e.type === 'block' ? [e.block] : []))
+    expect(drawn.map((b) => b.kind)).toEqual(['analysis'])
+    expect(events.map((e) => e.type)).not.toContain('error')
+    const words = 'Here is what the records show.'
+    expect(events.flatMap((e) => (e.type === 'answer' ? [e.answer.answer] : []))).toEqual([words])
+    const [turn] = await readThread((await threads())[0]!.id)
+    expect(turn).toMatchObject({ status: 'complete', answer: words, blocks: drawn as Turn['blocks'] })
   })
 
   describe('a delete and a save, in both orders', () => {

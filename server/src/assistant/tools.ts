@@ -525,13 +525,15 @@ export interface ToolInput {
  * Runs one tool call and returns its result as a string for the model, or a
  * plain sentence when the arguments name nothing. A tool that throws would end
  * the request; a tool that finds nothing answers nothing instead.
+ * `counted` collects the bookings behind a total that the result does not name.
  */
 export async function runTool(
   name: string,
   args: ToolInput,
   profile: StaffProfile,
   db: Database,
-  canPropose = false
+  canPropose = false,
+  counted?: Set<string>
 ): Promise<string> {
   const snapshot = scopeSnapshot(await db.snapshot(), profile)
   const cases = casesFor(snapshot)
@@ -630,6 +632,8 @@ export async function runTool(
 
     case 'get_forecast_summary': {
       const insights = forecastInsights(snapshot, snapshot.meta.referenceDate, { model: snapshot.forecastModel })
+      // Waiting, signed or exited, every booking made by then is in a total.
+      for (const b of snapshot.bookings) if (b.bookingDate <= insights.asOf) counted?.add(b.id)
       const stageNames = { booked: 'Booked', loan_applied: 'With Bank', lo_issued: 'Loan Approved' }
       const rates = insights.forecast.stageRates
         .filter((rate): rate is typeof rate & { stage: keyof typeof stageNames } => rate.stage in stageNames)
@@ -670,8 +674,7 @@ export async function runTool(
       const value = bookedAgainstExpected(insights)
       const window = defaultCohortWindow(insights.asOf)
       const cohort = cohortResult(snapshot, window.from, window.to, insights.asOf)
-      // A Loan or Legal view drops a booking as it signs, so a rate counted from it would be wrong.
-      const showsRate = cohort.rate !== null && (profile.persona === 'manager' || profile.persona === 'sales-admin')
+      const showsRate = cohort.rate !== null && !snapshot.signedLeave
       return [
         `Booking-day-30 outlook: ${estimate}; ${insights.forecast.liveBookings} eligible bookings. ${insights.open.olderCount} older unsigned bookings are outside the estimate.`,
         `Booked value of the eligible bookings: ${rm(value.bookedRm)}${insights.forecast.support === 'supported' ? `; expected to sign by booking day 30: ${rm(value.expectedRm)}` : ''}.`,

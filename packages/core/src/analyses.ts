@@ -5,6 +5,7 @@
  */
 import { count, days, rm } from './brain/helpers'
 import { nearbyTakeaway, projectFigures, soldBookings } from './forecastNearby'
+import { DEFAULT_PROJECT_SETTINGS } from './projectSettings'
 import { forecastInsights } from './sim/insights'
 import { secondBankScenario, type SecondBankScenario } from './sim/planning'
 import type { Snapshot } from './types'
@@ -32,9 +33,15 @@ export interface Analysis {
 export const NO_DATA = 'No Data'
 /** The longest waits a table has room for. */
 const SHOWN = 5
+/** Reads a name staff typed, a project's or a unit's, before any sentence or label is made with it. */
+export type ReadTyped = (typed: string) => string
 
-function nearbyProjects(snapshot: Snapshot): { analysis: Analysis; bookingIds: string[] } {
-  const rows = projectFigures(snapshot)
+function nearbyProjects(snapshot: Snapshot, read: ReadTyped): { analysis: Analysis; bookingIds: string[] } {
+  const settings = snapshot.projectSettings ?? DEFAULT_PROJECT_SETTINGS
+  const rows = projectFigures({
+    ...snapshot,
+    projectSettings: { ...settings, projectName: read(settings.projectName) }
+  })
   const sold = soldBookings(snapshot.bookings, snapshot.events)
   const share = (soldPct: number | null) => (soldPct === null ? NO_DATA : `${soldPct}%`)
   return {
@@ -69,17 +76,19 @@ function nearbyProjects(snapshot: Snapshot): { analysis: Analysis; bookingIds: s
   }
 }
 
-function secondBank(snapshot: Snapshot): { analysis: Analysis; bookingIds: string[] } {
+function secondBank(snapshot: Snapshot, read: ReadTyped): { analysis: Analysis; bookingIds: string[] } {
   const insights = forecastInsights(snapshot, snapshot.meta.referenceDate, { model: snapshot.forecastModel })
   const scenario = secondBankScenario(insights)
   const { attempted, signed, resolved, pending, eligible } = scenario
-  // A Loan or Legal view drops a booking as it signs, so none finished there does not mean that none signed.
+  // None finished does not mean that none signed, and a desk that loses a booking as it signs cannot tell.
   const finished = (label: string, value: number) =>
-    resolved === 0 ? { label, value: null, display: NO_DATA } : { label, value, display: String(value) }
+    resolved === 0 || snapshot.signedLeave
+      ? { label, value: null, display: NO_DATA }
+      : { label, value, display: String(value) }
   return {
     analysis: {
       name: 'second_bank',
-      takeaway: secondBankTakeaway(scenario),
+      takeaway: secondBankTakeaway(scenario, snapshot.signedLeave),
       table: {
         columns: [
           eligible.length > SHOWN ? `Not Sent Yet, ${SHOWN} Of ${eligible.length}` : 'Not Sent Yet',
@@ -87,7 +96,7 @@ function secondBank(snapshot: Snapshot): { analysis: Analysis; bookingIds: strin
           'Value'
         ],
         rows: eligible.slice(0, SHOWN).map(({ unit, bookingId, daysInStage, priceRm }) => ({
-          name: unit,
+          name: read(unit),
           bookingId,
           values: [daysInStage === null ? NO_DATA : days(daysInStage), rm(priceRm)]
         }))
@@ -113,9 +122,10 @@ function secondBank(snapshot: Snapshot): { analysis: Analysis; bookingIds: strin
 }
 
 /** What happened to the bookings already sent, then how many could be: counts only, never a promised rate. */
-function secondBankTakeaway({ signed, resolved, eligible }: SecondBankScenario): string {
-  const past =
-    resolved === 0
+function secondBankTakeaway({ signed, resolved, eligible }: SecondBankScenario, signedLeave?: boolean): string {
+  const past = signedLeave
+    ? 'A booking leaves your list when it signs, so how the others did cannot be counted here.'
+    : resolved === 0
       ? 'There is no finished second-bank booking to go by yet.'
       : `Of ${count(resolved, 'finished booking')} that went to a second bank, ${signed} signed.`
   const waiting = eligible.length
@@ -127,5 +137,9 @@ function secondBankTakeaway({ signed, resolved, eligible }: SecondBankScenario):
 }
 
 /** One analysis, and every booking behind a figure in it. */
-export const analyse = (name: AnalysisName, snapshot: Snapshot): { analysis: Analysis; bookingIds: string[] } =>
-  name === 'nearby_projects' ? nearbyProjects(snapshot) : secondBank(snapshot)
+export const analyse = (
+  name: AnalysisName,
+  snapshot: Snapshot,
+  read: ReadTyped = (typed) => typed
+): { analysis: Analysis; bookingIds: string[] } =>
+  name === 'nearby_projects' ? nearbyProjects(snapshot, read) : secondBank(snapshot, read)

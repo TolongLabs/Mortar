@@ -15,6 +15,11 @@ export const FORECAST_CARD_QUESTIONS = {
 } as const satisfies Record<AnalysisName | 'rate' | 'expected', string>
 
 function rateAnswer({ snapshot }: AskContext): AskReply {
+  if (snapshot.signedLeave) {
+    return report(
+      'A booking leaves your list when it signs, so the 30-day SPA rate cannot be counted from the bookings you can open. Ask a Sales Admin or the Manager for it'
+    )
+  }
   const window = defaultCohortWindow(snapshot.meta.referenceDate)
   const cohort = cohortResult(snapshot, window.from, window.to, snapshot.meta.referenceDate)
   const made = `made from ${formatDay(cohort.from)} to ${formatDay(cohort.to)}`
