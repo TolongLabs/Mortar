@@ -1,5 +1,5 @@
 import { StrictMode } from 'react'
-import { act, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Snapshot } from '@mortar/core'
@@ -425,7 +425,12 @@ describe('AskPanel', () => {
     ])
     const cited = screen.getByRole('list', { name: 'Bookings Cited' })
     expect(cited.querySelectorAll('li')).toHaveLength(2)
-    expect(screen.queryAllByRole('button').filter((button) => button.textContent?.includes('?'))).toHaveLength(0)
+    const next = within(screen.getByRole('group', { name: 'Suggested Questions' })).getAllByRole('button')
+    expect(next.map((button) => button.textContent)).toEqual([
+      'Which Booking Is Oldest?',
+      'Who Owns The Next Step?',
+      'What Is Blocked?'
+    ])
     expect(screen.queryByRole('button', { name: /check completed/i })).toBeNull()
   })
 

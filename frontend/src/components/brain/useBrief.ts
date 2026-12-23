@@ -5,14 +5,14 @@ import { useSnapshot } from '@/lib/data'
 
 /**
  * What changed since the person last looked: read once when the page opens, which counts as a visit,
- * and again when the records change, which does not. No timer and no polling.
+ * and again when the records change, which does not. With `peek` no read counts. No timer and no polling.
  */
-export function useBrief() {
+export function useBrief(peek = false) {
   const { snapshot } = useSnapshot()
   const [read, setRead] = useState<Brief | null>(null)
   const [failed, setFailed] = useState(false)
   const [tries, setTries] = useState(0)
-  const visit = useRef<Promise<Brief> | null>(null)
+  const visit = useRef<Promise<unknown> | null>(peek ? Promise.resolve() : null)
 
   useEffect(() => {
     if (!snapshot) return

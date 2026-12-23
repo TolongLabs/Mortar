@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { buildAskContext, suggestedQuestions, type Snapshot } from '@mortar/core'
 import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
-import type { AssistantImage, AssistantPage } from '@/lib/api'
+import type { AssistantAbout, AssistantBlock, AssistantImage, AssistantPage } from '@/lib/api'
 import type { Chat, ChatSessions, Turn } from './chatSessions'
 
 /** Questions offered before anything is typed, and again after one misses. */
@@ -33,6 +33,19 @@ function only(snapshot: Snapshot, bookingId: string): Snapshot {
   }
 }
 
+/** What the scripted answers of a chat may count: everything on Today, and one booking in its thread. */
+export const askContext = (snapshot: Snapshot, bookingId?: string) =>
+  buildAskContext(bookingId ? only(snapshot, bookingId) : snapshot)
+
+/** The row an answer was about, read off its drawing: a saved turn holds nothing else of it. */
+function aboutOf(blocks: AssistantBlock[] = []): AssistantAbout | undefined {
+  for (const block of blocks) {
+    const { kind } = block
+    if (kind === 'reading') return { kind, bookingId: block.bookingId, eventId: block.eventId }
+    if (kind === 'next_step' || kind === 'bank_email') return { kind, bookingId: block.bookingId }
+  }
+}
+
 export function useAsk(
   sessions: ChatSessions,
   chat: Chat,
@@ -47,10 +60,7 @@ export function useAsk(
   const fieldRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
 
   // The shared calculated context is built once per snapshot.
-  const context = useMemo(
-    () => (snapshot ? buildAskContext(chat.bookingId ? only(snapshot, chat.bookingId) : snapshot) : null),
-    [snapshot, chat.bookingId]
-  )
+  const context = useMemo(() => (snapshot ? askContext(snapshot, chat.bookingId) : null), [snapshot, chat.bookingId])
   const chips = useMemo(() => suggestedQuestions(persona).slice(0, CHIP_LIMIT), [persona])
 
   const attach = useCallback((file: File | null) => {
@@ -89,11 +99,11 @@ export function useAsk(
 
   const { send } = sessions
   const submit = useCallback(
-    async (question: string, photo?: AssistantImage) => {
+    async (question: string, photo?: AssistantImage, about?: AssistantAbout) => {
       if (!question.trim() || !context || chat.pending) return false
       // The next question is typed where this one was.
       fieldRef.current?.focus()
-      return send(chat, { question, context, persona, bookingId, page, image: photo })
+      return send(chat, { question, context, persona, bookingId, page, image: photo, about })
     },
     [send, chat, context, persona, bookingId, page]
   )
@@ -113,7 +123,10 @@ export function useAsk(
   const pass = useCallback((question: string) => void submit(question), [submit])
 
   /** The same question and photo as a new turn, leaving what is typed or attached since alone. */
-  const retry = useCallback((turn: Turn) => void submit(turn.question, turn.image), [submit])
+  const retry = useCallback(
+    (turn: Turn) => void submit(turn.question, turn.image, turn.about ?? aboutOf(turn.blocks)),
+    [submit]
+  )
 
   return { draft, setDraft, image, imageError, attach, dropImage, fileRef, fieldRef, context, chips, ask, pass, retry }
 }

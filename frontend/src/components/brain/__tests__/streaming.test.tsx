@@ -85,6 +85,8 @@ const field = () => screen.getByLabelText('Ask about your bookings') as HTMLInpu
 const button = (name: 'Ask' | 'Stop') => screen.queryByRole('button', { name })
 const turns = () => [...document.querySelectorAll<HTMLElement>('[data-turn]')]
 const words = (turn = turns().at(-1)!) => turn.querySelector('.v2-body')?.textContent ?? ''
+const followUps = () =>
+  [...document.querySelectorAll('[aria-label="Suggested Questions"] button')].map((chip) => chip.textContent)
 const waiting = () => document.querySelector('[data-waiting]')
 const announcer = () => document.querySelector('[data-announcer]')!
 
@@ -135,30 +137,31 @@ describe('Stop', () => {
     expect(announcer().textContent).toBe('Gin still needs Stopped')
   })
 
-  it('does nothing once the final answer is here', async () => {
+  it('is over once the final answer is here: Send is back, and what comes after it lands under it', async () => {
     panel()
     const call = await send('What is stuck?')
     await call.emit(delta('All of it.'), answer('All of it.'))
-    await stop()
-    expect(call.signal.aborted).toBe(false)
-    expect(screen.queryByText('Stopped')).toBeNull()
-    await call.emit({ type: 'suggestions', questions: ['Who is next?'] })
-    await call.end()
-    // The follow-up buttons are not drawn; Try Again is what the finished answer offers.
-    expect(screen.queryByRole('button', { name: 'Who is next?' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Try Again' })).toBeTruthy()
+    expect(button('Stop')).toBeNull()
     expect(button('Ask')).toBeTruthy()
+    expect(call.signal.aborted).toBe(false)
+    expect(followUps()).toEqual([])
+    await call.emit({ type: 'suggestions', questions: ['Who is next?', 'Which bank is slow?'] })
+    await call.end()
+    expect(screen.queryByText('Stopped')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Try Again' })).toBeTruthy()
+    expect(followUps()).toEqual(['Who is next?', 'Which bank is slow?'])
+    expect(turns()).toHaveLength(1)
   })
 
   it('keeps the final answer when the connection drops before the stream closes', async () => {
     panel()
     const call = await send('What is stuck?')
     await call.emit(delta('All of it.'), answer('All of it.'))
-    await stop()
     await call.fail()
     expect(words()).toBe('All of it.')
     expect(turns()).toHaveLength(1)
     expect(button('Ask')).toBeTruthy()
+    expect(followUps()).toEqual([])
   })
 
   it.each(['a double click on Stop', 'a Stop that lands just after the answer'])(
@@ -278,6 +281,71 @@ describe('Stop', () => {
     await call.emit(answer('Done.'))
     await call.end()
     expect(document.activeElement).toBe(field())
+  })
+})
+
+describe('questions to ask next', () => {
+  const suggest = (...questions: string[]) => ({ type: 'suggestions', questions })
+
+  it('asks the pressed one as the next question, and shows only the newest answer’s', async () => {
+    panel()
+    const first = await send('First')
+    await first.emit(answer('One.'), suggest('Who is next?', 'Which bank is slow?'))
+    await first.end()
+    fireEvent.change(field(), { target: { value: 'Half typed' } })
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Which bank is slow?' })))
+    expect(calls[1]!.input.question).toBe('Which bank is slow?')
+    expect(field().value).toBe('Half typed')
+    expect(followUps()).toEqual([])
+    await calls[1]!.emit(answer('Two.'), suggest('Then what?'))
+    await calls[1]!.end()
+    expect(followUps()).toEqual(['Then what?'])
+  })
+
+  it('keeps one line for them from the end of the answer, so nothing moves when they come', async () => {
+    panel()
+    const call = await send('First')
+    await call.emit(answer('One.'))
+    const line = turns()[0]!.lastElementChild!
+    expect(line.getAttribute('aria-hidden')).toBe('true')
+    expect(line.className).toContain('h-9')
+    await call.emit(suggest('Who is next?'))
+    expect(followUps()).toEqual(['Who is next?'])
+    expect(turns()[0]!.contains(line)).toBe(false)
+  })
+
+  it('offers none under an answer that was stopped, failed or counted by the script', async () => {
+    panel()
+    const stopped = await send('First')
+    await stopped.emit(delta('Half'), suggest('Never shown?'))
+    await stop()
+    expect(followUps()).toEqual([])
+    // None are coming, so no line is kept for them.
+    expect(turns()[0]!.lastElementChild!.className).not.toContain('h-9')
+    const failed = await send('Second')
+    await failed.emit(suggest('Never shown?'))
+    await failed.fail()
+    expect(followUps()).toEqual([])
+    expect(turns()).toHaveLength(2)
+  })
+
+  it('sends the next question at once, and asks it only when the one before it is saved', async () => {
+    panel()
+    const first = await send('First')
+    await first.emit(answer('One.'))
+    await act(async () => {
+      fireEvent.change(field(), { target: { value: 'Second' } })
+      fireEvent.submit(field().form!)
+    })
+    // It is on the page, but the server would not find the first answer in the thread yet.
+    expect(turns()).toHaveLength(2)
+    expect(calls).toHaveLength(1)
+    await first.emit({ type: 'saved' })
+    await first.end()
+    expect(calls).toHaveLength(2)
+    expect(calls[1]!.input.question).toBe('Second')
+    await calls[1]!.emit(answer('Two.'))
+    expect(words()).toBe('Two.')
   })
 })
 

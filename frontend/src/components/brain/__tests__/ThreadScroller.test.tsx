@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ThreadScroller } from '../ThreadScroller'
-import type { Chat } from '../chatSessions'
+import type { Chat, Turn } from '../chatSessions'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -63,7 +63,7 @@ describe('ThreadScroller', () => {
     expect(top).toBe(396)
   })
 
-  it('keeps an analysis at its question, so its takeaway is read first, and follows other answers to their end', () => {
+  it('keeps an analysis and a row’s drawing at their question, and follows other answers to their end', () => {
     let top = 0
     vi.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockImplementation(() => top)
     let height = 200
@@ -77,7 +77,7 @@ describe('ThreadScroller', () => {
       return { top: this.hasAttribute('data-turn') ? 100 - top : 0 } as DOMRect
     })
     vi.spyOn(window, 'getComputedStyle').mockReturnValue({ scrollPaddingTop: '24px' } as CSSStyleDeclaration)
-    const asked = { id: 0, question: 'Q', answer: null, reply: null, source: 'assistant' as const, tools: [] }
+    const asked: Turn = { id: 0, question: 'Q', answer: null, reply: null, source: 'assistant', tools: [] }
     const answered = (kind: string) => {
       top = 0
       height = 200
@@ -101,5 +101,8 @@ describe('ThreadScroller', () => {
     }
     expect(answered('analysis')).toBe(76)
     expect(answered('forecast_chart')).toBe(800)
+    // One drawing that a row of the first view asked for.
+    asked.about = { kind: 'next_step', bookingId: 'BK-1' }
+    expect(answered('next_step')).toBe(76)
   })
 })

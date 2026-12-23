@@ -41,6 +41,7 @@ import type {
   SimulationMeta,
   Snapshot,
   Task,
+  TellAction,
   UsualPaper,
   WeeklySigning
 } from '@mortar/core'
@@ -453,7 +454,38 @@ export type ForecastChartBlock =
 
 export type AnalysisBlock = { kind: 'analysis'; drawnAt: string } & Analysis
 
-export type AssistantBlock = BuyerMessageBlock | BookingProgressBlock | ForecastChartBlock | AnalysisBlock
+export type ReadingBlock = { kind: 'reading'; bookingId: string; messageId: string; eventId: string; drawnAt: string }
+export type BankEmailBlock = { kind: 'bank_email'; bookingId: string; drawnAt: string }
+export type NextStepBlock = {
+  kind: 'next_step'
+  bookingId: string
+  /** The dashboard's own action for this booking (`tellAction`), as it stood when asked. */
+  why: string
+  whyKind: TellAction['whyKind']
+  channel: TellAction['channel']
+  sentence: string
+  say: string | null
+  /** Days since the last update, and the days the stall rule allows. `null` when no such rule is running. */
+  waited: { days: number; limit: number } | null
+  steps: JourneyStep[]
+  closed: 'cancelled' | 'lapsed' | null
+  drawnAt: string
+}
+
+export type AssistantBlock =
+  | BuyerMessageBlock
+  | BookingProgressBlock
+  | ForecastChartBlock
+  | AnalysisBlock
+  | ReadingBlock
+  | BankEmailBlock
+  | NextStepBlock
+
+/** What a row on the first view is about. The server checks it against what the person may open. */
+export type AssistantAbout =
+  | { kind: 'reading'; bookingId: string; eventId: string }
+  | { kind: 'next_step'; bookingId: string }
+  | { kind: 'bank_email'; bookingId: string }
 
 /** One saved thread in the list: a Malaysian day's Today, or a booking's. */
 export interface SavedChat {
@@ -482,6 +514,7 @@ export type SavedTurn =
       citations: string[]
       blocks: AssistantBlock[]
       actions: (AssistantAction & { status: 'pending' | 'approved' | 'cancelled' | 'expired' | 'failed' })[]
+      suggestions: string[]
     }
 
 export const fetchChats = () => request<SavedChats>('/api/assistant/chats')
@@ -523,6 +556,7 @@ export const askAssistant = (input: {
   question: string
   persona: Persona
   bookingId?: string
+  about?: AssistantAbout
   page?: AssistantPage
   /** The last few exchanges, oldest first, so the model can follow a thread. */
   history?: { question: string; answer: string }[]

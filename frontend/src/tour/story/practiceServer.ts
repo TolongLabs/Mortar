@@ -19,7 +19,14 @@ import {
   type Snapshot,
   type Task
 } from '@mortar/core'
-import { ApiError, type AssistantStreamEvent, type BookingDocument, type Health, type UploadResult } from '@/lib/api'
+import {
+  ApiError,
+  type AssistantAbout,
+  type AssistantStreamEvent,
+  type BookingDocument,
+  type Health,
+  type UploadResult
+} from '@/lib/api'
 import type { PracticeServer } from '@/lib/practice'
 import { LIM_STAYS, STORY_BOOKING } from './practiceCopy'
 
@@ -99,10 +106,23 @@ function reminderTask(snapshot: Snapshot): Task | null {
 }
 
 function answerStream(snapshot: Snapshot, body: unknown): AssistantStreamEvent[] | null {
-  const input = (body ?? {}) as { question?: string; bookingId?: string }
+  const input = (body ?? {}) as { question?: string; bookingId?: string; about?: AssistantAbout }
   const question = input.question?.trim() ?? ''
   const drawnAt = `${snapshot.meta.referenceDate}T12:00:00+08:00`
   const booking = snapshot.bookings.find((b) => b.id === STORY_BOOKING)
+
+  if (input.about?.kind === 'reading') {
+    const { bookingId, eventId } = input.about
+    const messageId = snapshot.events.find((e) => e.id === eventId)?.messageId
+    if (!messageId) return null
+    return [
+      { type: 'block', block: { kind: 'reading', bookingId, messageId, eventId, drawnAt } },
+      {
+        type: 'answer',
+        answer: { answer: 'Here is the message, and what Mortar AI read in it.', citations: [bookingId] }
+      }
+    ]
+  }
 
   if (question === TOUR_REMINDER_QUESTION && input.bookingId === STORY_BOOKING && booking) {
     const task = reminderTask(snapshot)!
