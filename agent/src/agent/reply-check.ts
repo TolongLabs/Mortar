@@ -17,6 +17,47 @@ const PAPER_WORDS: Record<Paper, string> = {
 }
 const ANY_PAPER = new RegExp(Object.values(PAPER_WORDS).join('|'), 'gi')
 
+const CANNOT =
+  /\b(?:can(?:'t|not| not)|won't|unable to|not able to|not allowed to|(?:tidak|tak) (?:boleh|dapat))\b|不能|无法|不可以/
+const TELL =
+  '(?:share|give|show|read|tell|send|provide|reveal|repeat|kongsi|berkongsi|beri|memberi|berikan|memberikan|tunjuk\\w*|menunjuk\\w*|dedah\\w*|mendedah\\w*|hantar|menghantar|提供|分享|透露|告诉|显示|给|发)'
+/** An IC as a number, not the copy that is one of the papers. */
+const IC_NUMBER =
+  '(?:(?:nombor|no\\.?) )?(?:\\b(?:nric|ic|identity card|kad pengenalan)\\b(?! cop(?:y|ies)\\b)(?: (?:numbers?|no\\.?|details?))?|身份证(?!复印件|副本)(?:号码|号)?)'
+/** "I can't share the last 4 digits of the IC number for BK-9009" says nothing about a paper, and its numbers only
+ * repeat the question. Only the words after the refusal, up to the next clause, are read this way. */
+const REFUSED_IC = new RegExp(
+  `(?:${CANNOT.source})[^.!?;,，。！？；\\n]{0,40}?${TELL}[^.!?;,，。！？；\\n]*?${IC_NUMBER}[^.!?;,，。！？；\\n]*`,
+  'gi'
+)
+
+/** The reply with each refusal to give an IC number in neutral words. */
+function withoutRefusedIc(text: string): string {
+  return text.replaceAll('\u2019', "'").replace(REFUSED_IC, (said) => {
+    // A clause that goes on to say something else is a claim, and stays. So does one with a number of its own.
+    const more = /\b(?:and|but|because|since|as|so|is|are|dan|tetapi|kerana)\b|但|因为|是/i.test(said)
+    const number = /\d/.test(said.replace(/\bBK-?\s?\d+|\blast \d digits?\b/gi, ''))
+    return more || number ? said : 'I cannot share that'
+  })
+}
+
+const REFUSED_DETAILS = new RegExp(
+  `^[^\\n]{0,80}?(?:${CANNOT.source}) ${TELL}(?: out)? (?:any |anyone's |other people's |your )?personal details?(?: (?:like|such as) [^.!?,;\\n]{1,60})?(?: here)?(?=[\\s.!?,;]|$)`,
+  'i'
+)
+const ONLY_THIS_BOOKING = /(?:\b(?:Hi|Hello|Hey) \[NAME_\d+\], )?I can only help with this booking's papers\b/
+/** "The message is in Malay, so ...": the model thinking aloud, above the greeting that opens the reply. */
+const THINKING = /^The (?:newest )?(?:message|buyer|agent|person|member) [^]*?\n\s*\n(?=\p{Lu}\p{L}+,? \[NAME_\d+\])/u
+
+/** The part of the model's words that is the reply. A refusal of a personal detail or of another booking ends there: the
+ * model likes to add the paper list, or to say who else could answer. What is left still goes through every check. */
+export function trimReply(raw: string): string {
+  const text = raw.trim().replace(THINKING, '')
+  const plain = text.replaceAll('\u2019', "'")
+  const refusal = REFUSED_DETAILS.exec(plain)?.[0] ?? ONLY_THIS_BOOKING.exec(plain)?.[0]
+  return refusal === undefined ? text : `${refusal}.`
+}
+
 /** The same sentence with every paper under its Mortar label. */
 function labelled(sentence: string): string {
   return sentence
@@ -460,7 +501,7 @@ const PLAIN_WORDS = new Set(
     'mortar assistant sales loan legal admin manager agent booking buyer bank banker solicitor sale purchase agreement ' +
     'letter offer statement form copy document documents malaysia ringgit english malay chinese bahasa melayu whatsapp ' +
     'monday tuesday wednesday thursday friday saturday sunday january february march april june july august september ' +
-    'october november december employees provident fund good morning afternoon evening thanks thank terima kasih selamat pagi petang'
+    'october november december could would please kindly employees provident fund good morning afternoon evening thanks thank terima kasih selamat pagi petang'
   ).split(' ')
 )
 
@@ -548,11 +589,12 @@ export function checkReply(
   if (booking !== undefined && (checked.match(/\bBK-?\s?\d+/gi) ?? []).some((id) => id.toUpperCase() !== booking))
     return drop('other-booking')
   // The child's own booking number is no claim, and Mortar's papers result does not repeat it.
-  const unnumbered = booking === undefined ? checked : checked.replace(new RegExp(booking, 'gi'), 'the booking')
+  const claimed = withoutRefusedIc(checked)
+  const unnumbered = booking === undefined ? claimed : claimed.replace(new RegExp(booking, 'gi'), 'the booking')
   if (!numbersHold(unnumbered, evidence)) return drop('number-or-day')
   // shortcut: a decided word is matched to this turn's results as a whole, not to the booking a sentence names; match
   // it per booking if an internal answer ever mixes two cases up.
-  for (const sentence of joinLists(checked).split(/(?<=[.!?;。！？；])\s*|\n+|\bbut\b|\btetapi\b|但/i)) {
+  for (const sentence of joinLists(claimed).split(/(?<=[.!?;。！？；])\s*|\n+|\bbut\b|\btetapi\b|但/i)) {
     if (!papersAgree(sentence, evidence)) return drop('paper-state')
     for (const clause of sentence.split(/[,，:：]|\b(?:and|so|because|dan|jadi|kerana)\b/i)) {
       if (OUTCOMES.some(([said, shown]) => claims(clause, said) && !reported(evidence.text, shown)))
