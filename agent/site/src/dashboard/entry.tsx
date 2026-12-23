@@ -350,7 +350,7 @@ function Dashboard() {
               <div className="workspace-heading">
                 <h1>{title}</h1>
                 <div ref={setToolsHost} className="workspace-tools">
-                  {agentMode && path !== 'characters' && path !== 'phone' && <ScopeSwitch />}
+                  {agentMode && <ScopeSwitch path={path} />}
                   {section === 'automations' && (
                     <WorkspaceTabs
                       label="Automation views"
