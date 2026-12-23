@@ -23,7 +23,7 @@ export function NearbyForecast({ dataset }: { dataset: ForecastDataset }) {
     <section aria-label="Nearby Projects" className="space-y-4 px-2 @3xl:px-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[34px] leading-10 tracking-[-0.04em]">Nearby Projects</h2>
-        <AskButton card="nearby_projects" about="Nearby Projects" />
+        <AskButton card={['nearby_unit_types', 'nearby_bumiputera']} about="Nearby Projects" />
       </header>
       <p className="v2-lead max-w-[960px]">{nearbyTakeaway(rows)}</p>
       <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">

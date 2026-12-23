@@ -12,6 +12,7 @@ import type { Database } from '../../db/index'
 import type { Booking, StaffProfile } from '@mortar/core'
 import {
   ANALYSIS_NAMES,
+  DEFAULT_PROJECT_SETTINGS,
   ASK_QUESTIONS,
   canAccessBooking,
   createAssignmentAccessContext,
@@ -218,6 +219,10 @@ export function createAssistant(options: AssistantOptions) {
       // Nothing the model reads or writes is real: see mask-turn.ts. Only bookings this person may see are ever taught.
       const mask = createTurnMask([
         ...NEARBY_PROJECTS.map((p) => p.name),
+        // Words of the nearby comparisons that read as names: unit types, ours and theirs.
+        'Bed',
+        'Bumiputera',
+        ...(scoped.projectSettings ?? DEFAULT_PROJECT_SETTINGS).models.map((m) => m.name),
         ...scoped.bookings.flatMap((b) => [b.project, b.legalFirm]),
         ...scoped.applications.map((a) => a.bank)
       ])

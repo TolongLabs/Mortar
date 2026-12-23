@@ -12,6 +12,8 @@ export interface NearbyProject {
   total: number
   bumiputeraSold: number
   monthsToSpa: number
+  /** Sample figures, made up: they add up to `sold` and `total`. */
+  unitTypes: readonly { name: string; total: number; sold: number; soldAMonth: number }[]
   /** Derived: share of units sold and the median days to SPA. */
   soldPct: number
   daysToSpa: number
@@ -30,7 +32,12 @@ const NEARBY_INPUT: readonly NearbyInput[] = [
     sold: 260,
     total: 366,
     bumiputeraSold: 118,
-    monthsToSpa: 1.0
+    monthsToSpa: 1.0,
+    unitTypes: [
+      { name: '2 Bed', total: 150, sold: 112, soldAMonth: 9 },
+      { name: '3 Bed', total: 168, sold: 124, soldAMonth: 11 },
+      { name: '4 Bed', total: 48, sold: 24, soldAMonth: 2 }
+    ]
   },
   {
     name: 'Kelisa Walk',
@@ -42,7 +49,12 @@ const NEARBY_INPUT: readonly NearbyInput[] = [
     sold: 220,
     total: 333,
     bumiputeraSold: 103,
-    monthsToSpa: 1.2
+    monthsToSpa: 1.2,
+    unitTypes: [
+      { name: '2 Bed', total: 90, sold: 66, soldAMonth: 4 },
+      { name: '3 Bed', total: 183, sold: 124, soldAMonth: 7 },
+      { name: '4 Bed', total: 60, sold: 30, soldAMonth: 2 }
+    ]
   },
   {
     name: 'Tanah Hijau',
@@ -54,7 +66,12 @@ const NEARBY_INPUT: readonly NearbyInput[] = [
     sold: 180,
     total: 310,
     bumiputeraSold: 64,
-    monthsToSpa: 1.5
+    monthsToSpa: 1.5,
+    unitTypes: [
+      { name: '2 Bed', total: 120, sold: 82, soldAMonth: 6 },
+      { name: '3 Bed', total: 142, sold: 76, soldAMonth: 5 },
+      { name: '4 Bed', total: 48, sold: 22, soldAMonth: 1.5 }
+    ]
   }
 ]
 

@@ -11,7 +11,7 @@
  * Answers are frozen when asked. Raising a task refreshes the snapshot, and an
  * answer rewriting itself under someone mid-read is worse than a stale one.
  */
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowUpRight, X } from 'lucide-react'
 import { useSnapshot } from '@/lib/data'
@@ -36,7 +36,8 @@ function AskPanelBody({
   onNavigate,
   bookingId,
   initialQuestion,
-  onAsked
+  onAsked,
+  offer
 }: {
   chat: Chat
   sessions: ChatSessions
@@ -44,9 +45,13 @@ function AskPanelBody({
   bookingId?: string
   initialQuestion?: string
   onAsked?: () => void
+  offer?: readonly string[]
 }) {
   const { snapshot, loading } = useSnapshot()
   const { profile } = usePersona()
+  // A question pressed leaves the offer, so its answer has the room.
+  const [pressed, setPressed] = useState<string[]>([])
+  const left = offer?.filter((question) => !pressed.includes(question)) ?? []
   const { pathname } = useLocation()
   const page = useMemo(() => assistantPage(pathname), [pathname])
   const pageLabel = page?.name === 'Case' && page.bookingId ? `Case ${page.bookingId}` : page?.name
@@ -127,11 +132,11 @@ function AskPanelBody({
                     Answers come from Mortar&apos;s own data. You approve each proposed change.
                   </p>
                 </div>
-                <SuggestionChips questions={chips} onAsk={(q) => void ask(q)} />
+                {!offer && <SuggestionChips questions={chips} onAsk={(q) => void ask(q)} />}
               </>
             )}
 
-            {lastMissed && !thinking && !threadLoading && !failed && (
+            {!offer && lastMissed && !thinking && !threadLoading && !failed && (
               <SuggestionChips questions={chips} onAsk={(q) => void ask(q)} />
             )}
           </div>
@@ -142,6 +147,20 @@ function AskPanelBody({
         <p role="status" className="shrink-0 px-6 pb-2 text-[13px] leading-[18px] text-v2-text-secondary">
           <span className="mx-auto block w-full max-w-[640px]">Asking Next: {initialQuestion}</span>
         </p>
+      )}
+      {left.length > 0 && (
+        <div className="mx-auto w-full max-w-[688px] shrink-0 px-6 pb-2">
+          <SuggestionChips
+            icons={false}
+            disabled={thinking || !context}
+            questions={left.map((question) => ({ id: question, question }))}
+            // Sent as a page's question is: what is typed or attached stays.
+            onAsk={(question) => {
+              setPressed((before) => [...before, question])
+              pass(question)
+            }}
+          />
+        </div>
       )}
       <Composer
         composer={composer}
@@ -158,7 +177,8 @@ export function AskPanel({
   onNavigate,
   bookingId,
   initialQuestion,
-  onAsked
+  onAsked,
+  offer
 }: {
   onNavigate: () => void
   bookingId?: string
@@ -166,6 +186,8 @@ export function AskPanel({
   initialQuestion?: string
   /** `initialQuestion` was sent. */
   onAsked?: () => void
+  /** Questions to press, above the box, when a page opened the window with them. */
+  offer?: readonly string[]
 }) {
   const { snapshot } = useSnapshot()
   const { persona, profile } = usePersona()
@@ -249,6 +271,7 @@ export function AskPanel({
           bookingId={bookingId}
           initialQuestion={initialQuestion}
           onAsked={onAsked}
+          offer={offer}
         />
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto px-6">

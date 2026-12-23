@@ -37,11 +37,14 @@ const QUESTION_ICONS: Record<string, LucideIcon> = {
 export function SuggestionChips({
   questions,
   onAsk,
-  icons = true
+  icons = true,
+  disabled = false
 }: {
   questions: { id: string; label?: string; question: string }[]
   onAsk: (question: string) => void
   icons?: boolean
+  /** Pills only: nothing can be asked just now. */
+  disabled?: boolean
 }) {
   if (!icons)
     return (
@@ -50,8 +53,9 @@ export function SuggestionChips({
           <button
             key={q.id}
             type="button"
+            disabled={disabled}
             onClick={() => onAsk(q.question)}
-            className="min-h-9 rounded-full border border-v2-hairline px-3.5 py-1.5 text-[13px] leading-[18px] text-v2-text-secondary outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus active:scale-[0.98] motion-reduce:active:scale-100"
+            className="disabled:opacity-50 min-h-9 rounded-full border border-v2-hairline px-3.5 py-1.5 text-[13px] leading-[18px] text-v2-text-secondary outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus active:scale-[0.98] motion-reduce:active:scale-100"
           >
             {q.label ?? q.question}
           </button>

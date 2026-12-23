@@ -237,9 +237,9 @@ describe('ForecastPage', () => {
     expect(rateCard.textContent).toMatch(new RegExp(`\\b${unsigned} have not signed`))
   })
 
-  it('sends the own question of each of four Manager cards to the Ask window, and holds no Ask box', () => {
-    const asked: string[] = []
-    const onAsk = (event: Event) => void asked.push((event as CustomEvent<AskRequest>).detail.question)
+  it('sends the question of three Manager cards to the Ask window, offers two from Nearby, and holds no Ask box', () => {
+    const asked: AskRequest[] = []
+    const onAsk = (event: Event) => void asked.push((event as CustomEvent<AskRequest>).detail)
     window.addEventListener(ASK_EVENT, onAsk)
     current = snapshot(DEMO)
     renderPage('manager')
@@ -248,8 +248,13 @@ describe('ForecastPage', () => {
         within(screen.getByRole('region', { name: card })).getByRole('button', { name: `Ask Mortar AI About ${card}` })
       )
     window.removeEventListener(ASK_EVENT, onAsk)
-    const { rate, expected, second_bank, nearby_projects } = FORECAST_CARD_QUESTIONS
-    expect(asked).toEqual([rate, expected, second_bank, nearby_projects])
+    const { rate, expected, second_bank, nearby_unit_types, nearby_bumiputera } = FORECAST_CARD_QUESTIONS
+    expect(asked).toEqual([
+      { question: rate },
+      { question: expected },
+      { question: second_bank },
+      { offer: [nearby_unit_types, nearby_bumiputera] }
+    ])
     expect(screen.getAllByRole('button', { name: /^Ask Mortar AI About/ })).toHaveLength(4)
     expect(screen.queryByRole('region', { name: 'Ask Mortar AI' })).toBeNull()
   })

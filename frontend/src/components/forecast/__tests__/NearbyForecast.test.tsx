@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_PROJECT_SETTINGS,
   DEFAULT_SEED,
-  FORECAST_CARD_QUESTIONS,
   NEARBY_PROJECTS,
   REFERENCE_DATE,
   generate,
@@ -51,12 +50,17 @@ describe('Nearby Projects', () => {
     expect(within(section).getByText(nearbyTakeaway(projectFigures(dataset)))).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/sample|simulated|worked example/i)
   })
-  it('sends its own question to the Ask window, and holds no Ask box', () => {
+  it('offers its two questions to the Ask window, sends neither, and holds no Ask box', () => {
     const asked = vi.fn()
-    window.addEventListener(ASK_EVENT, (e) => asked((e as CustomEvent<AskRequest>).detail.question), { once: true })
+    window.addEventListener(ASK_EVENT, (e) => asked((e as CustomEvent<AskRequest>).detail), { once: true })
     renderIt()
     fireEvent.click(screen.getByRole('button', { name: 'Ask Mortar AI About Nearby Projects' }))
-    expect(asked).toHaveBeenCalledWith(FORECAST_CARD_QUESTIONS.nearby_projects)
+    expect(asked).toHaveBeenCalledWith({
+      offer: [
+        'Which unit types sell fastest nearby?',
+        'How many Bumiputera units have we sold compared with competitors within 5 km?'
+      ]
+    })
     expect(screen.queryByRole('textbox')).toBeNull()
   })
   it("measures our project by the saved layout, as Mortar AI's analysis does", () => {

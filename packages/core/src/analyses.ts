@@ -1,16 +1,17 @@
 /**
- * The two analyses Mortar AI draws inside an answer, from the figures Forecast shows: our project beside the nearby
- * ones (`projectFigures`), and a second bank after a rejection (`secondBankScenario`). A figure these records do not
- * hold reads No Data: never a zero, and never a bar.
+ * The analyses Mortar AI draws inside an answer: our project beside the nearby ones, on price and speed, on
+ * Bumiputera units and on unit types, and a second bank after a rejection (`secondBankScenario`). A figure these
+ * records do not hold reads No Data: never a zero, and never a bar.
  */
 import { count, days, rm } from './brain/helpers'
-import { nearbyTakeaway, projectFigures, soldBookings } from './forecastNearby'
+import { NEARBY_PROJECTS } from './fixtures/nearbyProjects'
+import { nearbyTakeaway, ourUnitTypes, projectFigures, soldBookings } from './forecastNearby'
 import { DEFAULT_PROJECT_SETTINGS } from './projectSettings'
 import { forecastInsights } from './sim/insights'
 import { secondBankScenario, type SecondBankScenario } from './sim/planning'
 import type { Snapshot } from './types'
 
-export const ANALYSIS_NAMES = ['nearby_projects', 'second_bank'] as const
+export const ANALYSIS_NAMES = ['nearby_projects', 'second_bank', 'nearby_bumiputera', 'nearby_unit_types'] as const
 export type AnalysisName = (typeof ANALYSIS_NAMES)[number]
 
 export interface Analysis {
@@ -136,10 +137,129 @@ function secondBankTakeaway({ signed, resolved, eligible }: SecondBankScenario, 
   return `${past} ${now}`
 }
 
+/** The nearby projects the two comparisons below count: within 5 km, nearest first. */
+const within5Km = () => NEARBY_PROJECTS.filter((p) => p.distanceKm <= 5).sort((a, b) => a.distanceKm - b.distanceKm)
+
+/** What both comparisons read about our own project. */
+function ourSales(snapshot: Snapshot, read: ReadTyped) {
+  const settings = snapshot.projectSettings ?? DEFAULT_PROJECT_SETTINGS
+  const sold = soldBookings(snapshot.bookings, snapshot.events)
+  return {
+    name: read(settings.projectName),
+    sold,
+    reach: snapshot.partial ? ' you can open' : '',
+    basis: `From ${count(sold.length, 'signed booking')}${snapshot.partial ? ' you can open' : ''} and ${count(within5Km().length, 'nearby project')}.`
+  }
+}
+
+/** A comparison as the table and bars draw it: ours first at 0 km, one bar a project, scaled to the longest. */
+function beside(
+  title: string,
+  columns: string[],
+  rows: { name: string; km: number; ours?: boolean; values: string[]; value: number | null }[]
+): Pick<Analysis, 'table' | 'bars'> {
+  const shown = (value: number | null) => (value === null ? NO_DATA : String(value))
+  return {
+    table: {
+      columns: ['Project', 'Distance', ...columns],
+      rows: rows.map(({ name, km, ours, values, value }) => ({
+        name,
+        ...(ours && { ours }),
+        values: [`${km} km`, ...values, shown(value)]
+      }))
+    },
+    bars: {
+      title,
+      of: Math.max(0, ...rows.map((row) => row.value ?? 0)),
+      rows: rows.map(({ name, ours, value }) => ({
+        label: name,
+        value,
+        display: shown(value),
+        ...(ours && { ours })
+      }))
+    }
+  }
+}
+
+function nearbyBumiputera(snapshot: Snapshot, read: ReadTyped): { analysis: Analysis; bookingIds: string[] } {
+  const { name, sold, reach, basis } = ourSales(snapshot, read)
+  // Only demo bookings carry the mark. With none marked, or a desk that loses a booking as it signs, there is no count.
+  const unmarked = sold.filter((b) => b.bumiputera === undefined || b.bumiputera === null).length
+  const ours =
+    snapshot.signedLeave || (sold.length > 0 && unmarked === sold.length)
+      ? null
+      : sold.filter((b) => b.bumiputera).length
+  const nearby = within5Km()
+  const average = Math.round(nearby.reduce((n, p) => n + p.bumiputeraSold, 0) / nearby.length)
+  const highest = nearby.reduce((best, p) => (p.bumiputeraSold > best.bumiputeraSold ? p : best))
+  const said =
+    ours === null
+      ? `${NO_DATA} on Bumiputera units sold`
+      : `${count(ours, 'Bumiputera unit')} sold${reach && ' in the bookings you can open'}`
+  return {
+    analysis: {
+      name: 'nearby_bumiputera',
+      takeaway: `${name}: ${said}. Nearby projects average ${average}; ${highest.name} is highest at ${highest.bumiputeraSold}.`,
+      ...beside(
+        'Bumiputera Units Sold',
+        ['Bumiputera Units Sold'],
+        [
+          { name, km: 0, ours: true, values: [], value: ours },
+          ...nearby.map((p) => ({ name: p.name, km: p.distanceKm, values: [], value: p.bumiputeraSold }))
+        ]
+      ),
+      basis: ours !== null && unmarked > 0 ? `${basis} ${unmarked} of ours have no Bumiputera mark.` : basis
+    },
+    bookingIds: sold.map((b) => b.id)
+  }
+}
+
+const fastest = <T extends { soldAMonth: number }>(types: readonly T[]) =>
+  types.reduce((best, t) => (t.soldAMonth > best.soldAMonth ? t : best))
+
+function nearbyUnitTypes(snapshot: Snapshot, read: ReadTyped): { analysis: Analysis; bookingIds: string[] } {
+  const { name, sold, reach, basis } = ourSales(snapshot, read)
+  const mine = fastest(ourUnitTypes(snapshot, snapshot.meta.referenceDate))
+  const known = !snapshot.signedLeave && mine.sold > 0
+  const bedrooms = mine.model.bedrooms === undefined ? '' : `, ${mine.model.bedrooms} Bed`
+  const type = known ? `${read(mine.model.name)}${bedrooms}` : NO_DATA
+  const nearby = within5Km().map((p) => ({ name: p.name, km: p.distanceKm, best: fastest(p.unitTypes) }))
+  const lead = nearby.reduce((top, p) => (p.best.soldAMonth > top.best.soldAMonth ? p : top))
+  const inReach = reach && ', in the bookings you can open,'
+  const ours = known
+    ? `at ${name}${inReach} it is ${type}, at ${mine.soldAMonth} a month.`
+    : `${NO_DATA} on which type sells fastest at ${name}.`
+  return {
+    analysis: {
+      name: 'nearby_unit_types',
+      takeaway: `${lead.best.name} sells fastest nearby, at ${lead.best.soldAMonth} a month at ${lead.name}; ${ours}`,
+      ...beside(
+        'Fastest Type, Sold A Month',
+        ['Fastest Type', 'Sold A Month'],
+        [
+          { name, km: 0, ours: true, values: [type], value: known ? mine.soldAMonth : null },
+          ...nearby.map(({ name, km, best }) => ({ name, km, values: [best.name], value: best.soldAMonth }))
+        ]
+      ),
+      basis: `${basis}${known ? ' Ours a month is counted from the first of those bookings.' : ''}`
+    },
+    bookingIds: sold.map((b) => b.id)
+  }
+}
+
+const ANALYSES: Record<
+  AnalysisName,
+  (snapshot: Snapshot, read: ReadTyped) => { analysis: Analysis; bookingIds: string[] }
+> = {
+  nearby_projects: nearbyProjects,
+  second_bank: secondBank,
+  nearby_bumiputera: nearbyBumiputera,
+  nearby_unit_types: nearbyUnitTypes
+}
+
 /** One analysis, and every booking behind a figure in it. */
 export const analyse = (
   name: AnalysisName,
   snapshot: Snapshot,
   read: ReadTyped = (typed) => typed
-): { analysis: Analysis; bookingIds: string[] } =>
-  name === 'nearby_projects' ? nearbyProjects(snapshot, read) : secondBank(snapshot, read)
+): { analysis: Analysis; bookingIds: string[] } => ANALYSES[name](snapshot, read)

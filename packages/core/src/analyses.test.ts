@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { analyse, type Analysis } from './analyses'
 import { FORECAST_CARD_QUESTIONS, FORECAST_DOCUMENT_QUESTIONS, askBrain, buildAskContext, matchQuestion } from './brain'
 import { STORIES } from './fixtures/stories'
-import { nearbyTakeaway, projectFigures, soldBookings } from './forecastNearby'
+import { NEARBY_PROJECTS } from './fixtures/nearbyProjects'
+import { nearbyTakeaway, ourUnitTypes, projectFigures, soldBookings } from './forecastNearby'
+import { DEFAULT_PROJECT_SETTINGS } from './projectSettings'
 import { DEMO_PROFILES, scopeSnapshot } from './profiles'
 import { DEFAULT_SEED, REFERENCE_DATE, generate } from './sim'
 import { forecastInsights } from './sim/insights'
@@ -39,6 +41,74 @@ const narrowed = (snapshot: Snapshot, keep: (id: string) => boolean): Snapshot =
 })
 const insights = (s: Snapshot) => forecastInsights(s, s.meta.referenceDate, { model: s.forecastModel })
 const bar = (a: Analysis, label: string) => a.bars.rows.find((r) => r.label === label)
+
+describe('nearby Bumiputera units and unit types', () => {
+  const sold = soldBookings(manager.bookings, manager.events)
+  const distances = ['0 km', '0.4 km', '1.8 km', '3.1 km']
+
+  it('counts Bumiputera units, not all units, ours from the signed bookings and theirs from the fixture', () => {
+    const { analysis, bookingIds } = analyse('nearby_bumiputera', manager)
+    const ours = sold.filter((b) => b.bumiputera).length
+    expect(ours).toBeLessThan(sold.length)
+    expect(analysis.table.columns).toEqual(['Project', 'Distance', 'Bumiputera Units Sold'])
+    expect(analysis.table.rows.map((r) => r.values)).toEqual(
+      [ours, 118, 103, 64].map((n, i) => [distances[i], String(n)])
+    )
+    expect(analysis.bars.rows.map((r) => r.value)).toEqual([ours, 118, 103, 64])
+    expect(analysis.takeaway).toBe(
+      `${DEFAULT_PROJECT_SETTINGS.projectName}: ${ours} Bumiputera units sold. Nearby projects average 95; Meranti Row is highest at 118.`
+    )
+    expect(bookingIds).toEqual(sold.map((b) => b.id))
+  })
+
+  it('reads No Data where no signed booking carries the mark, or a desk loses bookings as they sign', () => {
+    const unmarked = { ...manager, bookings: manager.bookings.map((b) => ({ ...b, bumiputera: null })) }
+    for (const snapshot of [unmarked, { ...manager, signedLeave: true }]) {
+      const { analysis } = analyse('nearby_bumiputera', snapshot)
+      expect(analysis.table.rows[0]!.values).toEqual(['0 km', 'No Data'])
+      expect(analysis.bars.rows[0]!.value).toBeNull()
+      expect(analysis.takeaway).toContain('No Data on Bumiputera units sold')
+    }
+    expect(analyse('nearby_bumiputera', sales).analysis.takeaway).toContain('in the bookings you can open')
+  })
+
+  it('names the unit type that sells fastest at each project, and the one that leads', () => {
+    const { analysis, bookingIds } = analyse('nearby_unit_types', manager)
+    const best = ourUnitTypes(manager, REFERENCE_DATE).sort((a, b) => b.soldAMonth - a.soldAMonth)[0]!
+    const ours = `${best.model.name}, ${best.model.bedrooms} Bed`
+    expect(analysis.table.rows.map((r) => r.values)).toEqual([
+      ['0 km', ours, String(best.soldAMonth)],
+      ['0.4 km', '3 Bed', '11'],
+      ['1.8 km', '3 Bed', '7'],
+      ['3.1 km', '2 Bed', '6']
+    ])
+    expect(analysis.takeaway).toBe(
+      `3 Bed sells fastest nearby, at 11 a month at Meranti Row; at ${DEFAULT_PROJECT_SETTINGS.projectName} it is ${ours}, at ${best.soldAMonth} a month.`
+    )
+    expect(bookingIds).toEqual(sold.map((b) => b.id))
+    expect(analyse('nearby_unit_types', { ...manager, signedLeave: true }).analysis.table.rows[0]!.values).toEqual([
+      '0 km',
+      'No Data',
+      'No Data'
+    ])
+  })
+
+  it("holds nearby unit types that add up to each project's units", () => {
+    for (const p of NEARBY_PROJECTS) {
+      expect(p.unitTypes.reduce((n, t) => n + t.sold, 0)).toBe(p.sold)
+      expect(p.unitTypes.reduce((n, t) => n + t.total, 0)).toBe(p.total)
+    }
+  })
+
+  it('leads each question to its own words from the records', () => {
+    for (const name of ['nearby_bumiputera', 'nearby_unit_types'] as const) {
+      const { analysis } = analyse(name, manager)
+      expect(askBrain(FORECAST_CARD_QUESTIONS[name], buildAskContext(manager))?.text).toBe(
+        `${analysis.takeaway} ${analysis.basis}`
+      )
+    }
+  })
+})
 
 describe('nearby projects', () => {
   it("holds the Forecast page's takeaway, table and shares, ours marked", () => {
@@ -166,7 +236,14 @@ describe("the Forecast cards' questions, with no AI", () => {
 
   it('each reaches its own answer', () => {
     const ids = Object.values(FORECAST_CARD_QUESTIONS).map((q) => matchQuestion(q)?.id)
-    expect(ids).toEqual(['CARD-RATE', 'CARD-EXPECTED', 'CARD-SECOND-BANK', 'CARD-NEARBY'])
+    expect(ids).toEqual([
+      'CARD-RATE',
+      'CARD-EXPECTED',
+      'CARD-SECOND-BANK',
+      'CARD-NEARBY',
+      'CARD-UNIT-TYPES',
+      'CARD-BUMIPUTERA'
+    ])
   })
 
   it('answers the two analyses with their takeaway and basis', () => {

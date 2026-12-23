@@ -12,13 +12,15 @@ import {
   bookedAgainstExpected,
   cohortResult,
   DEFAULT_ASSUMPTIONS,
-  DEFAULT_UNIT_MODELS,
+  DEFAULT_PROJECT_SETTINGS,
   ballInCourt,
   currentCaseAssignee,
   defaultCohortWindow,
   inQueue,
   nextAction,
+  modelAt,
   NEARBY_PROJECTS,
+  ourUnitTypes,
   forecastInsights,
   projectFigures,
   soldBookings,
@@ -71,7 +73,10 @@ export type WaitingParty = 'buyer' | 'bank' | 'solicitor' | 'developer'
 export const SALES_GROUPS = ['project', 'bumiputera', 'unit_type'] as const
 export type SalesGroup = (typeof SALES_GROUPS)[number]
 
-/** `sold` units in the group; `total` is every unit that project has sold, the denominator for a share. */
+/**
+ * `sold` units in the group; `total` is every unit that project has sold, the denominator for a share. A unit type's
+ * row adds how many sell a month.
+ */
 export interface SalesRow {
   project: string
   distanceKm: number | null
@@ -79,6 +84,7 @@ export interface SalesRow {
   unitType?: string
   sold: number
   total: number
+  soldAMonth?: number
 }
 
 /**
@@ -93,9 +99,8 @@ export function countSales(
   const groups = new Set<SalesGroup>(asked.length > 0 ? asked : ['project'])
   const km = typeof args.withinKm === 'number' && args.withinKm > 0 ? args.withinKm : null
   const mine = soldBookings(snapshot.bookings, snapshot.events)
-  const models = snapshot.projectSettings?.models ?? DEFAULT_UNIT_MODELS
-  const typeOf = (price: number) =>
-    models.reduce((best, m) => (Math.abs(m.priceRm - price) < Math.abs(best.priceRm - price) ? m : best)).name
+  const models = (snapshot.projectSettings ?? DEFAULT_PROJECT_SETTINGS).models
+  const typeOf = (price: number) => modelAt(models, price).name
   const ourName = projectFigures(snapshot)[0]!.name.replace(' (ours)', '')
   const cells = new Map<string, SalesRow>()
   // Our project always has its rows, zero where nothing was sold, so it never drops out of a table or chart.
@@ -129,19 +134,24 @@ export function countSales(
     cells.set(key, cell)
   }
   const rows = [...cells.values()]
-  if (groups.has('unit_type')) {
-    return {
-      rows,
-      dataUsed: 'Our bookings only; the nearby projects have no unit type figures.'
-    }
+  const byType = groups.has('unit_type')
+  const byBoth = byType && groups.has('bumiputera')
+  if (byType && !byBoth) {
+    const paces = ourUnitTypes(snapshot, snapshot.meta.referenceDate)
+    for (const row of rows) row.soldAMonth = paces.find((p) => p.model.name === row.unitType)!.soldAMonth
   }
-  for (const p of NEARBY_PROJECTS) {
+  for (const p of byBoth ? [] : NEARBY_PROJECTS) {
     if (km !== null && p.distanceKm > km) continue
     const base = { project: p.name, distanceKm: p.distanceKm, total: p.sold }
-    if (groups.has('bumiputera')) {
+    if (byType) {
+      for (const t of p.unitTypes) rows.push({ ...base, unitType: t.name, sold: t.sold, soldAMonth: t.soldAMonth })
+    } else if (groups.has('bumiputera')) {
       rows.push({ ...base, bumiputera: true, sold: p.bumiputeraSold })
       rows.push({ ...base, bumiputera: false, sold: p.sold - p.bumiputeraSold })
     } else rows.push({ ...base, sold: p.sold })
+  }
+  if (byBoth) {
+    return { rows, dataUsed: 'Our bookings only; the nearby projects have no Bumiputera figures by unit type.' }
   }
   return {
     rows,
@@ -250,14 +260,14 @@ export const TOOL_DECLARATIONS = [
     name: 'count_sales',
     description:
       'Count units sold by our project and the nearby projects, grouped by project, Bumiputera or not, or unit ' +
-      'type. Use it for any question that asks how many units were sold or compares us with nearby projects. Never guess a count.',
+      'type, with how many of each type sell a month. Use it for any question that asks how many units were sold or compares us with nearby projects. Never guess a count.',
     parameters: {
       type: 'object',
       properties: {
         groupBy: {
           type: 'array',
           items: { type: 'string', enum: [...SALES_GROUPS] },
-          description: 'What to group by. unit_type covers our project only.'
+          description: 'What to group by. unit_type and bumiputera together cover our project only.'
         },
         withinKm: {
           type: 'number',
