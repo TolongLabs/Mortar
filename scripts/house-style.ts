@@ -25,21 +25,34 @@ export const RULES = [
 ] as const
 
 /**
- * Words that call the app's data made up. The app shows none of them: Add Demo Data, Delete Demo Data and Fill An
- * Example are controls, and a comment is not shown.
+ * Words that call the app's data made up. The app shows none of them, and a comment is not shown. Fill An Example is a
+ * control, and so are the two in DEMO_CONTROLS.
  */
 export const DATA_LABEL = {
   rule: 'data label',
-  pattern:
-    /\b(?:sample|simulated|made-up|fictional|example)\s+(?:data|figures?|numbers?|bookings?|buyers?|projects?|profiles?|messages?)\b|\bdemo\s+(?:profiles?|figures?|bookings?|buyers?|projects?|only)\b|\bdemo data\b|\bnot real (?:figures|data)\b|['"`>]Demo['"`<]/gi,
+  patterns: [
+    /\b(?:sample|simulated|made-up|fictional|example)\s+(?:data|figures?|numbers?|bookings?|buyers?|projects?|profiles?|messages?)\b|\bdemo\s+(?:data|profiles?|figures?|bookings?|buyers?|projects?|only)\b|\bnot\s+real\s+(?:figures|data)\b/gi,
+    // One word alone, or Use Sample. Title Case only, so a key in code such as 'sample' passes.
+    /(?<=['"`>]\s*)(?:Demo|Simulated|(?:Use )?Sample)(?=\s*['"`<])/g
+  ],
   fix: 'delete it and write nothing in its place'
 } as const
+
+/** The only files that may write Demo Data: they hold or name the Add Demo Data and Delete Demo Data controls. */
+const DEMO_CONTROLS = new Set([
+  'frontend/src/components/settings/DemoDataCard.tsx',
+  'frontend/src/pages/FaqPage.tsx',
+  'frontend/src/pages/SettingsPage.tsx',
+  'server/db/reset.ts',
+  'server/src/app.ts'
+])
 
 /** A weight above Medium. docs/DESIGN.md keeps Inter Bold for the wordmark alone. */
 export const HEAVY_WEIGHT = {
   rule: 'heavy weight',
+  // A class, a weight set in a style, a prop or a stylesheet, then the font shorthand. A font file's range passes.
   pattern:
-    /\bfont-(?:semibold|bold|extrabold|black)\b|\bfont-\[(?:[6-9]\d\d|bold)\]|\bfont-?weight['"]?\s*:\s*['"]?(?:[6-9]\d\d|bold)/gi,
+    /\bfont-(?:semibold|bold|extrabold|black)\b|\bfont-\[(?:[6-9]\d\d|bold)\]|\bfont-?weight['"]?\s*[:=](?!\s*\d{3}\s+\d{3})[^;,}]*?(?:\b[6-9]\d\d\b|bold)|\bfont['"]?\s*[:=][\s{'"`]*(?:italic\s+)?(?:[6-9]\d\d|bold)\b/gi,
   fix: 'use 500 for a title, name, label or key phrase, and 400 for reading and figures'
 } as const
 
@@ -49,19 +62,22 @@ export type Finding = {
   column: number
 }
 
+// db/cli.ts prints to a developer's terminal, never to the app.
 const isShown = (file: string) =>
-  /^(?:frontend|server|packages\/[^/]+)\/src\/.*\.tsx?$/.test(file) && !/__tests__|\.test\.|\.fixture\./.test(file)
+  /^(?:(?:frontend|server|packages\/[^/]+)\/src|server\/db)\/(?!cli\.ts$).*\.tsx?$/.test(file) &&
+  !/__tests__|\.test\.|\.fixture\./.test(file)
 
 /** Data labels in text the app or its model can show, with comments blanked so a position stays right. */
 export function dataLabels(path: string, text: string): Finding[] {
   if (!isShown(path)) return []
   const shown = text.replace(/\/\*[\s\S]*?\*\/|(?<![:'"`\w])\/\/.*/g, (comment) => comment.replace(/[^\n]/g, ' '))
-  return shown.split('\n').flatMap((line, index) =>
-    [...line.matchAll(DATA_LABEL.pattern)]
-      // Title Case Demo Data names the Settings controls.
-      .filter(([label]) => label !== 'Demo Data')
-      .map((match) => ({ rule: DATA_LABEL.rule, line: index + 1, column: match.index + 1 }))
-  )
+  return DATA_LABEL.patterns
+    .flatMap((pattern) => [...shown.matchAll(pattern)])
+    .filter(([label]) => !(DEMO_CONTROLS.has(path) && label === 'Demo Data'))
+    .map(({ index }) => {
+      const before = shown.slice(0, index).split('\n')
+      return { rule: DATA_LABEL.rule, line: before.length, column: before.at(-1)!.length + 1 }
+    })
 }
 
 /** The landing page keeps its own type, and closedExport.ts sets a spreadsheet's header row. */

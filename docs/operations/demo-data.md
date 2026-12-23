@@ -46,7 +46,7 @@ Only a signed-in **Manager** profile (`Robert Khoo`) may run Add Demo Data or De
 
 `isResetEnabled` (`server/src/util.ts`) reads `MORTAR_DEMO_RESET` from the server environment. When unset, or set to anything other than `off`, `false`, `0`, or `no` (case-insensitively), demo data actions are enabled.
 
-Any server holding real data must set `MORTAR_DEMO_RESET=off` (or `false`, `0`, `no`). Both `POST /api/admin/demo/add` and `POST /api/admin/demo/delete` then refuse all requests with `403` (`demo data is turned off on this server (MORTAR_DEMO_RESET=off)`).
+Any server holding real data must set `MORTAR_DEMO_RESET=off` (or `false`, `0`, `no`). Both `POST /api/admin/demo/add` and `POST /api/admin/demo/delete` then refuse all requests with `403` (`Demo Data is turned off on this server (MORTAR_DEMO_RESET=off)`).
 
 ## Resetting the live demo before a presentation
 

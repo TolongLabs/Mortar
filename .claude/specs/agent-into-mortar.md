@@ -180,7 +180,7 @@ It looks and behaves like AIRA's dashboard: the same layout, components, words a
 
 Four services, `bridge`, `gateway`, `external` and `internal`, from `agent/deploy/`, so Docker with Compose is the only thing a machine needs besides Git.
 
-- The gateway shares the bridge's network, so the bridge still listens on its own loopback only. The dashboard is published on the machine's `127.0.0.1` and nowhere else.
+- A fifth container, `net`, does nothing but hold the network that the bridge and the gateway share, so a bridge that crashes comes back without cutting the gateway off. The bridge still listens on its own loopback only. The dashboard is published on the machine's `127.0.0.1` and nowhere else.
 - Each child has its own network with the gateway and no published port. The dashboard credential stays in the gateway, each child has a different key of its own, and the dashboard refuses connections from both child networks. A child's owner API accepts its own service name as `Host`, and nothing else new. A test runs from inside each child and fails to reach the other child, the bridge and the dashboard.
 - The bridge has its own image tag, which changes only by hand, and an update never recreates it.
 - The bridge and the gateway run as the same user and share one media volume at the same path. The session, the state and each child's memory have volumes of their own.

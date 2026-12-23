@@ -59,7 +59,7 @@ function textArray(values: string[]): string {
 /** A story booking's unit is already held by an open visitor booking. */
 export class DemoUnitConflictError extends Error {
   constructor(readonly unit: string) {
-    super(`unit ${unit} is already held by an open booking; resolve it before adding demo data`)
+    super(`unit ${unit} is already held by an open booking; resolve it, then press Add Demo Data again`)
   }
 }
 
@@ -244,7 +244,7 @@ export async function addDemoData(sql: SQL, seedDay?: IsoDate, at: Date = new Da
     }
     const uploaderId = (name: string) => {
       const profile = DEMO_PROFILES.find((p) => p.name === name)
-      if (!profile) throw new Error(`story paper reported by ${name}, who is not a demo profile`)
+      if (!profile) throw new Error(`story paper reported by ${name}, who has no profile`)
       return profile.id
     }
     // A story paper a person uploaded (source 'staff') is a stored made-up PDF (scripts/make-document-fixtures.mjs), kept the way an upload

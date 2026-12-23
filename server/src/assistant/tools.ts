@@ -708,8 +708,10 @@ export async function runTool(
         .join('\n')
     }
 
-    case 'count_sales':
-      return JSON.stringify(countSales(snapshot, args))
+    case 'count_sales': {
+      const { rows, dataUsed } = countSales(snapshot, args)
+      return JSON.stringify({ rows, dataUsed })
+    }
 
     default:
       return `There is no tool called ${name}. Use one of: ${TOOL_NAMES.join(', ')}.`

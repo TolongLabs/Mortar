@@ -409,7 +409,7 @@ async function fixture({
       }
       c.memory.enabled = 'off'
       c.turn.batchMs = 1
-      if (slowDownload) c.tools.defaultTimeoutMs = 80
+      if (slowDownload) c.tools.defaultTimeoutMs = 800
       c.gateway.selfIds = [SELF]
       c.links.baseUrl = ''
     },
@@ -556,7 +556,7 @@ async function fixture({
         },
         async download(url) {
           downloads.push(url)
-          await delay(slowDownload ? 200 : 5)
+          await delay(slowDownload ? 2_000 : 5)
           if (url === backupPortraitUrl) throw new Error('fixture download failed')
           return {
             data:
