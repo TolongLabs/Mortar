@@ -123,8 +123,8 @@ export function DemoDataCard({
               <DialogHeader>
                 <DialogTitle>Delete Demo Data?</DialogTitle>
                 <DialogDescription className="text-v2-text-secondary">
-                  Every example booking and everything on it is removed, and so is every saved Mortar AI thread, for
-                  every profile. Bookings you created yourself are kept.
+                  Every booking added by Add Demo Data is removed with everything on it, and so is every saved Mortar AI
+                  thread, for every profile. Bookings you created yourself are kept.
                 </DialogDescription>
               </DialogHeader>
               <DialogFooter className="gap-2">

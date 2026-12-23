@@ -205,7 +205,7 @@ function OutlookMethod({
         </p>
       ) : null}
       <p>
-        History sample: {history.resolved} resolved bookings, {history.signed} signed by booking day 30, as of{' '}
+        History: {history.resolved} resolved bookings, {history.signed} signed by booking day 30, as of{' '}
         {formatDate(history.asOf)} in {historyScope}.
       </p>
       <p>

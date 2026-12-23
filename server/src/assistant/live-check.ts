@@ -94,7 +94,7 @@ const app = createApp({
 })
 
 const profile = DEMO_PROFILES.find((p) => p.persona === persona)
-if (!profile) throw new Error(`live check: no demo profile for ${persona}`)
+if (!profile) throw new Error(`live check: no profile for ${persona}`)
 const session = await app.fetch(
   new Request('http://localhost/api/session', {
     method: 'POST',

@@ -56,7 +56,7 @@ function renderForm() {
   )
 }
 
-describe('AddMessageForm Use Sample', () => {
+describe('AddMessageForm Fill An Example', () => {
   beforeEach(() => {
     vi.mocked(postMessage).mockClear()
   })
@@ -64,7 +64,7 @@ describe('AddMessageForm Use Sample', () => {
   it('fills in a banker message for this booking and sends nothing', () => {
     renderForm()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Use Sample' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fill An Example' }))
 
     const body = (screen.getByLabelText('Message') as HTMLTextAreaElement).value
     expect(body).toContain(BOOKING.unit)
@@ -77,7 +77,7 @@ describe('AddMessageForm Use Sample', () => {
   it('sends the sample, edited or not, only when Add Message is clicked', async () => {
     renderForm()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Use Sample' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fill An Example' }))
     const filled = (screen.getByLabelText('Message') as HTMLTextAreaElement).value
     fireEvent.change(screen.getByLabelText('Message'), { target: { value: `${filled} Thanks.` } })
     fireEvent.click(screen.getByRole('button', { name: 'Add Message' }))
@@ -97,11 +97,11 @@ describe('AddMessageForm Use Sample', () => {
     vi.mocked(postMessage).mockReturnValueOnce(new Promise(() => {}))
     renderForm()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Use Sample' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fill An Example' }))
     fireEvent.click(screen.getByRole('button', { name: 'Add Message' }))
 
     await waitFor(() =>
-      expect((screen.getByRole('button', { name: 'Use Sample' }) as HTMLButtonElement).disabled).toBe(true)
+      expect((screen.getByRole('button', { name: 'Fill An Example' }) as HTMLButtonElement).disabled).toBe(true)
     )
   })
 })

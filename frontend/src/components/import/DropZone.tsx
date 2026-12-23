@@ -28,7 +28,7 @@ export function DropZone({
   detail?: ReactNode
   /** A status pill beside the file, e.g. `3 To Review`. */
   badge?: ReactNode
-  /** A bundled demo file; adds a Use Sample button that feeds it through the same path as a picked file. */
+  /** A bundled demo file; adds a Fill An Example button that feeds it through the same path as a picked file. */
   sample?: SampleFile
   children?: ReactNode
   className?: string
@@ -63,7 +63,7 @@ export function DropZone({
     try {
       accept(await loadSample(sample), true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'The sample could not be loaded. Try again.')
+      setError(err instanceof Error ? err.message : 'The example could not be loaded. Try again.')
     } finally {
       setLoadingSample(false)
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ALLOWLIST, findings, isBinary, isExempt } from './house-style'
+import { ALLOWLIST, dataLabels, findings, isBinary, isExempt } from './house-style'
 
 const EM_DASH = String.fromCodePoint(0x2014)
 const EN_DASH = String.fromCodePoint(0x2013)
@@ -53,6 +53,47 @@ describe('findings', () => {
 
   it('lets an en dash, a guillemet, plain ASCII and a CRLF line through', () => {
     expect(findings(`1${EN_DASH}2 A ${GUILLEMET} B\r\n-- (c) <-> ok`)).toEqual([])
+  })
+})
+
+describe('dataLabels', () => {
+  const shown = 'frontend/src/pages/Page.tsx'
+
+  it('finds a label in text the app or its model shows', () => {
+    for (const label of [
+      '<p>Sample data</p>',
+      "'Simulated projects'",
+      "label: 'Demo'",
+      'Sample data, not real figures',
+      '3,000 simulated bookings',
+      'Demo only. Undo reverses it.',
+      'delete shared demo data',
+      '<Badge>Demo Data</Badge>',
+      '<Badge>Sample</Badge>',
+      '<Badge>\n  Simulated\n</Badge>',
+      "'Use Sample'",
+      '<p>\n  Read from sample\n  bookings\n</p>'
+    ])
+      expect(dataLabels(shown, label).length, label).toBeGreaterThan(0)
+    expect(dataLabels('server/src/assistant/tools.ts', "x\n  'a sample booking'")).toEqual([
+      { rule: 'data label', line: 2, column: 6 }
+    ])
+  })
+
+  it('leaves the controls, comments, names in code, tests and docs alone', () => {
+    for (const fine of [
+      "'Fill An Example'",
+      "'For example C'",
+      '// Sample data on a demo booking',
+      '/** Made-up\n * sample data */',
+      'const { sample, demo } = demoData'
+    ])
+      expect(dataLabels(shown, fine), fine).toEqual([])
+    const control = '<Button>Delete Demo Data</Button>'
+    expect(dataLabels('frontend/src/components/settings/DemoDataCard.tsx', control)).toEqual([])
+    expect(dataLabels(shown, control)).toHaveLength(1)
+    expect(dataLabels('frontend/src/pages/__tests__/Page.test.tsx', 'Sample data')).toEqual([])
+    expect(dataLabels('docs/PRD.md', 'Sample data')).toEqual([])
   })
 })
 

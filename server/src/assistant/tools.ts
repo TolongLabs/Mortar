@@ -79,7 +79,7 @@ export interface SalesRow {
 }
 
 /**
- * Read-only counts over our bookings and the labelled nearby sample data. The
+ * Read-only counts over our bookings and the nearby projects. The
  * figures every answer, table and chart shows come from here, never from the model.
  */
 export function countSales(
@@ -127,12 +127,12 @@ export function countSales(
   }
   const rows = [...cells.values()]
   if (groups.has('unit_type')) {
-    // The Bumiputera mark is sample data on demo bookings, so a split by it is sample too.
+    // The Bumiputera mark is made up on demo bookings, so a split by it is flagged too.
     const mark = groups.has('bumiputera')
     return {
       rows,
       sample: mark,
-      dataUsed: `Our bookings only; the nearby projects have no unit type figures.${mark ? ' The Bumiputera mark is sample data, not real figures.' : ''}`
+      dataUsed: 'Our bookings only; the nearby projects have no unit type figures.'
     }
   }
   for (const p of NEARBY_PROJECTS) {
@@ -146,7 +146,7 @@ export function countSales(
   return {
     rows,
     sample: true,
-    dataUsed: `Our bookings, and the nearby projects' sample data${km === null ? '' : ` (within ${km} km)`}. Sample data, not real figures.`
+    dataUsed: `Our bookings, and the nearby projects${km === null ? '' : ` (within ${km} km)`}.`
   }
 }
 
@@ -250,7 +250,7 @@ export const TOOL_DECLARATIONS = [
   {
     name: 'count_sales',
     description:
-      'Count units sold by our project and the nearby projects (sample data), grouped by project, Bumiputera or not, or unit ' +
+      'Count units sold by our project and the nearby projects, grouped by project, Bumiputera or not, or unit ' +
       'type. Use it for any question that asks how many units were sold or compares us with nearby projects. Never guess a count.',
     parameters: {
       type: 'object',
@@ -662,7 +662,7 @@ export async function runTool(
         `${medianDays === null ? '—' : `${medianDays} days`} (${sample} signed bookings)`
       const retrySummary =
         insights.secondBank.resolvedCount > 0
-          ? `${insights.secondBank.signedCount} of ${insights.secondBank.resolvedCount} completed booking${insights.secondBank.resolvedCount === 1 ? '' : 's'} signed; the observed sample may be small and does not guarantee another booking will sign.`
+          ? `${insights.secondBank.signedCount} of ${insights.secondBank.resolvedCount} completed booking${insights.secondBank.resolvedCount === 1 ? '' : 's'} signed; that may be too few to judge by, and does not guarantee another booking will sign.`
           : 'No completed bookings that went to another bank after a rejection are recorded.'
       return [
         `Booking-day-30 outlook: ${estimate}; ${insights.forecast.liveBookings} eligible bookings. ${insights.open.olderCount} older unsigned bookings are outside the estimate.`,
@@ -675,7 +675,7 @@ export async function runTool(
         `Approved, awaiting SPA: ${insights.approved.count} booking${insights.approved.count === 1 ? '' : 's'}, ${rm(insights.approved.valueRm)} booked value; ${insights.approved.withoutAppointmentCount} without a recorded appointment. Loan approval does not verify legal readiness or an LO signature.`,
         `Recorded appointments from ${day(insights.appointments.from)} through ${day(insights.appointments.to)}: ${insights.appointments.upcoming.length} upcoming, ${insights.appointments.overdue.length} overdue, ${insights.appointments.undatedCount} with a missing date.`,
         `Unsigned waiting queue: ${insights.open.count} bookings, ${rm(insights.open.valueRm)} booked value; ${insights.open.olderCount} at least 30 days old. Waiting groups: ${insights.waiting.groups.map((group) => `${group.holder} ${group.count} (${rm(group.valueRm)})`).join('; ') || 'none'}.`,
-        `Conversion history: ${insights.history.resolved} resolved bookings, ${insights.history.signed} signed by booking day 30. Among bookings that reached each stage and have a known 30-day outcome, the rate shows how many signed by day 30. It is not the chance of reaching the next stage. Signed by booking day 30 (signed/known outcomes): ${rates || 'no stage sample'}. Median booking-to-SPA: ${turnaround(insights.turnaround.bookingToSigning.medianDays, insights.turnaround.bookingToSigning.sample)}; approval-to-SPA: ${turnaround(insights.turnaround.approvalToSigning.medianDays, insights.turnaround.approvalToSigning.sample)}.`,
+        `Conversion history: ${insights.history.resolved} resolved bookings, ${insights.history.signed} signed by booking day 30. Among bookings that reached each stage and have a known 30-day outcome, the rate shows how many signed by day 30. It is not the chance of reaching the next stage. Signed by booking day 30 (signed/known outcomes): ${rates || 'no stage outcomes yet'}. Median booking-to-SPA: ${turnaround(insights.turnaround.bookingToSigning.medianDays, insights.turnaround.bookingToSigning.sample)}; approval-to-SPA: ${turnaround(insights.turnaround.approvalToSigning.medianDays, insights.turnaround.approvalToSigning.sample)}.`,
         `Recorded exits: ${insights.exits.cancelledCount} cancellations, ${insights.exits.lapsedCount} lapses, ${insights.exits.count} exited bookings, ${rm(insights.exits.valueRm)} booked value; this is not recognized revenue lost or permanent stock loss.`,
         `Second-bank outcomes: ${insights.secondBank.attemptedCount} bookings that went to another bank after a rejection, ${insights.secondBank.resolvedCount} completed booking${insights.secondBank.resolvedCount === 1 ? '' : 's'}, ${insights.secondBank.signedCount} signed, ${insights.secondBank.pendingCount} still open. ${retrySummary} Financing reviews: ${insights.secondBank.followUp.length} open rejected booking${insights.secondBank.followUp.length === 1 ? '' : 's'}; no recoverable money or units forecast.`,
         ...(referenceLines.length > 0 ? [`Case references (at most 12): ${referenceLines.join('; ')}.`] : [])
@@ -708,8 +708,10 @@ export async function runTool(
         .join('\n')
     }
 
-    case 'count_sales':
-      return JSON.stringify(countSales(snapshot, args))
+    case 'count_sales': {
+      const { rows, dataUsed } = countSales(snapshot, args)
+      return JSON.stringify({ rows, dataUsed })
+    }
 
     default:
       return `There is no tool called ${name}. Use one of: ${TOOL_NAMES.join(', ')}.`

@@ -228,7 +228,7 @@ describe('Forecast workspace', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(trigger)
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
-    expect(within(screen.getByRole('dialog')).getByText(/History sample:/)).toBeTruthy()
+    expect(within(screen.getByRole('dialog')).getByText(/History:/)).toBeTruthy()
     fireEvent.click(trigger)
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(railButton('Signing Outlook').getAttribute('aria-current')).toBe('true')

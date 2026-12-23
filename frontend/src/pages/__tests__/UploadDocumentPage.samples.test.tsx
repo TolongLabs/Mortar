@@ -1,5 +1,5 @@
 /**
- * Use Sample on Upload Document: bundled files go through the same handler and upload call as a picked file,
+ * Fill An Example on Upload Document: bundled files go through the same handler and upload call as a picked file,
  * and only a sample row gets the preview link.
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -84,17 +84,17 @@ afterEach(() => {
   fetchSpy.mockReset()
 })
 
-describe('Use Sample', () => {
+describe('Fill An Example', () => {
   it('sits beside Choose Files', () => {
     renderPage()
     const choose = screen.getByRole('button', { name: 'Choose Files' })
-    const sample = screen.getByRole('button', { name: 'Use Sample' })
+    const sample = screen.getByRole('button', { name: 'Fill An Example' })
     expect(sample.parentElement).toBe(choose.parentElement)
   })
 
   it('uploads every sample through uploadDocument and previews each real file in a new tab', async () => {
     renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Use Sample' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fill An Example' }))
 
     await waitFor(() => expect(api.uploadDocument).toHaveBeenCalledTimes(2))
     expect(fetchSpy.mock.calls.map(([url]) => url)).toEqual(SAMPLE_DOCUMENTS.map((s) => s.href))
@@ -114,12 +114,12 @@ describe('Use Sample', () => {
     let finish!: (v: unknown) => void
     api.uploadDocument.mockImplementationOnce((file: File) => new Promise((r) => (finish = () => r(uploaded(file)))))
     renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Use Sample' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fill An Example' }))
     await waitFor(() => expect(api.uploadDocument).toHaveBeenCalled())
-    expect((screen.getByRole('button', { name: 'Use Sample' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Fill An Example' }) as HTMLButtonElement).disabled).toBe(true)
     finish(null)
     await waitFor(() =>
-      expect((screen.getByRole('button', { name: 'Use Sample' }) as HTMLButtonElement).disabled).toBe(false)
+      expect((screen.getByRole('button', { name: 'Fill An Example' }) as HTMLButtonElement).disabled).toBe(false)
     )
   })
 
@@ -137,10 +137,10 @@ describe('Use Sample', () => {
   it('shows the load error as a failed row and uploads nothing', async () => {
     fetchSpy.mockImplementation(async () => new Response('', { status: 404 }))
     renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Use Sample' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fill An Example' }))
 
-    expect(await screen.findByText('The sample could not be loaded. Try again.')).toBeTruthy()
+    expect(await screen.findByText('The example could not be loaded. Try again.')).toBeTruthy()
     expect(api.uploadDocument).not.toHaveBeenCalled()
-    expect((screen.getByRole('button', { name: 'Use Sample' }) as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByRole('button', { name: 'Fill An Example' }) as HTMLButtonElement).disabled).toBe(false)
   })
 })

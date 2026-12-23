@@ -96,7 +96,7 @@ describe('SettingsPage', () => {
     expect(screen.getByText('Mortar AI Answers')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Add Demo Data' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Delete Demo Data' }) as HTMLButtonElement).disabled).toBe(false)
-    expect(within(demo).queryByText('Only a manager can add or delete shared demo data.')).toBeNull()
+    expect(within(demo).queryByText('Only a manager can add or delete it.')).toBeNull()
     await waitFor(() => expect(mocks.fetchHealth).toHaveBeenCalledOnce())
   })
 
@@ -105,7 +105,7 @@ describe('SettingsPage', () => {
     renderPage()
     expect(screen.queryByRole('button', { name: 'Add Demo Data' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Delete Demo Data' })).toBeNull()
-    expect(screen.getByText('Only a manager can add or delete shared demo data.')).toBeTruthy()
+    expect(screen.getByText('Only a manager can add or delete it.')).toBeTruthy()
   })
 
   it('labels the demo version and reference date in the demo data card', () => {

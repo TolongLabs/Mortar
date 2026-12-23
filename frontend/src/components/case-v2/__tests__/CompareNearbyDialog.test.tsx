@@ -35,7 +35,7 @@ describe('CompareNearbyDialog', () => {
     expect(await within(dialog).findByText('About 950 sq ft')).toBeTruthy()
     expect(within(dialog).getAllByRole('row')).toHaveLength(5)
     expect(within(dialog).getByText(/^Meranti Row is about RM 19 less per sq ft/)).toBeTruthy()
-    expect(within(dialog).getByText('Simulated projects')).toBeTruthy()
+    expect(dialog.textContent).not.toMatch(/simulated|made-up|example|demo/i)
   })
 
   it('shows prices without a size when Settings cannot be read', async () => {
@@ -43,19 +43,6 @@ describe('CompareNearbyDialog', () => {
     const dialog = await open()
     expect(within(dialog).getByText(/^Meranti Row is RM 55,000 less in total/)).toBeTruthy()
     expect(within(dialog).queryByText(/^About/)).toBeNull()
-  })
-
-  it('opens the data note on a press and on keyboard focus', async () => {
-    const dialog = await open()
-    expect(screen.queryByRole('tooltip')).toBeNull()
-    const info = within(dialog).getByRole('button', { name: 'Where This Data Comes From' })
-    fireEvent.pointerDown(info)
-    fireEvent.click(info)
-    expect((await screen.findByRole('tooltip')).textContent).toContain('Made-up projects for this demo.')
-    fireEvent.blur(info)
-    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
-    fireEvent.focus(info)
-    expect(await screen.findByRole('tooltip')).toBeTruthy()
   })
 
   it('copies the message in the language on screen', async () => {

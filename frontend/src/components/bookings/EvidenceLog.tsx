@@ -25,10 +25,8 @@ const TRACK_LABELS: Record<CaseEvent['track'], string> = {
   legal: 'Legal'
 }
 
-/** The demo's own history and the story fixtures read the same to staff: Demo. */
-const SOURCE_LABELS: Record<CaseEvent['source'], string> = {
-  generator: 'Demo',
-  story: 'Demo',
+/** Who or what recorded an event. History that came with the booking names no source. */
+const SOURCE_LABELS: Partial<Record<CaseEvent['source'], string>> = {
   staff: 'Staff',
   jev: 'Mortar AI',
   document: 'Document'
@@ -139,7 +137,13 @@ function HistoryEntries({ events, applications }: { events: CaseEvent[]; applica
                   </p>
                 )}
                 <p className={META}>
-                  {TRACK_LABELS[event.track]} · <span data-slot="source">{SOURCE_LABELS[event.source]}</span>
+                  {TRACK_LABELS[event.track]}
+                  {SOURCE_LABELS[event.source] && (
+                    <>
+                      {' · '}
+                      <span data-slot="source">{SOURCE_LABELS[event.source]}</span>
+                    </>
+                  )}
                 </p>
               </td>
               <td role="cell" className={CELL + " text-v2-text max-lg:before:content-['Reported_By_']"}>

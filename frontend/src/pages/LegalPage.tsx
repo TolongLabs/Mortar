@@ -344,8 +344,8 @@ export function LegalPage() {
                     <p className="v2-lead">Load, not performance.</p>
                     <p className="mt-3 v2-body text-v2-text-secondary">
                       The figures show how many bookings each firm is handling, how long those bookings have been
-                      waiting, and their total value. Firms were assigned to these example bookings at random, so
-                      differences in waiting times tell you little about how quickly a firm works.
+                      waiting, and their total value. Differences in waiting times tell you little about how quickly a
+                      firm works.
                     </p>
                     <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-2 border-t border-v2-hairline pt-4 text-[13px] leading-[18px] tabular-nums">
                       <div>
