@@ -52,6 +52,7 @@ export function NearbyMap({
       <div
         role="group"
         aria-label="Map Of Nearby Projects"
+        data-tour="forecast-map"
         style={{ '--span': SPAN_KM } as CSSProperties}
         className={cn(
           'relative overflow-hidden',

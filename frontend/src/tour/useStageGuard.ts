@@ -45,6 +45,7 @@ const PRESSES = [
 export function useStageGuard({
   overlay,
   lit,
+  inPlace,
   onNext,
   onBack,
   onEnd
@@ -53,13 +54,15 @@ export function useStageGuard({
   overlay: RefObject<HTMLElement | null>
   /** The button on the page this step lights, if any. */
   lit: string | undefined
+  /** When true, clicking the lit button lets the page handle it instead of advancing right away. */
+  inPlace?: boolean
   onNext: () => void
   onBack: () => void
   onEnd: () => void
 }) {
-  const latest = useRef({ lit, onNext, onBack, onEnd })
+  const latest = useRef({ lit, inPlace, onNext, onBack, onEnd })
   useLayoutEffect(() => {
-    latest.current = { lit, onNext, onBack, onEnd }
+    latest.current = { lit, inPlace, onNext, onBack, onEnd }
   })
 
   // Bound before the page's own effects run, so on a page opened fresh the guard hears every event first.
@@ -72,9 +75,11 @@ export function useStageGuard({
 
     const onPress = (event: Event) => {
       if (directing || own(event.target)) return
+      const { lit, inPlace, onNext } = latest.current
+      const hitLit = lit && event.target instanceof Element && event.target.closest(lit)
+      if (inPlace && hitLit) return
       swallow(event)
-      const { lit, onNext } = latest.current
-      if (event.type === 'click' && lit && event.target instanceof Element && event.target.closest(lit)) onNext()
+      if (event.type === 'click' && hitLit) onNext()
     }
 
     // An open dialog on the page pulls focus back to itself, so it must not hear focus leave it for the story.

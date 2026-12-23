@@ -4,6 +4,8 @@ import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
 import type { Booking, ReadyEmail } from '@mortar/core'
 import { useSnapshot } from '@/lib/data'
+import { currentProposal, readingsByBooking } from '@/components/bookings/MessagesPanel'
+import { DOCUMENT_LABELS, EXTRACTED_EVENT_LABELS } from '@/components/bookings/labels'
 import { formatDate } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -55,6 +57,63 @@ function Row(props: { id: string; booking?: Booking; line: string }) {
   )
 }
 
+/** Unconfirmed readings matched to bookings, such as a buyer message or banker email awaiting review. */
+function WaitingReadingsCard({ bookings }: { bookings: Map<string, Booking> }) {
+  const { snapshot } = useSnapshot()
+  const waiting = readingsByBooking(snapshot)
+  const extractions = new Map(snapshot?.extractions.map((extraction) => [extraction.messageId, extraction]))
+  const items = [...(snapshot?.messages ?? [])]
+    .sort((a, b) => b.sentAt.localeCompare(a.sentAt))
+    .flatMap((message) => {
+      const booking = bookings.get(message.bookingId)
+      const extraction = extractions.get(message.id)
+      if (!booking || !extraction || !waiting.has(message.bookingId)) return []
+      const event = currentProposal(snapshot?.events ?? [], message.id, extraction)
+      if (!event || (event.status !== 'provisional' && event.status !== 'disputed')) return []
+      const document = event.document ? ` · ${DOCUMENT_LABELS[event.document]}` : ''
+      const via = message.channel === 'email' ? ' · Email' : message.channel === 'whatsapp' ? ' · WhatsApp' : ''
+      return [
+        {
+          id: event.id,
+          booking,
+          sender: `${message.senderName}${via}`,
+          label: `${EXTRACTED_EVENT_LABELS[extraction.event.value]}${document}`
+        }
+      ]
+    })
+  if (items.length === 0) return null
+  return (
+    <CappedCard
+      title="Waiting For Your Check"
+      index={0}
+      className="col-span-full"
+      items={items}
+      tour="ai-readings"
+      row={({ id, booking, sender, label }) => (
+        <div key={id} className="flex items-center justify-between gap-3 py-2.5">
+          <div className="min-w-0">
+            <p className="text-[14px] font-medium leading-5 text-v2-text">
+              {booking.buyer.name} · <span className="whitespace-nowrap">{booking.unit}</span>
+            </p>
+            <p className="text-[13px] leading-[18px] text-v2-text-secondary">
+              {sender} · {label}
+            </p>
+          </div>
+          <Button asChild size="sm" variant="secondary" className="shrink-0">
+            <Link
+              data-row=""
+              data-tour={id === items[0]?.id ? 'ai-review-reading' : undefined}
+              to={`/bookings/${booking.id}?view=messages`}
+            >
+              Review Reading
+            </Link>
+          </Button>
+        </div>
+      )}
+    />
+  )
+}
+
 /** A card that shows its first rows, then the rest in place. Each row marks its control `data-row`. */
 function CappedCard<T>({
   title,
@@ -62,6 +121,7 @@ function CappedCard<T>({
   className,
   items,
   keep,
+  tour,
   row
 }: {
   title: string
@@ -70,6 +130,7 @@ function CappedCard<T>({
   items: T[]
   /** A row the person has open, shown even when newer ones push it past the limit. */
   keep?: (item: T) => boolean
+  tour?: string
   row: (item: T) => ReactNode
 }) {
   const [all, setAll] = useState(false)
@@ -86,6 +147,7 @@ function CappedCard<T>({
       aria-label={title}
       meta={items.length}
       index={index}
+      data-tour={tour}
       className={className}
       bodyClassName="@container"
       action={
@@ -251,9 +313,10 @@ export function QueueCards({
     </WidgetCard>
   )
   return (
-    <div className="@container">
+    <div className="@container" data-tour="ai-today-cards">
       <div className={cn('grid grid-cols-1 gap-4', !queueFirst && '@xl:grid-cols-2')}>
         {queueFirst && needsYou}
+        <WaitingReadingsCard bookings={bookings} />
         <ReadyRows ready={brief.brief?.ready ?? []} bookings={bookings} />
         {!unchanged && <BriefCard brief={brief} queue={queue} />}
         {!queueFirst && needsYou}

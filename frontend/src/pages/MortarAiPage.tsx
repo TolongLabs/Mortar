@@ -205,7 +205,9 @@ function ChatPane({
             ) : today ? (
               <h2 className={OPENING_TITLE}>What do you need, {profile.callName ?? profile.name.split(' ')[0]}?</h2>
             ) : (
-              <h3 className={OPENING_TITLE}>{opening?.stands}</h3>
+              <h3 data-tour="ai-thread-opening" className={OPENING_TITLE}>
+                {opening?.stands}
+              </h3>
             )}
           </div>
         </div>
@@ -234,7 +236,9 @@ function ChatPane({
       {fresh && (
         <div className="shrink-0 px-4 pt-4 lg:px-16">
           <div className={cn(COLUMN, 'flex flex-col gap-4')}>
-            <QuestionCards questions={questions} onAsk={pass} />
+            <div data-tour={booking ? 'ai-thread-opening' : undefined}>
+              <QuestionCards questions={questions} onAsk={pass} />
+            </div>
             {today && <QueueCards brief={brief} queue={queue} />}
             {rows}
           </div>

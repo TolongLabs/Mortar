@@ -200,9 +200,7 @@ export function OverviewSuggested({
           actions={
             <>
               <Button asChild variant="secondary" size="sm">
-                <Link data-tour="overview-review-reading" to={`/bookings/${reading.event.bookingId}?view=messages`}>
-                  Review Reading
-                </Link>
+                <Link to={`/bookings/${reading.event.bookingId}?view=messages`}>Review Reading</Link>
               </Button>
               <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={dismissReading}>
                 Dismiss

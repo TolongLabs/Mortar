@@ -66,6 +66,7 @@ export function ProposalCard({
   return (
     <div
       data-proposal=""
+      data-tour="proposal-card"
       className={cn(
         'flex flex-col gap-3.5 rounded-v2-lg px-5 py-[18px] text-[14px] leading-5 text-v2-text',
         // Lavender says a person is still being waited for.
@@ -118,6 +119,7 @@ export function ProposalCard({
           <Button
             type="button"
             size="sm"
+            data-tour="proposal-approve"
             className="rounded-full"
             disabled={savingDue}
             aria-busy={savingDue}

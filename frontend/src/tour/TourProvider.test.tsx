@@ -9,13 +9,13 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { profileFor } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
-import { ApiError } from '@/lib/api'
+import { ApiError, decideAssistantAction } from '@/lib/api'
 import { PersonaProvider, usePersona } from '@/lib/persona'
 import { practiceServer } from '@/lib/practice'
 import { TourButton } from './TourButton'
 import { TourProvider, useTour } from './TourProvider'
 import { practiceProject, practiceSnapshot, practiceSnapshotFor, STORY_BOOKING } from './story/practiceCopy'
-import { createPracticeServer } from './story/practiceServer'
+import { createPracticeServer, PRACTICE_APPROVE_ID } from './story/practiceServer'
 import { TOUR_STEPS, chapterStart } from './story/script'
 
 const pageClick = vi.hoisted(() => vi.fn())
@@ -44,10 +44,22 @@ vi.mock('@/App', async () => {
           <output data-testid="stage-sees-lim">
             {String(snapshot?.bookings.some((booking) => booking.id === 'BK-9004'))}
           </output>
-          <section data-tour="overview-suggested">
-            <a data-tour="overview-review-reading" href="#reading">
+          <section data-tour="ai-today-cards">
+            <a data-tour="ai-review-reading" href="#reading">
               Review Reading
             </a>
+          </section>
+          <section data-tour="proposal-card">
+            <button
+              type="button"
+              data-tour="proposal-approve"
+              onClick={() => {
+                pageClick()
+                void decideAssistantAction(PRACTICE_APPROVE_ID, 'approve')
+              }}
+            >
+              Approve
+            </button>
           </section>
           <button type="button" onClick={pageClick}>
             Page Button
@@ -59,7 +71,8 @@ vi.mock('@/App', async () => {
   }
 })
 
-const QUIET = TOUR_STEPS.findIndex((step) => step.title === 'The Quiet One Comes First')
+const QUIET = TOUR_STEPS.findIndex((step) => step.title === 'It Has Already Looked')
+const APPROVE = TOUR_STEPS.findIndex((step) => step.title === 'Ask, Then Approve')
 const LAST = TOUR_STEPS.length - 1
 
 function RealPage() {
@@ -73,6 +86,9 @@ function RealPage() {
       <output data-testid="real-profile">{profile.id}</output>
       <button type="button" onClick={() => start(QUIET)}>
         Start At The Quiet One
+      </button>
+      <button type="button" onClick={() => start(APPROVE)}>
+        Start At Approve
       </button>
       <button type="button" onClick={() => start(LAST)}>
         Start At The End
@@ -99,7 +115,6 @@ function renderApp() {
 const card = () => document.querySelector<HTMLElement>('[data-tour-card]')
 const title = () => card()?.querySelector('h2')?.textContent
 const layer = () => document.querySelector<HTMLElement>('[data-tour-layer]')
-const next = () => fireEvent.click(card()!.querySelector<HTMLElement>('[data-tour-next]')!)
 
 async function startTour() {
   fireEvent.click(screen.getByRole('button', { name: 'Take A Guided Tour' }))
@@ -169,12 +184,40 @@ describe('TourProvider', () => {
     renderApp()
     await startTour()
     expect(screen.queryByText('The Real App')).toBeNull()
-    expect(screen.getByTestId('stage-route').textContent).toBe('/chase')
+    expect(screen.getByTestId('stage-route').textContent).toBe('/ai')
     expect(screen.queryByRole('button', { name: 'Take A Guided Tour' })).toBeNull()
     await endWithEscape()
     expect(screen.getByTestId('real-route').textContent).toBe('/bookings?stage=loan_applied')
     expect(screen.getByTestId('real-profile').textContent).toBe('manager')
     expect(card()).toBeNull()
+  })
+
+  it('restores the content shell scroll position when leaving the tour', async () => {
+    render(
+      <ThemeProvider>
+        <PersonaProvider>
+          <TourProvider>
+            <MemoryRouter initialEntries={['/bookings']}>
+              <div data-content-shell="">
+                <RealPage />
+              </div>
+            </MemoryRouter>
+          </TourProvider>
+        </PersonaProvider>
+      </ThemeProvider>
+    )
+    const shell = document.querySelector<HTMLElement>('[data-content-shell]')!
+    shell.scrollTop = 240
+    const scrollTo = vi.fn()
+    const previousScrollTo = Element.prototype.scrollTo
+    Element.prototype.scrollTo = scrollTo
+    try {
+      await startTour()
+      await endWithEscape()
+      await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 240, left: 0, behavior: 'instant' }))
+    } finally {
+      Element.prototype.scrollTo = previousScrollTo
+    }
   })
 
   it('shows each step as the person whose screen it is, without signing in as them', async () => {
@@ -195,7 +238,9 @@ describe('TourProvider', () => {
     renderApp()
     await startTour()
     for (let i = 0; i < 12; i++) {
-      act(() => next())
+      act(() => {
+        fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+      })
       await waitFor(() => expect(title()).toBe(TOUR_STEPS[i + 1].title))
     }
     await endWithEscape()
@@ -233,7 +278,29 @@ describe('TourProvider', () => {
     expect(within(card()!).getByRole('button', { name: 'Review Reading' })).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: 'Review Reading' }))
     await waitFor(() => expect(title()).toBe(TOUR_STEPS[QUIET + 1].title))
-    expect(screen.getByTestId('stage-route').textContent).toBe(`/bookings/${STORY_BOOKING}`)
+    expect(screen.getByTestId('stage-route').textContent).toBe('/ai')
+  })
+
+  it('approves step 8 in place without calling the server and turns the card button into Next', async () => {
+    renderApp()
+    await startAt('Start At Approve', APPROVE)
+    expect(within(card()!).getByRole('button', { name: 'Approve' })).toBeTruthy()
+    fireEvent.click(within(card()!).getByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(within(card()!).getByRole('button', { name: 'Next' })).toBeTruthy())
+    expect(title()).toBe(TOUR_STEPS[APPROVE].title)
+    expect(pageClick).toHaveBeenCalledTimes(1)
+    expect(serverCalls()).toEqual([])
+    fireEvent.click(within(card()!).getByRole('button', { name: 'Next' }))
+    await waitFor(() => expect(title()).toBe(TOUR_STEPS[APPROVE + 1].title))
+  })
+
+  it('approves step 8 in place when the ringed Approve button on the page is clicked directly', async () => {
+    renderApp()
+    await startAt('Start At Approve', APPROVE)
+    fireEvent.click(document.querySelector<HTMLElement>('[data-tour="proposal-approve"]')!)
+    await waitFor(() => expect(within(card()!).getByRole('button', { name: 'Next' })).toBeTruthy())
+    expect(pageClick).toHaveBeenCalledTimes(1)
+    expect(serverCalls()).toEqual([])
   })
 
   it('ignores every other press and keystroke meant for the page', async () => {
@@ -423,9 +490,7 @@ describe('the practice server', () => {
   it('answers the reads the story’s pages make', async () => {
     expect(await serve('/api/health')).toMatchObject({ ok: true })
     expect(await serve('/api/settings')).toHaveProperty('settings.projectName')
-    expect(await serve('/api/oauth/apps')).toEqual({ apps: [] })
-    expect(await serve('/api/connections')).toHaveProperty('slack.status', 'off')
-    expect(await serve('/api/renovation-packages')).toEqual({ packages: [] })
+    expect(await serve('/api/tell-context')).toEqual({ offers: {}, bankers: {} })
   })
 
   it('reads Lim as unsure until he says he is staying', async () => {

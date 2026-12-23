@@ -7,9 +7,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MemoryRouter, parsePath, useNavigate } from 'react-router-dom'
-import { todayInMalaysia } from '@mortar/core'
+import { buildAskContext, todayInMalaysia, type Snapshot, type Task } from '@mortar/core'
 import { App } from '@/App'
 import { ChatProvider } from '@/components/brain/ChatProvider'
+import { useChatStore } from '@/components/brain/chatStore'
 import { ScrollToTop } from '@/components/layout/ScrollToTop'
 import { PracticeSnapshot } from '@/lib/data'
 import { PracticePersona } from '@/lib/persona'
@@ -22,7 +23,7 @@ import { practiceProject, practiceSnapshot, practiceSnapshotFor } from './story/
 import { createPracticeServer } from './story/practiceServer'
 import { TOUR_STEPS, type TourStep } from './story/script'
 import { useStageActions } from './useStageActions'
-import { useStageGuard } from './useStageGuard'
+import { onStage, useStageGuard } from './useStageGuard'
 
 const firstWhatWorks = TOUR_STEPS.findIndex((step) => step.route === '/what-works')
 
@@ -45,6 +46,40 @@ function StageRoute({ step }: { step: TourStep }) {
   return null
 }
 
+/** Keeps the stage's unsaved chat aligned with the current step, even on Back or a chapter jump. */
+function StageChat({ step, scene, snapshot }: { step: TourStep; scene: number; snapshot: Snapshot }) {
+  const store = useChatStore()!
+  const { clear, openThread, openToday } = store
+  const asked = useRef<string | null>(null)
+  const wantAsk =
+    step.route === '/ai' && step.thread ? step.stage?.find((a): a is { ask: string } => 'ask' in a)?.ask : undefined
+
+  useLayoutEffect(() => {
+    asked.current = null
+    clear()
+    if (step.thread) openThread(step.thread)
+    else openToday()
+  }, [step, scene, clear, openThread, openToday])
+
+  useEffect(() => {
+    if (!wantAsk || !step.thread || asked.current === `${scene}:${wantAsk}`) return
+    if (store.active.bookingId !== step.thread) return
+    asked.current = `${scene}:${wantAsk}`
+    const context = buildAskContext({
+      ...snapshot,
+      partial: true,
+      bookings: snapshot.bookings.filter((b) => b.id === step.thread),
+      applications: snapshot.applications.filter((a) => a.bookingId === step.thread),
+      events: snapshot.events.filter((e) => e.bookingId === step.thread),
+      messages: snapshot.messages.filter((m) => m.bookingId === step.thread),
+      tasks: snapshot.tasks.filter((t) => t.bookingId === step.thread)
+    })
+    void store.send(store.active, { question: wantAsk, context, persona: step.who.persona, bookingId: step.thread })
+  }, [wantAsk, step, scene, snapshot, store])
+
+  return null
+}
+
 export default function TourStage({
   index,
   scene,
@@ -60,15 +95,39 @@ export default function TourStage({
   const step = TOUR_STEPS[index]
   const last = index === TOUR_STEPS.length - 1
   const [project] = useState(() => practiceProject(todayInMalaysia()))
-  const whole = useMemo(() => practiceSnapshot(project, step.beat), [project, step.beat])
-  const snapshot = useMemo(() => practiceSnapshotFor(project, step.beat, step.who), [project, step.beat, step.who])
+  const [approval, setApproval] = useState<{ key: string; tasks: Task[] } | null>(null)
+  const stepKey = `${index}:${scene}`
+  const approvedHere = approval?.key === stepKey
+  const practiceTasks = useMemo(() => (approvedHere ? approval.tasks : []), [approvedHere, approval])
+
+  const whole = useMemo(() => {
+    const base = practiceSnapshot(project, step.beat)
+    return practiceTasks.length ? { ...base, tasks: [...base.tasks, ...practiceTasks] } : base
+  }, [project, step.beat, practiceTasks])
+  const snapshot = useMemo(() => {
+    const base = practiceSnapshotFor(project, step.beat, step.who)
+    return practiceTasks.length ? { ...base, tasks: [...base.tasks, ...practiceTasks] } : base
+  }, [project, step.beat, step.who, practiceTasks])
+
   const current = useRef(whole)
+  const approveRef = useRef<(task: Task) => void>(() => {})
   // Set before any page effect runs, so a page's first call already finds the practice server.
   useLayoutEffect(() => {
     current.current = whole
-  }, [whole])
+    approveRef.current = (task) => {
+      setApproval((prev) => ({
+        key: stepKey,
+        tasks: prev?.key === stepKey ? [...prev.tasks, task] : [task]
+      }))
+    }
+  }, [whole, stepKey])
   useLayoutEffect(() => {
-    const endPractice = startPractice(createPracticeServer(() => current.current))
+    const endPractice = startPractice(
+      createPracticeServer(
+        () => current.current,
+        (task) => approveRef.current(task)
+      )
+    )
     const restoreWhatWorks = practiseWhatWorks()
     return () => {
       restoreWhatWorks()
@@ -101,10 +160,29 @@ export default function TourStage({
     if (index < firstWhatWorks) undoWhatWorks()
   }, [index])
 
-  const next = () => (last ? onEnd(true) : onGoTo(index + 1))
+  const press = step.press && !(step.press.inPlace && approvedHere) ? step.press : undefined
+  const shownStep = press === step.press ? step : { ...step, press: undefined }
+  const advance = () => (last ? onEnd(true) : onGoTo(index + 1))
+  const next = () => {
+    if (press?.inPlace) {
+      const target = document.querySelector<HTMLElement>(press.target)
+      if (target) {
+        onStage(() => target.click())
+        return
+      }
+    }
+    advance()
+  }
   const back = () => onGoTo(index - 1)
-  useStageGuard({ overlay, lit: step.press?.target, onNext: next, onBack: back, onEnd: () => onEnd(last) })
-  useStageActions(step, scene)
+  useStageGuard({
+    overlay,
+    lit: press?.target,
+    inPlace: press?.inPlace,
+    onNext: advance,
+    onBack: back,
+    onEnd: () => onEnd(last)
+  })
+  useStageActions(step.route === '/ai' && step.thread ? { ...step, stage: undefined } : step, scene)
   useEffect(() => {
     layer.querySelector<HTMLElement>('[data-tour-next]')?.focus({ preventScroll: true })
   }, [layer, index])
@@ -115,6 +193,7 @@ export default function TourStage({
       <PracticePersona profile={step.who}>
         {/* The tour's own unsaved chats: nothing is read from or saved to a real thread. */}
         <ChatProvider saved={false}>
+          <StageChat step={step} scene={scene} snapshot={snapshot} />
           <PracticeSnapshot snapshot={snapshot}>
             <MemoryRouter key={scene} initialEntries={[placeOf(step)]}>
               <ScrollToTop />
@@ -127,10 +206,10 @@ export default function TourStage({
       {createPortal(
         <>
           <TourStepBar index={index} onGoTo={onGoTo} onEnd={() => onEnd(last)} />
-          {step.target ? (
-            <Spotlight step={{ ...step, target: step.target }} {...controls} />
+          {shownStep.target ? (
+            <Spotlight step={{ ...shownStep, target: shownStep.target }} {...controls} />
           ) : (
-            <StoryCard step={step} snapshot={whole} onRestart={() => onGoTo(0)} {...controls} />
+            <StoryCard step={shownStep} snapshot={whole} onRestart={() => onGoTo(0)} {...controls} />
           )}
         </>,
         layer

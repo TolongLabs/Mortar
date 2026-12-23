@@ -95,7 +95,7 @@ export function TeamPage() {
               </p>
             </div>
 
-            <div className={cn(CARD, 'p-4 sm:p-6')} data-tour="team-person">
+            <div className={cn(CARD, 'p-4 sm:p-6')}>
               <Table className="min-w-[820px]" aria-label="Bookings each person follows up">
                 <TableHeader>
                   <TableRow>
