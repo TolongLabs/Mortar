@@ -74,7 +74,10 @@ interface Entry {
 /** How many unknown senders are kept for each group, to be offered as members. */
 const MAX_STRANGERS = 5
 
-const NO_ANSWER = 'Sorry, I could not answer that one. Could you ask it another way?'
+const NO_ANSWER = {
+  external: "Sorry, I could not answer that one. I can only help with this booking's papers.",
+  internal: 'Sorry, I could not answer that one. Could you ask it another way?'
+}
 
 const LABEL = /^(Received today|Received|On file|All \d+ on file|Still needed|Open):/gm
 
@@ -318,7 +321,7 @@ export function createGroupGateway(options: GatewayOptions) {
     else {
       logger.warn('group.no_answer', { chat: group.chat })
       // Mortar has no sentence of its own here, and silence reads as a broken bot.
-      if (group.scope === 'internal') await post(group, NO_ANSWER)
+      await post(group, NO_ANSWER[group.scope])
     }
   }
 

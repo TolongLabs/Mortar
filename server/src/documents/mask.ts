@@ -101,7 +101,7 @@ const phoneKey = (s: string) => digitsOnly(s).replace(/^(?:60|0)/, '')
 const nameKey = (s: string) =>
   s
     .toUpperCase()
-    .replace(/[^A-Z0-9/@]+/g, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}/@]+/gu, ' ')
     .trim()
 const isDate = (s: string) => /^(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{4})$/.test(s.trim())
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -135,7 +135,12 @@ export function maskForAi(text: string, knownValues: KnownValue[] = [], max = MA
     const known = knownValues.map((k) => ({ kind: k.kind, v: k.value.trim() })).filter((k) => k.v)
     // Whole words only, and the token is made only when something matched, so a short name never cuts into other words.
     const swap = (v: string, ws: string[]) => {
-      const re = new RegExp(`(?<![\\p{L}\\p{N}])${ws.map(esc).join('[\\s,.]+')}(?![\\p{L}\\p{N}])`, 'giu')
+      const name = ws.map(esc).join('[\\s,.]+')
+      // Chinese is written with no space between words, so a name of two or more characters needs no edge.
+      const re = new RegExp(
+        /^\p{Script=Han}{2,}$/u.test(v) ? name : `(?<![\\p{L}\\p{N}])${name}(?![\\p{L}\\p{N}])`,
+        'giu'
+      )
       out = out.replace(re, () => put('NAME', nameKey(v), v))
     }
     // Every whole name goes before any part of one: two people on a case can share a surname, and "Tan" from one
