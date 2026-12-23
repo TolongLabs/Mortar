@@ -10,6 +10,15 @@ const NEAR_PX = 40
 
 const gapBelow = (box: HTMLElement) => box.scrollHeight - box.scrollTop - box.clientHeight
 
+/** Where the box scrolls to so its newest turn is at the top. Its scroll padding is the room kept above that turn. */
+export function newestTop(box: HTMLElement): number {
+  const turns = box.querySelectorAll('[data-turn]')
+  const newest = turns[turns.length - 1]
+  if (!newest) return box.scrollTop
+  const above = parseFloat(getComputedStyle(box).scrollPaddingTop) || 0
+  return box.scrollTop + newest.getBoundingClientRect().top - box.getBoundingClientRect().top - above
+}
+
 export function ThreadScroller({ chat, className, children }: { chat: Chat; className: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const following = useRef(true)
@@ -30,12 +39,8 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
   /** Puts the newest turn at the top of the box, and follows it only when all of it fits. */
   const place = () => {
     const box = ref.current!
-    const turns = box.querySelectorAll('[data-turn]')
-    const newest = turns[turns.length - 1]
     // Only the thread scrolls: `scrollIntoView` would move the whole window too.
-    // The box's scroll padding is the room kept above that turn.
-    const above = parseFloat(getComputedStyle(box).scrollPaddingTop) || 0
-    if (newest) box.scrollTop += newest.getBoundingClientRect().top - box.getBoundingClientRect().top - above
+    box.scrollTop = newestTop(box)
     // A turn taller than the box is read from its first line, so nothing is followed yet.
     following.current = gapBelow(box) <= NEAR_PX
     lastTop.current = box.scrollTop
@@ -57,17 +62,19 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
   // Empty is left out, so sending a question is not itself a new word to follow.
   const words = chat.pending?.answer?.text || undefined
   const checks = chat.pending?.tools.length || undefined
-  // An analysis leads with its takeaway, so its turn is read from the top rather than followed to its end.
-  const analysed = !!(chat.pending ?? chat.turns[chat.turns.length - 1])?.blocks?.some((b) => b.kind === 'analysis')
+  // An analysis leads with its takeaway, and a row's answer is one drawing, so those turns are read from the top rather
+  // than followed to their end.
+  const last = chat.pending ?? chat.turns[chat.turns.length - 1]
+  const fromTop = !!last?.about || !!last?.blocks?.some((b) => b.kind === 'analysis')
   useLayoutEffect(() => {
     const box = ref.current!
     // A move up whose scroll event has not arrived yet still counts.
     if (box.scrollTop < lastTop.current && gapBelow(box) > 1) following.current = false
-    if (following.current && analysed) return place()
+    if (following.current && fromTop) return place()
     if (following.current) box.scrollTop = box.scrollHeight
     lastTop.current = box.scrollTop
     setAway(!following.current && gapBelow(box) > 1)
-  }, [words, checks, analysed, chat.turns.length])
+  }, [words, checks, fromTop, chat.turns.length])
 
   const jump = () => {
     const box = ref.current!
@@ -86,6 +93,7 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div
         ref={ref}
+        data-thread=""
         tabIndex={-1}
         onScroll={settle}
         className={cn('min-h-0 flex-1 overflow-y-auto outline-none', className)}

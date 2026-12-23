@@ -4,18 +4,22 @@ import { motion, useReducedMotion } from 'framer-motion'
 import type { AskAction, AskContext, Booking, DocumentKind } from '@mortar/core'
 import { todayInMalaysia } from '@mortar/core'
 import { useSnapshot } from '@/lib/data'
-import { postTask } from '@/lib/api'
+import { postTask, type AssistantBlock } from '@/lib/api'
 import { addDays, ownerName, taskTitle } from '@/components/chase/chase'
 import { StatusPill as V2StatusPill } from '@/components/v2/Card'
 import { notify } from '@/components/ui/toastConfig'
 import { Button } from '@/components/ui/button'
 import { AnswerActions } from './AnswerActions'
 import { AnswerText } from './AnswerText'
+import { BankEmailBlock } from './BankEmailBlock'
 import { BuyerMessageBlock } from './BuyerMessageBlock'
 import { AnalysisBlock, BookingProgressBlock, ForecastChartBlock } from './DrawingBlock'
+import { NextStepBlock } from './NextStepBlock'
 import { readableAnswer } from './parseAnswer'
 import { CitedBookings } from './CitedBookings'
 import { ProposalCard } from './ProposalCard'
+import { ReadingBlock } from './ReadingBlock'
+import { SuggestionChips } from './SuggestionChips'
 import type { Chat, ChatSessions, Turn } from './chatSessions'
 
 /** Tasks Ask raises fall due in two days: soon, without claiming an urgency it cannot judge. */
@@ -26,7 +30,11 @@ const NO_ANSWER = "Mortar's bookings do not hold the answer to that. Here is wha
 /** One mark and one line, naming the check being run. */
 function Waiting({ check }: { check?: string }) {
   return (
-    <p data-waiting="" className="flex items-center gap-2 text-[13px] leading-[18px] text-v2-text-secondary">
+    // As tall as the answer's first line, which takes its place.
+    <p
+      data-waiting=""
+      className="flex min-h-[26px] items-center gap-2 text-[13px] leading-[18px] text-v2-text-secondary"
+    >
       <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-v2-accent motion-safe:animate-pulse" />
       {check ?? 'Reading Your Question'}
     </p>
@@ -74,10 +82,76 @@ export function ThreadStatus({
   )
 }
 
+/**
+ * What to ask next, under the newest answer. They arrive a moment after it, so one line is kept for them from the start
+ * and nothing above moves when they come.
+ */
+function FollowUps({ turn, onAsk }: { turn: Turn; onAsk: (question: string) => void }) {
+  const reduce = useReducedMotion()
+  const { suggestions = [], restored } = turn
+  if (suggestions.length === 0) return restored ? null : <div aria-hidden="true" className="h-9 shrink-0" />
+  return (
+    <motion.div
+      role="group"
+      aria-label="Suggested Questions"
+      initial={restored ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: reduce ? 0.12 : 0.2 }}
+    >
+      <SuggestionChips
+        questions={suggestions.map((question) => ({ id: question, question }))}
+        onAsk={onAsk}
+        icons={false}
+        start
+      />
+    </motion.div>
+  )
+}
+
+function Block({ block, live, onNavigate }: { block: AssistantBlock; live?: boolean; onNavigate?: () => void }) {
+  switch (block.kind) {
+    case 'buyer_message':
+      return <BuyerMessageBlock block={block} />
+    case 'booking_progress':
+      return <BookingProgressBlock block={block} onNavigate={onNavigate} />
+    case 'analysis':
+      return <AnalysisBlock block={block} onNavigate={onNavigate} />
+    case 'forecast_chart':
+      return <ForecastChartBlock block={block} onNavigate={onNavigate} />
+    case 'reading':
+      return <ReadingBlock block={block} live={live} onNavigate={onNavigate} />
+    case 'next_step':
+      return <NextStepBlock block={block} live={live} onNavigate={onNavigate} />
+    case 'bank_email':
+      return <BankEmailBlock block={block} onNavigate={onNavigate} />
+  }
+}
+
+/** What a screen reader hears of a finished drawing. */
+function heard(block: AssistantBlock): string {
+  switch (block.kind) {
+    case 'buyer_message':
+      return 'Message to buyer ready to copy.'
+    case 'booking_progress':
+      return `Booking progress shown for ${block.bookingId}.`
+    case 'analysis':
+      return block.takeaway
+    case 'forecast_chart':
+      return block.supported ? 'Forecast chart shown.' : 'Forecast note shown.'
+    case 'reading':
+      return 'The message and what Mortar AI read in it are shown.'
+    case 'next_step':
+      return block.sentence
+    case 'bank_email':
+      return 'The bank email is shown.'
+  }
+}
+
 export function ChatThread({
   chat,
   sessions,
   context,
+  onAsk,
   onRetry,
   after,
   onNavigate,
@@ -86,6 +160,8 @@ export function ChatThread({
   chat: Chat
   sessions: ChatSessions
   context: AskContext | null
+  /** Asks one of the follow-up questions under the newest answer. */
+  onAsk: (question: string) => void
   /** Asks a turn's question again, as a new turn. */
   onRetry: (turn: Turn) => void
   /** Shown under the newest answer, inside its turn. */
@@ -119,22 +195,14 @@ export function ChatThread({
   const spoken = readableAnswer(last?.answer?.text ?? last?.reply?.text ?? '', last?.stopped)
   // The log is not live, so a new proposal card is heard here too. A stopped turn has none.
   const waiting = (last?.actions ?? []).map((a) => `${a.summary.replace(/\.$/, '')}. Waiting For Your Approval`)
-  const ready = (last?.blocks ?? []).map((block) =>
-    block.kind === 'buyer_message'
-      ? 'Message to buyer ready to copy.'
-      : block.kind === 'booking_progress'
-        ? `Booking progress shown for ${block.bookingId}.`
-        : block.kind === 'analysis'
-          ? block.takeaway
-          : block.supported
-            ? 'Forecast chart shown.'
-            : 'Forecast note shown.'
-  )
+  const ready = (last?.blocks ?? []).map(heard)
   const announced = !last
     ? ''
     : last.stopped
       ? `${spoken} Stopped`.trim()
-      : [spoken || (ready.length > 0 ? '' : NO_ANSWER), ...ready, ...waiting].filter(Boolean).join(' ')
+      : last.failed
+        ? 'Failed'
+        : [spoken || (ready.length > 0 ? '' : NO_ANSWER), ...ready, ...waiting].filter(Boolean).join(' ')
 
   const bookings = new Map<string, Booking>((snapshot?.bookings ?? []).map((b) => [b.id, b]))
   const today = snapshot?.meta.referenceDate ?? todayInMalaysia()
@@ -231,8 +299,9 @@ export function ChatThread({
               <Waiting check={turn.tools[turn.tools.length - 1]} />
             ) : (
               <div data-tour={turn.live ? undefined : 'ask-answer'} className="flex min-w-0 flex-col gap-4">
-                {/* The line stays over the words while they arrive, as long as there is a check to name. */}
-                {turn.live && turn.tools.length > 0 && <Waiting check={turn.tools[turn.tools.length - 1]} />}
+                {/* The line stays over the words while they arrive, as long as there is a check to name. A drawing
+                    that comes before any word waits under it, so the first word moves nothing. */}
+                {turn.live && (turn.tools.length > 0 || !text) && <Waiting check={turn.tools[turn.tools.length - 1]} />}
                 {text ? (
                   <AnswerText
                     text={text}
@@ -251,21 +320,14 @@ export function ChatThread({
                 {!turn.live && !turn.restored && !turn.stopped && !turn.withheld && turn.kept === false && (
                   <p className="text-[12px] leading-4 text-v2-text-secondary">Not Saved</p>
                 )}
-                {turn.blocks?.map((block) =>
-                  block.kind === 'buyer_message' ? (
-                    <BuyerMessageBlock key={`${block.kind}:${block.bookingId}`} block={block} />
-                  ) : block.kind === 'booking_progress' ? (
-                    <BookingProgressBlock
-                      key={`${block.kind}:${block.bookingId}`}
-                      block={block}
-                      onNavigate={onNavigate}
-                    />
-                  ) : block.kind === 'analysis' ? (
-                    <AnalysisBlock key={block.kind} block={block} onNavigate={onNavigate} />
-                  ) : (
-                    <ForecastChartBlock key={block.kind} block={block} onNavigate={onNavigate} />
-                  )
-                )}
+                {turn.blocks?.map((block) => (
+                  <Block
+                    key={'bookingId' in block ? `${block.kind}:${block.bookingId}` : block.kind}
+                    block={block}
+                    live={turn.live}
+                    onNavigate={onNavigate}
+                  />
+                ))}
                 {turn.actions?.map((action) => (
                   <ProposalCard
                     key={action.id}
@@ -329,6 +391,9 @@ export function ChatThread({
                   </>
                 )}
               </div>
+            )}
+            {newest && turn.source === 'assistant' && !turn.stopped && !turn.failed && !readOnly && (
+              <FollowUps turn={turn} onAsk={onAsk} />
             )}
             {turn === shown[shown.length - 1] && after}
           </motion.div>

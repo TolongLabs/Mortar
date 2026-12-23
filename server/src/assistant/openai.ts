@@ -77,7 +77,7 @@ export async function callOpenAiCompatible(options: OpenAiCompatibleOptions): Pr
             }),
         // `max_tokens`, not `max_completion_tokens`: self-hosted servers read
         // the older name, and the cap is the same either way.
-        max_tokens: MAX_TOKENS
+        max_tokens: options.maxTokens ?? MAX_TOKENS
       }),
       signal: options.signal
     })

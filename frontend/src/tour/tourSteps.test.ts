@@ -85,8 +85,8 @@ describe('the tour script', () => {
       expect(pages, page).toContain(page)
     for (const removed of ['/chase', '/bookings', '/team', '/sales-chart', '/import', '/settings'])
       expect(pages, removed).not.toContain(removed)
-    // Steps 1 to 6, 8, 11, 13, 20 and 27 are on Mortar AI (/ai).
-    for (const number of [1, 2, 3, 4, 5, 6, 8, 11, 13, 20, 27])
+    // Steps 1 to 8, 11 to 13, 20 and 27 are on Mortar AI (/ai).
+    for (const number of [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 20, 27])
       expect(TOUR_STEPS[number - 1].route, `step ${number}`).toBe('/ai')
   })
 })

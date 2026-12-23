@@ -27,6 +27,8 @@ const MAX_IMAGE_CHARS = Math.ceil((MAX_IMAGE_BYTES * 4) / 3 / 4) * 4 + 4
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/
 /** The shape of a booking id. No `g` flag: `test` on a global regex keeps state between calls. */
 const BOOKING_ID = /^bk-\d{3,6}$/i
+/** The shape of an event id: `EV-000123`, `EV-<uuid>`, or `EV-P0001-ask`. No `g` flag. */
+const EVENT_ID = /^EV-[A-Za-z0-9-]{1,80}$/
 
 /** How fast one address may ask. */
 export const REQUESTS_PER_MINUTE = 8
@@ -64,6 +66,12 @@ export interface AssistantPage {
   bookingId: string | null
 }
 
+/** What a row on the first view is about. The server checks it against what the person may open. */
+export type AssistantAbout =
+  | { kind: 'reading'; bookingId: string; eventId: string }
+  | { kind: 'next_step'; bookingId: string }
+  | { kind: 'bank_email'; bookingId: string }
+
 export interface AssistantRequest {
   conversation?: string
   question: string
@@ -72,6 +80,36 @@ export interface AssistantRequest {
   history: HistoryTurn[]
   image: AssistantImage | null
   page: AssistantPage | null
+  about?: AssistantAbout
+}
+
+function readAbout(raw: unknown): AssistantAbout | Response {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return error(400, 'about must be { kind, bookingId, eventId? }')
+  }
+  const obj = raw as Record<string, unknown>
+  const keys = Object.keys(obj)
+  const kind = obj.kind
+  if (kind !== 'reading' && kind !== 'next_step' && kind !== 'bank_email') {
+    return error(400, 'about.kind must be reading, next_step, or bank_email')
+  }
+  if (typeof obj.bookingId !== 'string' || !BOOKING_ID.test(obj.bookingId.trim())) {
+    return error(400, 'about.bookingId must be a booking id, e.g. BK-0042')
+  }
+  const bookingId = obj.bookingId.trim().toUpperCase()
+  if (kind === 'reading') {
+    if (keys.length !== 3 || !('eventId' in obj)) {
+      return error(400, 'about for a reading must carry only kind, bookingId, and eventId')
+    }
+    if (typeof obj.eventId !== 'string' || !EVENT_ID.test(obj.eventId.trim())) {
+      return error(400, 'about.eventId must be an event id')
+    }
+    return { kind: 'reading', bookingId, eventId: obj.eventId.trim() }
+  }
+  if (keys.length !== 2) {
+    return error(400, 'about must carry only kind and bookingId')
+  }
+  return { kind, bookingId }
 }
 
 /**
@@ -79,7 +117,10 @@ export interface AssistantRequest {
  * returns the 400 to send. Rejecting here means a bad question never reaches
  * the model and never costs a token.
  */
-export function readAssistantRequest(body: Record<string, unknown> | null): AssistantRequest | Response {
+export function readAssistantRequest(
+  body: Record<string, unknown> | null,
+  options: { allowAbout?: boolean } = {}
+): AssistantRequest | Response {
   if (!body) return error(400, 'expected a JSON object body')
   if (
     body.conversation !== undefined &&
@@ -168,6 +209,17 @@ export function readAssistantRequest(body: Record<string, unknown> | null): Assi
     }
   }
 
+  let about: AssistantAbout | undefined
+  if (body.about !== undefined) {
+    if (!options.allowAbout) return error(400, 'about is only supported on /api/assistant/stream')
+    const parsedAbout = readAbout(body.about)
+    if (parsedAbout instanceof Response) return parsedAbout
+    if (bookingId !== null && parsedAbout.bookingId !== bookingId) {
+      return error(400, 'about.bookingId must match bookingId')
+    }
+    about = parsedAbout
+  }
+
   return {
     conversation: body.conversation,
     question: body.question.trim(),
@@ -175,7 +227,8 @@ export function readAssistantRequest(body: Record<string, unknown> | null): Assi
     bookingId,
     history,
     image,
-    page
+    page,
+    ...(about ? { about } : {})
   }
 }
 

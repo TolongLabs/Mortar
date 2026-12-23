@@ -1,4 +1,4 @@
-/** A finished email in its frame, as the flow's email screen and Today's Ready To Send show it. */
+/** A finished email in its frame, as the flow's email screen and Mortar AI show it. */
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 

@@ -37,10 +37,11 @@ export function useQueue() {
     const actions = manager
       ? managerQueue(snapshot, cases).decisions.map((d) => {
           const item = decisionItem(d)
-          return { bookingId: item.booking.id, line: item.blocker }
+          return { bookingId: item.booking.id, reason: item.status, line: item.blocker }
         })
       : todayActions(rows, snapshot.meta.referenceDate, tell).map((a) => ({
           bookingId: a.bookingId,
+          reason: a.why,
           line: shortReason(rows.caseMap.get(a.bookingId)!)
         }))
     // Newest first, so a task just approved is in sight.

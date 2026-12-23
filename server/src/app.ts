@@ -777,8 +777,19 @@ export function createApp(options: AppOptions): App {
     return route[2]({ req, url, params: { id }, profile })
   })
   const assistant = options.assistant
-    ? createAssistant({ db, actions, now, ...options.assistant })
-    : createAssistant({ db, apiKey: null, now })
+    ? createAssistant({
+        db,
+        actions,
+        now,
+        readyEmails: (snapshot, profile) => flow.readyEmails(snapshot, profile),
+        ...options.assistant
+      })
+    : createAssistant({
+        db,
+        apiKey: null,
+        now,
+        readyEmails: (snapshot, profile) => flow.readyEmails(snapshot, profile)
+      })
   const oauth = publicRoutes(db.oauth, options.issuer || null, now)
   const mcp = createMcpRoute(db, connections.resolveMcp, options.issuer, options.agentKeys)
   const slack = createSlackRoute(

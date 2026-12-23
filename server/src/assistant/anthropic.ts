@@ -70,7 +70,7 @@ export async function callAnthropic(options: AnthropicOptions): Promise<ModelRes
       // No `temperature`: the model refuses one.
       body: JSON.stringify({
         model: options.model,
-        max_tokens: MAX_TOKENS,
+        max_tokens: options.maxTokens ?? MAX_TOKENS,
         thinking: { type: 'disabled' },
         ...(options.onText && { stream: true }),
         system: options.systemInstruction,

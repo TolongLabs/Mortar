@@ -127,6 +127,26 @@ const WHY_TONE: Record<Action['whyKind'], V2Tone> = {
   other: 'neutral'
 }
 
+export function Chips({
+  action,
+  first = false
+}: {
+  action: Pick<Action, 'channel' | 'why' | 'whyKind'>
+  first?: boolean
+}) {
+  return (
+    <>
+      {action.channel ? (
+        <StatusPill tone="info">{action.channel === 'whatsapp' ? 'WhatsApp' : 'Call'}</StatusPill>
+      ) : null}
+      <StatusPill tone={WHY_TONE[action.whyKind]}>
+        {first ? 'Why first: ' : ''}
+        {action.why}
+      </StatusPill>
+    </>
+  )
+}
+
 export function TodayHome({
   snapshot,
   cases,
@@ -347,14 +367,7 @@ function DoThisNow({
   const toBuyer = !!hero?.action.channel && hero.action.kind !== 'bank'
   // The Loan desk's band keeps its chips on the title's line, where there is room for them.
   const band = useMediaQuery('(min-width: 1280px)') && desk === 'loan-admin'
-  const chips = hero ? (
-    <>
-      {hero.action.channel ? (
-        <StatusPill tone="info">{hero.action.channel === 'whatsapp' ? 'WhatsApp' : 'Call'}</StatusPill>
-      ) : null}
-      <StatusPill tone={WHY_TONE[hero.action.whyKind]}>Why first: {hero.action.why}</StatusPill>
-    </>
-  ) : null
+  const chips = hero ? <Chips action={hero.action} first /> : null
 
   return (
     <WidgetCard

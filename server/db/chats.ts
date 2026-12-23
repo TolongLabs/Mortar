@@ -34,6 +34,8 @@ export interface TurnInput {
   actions: SavedAction[]
   /** An analysis comes as its drawing, made here from the names staff typed once those are cleaned. */
   blocks: (Exclude<AssistantBlock, AnalysisBlock> | ((read: ReadTyped) => AnalysisBlock))[]
+  /** Up to 3 model-written follow-up questions shown under this answer, scrubbed like the answer. */
+  suggestions?: string[]
 }
 
 export interface ChatRow {
@@ -46,9 +48,10 @@ export interface ChatRow {
   questionCount: number
 }
 
-export interface TurnRow extends Omit<TurnInput, 'blocks'> {
+export interface TurnRow extends Omit<TurnInput, 'blocks' | 'suggestions'> {
   id: string
   blocks: AssistantBlock[]
+  suggestions: string[]
   createdAt: string
 }
 
@@ -156,6 +159,7 @@ const toTurn = (r: Record<string, unknown>): TurnRow => ({
   bookingIds: jsonb<string[]>(r.booking_ids),
   actions: jsonb<SavedAction[]>(r.actions),
   blocks: jsonb<AssistantBlock[]>(r.blocks),
+  suggestions: jsonb<string[]>(r.suggestions),
   createdAt: iso(r.created_at)
 })
 
@@ -264,7 +268,7 @@ export function createChatStore(sql: SQL): ChatStore {
           const scrubDrawn = scrubWith(createTurnMask(), true)
           // A bank's, a project's and a unit's name are typed by staff.
           const scrubTyped = scrubWith(createTurnMask())
-          await tx`insert into assistant_turns (chat_id, question, answer, status, citations, booking_ids, actions, blocks, created_at)
+          await tx`insert into assistant_turns (chat_id, question, answer, status, citations, booking_ids, actions, blocks, suggestions, created_at)
             values (${chatId}, ${scrub(turn.question)}, ${scrub(turn.answer)}, ${turn.status},
               ${JSON.stringify(turn.citations)}::text::jsonb, ${textList(tx, bookingIds)},
               ${JSON.stringify(
@@ -287,9 +291,17 @@ export function createChatStore(sql: SQL): ChatStore {
                       ? { ...b, en: scrubDrawn(b.en), ms: scrubDrawn(b.ms) }
                       : b.kind === 'booking_progress'
                         ? { ...b, papers: b.papers.map((p) => ({ ...p, banks: p.banks.map(scrubTyped) })) }
-                        : b
+                        : b.kind === 'next_step'
+                          ? {
+                              ...b,
+                              why: scrub(b.why),
+                              sentence: scrub(b.sentence),
+                              say: b.say === null ? null : scrub(b.say)
+                            }
+                          : b
                 )
-              )}::text::jsonb, ${now})`
+              )}::text::jsonb,
+              ${JSON.stringify((turn.suggestions ?? []).map(scrub))}::text::jsonb, ${now})`
           await tx`update assistant_chats set updated_at = ${now}, used_at = ${now} where id = ${chatId}`
           return true
         })
@@ -314,7 +326,7 @@ export function createChatStore(sql: SQL): ChatStore {
           returning id, day::text as day, booking_id, created_at, updated_at, used_at`
         if (!chat) return null
         const rows = await tx`select id::text as id, question, answer, status, citations,
-            to_jsonb(booking_ids) as booking_ids, actions, blocks, created_at
+            to_jsonb(booking_ids) as booking_ids, actions, blocks, suggestions, created_at
           from assistant_turns where chat_id = ${id} order by assistant_turns.id`
         const turns = rows.map(toTurn)
         return { ...toChat({ ...chat, question_count: turns.length }), turns }
