@@ -179,7 +179,7 @@ It is the owner site ([Site](site.md)) in agent mode: the same shell, theme and 
 
 The dashboard may change each command switch, mute, the owner settings below, the [card](#card), and Forget.
 
-- A switch in the header picks the scope, on every page but Phone and Characters. `/api/external/` and `/api/internal/` pass a fixed list of reads to that
+- A switch in the header picks the scope on Chats, Memory and System. The other pages show both groups or neither. `/api/external/` and `/api/internal/` pass a fixed list of reads to that
   child's owner API.
 - `GET /api/<scope>/bookings` answers `{ total, bookings }` with id, unit and stage, read with the child's own Mortar
   key, so it is what the bot can really read. `?stage=` narrows it and `?id=` adds one booking's missing papers. No name
