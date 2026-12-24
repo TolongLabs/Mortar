@@ -338,7 +338,7 @@ export function createAssistant(options: AssistantOptions) {
                 for (const id of await inReach(ids.join(' '))) known.add(id)
                 teach(ids.join(' '))
               },
-              read: (text) => shortened(mask.mask(text)),
+              read: (text) => shortened(mask.mask(text), MAX_HISTORY_ANSWER_CHARS),
               show(text) {
                 const gate = createAnswerGate(mask.restore, known)
                 return (gate.push(text) + gate.flush()).trim()
