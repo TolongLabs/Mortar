@@ -15,10 +15,11 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Bell, X } from 'lucide-react'
-import { motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { formatDate } from '@/components/case/format'
 import { FocusScrim } from '@/components/layout/FocusScrim'
 import { SMALL_GHOST } from '@/components/v2/Card'
+import { Fold, FoldItem } from '@/components/ui/fold'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { isAppPath, notificationStore, useNotifications } from '@/lib/notificationStore'
 import { cn } from '@/lib/utils'
@@ -118,13 +119,10 @@ export function NotificationPopover() {
           )}
         </div>
 
-        {notifications.length === 0 ? (
-          <p className="mt-4 text-[13px] leading-[18px] text-v2-text-muted">No Notifications</p>
-        ) : (
-          <div className="mt-4 flex flex-col gap-4">
-            {notifications.map((notification, index) => (
+        <AnimatePresence initial={false}>
+          {notifications.map((notification, index) => (
+            <FoldItem key={notification.id}>
               <motion.div
-                key={notification.id}
                 initial={{ opacity: 0, y: reduce ? 0 : 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{
@@ -132,7 +130,7 @@ export function NotificationPopover() {
                   ease: [0.2, 0.7, 0.3, 1],
                   delay: Math.min(index, 5) * 0.04
                 }}
-                className="group flex items-start gap-3"
+                className="group flex items-start gap-3 pt-4"
               >
                 <span
                   aria-hidden="true"
@@ -163,9 +161,12 @@ export function NotificationPopover() {
                   <X aria-hidden="true" className="size-3.5" />
                 </button>
               </motion.div>
-            ))}
-          </div>
-        )}
+            </FoldItem>
+          ))}
+        </AnimatePresence>
+        <Fold open={notifications.length === 0}>
+          <p className="pt-4 text-[13px] leading-[18px] text-v2-text-muted">No Notifications</p>
+        </Fold>
       </PopoverContent>
       <FocusScrim open={open} around={bellTrigger} />
     </Popover>

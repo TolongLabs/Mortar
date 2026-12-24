@@ -13,6 +13,7 @@ import { matchesSuggestedTask } from '@/components/chase/today'
 import { LearnedByMortar } from '@/components/case/LearnedByMortar'
 import type { CaseNextStep, NextStep } from '@/components/case/nextStep'
 import { SuggestionCard, StatusPill } from '@/components/v2/Card'
+import { Swap } from '@/components/ui/arrive'
 import { Button } from '@/components/ui/button'
 import { ApiError, reviewEvent } from '@/lib/api'
 import { notify } from '@/components/ui/toastConfig'
@@ -39,7 +40,11 @@ export function ManagerSuggested({
 }) {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
   if (!item?.recipient || hidden.has(item.booking.id)) {
-    return <SuggestionCard suggestion="No Follow-Up Suggested" />
+    return (
+      <Swap id={hidden.size} className="grid min-w-0">
+        <SuggestionCard suggestion="No Follow-Up Suggested" />
+      </Swap>
+    )
   }
 
   const dismiss = () => {
@@ -56,25 +61,27 @@ export function ManagerSuggested({
     .map((word) => (/^[A-Z]{2,}$/.test(word) ? word : word.toLowerCase()))
     .join(' ')
   return (
-    <SuggestionCard
-      suggestion={
-        <>
-          Ask {item.recipient.name} to <strong className="font-medium">{step}</strong>{' '}
-          {item.step.learned ? 'for' : 'about'} {item.booking.unit}.
-        </>
-      }
-      reason={item.step.learned && <LearnedByMortar />}
-      actions={
-        <>
-          <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void send()}>
-            Send Follow-Up
-          </Button>
-          <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={dismiss}>
-            Dismiss
-          </Button>
-        </>
-      }
-    />
+    <Swap id={hidden.size} className="grid min-w-0">
+      <SuggestionCard
+        suggestion={
+          <>
+            Ask {item.recipient.name} to <strong className="font-medium">{step}</strong>{' '}
+            {item.step.learned ? 'for' : 'about'} {item.booking.unit}.
+          </>
+        }
+        reason={item.step.learned && <LearnedByMortar />}
+        actions={
+          <>
+            <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void send()}>
+              Send Follow-Up
+            </Button>
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={dismiss}>
+              Dismiss
+            </Button>
+          </>
+        }
+      />
+    </Swap>
   )
 }
 
@@ -183,62 +190,65 @@ export function OverviewSuggested({
 
   return (
     <>
-      {reading ? (
-        <SuggestionCard
-          variant={variant}
-          className={tile}
-          suggestion={
-            <>
-              <strong className="font-medium">{reading.label}</strong> For {reading.event.bookingId}
-            </>
-          }
-          reason={
-            reading.quietDays > 0 && (
-              <StatusPill tone={reading.quietDays >= OVERDUE_DAYS ? 'danger' : 'neutral'}>
-                No Update For {daysTitle(reading.quietDays)}
-              </StatusPill>
-            )
-          }
-          actions={
-            <>
-              <Button asChild variant="secondary" size="sm">
-                <Link to={`/bookings/${reading.event.bookingId}?view=messages`}>Review Reading</Link>
-              </Button>
-              <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={dismissReading}>
-                Dismiss
-              </Button>
-            </>
-          }
-        />
-      ) : suggestion ? (
-        <SuggestionCard
-          variant={variant}
-          className={tile}
-          suggestion={`${documentStepLabel(suggestion.step.label, suggestion.step.document)} for ${suggestion.booking.unit}, ${suggestion.booking.buyer.name}.`}
-          reason={suggestion.step.learned && suggestion.booking.id !== learnedLinkOn && <LearnedByMortar />}
-          actions={
-            <>
-              <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={confirmSuggestion}>
-                Confirm
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={busy}
-                onClick={() => {
-                  setFailure(null)
-                  dismiss(suggestion.booking.id)
-                }}
-              >
-                Dismiss
-              </Button>
-            </>
-          }
-        />
-      ) : (
-        <SuggestionCard variant={variant} className={tile} suggestion="Nothing needs a decision today." />
-      )}
+      {/* Counts what this person settled, so only their own press moves the card, not a change from another window. */}
+      <Swap id={hidden.size} className="grid min-w-0">
+        {reading ? (
+          <SuggestionCard
+            variant={variant}
+            className={tile}
+            suggestion={
+              <>
+                <strong className="font-medium">{reading.label}</strong> For {reading.event.bookingId}
+              </>
+            }
+            reason={
+              reading.quietDays > 0 && (
+                <StatusPill tone={reading.quietDays >= OVERDUE_DAYS ? 'danger' : 'neutral'}>
+                  No Update For {daysTitle(reading.quietDays)}
+                </StatusPill>
+              )
+            }
+            actions={
+              <>
+                <Button asChild variant="secondary" size="sm">
+                  <Link to={`/bookings/${reading.event.bookingId}?view=messages`}>Review Reading</Link>
+                </Button>
+                <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={dismissReading}>
+                  Dismiss
+                </Button>
+              </>
+            }
+          />
+        ) : suggestion ? (
+          <SuggestionCard
+            variant={variant}
+            className={tile}
+            suggestion={`${documentStepLabel(suggestion.step.label, suggestion.step.document)} for ${suggestion.booking.unit}, ${suggestion.booking.buyer.name}.`}
+            reason={suggestion.step.learned && suggestion.booking.id !== learnedLinkOn && <LearnedByMortar />}
+            actions={
+              <>
+                <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={confirmSuggestion}>
+                  Confirm
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => {
+                    setFailure(null)
+                    dismiss(suggestion.booking.id)
+                  }}
+                >
+                  Dismiss
+                </Button>
+              </>
+            }
+          />
+        ) : (
+          <SuggestionCard variant={variant} className={tile} suggestion="Nothing needs a decision today." />
+        )}
+      </Swap>
       <OverviewErrorToast show={!!failure} message={failure?.message ?? ''} onRetry={retry} />
     </>
   )

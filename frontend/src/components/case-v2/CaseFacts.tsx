@@ -1,5 +1,4 @@
 import { useId, useState, type ReactNode } from 'react'
-import { ChevronDown } from 'lucide-react'
 import {
   JEV_REVIEW_THRESHOLD,
   type Booking,
@@ -16,6 +15,7 @@ import { DOCUMENT_LABELS } from '@/components/bookings/labels'
 import { RISK_LABELS } from '@/components/case/RiskChip'
 import { formatPercent, formatRm } from '@/components/case/format'
 import { DocumentsList } from '@/components/documents/DocumentsList'
+import { Fold, FoldChevron } from '@/components/ui/fold'
 import { StatusPill, WidgetCard } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
@@ -48,11 +48,11 @@ function FactSection({
       >
         <span className="flex-1">{title}</span>
         <span className="text-[13px] tabular-nums">{meta}</span>
-        <ChevronDown aria-hidden="true" className={cn('size-4 shrink-0 text-v2-text-muted', open && 'rotate-180')} />
+        <FoldChevron open={open} className="size-4 text-v2-text-muted" />
       </button>
-      <div id={id} role="region" aria-labelledby={`${id}-toggle`} hidden={!open} className="pb-3">
-        {opened && children}
-      </div>
+      <Fold open={open} keep id={id} role="region" aria-labelledby={`${id}-toggle`}>
+        <div className="pb-3">{opened && children}</div>
+      </Fold>
     </div>
   )
 }

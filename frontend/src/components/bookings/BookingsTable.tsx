@@ -14,10 +14,11 @@ import { StatusPill, type V2Tone } from '@/components/v2/Card'
 import { StuckAlarm } from '@/components/bookings/StuckAlarm'
 import { BookingRowDetails } from '@/components/bookings/BookingRowDetails'
 import { type SortState } from '@/components/ui/SortHeader'
+import { FoldRow } from '@/components/ui/fold'
 import { Table } from '@/components/ui/table'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Fragment, useState } from 'react'
-import { ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/utils'
 
@@ -174,21 +175,24 @@ export function BookingsTable({
                       toggleRow(booking.id)
                     }}
                   >
-                    {open ? (
-                      <ChevronDown aria-hidden="true" className="size-4" />
-                    ) : (
-                      <ChevronRight aria-hidden="true" className="size-4" />
-                    )}
+                    <ChevronRight
+                      aria-hidden="true"
+                      className={cn('size-4 transition-transform duration-[var(--motion-fast)]', open && 'rotate-90')}
+                    />
                   </button>
                 </td>
               </tr>
-              {open && (
-                <tr className="border-b border-v2-hairline bg-v2-surface-muted">
-                  <td colSpan={isPhone ? 5 : 8} className="px-4">
-                    <BookingRowDetails row={row} id={panelId} />
-                  </td>
-                </tr>
-              )}
+              <FoldRow
+                open={open}
+                className="border-b border-v2-hairline bg-v2-surface-muted"
+                cells={[
+                  {
+                    colSpan: isPhone ? 5 : 8,
+                    className: 'px-4 py-3',
+                    content: <BookingRowDetails row={row} id={panelId} />
+                  }
+                ]}
+              />
             </Fragment>
           )
         })}

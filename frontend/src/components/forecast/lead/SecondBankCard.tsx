@@ -4,6 +4,7 @@ import { DEMO_PROFILES, PER_BOOKINGS, type InsightBooking, type SecondBankScenar
 import { formatDays, formatRm } from '@/components/case/format'
 import { AvatarPhoto } from '@/components/people/StaffIdentity'
 import { Button } from '@/components/ui/button'
+import { FoldRow } from '@/components/ui/fold'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { CARD } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
@@ -96,8 +97,8 @@ export function SecondBankCard({ scenario }: { scenario: SecondBankScenario }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(all ? eligible : eligible.slice(0, SHOWN)).map((row) => (
-                  <EligibleBooking key={row.bookingId} row={row} />
+                {eligible.map((row, index) => (
+                  <EligibleBooking key={row.bookingId} row={row} open={index < SHOWN || all} folds={index >= SHOWN} />
                 ))}
               </TableBody>
             </Table>
@@ -147,13 +148,14 @@ export function SecondBankCard({ scenario }: { scenario: SecondBankScenario }) {
   )
 }
 
-function EligibleBooking({ row }: { row: InsightBooking }) {
+function EligibleBooking({ row, open, folds }: { row: InsightBooking; open: boolean; folds: boolean }) {
   const { bookingId, unit, daysInStage, assigneeName, priceRm } = row
   const profile = DEMO_PROFILES.find(({ name }) => name === assigneeName)
 
-  return (
-    <TableRow className={cn(ROW, 'relative isolate focus-within:bg-v2-hover')}>
-      <TableCell className={cn(CELL, 'pl-0 text-[13px] leading-[18px]')}>
+  const cells = [
+    {
+      className: 'pl-0 text-[13px] leading-[18px]',
+      content: (
         <Link
           to={`/bookings/${encodeURIComponent(bookingId)}`}
           className="inline-flex flex-col gap-0.5 font-v2-mono outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-v2-focus focus-visible:after:ring-inset"
@@ -161,15 +163,39 @@ function EligibleBooking({ row }: { row: InsightBooking }) {
           <span className="font-medium">{unit}</span>
           <span className="text-[12px] leading-4 text-v2-text-muted">{bookingId}</span>
         </Link>
-      </TableCell>
-      <TableCell className={CELL}>{daysInStage === null ? 'No Date' : formatDays(daysInStage)}</TableCell>
-      <TableCell className={cn(CELL, 'text-[13px] leading-[18px]')}>
+      )
+    },
+    { content: daysInStage === null ? 'No Date' : formatDays(daysInStage) },
+    {
+      className: 'text-[13px] leading-[18px]',
+      content: (
         <span className="flex min-w-0 items-center gap-2">
           {profile ? <AvatarPhoto profile={profile} size={24} className="@max-3xl:hidden" /> : null}
           <span className="min-w-0 truncate">{assigneeName ?? 'Unassigned'}</span>
         </span>
-      </TableCell>
-      <TableCell className={cn(CELL, 'pr-0 text-right')}>{formatRm(priceRm)}</TableCell>
+      )
+    },
+    { className: 'pr-0 text-right', content: formatRm(priceRm) }
+  ]
+  if (folds) {
+    return (
+      <FoldRow
+        open={open}
+        className="relative isolate border-b border-v2-hairline last:border-b-0 hover:bg-v2-hover focus-within:bg-v2-hover"
+        cells={cells.map(({ content, className }) => ({
+          className: cn(ROW, CELL, 'flex flex-col justify-center', className),
+          content: <div>{content}</div>
+        }))}
+      />
+    )
+  }
+  return (
+    <TableRow className={cn(ROW, 'relative isolate focus-within:bg-v2-hover')}>
+      {cells.map(({ content, className }, index) => (
+        <TableCell key={index} className={cn(CELL, className)}>
+          {content}
+        </TableCell>
+      ))}
     </TableRow>
   )
 }

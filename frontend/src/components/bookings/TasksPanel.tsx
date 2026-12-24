@@ -16,6 +16,7 @@ import { notify } from '@/components/ui/toastConfig'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { Fold } from '@/components/ui/fold'
 import { cn } from '@/lib/utils'
 import { usePersonaSafe } from '@/lib/persona'
 
@@ -114,7 +115,7 @@ export function TasksPanel({
                       </Button>
                     )}
                   </div>
-                  {canComplete && closing === task.id ? (
+                  <Fold open={canComplete && closing === task.id}>
                     <TaskCloseOut
                       task={task}
                       referenceDate={referenceDate}
@@ -125,7 +126,7 @@ export function TasksPanel({
                         setClosing(null)
                       }}
                     />
-                  ) : null}
+                  </Fold>
                 </li>
               )
             })}

@@ -20,6 +20,7 @@ import {
 import { DOCUMENT_LABELS, EVENT_KIND_LABELS, EXTRACTED_EVENT_LABELS } from '@/components/bookings/labels'
 import { formatDate } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
+import { Fold } from '@/components/ui/fold'
 import { StatusPill, WidgetCard } from '@/components/v2/Card'
 import { KeyEvents, keyItems } from './KeyEvents'
 
@@ -123,30 +124,26 @@ function ReadingRow({
       >
         {canReview ? 'Review Reading' : 'Reading Details'}
       </Button>
-      <div id={`${readingId}-detail`} hidden={!open}>
-        {open && (
-          <>
-            <blockquote className="mt-2 border-l-2 border-v2-hairline pl-2 text-[13px] text-v2-text-secondary">
-              {message.body}
-            </blockquote>
-            <ProposalBlock
-              key={proposal?.id ?? extraction.event.value}
-              body={message.body}
-              bookingDate={review.bookingDate}
-              referenceDate={review.referenceDate}
-              extraction={extraction}
-              proposal={proposal}
-              applications={review.applications}
-              pending={pending}
-              onReview={onReview}
-              accent
-            />
-            <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={askAgain}>
-              {asking ? 'Asking Mortar AI…' : 'Ask Mortar AI Again'}
-            </Button>
-          </>
-        )}
-      </div>
+      <Fold open={open} id={`${readingId}-detail`}>
+        <blockquote className="mt-2 border-l-2 border-v2-hairline pl-2 text-[13px] text-v2-text-secondary">
+          {message.body}
+        </blockquote>
+        <ProposalBlock
+          key={proposal?.id ?? extraction.event.value}
+          body={message.body}
+          bookingDate={review.bookingDate}
+          referenceDate={review.referenceDate}
+          extraction={extraction}
+          proposal={proposal}
+          applications={review.applications}
+          pending={pending}
+          onReview={onReview}
+          accent
+        />
+        <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={askAgain}>
+          {asking ? 'Asking Mortar AI…' : 'Ask Mortar AI Again'}
+        </Button>
+      </Fold>
     </TimelineEntry>
   )
 }

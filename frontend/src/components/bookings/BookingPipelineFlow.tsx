@@ -16,9 +16,10 @@
  * holder, and a second click clears the filter back to all holders.
  */
 
-import { AlertTriangle, Building2, ChevronDown, FileSignature, Landmark, Scale, User } from 'lucide-react'
+import { AlertTriangle, Building2, FileSignature, Landmark, Scale, User } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { Fold, FoldChevron } from '@/components/ui/fold'
 import { useState } from 'react'
 import { InfoTooltip } from '@/components/ui/InfoTooltip'
 import type { PipelineCounts, PipelineStageCounts, PipelineStageId } from './bookingHolders'
@@ -80,7 +81,7 @@ export function BookingPipelineFlow({ counts, selection, onSelect, onClear, clas
           aria-expanded={expanded}
           onClick={() => setExpanded((value) => !value)}
         >
-          <ChevronDown aria-hidden="true" className={cn('size-4 transition-transform', expanded && 'rotate-180')} />
+          <FoldChevron open={expanded} className="size-4" />
           <h2 className="text-sm font-medium text-v2-text">Who Holds Each Booking</h2>
         </Button>
         <div className="flex flex-wrap items-center gap-2">
@@ -107,8 +108,8 @@ export function BookingPipelineFlow({ counts, selection, onSelect, onClear, clas
       </div>
 
       {/* The 5-Step Process Pipeline */}
-      {expanded && (
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_minmax(140px,0.8fr)]">
+      <Fold open={expanded}>
+        <div className="grid pt-3 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_minmax(140px,0.8fr)]">
           {STEPS.map((step) => {
             const isSpa = step.id === 'spa'
             const isSelected = currentStageId === step.id
@@ -194,7 +195,7 @@ export function BookingPipelineFlow({ counts, selection, onSelect, onClear, clas
             )
           })}
         </div>
-      )}
+      </Fold>
     </div>
   )
 }

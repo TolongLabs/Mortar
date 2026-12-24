@@ -11,6 +11,8 @@ import { formatRm } from '@/components/case/format'
 import { DateField } from '@/components/bookings/DateField'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Swap } from '@/components/ui/arrive'
+import { Fold } from '@/components/ui/fold'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { CloseCaseDialog } from '@/components/case-v2/CloseCaseDialog'
@@ -296,260 +298,268 @@ export function FlowCardView({
       className={`${CARD} space-y-5 p-6 font-v2-sans text-v2-text outline-none`}
     >
       <p className="text-[13px] leading-[18px] text-v2-text-muted">Do This Now</p>
-      {emailScreen ? (
-        <>
-          <p className="v2-lead font-medium">
-            Check the {mailing.length} {mailing.length === 1 ? 'email' : 'emails'}, then save{' '}
-            {mailing.length === 1 ? 'it' : 'them'} as drafts.
-          </p>
-          <EmailScreen
-            booking={booking}
-            banks={mailing}
-            papers={view.papers}
-            senderName={senderName}
-            mainLabel={`Save All ${mailing.length} As Drafts`}
-            canDownloadPapers={has('download_papers')}
-            onSaved={async () => {
-              await run(async () => undefined)
-              setEmails(false)
-            }}
-            onBack={() => setEmails(false)}
-            onError={onError}
-          />
-        </>
-      ) : (
-        <>
-          <p className="v2-lead font-medium">{card.sentence}</p>
-          {card.note && <p className="rounded-v2-md bg-v2-surface-muted p-3 text-[14px]">Legal's note: {card.note}</p>}
-
-          {['bank_slow', 'better_rate_waiting'].includes(card.id) && view.banks.some((entry) => entry.banker) && (
-            <p className="text-[14px] text-v2-text-secondary">
-              {view.banks
-                .filter((entry) => entry.banker)
-                .map((entry) => `${entry.banker}, banker at ${entry.bank}`)
-                .join('; ')}
+      <Swap id={emailScreen ? 'emails' : card.id} className="space-y-5">
+        {emailScreen ? (
+          <>
+            <p className="v2-lead font-medium">
+              Check the {mailing.length} {mailing.length === 1 ? 'email' : 'emails'}, then save{' '}
+              {mailing.length === 1 ? 'it' : 'them'} as drafts.
             </p>
-          )}
-
-          {card.missing.length > 0 && (
-            <ul className="list-disc space-y-1 pl-5 text-[15px]" aria-label="Missing papers">
-              {card.missing.map((entry) => (
-                <li key={entry.document}>{entry.label}</li>
-              ))}
-            </ul>
-          )}
-
-          {uploads && (
-            <div
-              className="rounded-v2-md border border-dashed border-v2-strong p-5 text-center text-[14px] text-v2-text-secondary"
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => {
-                event.preventDefault()
-                void dropFiles(event.dataTransfer.files)
+            <EmailScreen
+              booking={booking}
+              banks={mailing}
+              papers={view.papers}
+              senderName={senderName}
+              mainLabel={`Save All ${mailing.length} As Drafts`}
+              canDownloadPapers={has('download_papers')}
+              onSaved={async () => {
+                await run(async () => undefined)
+                setEmails(false)
               }}
-            >
-              {reading
-                ? 'Reading the files...'
-                : `${offerCard ? "Drop the files here, including the bank's offer letter. " : 'Drop the files here. '}PDF, JPG, PNG or Word (.docx). Up to 15\u00a0MB each.`}
-            </div>
-          )}
-          <input
-            ref={files}
-            type="file"
-            multiple
-            className="sr-only"
-            tabIndex={-1}
-            aria-label="Choose files"
-            accept=".pdf,.jpg,.jpeg,.png,.docx,.heic"
-            onChange={(event) => {
-              if (event.target.files?.length) void dropFiles(event.target.files)
-              event.target.value = ''
-            }}
-          />
+              onBack={() => setEmails(false)}
+              onError={onError}
+            />
+          </>
+        ) : (
+          <>
+            <p className="v2-lead font-medium">{card.sentence}</p>
+            {card.note && (
+              <p className="rounded-v2-md bg-v2-surface-muted p-3 text-[14px]">Legal's note: {card.note}</p>
+            )}
 
-          {card.id === 'ready_to_submit' && (
-            <div className="space-y-3">
-              <ul className="space-y-2" aria-label="Banks to submit to">
-                {allBanks.map((entry) => (
-                  <li key={entry.bank} className="flex flex-wrap items-center gap-2">
-                    <Checkbox
-                      id={`bank-${entry.bank}`}
-                      checked={ticked[entry.bank] ?? true}
-                      onCheckedChange={(on) => setTicked((before) => ({ ...before, [entry.bank]: on === true }))}
-                    />
-                    <Label
-                      htmlFor={`bank-${entry.bank}`}
-                      className="min-h-11 min-w-32 flex-1 items-center sm:flex-none flex"
-                    >
-                      {entry.bank}
-                    </Label>
-                    <Input
-                      type="email"
-                      aria-label={`Banker email for ${entry.bank}`}
-                      placeholder="Email (optional)"
-                      value={emailOf[entry.bank] ?? ''}
-                      onChange={(event) => setEmailOf((before) => ({ ...before, [entry.bank]: event.target.value }))}
-                      className="h-9 min-w-0 flex-1 sm:max-w-72"
-                    />
-                    {entry.banker.trim() === '' && (
-                      <Input
-                        aria-label={`Banker for ${entry.bank}`}
-                        placeholder="Banker"
-                        value={bankerOf[entry.bank] ?? ''}
-                        onChange={(event) => setBankerOf((before) => ({ ...before, [entry.bank]: event.target.value }))}
-                        className="h-9 min-w-0 flex-1 sm:max-w-72"
-                      />
-                    )}
-                  </li>
+            {['bank_slow', 'better_rate_waiting'].includes(card.id) && view.banks.some((entry) => entry.banker) && (
+              <p className="text-[14px] text-v2-text-secondary">
+                {view.banks
+                  .filter((entry) => entry.banker)
+                  .map((entry) => `${entry.banker}, banker at ${entry.bank}`)
+                  .join('; ')}
+              </p>
+            )}
+
+            {card.missing.length > 0 && (
+              <ul className="list-disc space-y-1 pl-5 text-[15px]" aria-label="Missing papers">
+                {card.missing.map((entry) => (
+                  <li key={entry.document}>{entry.label}</li>
                 ))}
               </ul>
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  aria-label="Another bank"
-                  placeholder="Add another bank"
-                  value={newBank}
-                  onChange={(event) => setNewBank(event.target.value)}
-                  className="h-9 min-w-0 flex-1 sm:max-w-72"
+            )}
+
+            {uploads && (
+              <div
+                className="rounded-v2-md border border-dashed border-v2-strong p-5 text-center text-[14px] text-v2-text-secondary"
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault()
+                  void dropFiles(event.dataTransfer.files)
+                }}
+              >
+                {reading
+                  ? 'Reading the files...'
+                  : `${offerCard ? "Drop the files here, including the bank's offer letter. " : 'Drop the files here. '}PDF, JPG, PNG or Word (.docx). Up to 15\u00a0MB each.`}
+              </div>
+            )}
+            <input
+              ref={files}
+              type="file"
+              multiple
+              className="sr-only"
+              tabIndex={-1}
+              aria-label="Choose files"
+              accept=".pdf,.jpg,.jpeg,.png,.docx,.heic"
+              onChange={(event) => {
+                if (event.target.files?.length) void dropFiles(event.target.files)
+                event.target.value = ''
+              }}
+            />
+
+            {card.id === 'ready_to_submit' && (
+              <div className="space-y-3">
+                <ul className="space-y-2" aria-label="Banks to submit to">
+                  {allBanks.map((entry) => (
+                    <li key={entry.bank} className="flex flex-wrap items-center gap-2">
+                      <Checkbox
+                        id={`bank-${entry.bank}`}
+                        checked={ticked[entry.bank] ?? true}
+                        onCheckedChange={(on) => setTicked((before) => ({ ...before, [entry.bank]: on === true }))}
+                      />
+                      <Label
+                        htmlFor={`bank-${entry.bank}`}
+                        className="min-h-11 min-w-32 flex-1 items-center sm:flex-none flex"
+                      >
+                        {entry.bank}
+                      </Label>
+                      <Input
+                        type="email"
+                        aria-label={`Banker email for ${entry.bank}`}
+                        placeholder="Email (optional)"
+                        value={emailOf[entry.bank] ?? ''}
+                        onChange={(event) => setEmailOf((before) => ({ ...before, [entry.bank]: event.target.value }))}
+                        className="h-9 min-w-0 flex-1 sm:max-w-72"
+                      />
+                      {entry.banker.trim() === '' && (
+                        <Input
+                          aria-label={`Banker for ${entry.bank}`}
+                          placeholder="Banker"
+                          value={bankerOf[entry.bank] ?? ''}
+                          onChange={(event) =>
+                            setBankerOf((before) => ({ ...before, [entry.bank]: event.target.value }))
+                          }
+                          className="h-9 min-w-0 flex-1 sm:max-w-72"
+                        />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    aria-label="Another bank"
+                    placeholder="Add another bank"
+                    value={newBank}
+                    onChange={(event) => setNewBank(event.target.value)}
+                    className="h-9 min-w-0 flex-1 sm:max-w-72"
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={newBank.trim() === ''}
+                    onClick={() => {
+                      const name = newBank.trim()
+                      if (!allBanks.some((entry) => entry.bank === name))
+                        setExtra((before) => [...before, { bank: name, banker: '', status: '' }])
+                      setNewBank('')
+                    }}
+                  >
+                    Add Bank
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {pickAgain && (
+              <p role="status" className="text-[15px]">
+                That offer changed. Pick an offer again.
+              </p>
+            )}
+            {cardOffers.length > 0 && (
+              <OfferPanel
+                offers={cardOffers}
+                selectedId={chosen?.id ?? null}
+                onSelect={setOfferId}
+                canEdit={has('edit_offer')}
+                onSave={async (id, fields) => {
+                  const made = await run(() => editFlowOffer(booking.id, id, fields))
+                  // An edit makes a new offer row with a new id; keep acting on it.
+                  if (made && id === chosen?.id) setOfferId(made.id)
+                  return made !== undefined
+                }}
+              />
+            )}
+
+            {showSpa && spa && (
+              <div className="space-y-2">
+                <p className="text-[15px]" aria-label="Loan amount">
+                  {spa.fields.bank === 'Cash'
+                    ? 'Cash purchase, no loan'
+                    : amountKnown
+                      ? `${spa.fields.bank}: loan ${formatRm(spa.fields.loanAmountRm ?? 0)}`
+                      : `${spa.fields.bank}: loan amount not read from the offer, check it`}
+                </p>
+                <ul className="space-y-2" aria-label="eSPA checks">
+                  {[
+                    {
+                      ok: accepted?.nameUnit === 'match' && !spa.problems.includes('name_unit'),
+                      good: 'Name and unit match the papers',
+                      bad: 'The name or unit differs from the papers'
+                    },
+                    {
+                      ok: !spa.problems.includes('amount_over_price'),
+                      good: 'The loan is within the price',
+                      bad: 'The loan is more than the price'
+                    }
+                  ]
+                    .filter((row) => !(uncheckedOnly && row.good.startsWith('Name and unit')))
+                    // An unread amount proves nothing about the price, so it earns no tick.
+                    .filter((row) => amountKnown || spa.fields.bank === 'Cash' || !row.good.startsWith('The loan'))
+                    .map((row) => (
+                      <li
+                        key={row.good}
+                        className={`flex items-center gap-2 text-[15px] ${row.ok ? '' : 'text-v2-warning-fg'}`}
+                      >
+                        {row.ok ? (
+                          <Check aria-hidden="true" className="size-4 text-v2-positive-fg" />
+                        ) : (
+                          <span aria-hidden="true">!</span>
+                        )}
+                        {row.ok ? row.good : row.bad}
+                      </li>
+                    ))}
+                </ul>
+                {uncheckedOnly && (
+                  <p className="text-[13px] text-v2-text-secondary">
+                    Name and unit not checked against the offer letter.{' '}
+                    {uncheckedOnly.documentId ? (
+                      <a
+                        className="text-v2-link underline-offset-4 hover:underline"
+                        href={documentFileUrl(uncheckedOnly.documentId)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Open the letter to check.
+                      </a>
+                    ) : (
+                      'Open the letter to check.'
+                    )}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <Fold key={`date-${card.id}`} open={pickerShown} className="mb-0">
+              <div className="pb-5">
+                <DateField
+                  id="flow-date"
+                  label={has('pick_signing_date') ? 'Signing Date' : 'Check Again On'}
+                  value={date}
+                  onChange={setDate}
+                  min={today}
+                  today={today}
                 />
+              </div>
+            </Fold>
+
+            <Fold key={`note-${card.id}`} open={needsNote && asking === 'note'} className="mb-0">
+              <div className="space-y-1 pb-5">
+                <Label htmlFor="flow-note">What Should Sales Fix?</Label>
+                <Input id="flow-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={300} />
+              </div>
+            </Fold>
+
+            <div className="flex flex-wrap gap-2">
+              {actions
+                .filter((entry) => entry.id !== 'save_drafts' && (entry.id !== 'edit_offer' || entry === mainEntry))
+                .map((entry) => button(entry, entry.id === mainId))}
+              {card.id === 'says_no_manager' && has('release_or_keep') && (
                 <Button
                   type="button"
                   variant="secondary"
-                  size="sm"
-                  disabled={newBank.trim() === ''}
                   onClick={() => {
-                    const name = newBank.trim()
-                    if (!allBanks.some((entry) => entry.bank === name))
-                      setExtra((before) => [...before, { bank: name, banker: '', status: '' }])
-                    setNewBank('')
+                    awaitingRelease.current = false
+                    void choose('keep_trying')
                   }}
                 >
-                  Add Bank
+                  Keep Trying
                 </Button>
-              </div>
-            </div>
-          )}
-
-          {pickAgain && (
-            <p role="status" className="text-[15px]">
-              That offer changed. Pick an offer again.
-            </p>
-          )}
-          {cardOffers.length > 0 && (
-            <OfferPanel
-              offers={cardOffers}
-              selectedId={chosen?.id ?? null}
-              onSelect={setOfferId}
-              canEdit={has('edit_offer')}
-              onSave={async (id, fields) => {
-                const made = await run(() => editFlowOffer(booking.id, id, fields))
-                // An edit makes a new offer row with a new id; keep acting on it.
-                if (made && id === chosen?.id) setOfferId(made.id)
-                return made !== undefined
-              }}
-            />
-          )}
-
-          {showSpa && spa && (
-            <div className="space-y-2">
-              <p className="text-[15px]" aria-label="Loan amount">
-                {spa.fields.bank === 'Cash'
-                  ? 'Cash purchase, no loan'
-                  : amountKnown
-                    ? `${spa.fields.bank}: loan ${formatRm(spa.fields.loanAmountRm ?? 0)}`
-                    : `${spa.fields.bank}: loan amount not read from the offer, check it`}
-              </p>
-              <ul className="space-y-2" aria-label="eSPA checks">
-                {[
-                  {
-                    ok: accepted?.nameUnit === 'match' && !spa.problems.includes('name_unit'),
-                    good: 'Name and unit match the papers',
-                    bad: 'The name or unit differs from the papers'
-                  },
-                  {
-                    ok: !spa.problems.includes('amount_over_price'),
-                    good: 'The loan is within the price',
-                    bad: 'The loan is more than the price'
-                  }
-                ]
-                  .filter((row) => !(uncheckedOnly && row.good.startsWith('Name and unit')))
-                  // An unread amount proves nothing about the price, so it earns no tick.
-                  .filter((row) => amountKnown || spa.fields.bank === 'Cash' || !row.good.startsWith('The loan'))
-                  .map((row) => (
-                    <li
-                      key={row.good}
-                      className={`flex items-center gap-2 text-[15px] ${row.ok ? '' : 'text-v2-warning-fg'}`}
-                    >
-                      {row.ok ? (
-                        <Check aria-hidden="true" className="size-4 text-v2-positive-fg" />
-                      ) : (
-                        <span aria-hidden="true">!</span>
-                      )}
-                      {row.ok ? row.good : row.bad}
-                    </li>
-                  ))}
-              </ul>
-              {uncheckedOnly && (
-                <p className="text-[13px] text-v2-text-secondary">
-                  Name and unit not checked against the offer letter.{' '}
-                  {uncheckedOnly.documentId ? (
-                    <a
-                      className="text-v2-link underline-offset-4 hover:underline"
-                      href={documentFileUrl(uncheckedOnly.documentId)}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Open the letter to check.
-                    </a>
-                  ) : (
-                    'Open the letter to check.'
-                  )}
-                </p>
+              )}
+              {card.id === 'drafts_saved' && (
+                <Button type="button" variant="secondary" onClick={openEmails}>
+                  Open Drafts Again
+                </Button>
               )}
             </div>
-          )}
-
-          {pickerShown && (
-            <DateField
-              id="flow-date"
-              label={has('pick_signing_date') ? 'Signing Date' : 'Check Again On'}
-              value={date}
-              onChange={setDate}
-              min={today}
-              today={today}
-            />
-          )}
-
-          {needsNote && asking === 'note' && (
-            <div className="space-y-1">
-              <Label htmlFor="flow-note">What Should Sales Fix?</Label>
-              <Input id="flow-note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={300} />
-            </div>
-          )}
-
-          <div className="flex flex-wrap gap-2">
-            {actions
-              .filter((entry) => entry.id !== 'save_drafts' && (entry.id !== 'edit_offer' || entry === mainEntry))
-              .map((entry) => button(entry, entry.id === mainId))}
-            {card.id === 'says_no_manager' && has('release_or_keep') && (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  awaitingRelease.current = false
-                  void choose('keep_trying')
-                }}
-              >
-                Keep Trying
-              </Button>
-            )}
-            {card.id === 'drafts_saved' && (
-              <Button type="button" variant="secondary" onClick={openEmails}>
-                Open Drafts Again
-              </Button>
-            )}
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </Swap>
       {summary && (
         <CloseCaseDialog
           open={closing}

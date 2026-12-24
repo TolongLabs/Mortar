@@ -37,6 +37,7 @@ import { SAMPLE_SHEET } from '@/components/samples/samples'
 import { SheetReview } from '@/components/import/SheetReview'
 import { SheetReadError, readSheetFile } from '@/components/import/readSheetFile'
 import { Button } from '@/components/ui/button'
+import { ARRIVE, Swap } from '@/components/ui/arrive'
 import { Skeleton } from '@/components/ui/skeleton'
 import { notify } from '@/components/ui/toastConfig'
 import { CARD, StatusPill, WidgetCard } from '@/components/v2/Card'
@@ -274,7 +275,7 @@ export function ImportPage() {
         )}
 
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2.08fr)_minmax(0,1fr)] [&>*]:min-w-0">
-          <div className="flex min-w-0 flex-col gap-4">
+          <Swap id={tab} className="flex min-w-0 flex-col gap-4">
             {tab === 'upload' ? (
               <div className="space-y-3">
                 <DropZone
@@ -328,7 +329,7 @@ export function ImportPage() {
                 />
               </div>
             )}
-          </div>
+          </Swap>
 
           <WidgetCard title="What The Sheet Needs" className="gap-3 p-5">
             <ul className="grid grid-cols-1 gap-x-2 gap-y-1.5 text-[13px] leading-[18px] sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-[repeat(4,auto)]">
@@ -374,19 +375,21 @@ export function ImportPage() {
         </div>
 
         {tab === 'upload' && sheet && (
-          <div className={IMPORT_CARD}>
+          <div className={cn(IMPORT_CARD, ARRIVE)}>
             <SheetReview sheet={sheet} importing={importing} onImport={(drafts) => void runImport(drafts)} />
           </div>
         )}
         {imported && (
-          <ImportedCard
-            importId={imported.importId}
-            bookings={imported.bookings}
-            onUndone={async () => {
-              setImported(null)
-              await refresh()
-            }}
-          />
+          <div key={imported.importId} className={ARRIVE}>
+            <ImportedCard
+              importId={imported.importId}
+              bookings={imported.bookings}
+              onUndone={async () => {
+                setImported(null)
+                await refresh()
+              }}
+            />
+          </div>
         )}
       </div>
     </div>

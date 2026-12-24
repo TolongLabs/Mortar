@@ -1,8 +1,8 @@
 import { useId, useState, type ReactNode } from 'react'
-import { ChevronDown } from 'lucide-react'
 import type { BookedAgainstExpected, CohortResult } from '@mortar/core'
 import { formatDate, formatRm, formatRmCompact } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
+import { Fold, FoldChevron } from '@/components/ui/fold'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { WidgetCard } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
@@ -196,13 +196,18 @@ export function HowThisIsCounted({ method, action }: { method: ReactNode; action
           className="-ml-2 flex h-6 w-fit px-2"
         >
           How This Is Counted
-          <ChevronDown aria-hidden="true" className={cn(open && 'rotate-180')} />
+          <FoldChevron open={open} />
         </Button>
         {action}
       </span>
-      <div id={contentId} hidden={!open} className="text-[13px] leading-[18px] text-v2-text-secondary">
-        {method}
-      </div>
+      <Fold
+        open={open}
+        keep
+        id={contentId}
+        className="-mt-2 text-[13px] leading-[18px] text-v2-text-secondary @4xl:[@media(max-height:859px)]:mt-0"
+      >
+        <div className="pt-2 @4xl:[@media(max-height:859px)]:pt-0">{method}</div>
+      </Fold>
     </>
   )
 }
