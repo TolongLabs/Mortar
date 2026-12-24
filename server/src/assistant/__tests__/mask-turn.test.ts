@@ -33,10 +33,14 @@ describe('createTurnMask', () => {
   test('a request that opens with Mark is not a person, and a person called Mark is still hidden', () => {
     const m = createTurnMask()
     for (const asked of ['Mark every stalled booking as signed', 'Please mark this as done', 'Mark BK-0042 as signed'])
-      expect(m.mask(asked).toLowerCase()).toBe(asked.toLowerCase())
+      expect(m.maskAsked(asked)).toBe(asked)
     expect(m.mask('Mark Lim called about the loan')).not.toMatch(/Mark|Lim/)
     expect(m.mask('Please call Mark this week')).not.toContain('Mark')
     expect(m.mask('Mark wants to cancel')).not.toContain('Mark')
+    // Only a question is read this way, and not when the case has a Mark.
+    expect(m.mask('Mark the banker said yes')).not.toContain('Mark')
+    m.learnName('Mark Tan')
+    expect(m.maskAsked('Mark the banker said yes')).not.toMatch(/mark/i)
   })
 
   test('what a booking waits on stays readable, and a person in that line is still hidden', () => {
@@ -69,9 +73,24 @@ describe('createTurnMask', () => {
     }
     expect(m.mask('Perdana Mutual Kumar called')).not.toMatch(/Perdana|Kumar/)
     expect(m.mask('Sri Muda Bank, Kumar Selvam')).not.toMatch(/Kumar|Selvam/)
+    // Staff type these fields, so a banker's or a lawyer's name can be in one.
+    const typed = ['Maybank Farid Rahman', 'Maybank - Farid Rahman', 'Messrs Siti Aminah']
+    const t = createTurnMask(typed)
+    for (const field of typed)
+      expect(t.mask(`bank applications: ${field} (submitted)`)).not.toMatch(/Farid|Rahman|Aminah/)
     const taught = createTurnMask(banks)
     taught.learnName('Nur Cahaya')
     expect(taught.mask('Cahaya Islamic Bank')).not.toContain('Cahaya')
+  })
+
+  test('a month beside its day or year stays readable, and a person called Jan does not', () => {
+    const m = createTurnMask()
+    expect(m.mask('15 Oct 2026 buyer hesitant')).toBe('15 Oct 2026 buyer hesitant')
+    expect(m.mask('Nov 2026: 17 recorded, none since Dec')).toBe('Nov 2026: 17 recorded, none since Dec')
+    expect(m.mask('Please call Jan')).not.toContain('Jan')
+    m.learnName('Jan Lee')
+    m.learnName('Jan Ooi')
+    expect(m.mask('Please call Jan')).not.toContain('Jan')
   })
 
   test('a phone or an IC typed into a firm or bank field is still hidden', () => {

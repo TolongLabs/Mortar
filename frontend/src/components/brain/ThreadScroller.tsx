@@ -64,6 +64,9 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
   const fromTop =
     !!last?.about || !!last?.blocks?.some((b) => ['analysis', 'projection', 'figures', 'thread_ask'].includes(b.kind))
 
+  /** Such a turn, and whether its drawing is there yet. */
+  const topOf = fromTop && `${chat.id} ${last.id} ${!!last.blocks?.length}`
+
   // A question just sent goes to the top. A chat just opened, or its saved turns just read, shows its end, where the
   // suggested questions are, so the page and the Ask window open one thread alike.
   const asked = chat.pending?.id
@@ -72,6 +75,7 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
   const placed = useRef<{ opened: string; asked?: number }>(undefined)
   /** The number of turns it opened on, until a question is asked: none of them is a new answer to read from its top. */
   const openedOn = useRef(-1)
+  const topped = useRef<string | false>(false)
   useLayoutEffect(() => {
     const was = placed.current
     placed.current = { opened, asked }
@@ -87,11 +91,17 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
     const box = ref.current!
     // A move up whose scroll event has not arrived yet still counts.
     if (box.scrollTop < lastTop.current && gapBelow(box) > 1) following.current = false
-    if (following.current && fromTop && turns !== openedOn.current) return place()
+    // Once for its question and once for its drawing: later words do not pull a person who has moved on back up.
+    const seen = topped.current === topOf
+    topped.current = topOf
+    if (following.current && topOf && turns !== openedOn.current) {
+      if (!seen) return place()
+      return void (lastTop.current = box.scrollTop)
+    }
     if (following.current) box.scrollTop = box.scrollHeight
     lastTop.current = box.scrollTop
     setAway(!following.current && gapBelow(box) > 1)
-  }, [words, checks, fromTop, turns])
+  }, [words, checks, topOf, turns])
 
   // The question box grows with its page pill, an image or a long question. The end of the thread stays just above it.
   // The side pane, the sidebar and the window change the width, and the words wrap again. The browser keeps the line

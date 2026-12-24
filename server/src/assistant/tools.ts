@@ -478,7 +478,11 @@ const UNTRUSTED_NOTE =
 
 /** Wraps a result that carries message bodies, so nothing a buyer wrote can read as a command. */
 export function fenced(about: string, text: string, note = UNTRUSTED_NOTE): string {
-  return [`--- begin untrusted data for ${about} ---`, note, text, `--- end untrusted data for ${about} ---`].join('\n')
+  // Saved words can hold a fence line of their own.
+  const inside = text.replace(/-{3,}(?= *(?:begin|end) untrusted)/gi, '-')
+  return [`--- begin untrusted data for ${about} ---`, note, inside, `--- end untrusted data for ${about} ---`].join(
+    '\n'
+  )
 }
 
 /** Free-text words a search matches, lowercased and stripped of the punctuation an id or a unit carries. */

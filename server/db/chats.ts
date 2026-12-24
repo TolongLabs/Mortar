@@ -115,7 +115,7 @@ function scrubWith(mask: ReturnType<typeof createTurnMask>, drawn = false) {
   const streets = (text: string) => text.replace(STREET, '[hidden]').replace(STREET_NAME, '[hidden]')
   const clean = (text: string) => {
     const kept: string[] = []
-    const masked = mask.mask(text)
+    const masked = mask.maskAsked(text)
     const readable = drawn ? masked.replace(TOKEN, (t) => (t.startsWith('[ADDR') ? mask.unmask(t) : t)) : masked
     const shown = readable.replace(TOKEN, (t) => mask.restore(t) ?? '[hidden]').replace(EMAIL, '[hidden]')
     return (

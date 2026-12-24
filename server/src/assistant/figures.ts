@@ -145,6 +145,16 @@ const FACT = new RegExp(
 const VALUE = new RegExp(String.raw`^([-\u2212])?(RM ?)?(${NUMBER})(?:( ?%)|( [Dd]ays?)|( [Mm]onths?)|( km)|([mk]))?$`)
 const COMPACT: Record<string, number> = { m: 1_000_000, k: 1_000 }
 
+/** From two up, in order; "one" is rarely a count, and "six months" is a span of time. The rest never equal a number of rows. */
+const NUMBER_WORDS =
+  'two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(
+    ' '
+  )
+const NUMBER_WORD = new RegExp(
+  String.raw`\b(?:${NUMBER_WORDS.join('|')}|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|millions?|dozens?)\b(?! (?:weeks?|months?|years?)\b)`,
+  'gi'
+)
+
 const plain = (value: string) => value.normalize('NFKC').replace(LONG_MONTH, (month) => month.slice(0, 3))
 
 const unitOf = (m: (string | undefined)[]): Unit =>
@@ -189,7 +199,11 @@ export function createFigureLedger() {
     add(tool: string, result: string) {
       if (!SOURCES.has(tool)) return
       // A buyer or a banker can write any number, and messages come last in a case.
-      const own = plain(result).split('recent messages: begin untrusted message data')[0]!
+      const own = plain(result)
+        .split('recent messages: begin untrusted message data')[0]!
+        // An update's note and a task's title are typed by staff.
+        .replace(/^( {2}\d{1,2} \p{L}+ \d{4} [a-z_ ]+): .*$/gmu, '$1')
+        .replace(/, title: .*$/gm, '')
       // Every line of a case is about its booking, unit and buyer, which only its first line names.
       const [, id, unit, buyer] = (tool === 'get_case' && /^(BK-\d+): (\S+) .*?; buyer (\[NAME_\d+\])/m.exec(own)) || []
       const whose = [id, unit, buyer].join(' ')
@@ -322,8 +336,19 @@ export function composeFigures(
     for (const digits of rest.match(/\p{N}[\p{N}.,]*/gu) ?? []) {
       const value = Number(digits.replace(/[.,]+$/, '').replace(/,/g, ''))
       if (counts === null) refuse(`${what} mixes words and a figure. Give the figure alone, as a result writes it.`)
-      const known = value === counts || lines.some((line) => line.facts.some((f) => f.value === value))
-      if (!known) refuse(`${what} has the number ${digits}, which no result gave you. Leave it out of the words.`)
+      if (!Number.isFinite(value)) refuse(`${what} has the number ${digits}, which cannot be read.`)
+    }
+    // With its unit: "44 bookings" in a result is no "RM 44m" here.
+    const left = rest.replace(FACT, (found) => {
+      const said = readValue(found)
+      if (said && ((said.unit === 'count' && said.value === counts) || findFact(said, lines))) return ' '
+      return refuse(`${what} has "${found.trim()}", which no result gave you. Leave it out of the words.`)
+    })
+    if (/\p{N}/u.test(left)) refuse(`${what} has a number no result gave you. Leave it out of the words.`)
+    for (const [word] of left.matchAll(NUMBER_WORD)) {
+      const at = NUMBER_WORDS.indexOf(word.toLowerCase())
+      if (at < 0 || at + 2 !== counts)
+        refuse(`${what} has the number "${word}" in words. Write figures as a result does.`)
     }
     const gate = createAnswerGate(mask.restore, mayName)
     return (gate.push(written) + gate.flush()).trim()

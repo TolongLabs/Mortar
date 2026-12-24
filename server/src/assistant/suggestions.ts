@@ -200,12 +200,12 @@ export async function generateSuggestions(input: GenerateSuggestionsInput): Prom
     if (recent.length > 0) {
       lines.push('Earlier turns:')
       for (const turn of recent) {
-        lines.push(`Q: ${input.mask.mask(turn.question, input.isOwnQuestion(turn.question))}`)
+        lines.push(`Q: ${input.mask.maskAsked(turn.question, input.isOwnQuestion(turn.question))}`)
         lines.push(`A: ${shorten(input.mask.mask(turn.answer), MAX_HISTORY_ANSWER_FOR_SUGGESTIONS)}`)
       }
       lines.push('')
     }
-    lines.push(`Latest question: ${input.mask.mask(input.question, input.isOwnQuestion(input.question))}`)
+    lines.push(`Latest question: ${input.mask.maskAsked(input.question, input.isOwnQuestion(input.question))}`)
     lines.push(`Latest answer: ${maskedAnswer}`)
 
     const userText = lines.join('\n')

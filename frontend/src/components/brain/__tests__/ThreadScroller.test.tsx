@@ -106,6 +106,36 @@ describe('ThreadScroller', () => {
     expect(answered('next_step')).toBe(76)
   })
 
+  it('leaves a person at the end of a drawing there while its words still arrive', () => {
+    let top = 0
+    vi.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockImplementation(() => top)
+    vi.spyOn(HTMLElement.prototype, 'scrollTop', 'set').mockImplementation((value) => void (top = Math.min(value, 800)))
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(1000)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return { top: this.hasAttribute('data-turn') ? 100 - top : 0 } as DOMRect
+    })
+    const chat = { id: 'c', history: 'loaded', at: '', turns: [], pending: null, decisions: {}, due: {} }
+    const draw = (text: string | null) => {
+      const answer = text === null ? null : { text, citations: [] }
+      const blocks = text === null ? [] : [{ kind: 'thread_ask' }]
+      const pending = { id: 0, question: 'Q', answer, reply: null, source: 'assistant', tools: [], blocks }
+      return (
+        <ThreadScroller chat={{ ...chat, pending } as unknown as Chat} className="">
+          <p data-turn="" />
+        </ThreadScroller>
+      )
+    }
+    const { container, rerender } = render(draw(null))
+    const box = container.querySelector('[data-thread]')!
+    rerender(draw('One'))
+    top = 800
+    fireEvent.scroll(box)
+    rerender(draw('One two'))
+    rerender(draw('One two three'))
+    expect(top).toBe(800)
+  })
+
   it('stays at the end of an answer being followed when the width changes, and leaves one being read alone', () => {
     let top = 0
     let height = 1000

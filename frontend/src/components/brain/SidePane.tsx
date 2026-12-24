@@ -309,7 +309,9 @@ export function SidePane({
           }}
           onCloseAutoFocus={(e) => {
             e.preventDefault()
-            from.current?.focus({ preventScroll: true })
+            // A thread picked here replaces the page, and the button that opened the sheet with it.
+            const back = from.current?.isConnected ? from.current : document.querySelector<HTMLElement>('main')
+            back?.focus({ preventScroll: true })
           }}
         >
           <SheetTitle className="sr-only">{NAME}</SheetTitle>

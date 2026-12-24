@@ -359,6 +359,19 @@ describe.skipIf(!TEST_DATABASE_URL)('Today and the booking threads', () => {
     expect(body.turns[0]).toMatchObject({ withheld: true })
   })
 
+  test("a thread's turn rests on every booking Today had read, and hides their people", async () => {
+    const [id, other] = [await booking(), await booking('Gopal Raju')]
+    today = [[['get_case', { bookingId: other }]], [askCall(id, 'Another buyer earns more. Does this one?')], 'Done.']
+    await ask()
+    const [kept] = await turnsOf(id)
+    expect(kept!.booking_ids).toEqual(expect.arrayContaining([id, other]))
+    today = [[['get_case', { bookingId: other }]], [askCall(id, '[NAME_1] earns more. Does this one?')], 'Done.']
+    await ask({ question: `What about ${other}?` })
+    const child = sent.filter((b) => aboutOf(b) === id && !isToday(b)).pop()!
+    expect(JSON.stringify(child)).not.toMatch(/Gopal|Raju/)
+    expect(JSON.stringify(child)).toContain('earns more')
+  })
+
   test('an asked thread reaches no thread and proposes nothing', async () => {
     const [id, other] = [await booking(), await booking()]
     today = [[askCall(id)], 'Done.']

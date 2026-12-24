@@ -188,6 +188,32 @@ describe('words', () => {
     expect(draw({ ...bars(['Bank', '22'], ['Buyer', '3']), title: 'Top 2 Holders' }).block).not.toBeNull()
   })
 
+  test('a number in words needs its unit too, and one written out counts as a number', () => {
+    for (const label of [
+      'RM 51m Lost',
+      '51 Days Late',
+      '22% With Bank',
+      'Expected 57 Buyers',
+      'Ninety SPAs',
+      'Two Dozen'
+    ])
+      expect(draw(one(label, '21')).block).toBeNull()
+    for (const label of ['RM 13.3m With Bank', '51% Signed', 'Next Six Months'])
+      expect(draw(one(label, '21')).block).not.toBeNull()
+    expect(draw({ ...bars(['Bank', '22'], ['Buyer', '3']), title: 'The Two Holders' }).block).not.toBeNull()
+  })
+
+  test("an update's note and a task's title are no source", () => {
+    const typed = [
+      'BK-0042: A-12-03 (Aster Heights); buyer [NAME_1]; RM 612,800',
+      '  8 Dec 2026 buyer hesitant: short by RM 77,000 (recorded by [NAME_2])',
+      '  T-77: 2026-12-28 call buyer, title: ask about RM 78,000 (sales)'
+    ].join('\n')
+    for (const value of ['RM 77,000', 'RM 78,000'])
+      expect(draw(one('BK-0042', value), [['get_case', typed]]).block).toBeNull()
+    expect(draw(one('BK-0042', 'RM 612,800'), [['get_case', typed]]).block).not.toBeNull()
+  })
+
   test("a table's words hold no figure and only its own row's dates", () => {
     const { block } = draw(table(['Booked', 'Waiting', 'Stage'], ['BK-0042', '8 Dec 2026', '6 days', 'With Bank']))
     expect(block!.rows).toEqual([

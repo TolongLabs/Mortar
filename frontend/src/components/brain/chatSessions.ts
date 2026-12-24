@@ -442,6 +442,7 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
     (chatId: string) => {
       requests.current.get(chatId)?.controller.abort()
       requests.current.delete(chatId)
+      queued.current.delete(chatId)
       // The list is read again if the booking's thread is started again: the server may still hold it.
       listing.current = undefined
       const fresh = newChatEntry(saved)
@@ -667,7 +668,11 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
           refused = error.status === 404
         })
         // Stopped, signed out or gone elsewhere: nothing more is added here.
-        if (controller.signal.aborted) return stopped
+        if (controller.signal.aborted) {
+          // Deleted while it was asking threads: the server still saved what they answered.
+          if (!stopped) leaveThreads()
+          return stopped
+        }
         if (request.answered) {
           if (saved) patch({ kept })
           return true

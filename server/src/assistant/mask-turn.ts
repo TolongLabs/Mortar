@@ -11,6 +11,7 @@
  * second, request-wide numbering and rewrites each call's tokens onto it: the
  * same person is the same token in round one and round three.
  */
+import { BANKS, KNOWN_BANKS } from '@mortar/core'
 import type { Booking, Message, LoanApplication } from '@mortar/core'
 import { maskForAi, type KnownValue } from '../documents/mask'
 
@@ -62,6 +63,14 @@ const HELD = 0xe000
 /** A long tool result is masked a few lines at a time, for speed. A line is never cut, so no name or number is. */
 const PIECE = 3000
 
+/** Never a bank as staff typed it: that field can hold a banker's name too. */
+const BANK_NAMES = [...KNOWN_BANKS, ...BANKS].map((bank) => bank.toLowerCase())
+const MONTH = /^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)$/
+/** Whether the word at `at` is written as a month: beside a day or a year, or after a word such as "since". */
+const isDated = (text: string, at: number, token: string) =>
+  /(?:\d(?:st|nd|rd|th)?|\b(?:in|since|until|till|during|last|next|this|early|mid|late)) ?$/i.test(text.slice(0, at)) ||
+  /^,? ?\d/.test(text.slice(at + token.length))
+
 export function createTurnMask(safeTerms: Iterable<string> = []) {
   const known: KnownValue[] = []
   const learned = new Set<string>()
@@ -101,9 +110,9 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
   const isPerson = (real: string) =>
     known.some((k) => k.kind === 'name' && k.value.toLowerCase() === real.trim().toLowerCase())
 
-  /** Whether the guess at `at` is only part of a whole project, bank or law firm name written there: "Muda" in "Sri Muda Bank". */
-  const inSafeName = (text: string, at: number, token: string, real: string) =>
-    [...safe].some((name) => {
+  /** Whether the guess at `at` is only part of a listed bank's name written there in full: "Muda" in "Sri Muda Bank". */
+  const inBankName = (text: string, at: number, token: string, real: string) =>
+    BANK_NAMES.some((name) => {
       const from = ` ${name} `.indexOf(` ${real.toLowerCase()} `)
       if (from < 0) return false
       const [before, after] = [name.slice(0, from), name.slice(from + real.length)]
@@ -139,7 +148,7 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
    * "The Loan"), so only people taught from a case get a token. ICs, phones and the rest are unchanged.
    */
   const mask = (text: string, caseNamesOnly = false): string => {
-    return pieces(text.replace(MARK, (said) => said.toLowerCase()))
+    return pieces(text)
       .map((piece) => {
         // A token already issued stands aside, or this call's own [NAME_1] would be read as it.
         const issued: string[] = []
@@ -150,8 +159,9 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
           if (real === undefined) return t
           // Amounts are not personal and the model compares them, so they stay readable.
           if (kind === 'AMOUNT') return real
+          if (kind === 'NAME' && MONTH.test(real) && !isCaseName(real) && isDated(masked, at, t)) return real
           if (safe.has(real.toLowerCase()) && !ALWAYS_HIDDEN.has(kind) && !isPerson(real)) return real
-          if (kind === 'NAME' && !isCaseName(real) && inSafeName(masked, at, t, real)) return real
+          if (kind === 'NAME' && !isCaseName(real) && inBankName(masked, at, t, real)) return real
           if (caseNamesOnly && kind === 'NAME' && !isCaseName(real)) return real
           const key = `${kind}\0${real}`
           let token = toToken.get(key)
@@ -210,6 +220,12 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
       for (const a of applications) learn('name', a.banker)
     },
     mask,
+    /** `mask` for what a person asked: "Mark every stalled booking" opens with a request, unless a Mark is on the case. */
+    maskAsked: (text: string, caseNamesOnly = false): string => {
+      const word = isCaseName('mark') ? undefined : MARK.exec(text)?.[0].slice(-4)
+      if (!word) return mask(text, caseNamesOnly)
+      return mask(text.replace(word, 'mark'), caseNamesOnly).replace('mark', word)
+    },
     restore,
     /**
      * A proposal's arguments as they may be stored, or null when one holds a token a person may not see, or its

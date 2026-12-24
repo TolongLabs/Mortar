@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { BarTrack } from '@/components/forecast/ReportCharts'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ChartTip } from '@/components/v2/ChartTip'
+import { Fold } from '@/components/settings/parts'
 import type { FiguresBlock as FiguresBlockData } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { BlockFooter, BlockFrame } from './DrawingBlock'
@@ -49,13 +50,17 @@ function Bars({ points }: { points: Point[] }) {
   )
 }
 
+/** Whether a phone has no room for every figure over its point: about 48 characters across. */
+const isCrowded = (points: Point[]) =>
+  points.length > 6 || points.length * Math.max(...points.map((p) => p.text.length)) > 48
+
 /** From zero, so a small change never looks like a large one. */
 function Line({ points, says }: { points: Point[]; says: string }) {
   const top = Math.max(1, ...points.map((p) => p.value))
   const x = (i: number) => ((i + 0.5) / points.length) * 100
   const y = (value: number) => 100 - (value / top) * 100
   /** A phone has room for a figure over some points only: the ends always keep theirs. */
-  const crowded = points.length > 6
+  const crowded = isCrowded(points)
   const kept = (i: number) => !crowded || i === points.length - 1 || (i % 3 === 0 && i < points.length - 2)
   return (
     <div role="img" aria-label={says} className="@container text-[12px] leading-4 tabular-nums">
@@ -176,6 +181,11 @@ export function FiguresBlock({ block, onNavigate }: { block: FiguresBlockData; o
       {block.form === 'figures' && <Headline points={points} />}
       {block.form === 'bars' && <Bars points={points} />}
       {block.form === 'line' && <Line points={points} says={heardFigures(block)} />}
+      {block.form === 'line' && isCrowded(points) && (
+        <Fold title="Every Figure">
+          <Rows block={block} onNavigate={onNavigate} />
+        </Fold>
+      )}
       {block.form === 'table' && <Rows block={block} onNavigate={onNavigate} />}
       <BlockFooter drawnAt={block.drawnAt} />
     </BlockFrame>

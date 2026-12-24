@@ -11,6 +11,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useChatStore } from '@/components/brain/chatStore'
+import { usePersona } from '@/lib/persona'
 import { AppNav } from './AppNav'
 import { AppSidebar, useIsDesktop } from './AppSidebar'
 import { TourButton } from '@/tour/TourButton'
@@ -32,10 +33,12 @@ export function AppLayout({ children, minimalNav }: AppLayoutProps) {
   // The dashboard page to come back to after a visit to Mortar AI.
   const { pathname, search } = useLocation()
   const ai = pathname === '/ai'
+  // Another person starts with no page remembered, and is on this one.
+  const { profile } = usePersona()
   const remember = useChatStore()?.rememberDashboard
   useEffect(() => {
     if (!ai) remember?.(pathname + search)
-  }, [remember, ai, pathname, search])
+  }, [remember, ai, pathname, search, profile.id])
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
 
   return (

@@ -281,6 +281,13 @@ describe('the dashboard page the person was last on', () => {
     expect(sent()).toEqual([{ name: 'Case', bookingId: 'BK-9001', from: 'dashboard' }, undefined, undefined, undefined])
   })
 
+  it('is the page still on screen when the role changes there', async () => {
+    await open('/forecast')
+    await act(async () => setProfile(DEMO_PROFILES.find((p) => p.id === 'manager')!))
+    await act(async () => go('/ai'))
+    expect(without('Forecast')).toBeTruthy()
+  })
+
   it('is forgotten on a profile switch and on sign-out', async () => {
     await open()
     act(() => remember('/forecast'))

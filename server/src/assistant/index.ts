@@ -86,7 +86,6 @@ export const MAX_TOOL_ROUNDS = 4
 export const MAX_WEB_TOOL_ROUNDS = 6
 /** Room for a long answer, or a full table of figures, whatever the provider's own cap. */
 const WEB_MAX_TOKENS = 2_048
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Sept', 'Oct', 'Nov', 'Dec']
 /** A booking id, as it appears in an answer and in the citation chips. */
 const BOOKING_ID = /\bBK-\d{3,6}\b/g
 
@@ -150,8 +149,9 @@ export function createAssistant(options: AssistantOptions) {
     write?: WriteContext,
     thread?: OpenThread,
     aboutResult?: AboutBlockResult,
-    /** `threads`: asked in a saved Today thread, which may reach the booking threads. `budgetMs`: a thread Today asks. */
-    reach: { threads?: boolean; budgetMs?: number } = {}
+    /** `threads`: asked in a saved Today thread, which may reach the booking threads. `budgetMs`: a thread Today asks.
+     * `from`: the bookings Today had read, whose facts its question to the thread may carry. */
+    reach: { threads?: boolean; budgetMs?: number; from?: readonly string[] } = {}
   ): Promise<AssistantAnswer> {
     // One deadline for the whole request, the tool loop included. A fresh timer
     // per turn would let four rounds outlive the browser's own patience, and a
@@ -250,8 +250,6 @@ export function createAssistant(options: AssistantOptions) {
       }
       // Nothing the model reads or writes is real: see mask-turn.ts. Only bookings this person may see are ever taught.
       const mask = createTurnMask([
-        // A shortened month reads as a name, and a model that cannot see it guesses the date.
-        ...MONTHS,
         ...NEARBY_PROJECTS.map((p) => p.name),
         // Words of the nearby comparisons that read as names: unit types, ours and theirs.
         'Bed',
@@ -291,6 +289,7 @@ export function createAssistant(options: AssistantOptions) {
       for (const id of asked) known.add(id)
       // A follow-up may name what the last answers named, as long as the person may still see it.
       for (const turn of input.history) for (const id of cited(turn.answer, allowedBookingIds)) known.add(id)
+      for (const id of reach.from ?? []) used.add(id)
       dependenciesRead = true
       teach([...known, ...used, said, ...buyersNamed(said, scoped.bookings)].join(' '))
       const recordBlock = (block: AssistantBlock, redraw?: TurnInput['blocks'][number]) => {
@@ -320,6 +319,7 @@ export function createAssistant(options: AssistantOptions) {
         const { block, text, bookingIds = [], redraw } = drawing
         carryOn()
         for (const id of bookingIds) used.add(id)
+        teach(bookingIds.join(' '))
         if (block) {
           if ('bookingId' in block) for (const id of await inReach(block.bookingId)) known.add(id)
           recordBlock(block, redraw)
@@ -352,7 +352,8 @@ export function createAssistant(options: AssistantOptions) {
                   model,
                   profile!,
                   controller.signal,
-                  threadTimes(budget, Date.now() - startedAt).child
+                  threadTimes(budget, Date.now() - startedAt).child,
+                  [...new Set([...used, ...known])]
                 )
             })
           : undefined
@@ -376,7 +377,7 @@ export function createAssistant(options: AssistantOptions) {
       }
       const contents: ModelContent[] = [
         ...input.history.flatMap((turn) => [
-          { role: 'user' as const, parts: [{ text: mask.mask(turn.question, isOwnQuestion(turn.question)) }] },
+          { role: 'user' as const, parts: [{ text: mask.maskAsked(turn.question, isOwnQuestion(turn.question)) }] },
           {
             role: 'model' as const,
             parts: [
@@ -387,7 +388,7 @@ export function createAssistant(options: AssistantOptions) {
         {
           role: 'user' as const,
           parts: userParts(input, asked, Boolean(turn), drawn).map((p) => ({
-            text: mask.mask(p.text, isOwnQuestion(input.question))
+            text: mask.maskAsked(p.text, isOwnQuestion(input.question))
           }))
         }
       ]
@@ -633,7 +634,8 @@ export function createAssistant(options: AssistantOptions) {
     model: ModelTarget,
     profile: StaffProfile,
     signal: AbortSignal,
-    budgetMs: number
+    budgetMs: number,
+    from: readonly string[]
   ): Promise<ThreadReply> {
     let bookingIds: string[] = []
     try {
@@ -645,7 +647,10 @@ export function createAssistant(options: AssistantOptions) {
       }
       const input = { question, persona: profile.persona, bookingId, history: [], image: null, page: null }
       const kept = { ...thread, save }
-      const { answer } = await ask(input, model, signal, undefined, profile, undefined, kept, undefined, { budgetMs })
+      const { answer } = await ask(input, model, signal, undefined, profile, undefined, kept, undefined, {
+        budgetMs,
+        from
+      })
       return { answer, bookingIds }
     } catch (e) {
       if (!signal.aborted) console.error('ask mortar: thread:', e instanceof Error ? e.message : String(e))
