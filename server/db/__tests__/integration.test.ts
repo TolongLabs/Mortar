@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from '
 import { SQL } from 'bun'
 import { REFERENCE_DATE, summarizeCases, DEFAULT_PROJECT_SETTINGS, PROJECT_NAME, forecast } from '@mortar/core'
 import type { Booking, BookingDraft, CaseEvent, Message, Task } from '@mortar/core'
+import { resolveLayout } from '@mortar/core/cad'
 import { QUESTION_VERSION, jevInputHash, nextActionJob, signalsJob } from '@mortar/jev'
 import {
   BookingMovedOnError,
@@ -432,6 +433,33 @@ describe.skipIf(!TEST_DATABASE_URL)('database integration', () => {
     db.forgetSnapshot()
     expect(await db.getProjectSettings()).toEqual(DEFAULT_PROJECT_SETTINGS)
     expect((await db.snapshot()).projectSettings).toEqual(DEFAULT_PROJECT_SETTINGS)
+  })
+
+  test('Add Demo Data brings a floor plan for every unit, and keeps the plans a Manager uploaded', async () => {
+    const layouts = db.layouts!
+    const planFor = async (unit: string) => {
+      const found = resolveLayout(unit, await layouts.getRules(), await layouts.getSiteUnits())
+      return found && layouts.getPlan(found.layout)
+    }
+    await deleteDemoData(sql)
+    await sql`delete from layout_plans`
+    await sql`delete from unit_layouts`
+    await addDemoData(sql)
+    for (const block of DEFAULT_PROJECT_SETTINGS.blocks!) {
+      for (const unit of ['01', '08', '09', '12']) {
+        expect((await planFor(`${block}-11-${unit}`))?.rooms.length).toBeGreaterThan(0)
+      }
+    }
+
+    await sql`delete from layout_plans where name = 'B'`
+    await layouts.setPlan('MINE', 'mine.dxf', (await layouts.getPlan('A'))!)
+    await layouts.setRules([{ block: 'A', from: '01', to: '12', layout: 'MINE' }])
+    await deleteDemoData(sql)
+    await addDemoData(sql)
+    expect((await layouts.listPlans()).map((p) => p.name)).toEqual(['A', 'MINE'])
+    expect(await layouts.getRules()).toEqual([{ block: 'A', from: '01', to: '12', layout: 'MINE' }])
+    await sql`delete from layout_plans`
+    await sql`delete from unit_layouts`
   })
 
   test('deleting demo data wipes the demo bookings and everything attached, keeping visitor bookings', async () => {

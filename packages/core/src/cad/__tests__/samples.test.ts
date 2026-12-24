@@ -3,9 +3,10 @@ import { resolve } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { parseFloorPlan, parseSitePlan } from '../index'
 
-// AC-C6: made-up sample CAD committed in docs/cad/samples/.
-const dir = resolve(__dirname, '../../../../../docs/cad/samples')
-const read = (f: string) => readFileSync(resolve(dir, f), 'utf8')
+// AC-C6: made-up sample CAD. The floor plans are also the demo's.
+const root = resolve(__dirname, '../../../../..')
+const read = (f: string) =>
+  readFileSync(resolve(root, f === 'site-plan.dxf' ? 'docs/cad/samples' : 'server/fixtures/layouts', f), 'utf8')
 
 describe('sample CAD plans (AC-C6)', () => {
   test.each([

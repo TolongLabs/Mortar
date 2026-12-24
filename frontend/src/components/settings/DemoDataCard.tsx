@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { usePersona } from '@/lib/persona'
 import type { Snapshot } from '@mortar/core'
 import { notify } from '@/components/ui/toastConfig'
+import { clearUnitLayoutCache } from '@/components/sales-chart/interior/layoutLookup'
 import { addDemoData, deleteDemoData } from '@/lib/api'
 import { formatDate } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
@@ -44,6 +45,8 @@ export function DemoDataCard({
     setBusy(true)
     try {
       await (action === 'add' ? addDemoData() : deleteDemoData())
+      // Adding can bring the floor plans.
+      clearUnitLayoutCache()
       // Mortar AI's threads are about the records just removed.
       if (action === 'delete') chats?.clear()
       notify.success(action === 'add' ? 'Demo Data Added.' : 'Demo Data Deleted.', { href: '/settings' })

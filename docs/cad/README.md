@@ -32,4 +32,4 @@ The message names the layers Mortar found and the ones it needs. Rename the laye
 
 ## Samples
 
-`docs/cad/samples/` holds three made-up drawings you can open and copy from: `layout-a.dxf` (3 bedrooms), `layout-b.dxf` (2 bedrooms) and `site-plan.dxf`. They are written by `node scripts/make-sample-dxf.mjs`.
+Three made-up drawings to open and copy from: `server/fixtures/layouts/layout-a.dxf` (3 bedrooms), `server/fixtures/layouts/layout-b.dxf` (2 bedrooms) and `docs/cad/samples/site-plan.dxf`. Add Demo Data loads the two floor plans. They are written by `node scripts/make-sample-dxf.mjs`.

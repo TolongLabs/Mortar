@@ -1,6 +1,6 @@
 /**
  * C2 route tests: /api/layouts/* against an in-memory LayoutStore. Uses the committed sample
- * DXFs (docs/cad/samples). Settings mapping wins over the site plan.
+ * DXFs (server/fixtures/layouts, docs/cad/samples). Settings mapping wins over the site plan.
  */
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
@@ -8,7 +8,11 @@ import { resolve } from 'node:path'
 import type { Database } from '../../db'
 import { createApp, type App } from '../app'
 
-const sample = (f: string) => readFileSync(resolve(import.meta.dir, '../../../docs/cad/samples', f), 'utf8')
+const sample = (f: string) =>
+  readFileSync(
+    resolve(import.meta.dir, f === 'site-plan.dxf' ? '../../../docs/cad/samples' : '../../fixtures/layouts', f),
+    'utf8'
+  )
 
 type Store = NonNullable<Database['layouts']>
 function fakeStore(): Store {
