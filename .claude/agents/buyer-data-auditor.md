@@ -43,7 +43,7 @@ You audit the core promises Mortar cannot break: only synthetic buyer data enter
 **Database safety and retention**
 
 - Database tests read `TEST_DATABASE_URL` only, never `DATABASE_URL`. Any test pointing at `DATABASE_URL` is a BLOCKER.
-- `deleteDemoData` (`server/db/reset.ts`) deletes only `demo_seed` rows and demo `meta` keys, leaving visitor bookings untouched, and `MORTAR_DEMO_RESET=off` blocks demo endpoints with 403. Any non-`demo_seed` delete in demo reset is a BLOCKER.
+- `deleteDemoData` (`server/db/reset.ts`) deletes only `demo_seed` rows and demo `meta` keys, leaving visitor bookings untouched, and `MORTAR_DEMO_RESET=off` blocks demo endpoints with 403. The one exception is an exact `includeAdded: true`, sent by the Manager's tick box or `db:reset --include-added`. Any other non-`demo_seed` delete in demo reset is a BLOCKER.
 - Transacted bookings follow the 7-year retention rules in `docs/TRD.md#data-retention`. Allowing deletion of progressed or transacted bookings is a BLOCKER.
 
 **Logs and errors**

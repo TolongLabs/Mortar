@@ -2405,6 +2405,27 @@ describe('createApp', () => {
       expect(meta.seed).toBe(20260918)
     })
 
+    test('the delete takes the bookings people added only on an exact true, and only from a Manager', async () => {
+      const asked: boolean[] = []
+      // `call` keeps one session per app, so each profile gets its own.
+      const appFor = () =>
+        createApp({
+          db: new FakeDb(),
+          jev: fakeJev(),
+          deleteDemoData: async ({ includeAdded }) => {
+            asked.push(includeAdded)
+          }
+        })
+      const app = appFor()
+      const url = '/api/admin/demo/delete'
+      for (const sent of [undefined, {}, { includeAdded: false }, { includeAdded: 'true' }, { includeAdded: true }]) {
+        expect((await call(app, url, post(sent), 'manager'))?.status).toBe(200)
+      }
+      expect(asked).toEqual([false, false, false, false, true])
+      expect((await call(appFor(), url, post({ includeAdded: true })))?.status).toBe(403)
+      expect(asked).toHaveLength(5)
+    })
+
     test('deletes demo data through its separate endpoint', async () => {
       let deleted = false
       const app = createApp({

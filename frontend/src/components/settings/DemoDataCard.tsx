@@ -6,6 +6,7 @@ import { clearUnitLayoutCache } from '@/components/sales-chart/interior/layoutLo
 import { addDemoData, deleteDemoData } from '@/lib/api'
 import { formatDate } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { CardContent } from '@/components/ui/card'
 import { CARD } from '@/components/v2/Card'
 import { useChatStore } from '@/components/brain/chatStore'
@@ -37,6 +38,7 @@ export function DemoDataCard({
   const chats = useChatStore()
   const canManage = persona === 'manager'
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [includeAdded, setIncludeAdded] = useState(false)
   const [busy, setBusy] = useState(false)
   const hasDemoData = snapshot.meta.seed !== 0
 
@@ -44,7 +46,7 @@ export function DemoDataCard({
     if (!canManage || busy) return
     setBusy(true)
     try {
-      await (action === 'add' ? addDemoData() : deleteDemoData())
+      await (action === 'add' ? addDemoData() : deleteDemoData(includeAdded))
       // Adding can bring the floor plans.
       clearUnitLayoutCache()
       // Mortar AI's threads are about the records just removed.
@@ -110,7 +112,14 @@ export function DemoDataCard({
           >
             Add Demo Data
           </Button>
-          <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+          <Dialog
+            open={confirmDelete}
+            onOpenChange={(open) => {
+              // Every opening starts with the bookings people added kept.
+              if (open) setIncludeAdded(false)
+              setConfirmDelete(open)
+            }}
+          >
             <DialogTrigger asChild>
               <Button
                 type="button"
@@ -127,9 +136,20 @@ export function DemoDataCard({
                 <DialogTitle>Delete Demo Data?</DialogTitle>
                 <DialogDescription className="text-v2-text-secondary">
                   Every booking added by Add Demo Data is removed with everything on it, and so is every saved Mortar AI
-                  thread, for every profile. Bookings you created yourself are kept.
+                  thread, for every profile.{' '}
+                  {includeAdded
+                    ? 'Every booking people added is removed too. This cannot be undone.'
+                    : 'Bookings you created yourself are kept.'}
                 </DialogDescription>
               </DialogHeader>
+              <label className="flex min-h-10 items-center gap-2 text-[13px]">
+                <Checkbox
+                  checked={includeAdded}
+                  disabled={busy}
+                  onCheckedChange={(checked) => setIncludeAdded(checked === true)}
+                />
+                Also Remove Bookings People Added
+              </label>
               <DialogFooter className="gap-2">
                 <DialogClose asChild>
                   <Button type="button" variant="secondary" size="sm" className={MOTION} autoFocus>

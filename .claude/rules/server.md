@@ -31,7 +31,7 @@ Contents:
 ## Test databases and demo provenance
 
 - **Read `TEST_DATABASE_URL` only in database tests.** Integration suites (`server/db/__tests__/integration.test.ts` and `server/src/documents/__tests__/*.test.ts`) skip when `TEST_DATABASE_URL` is unset and never read `DATABASE_URL`.
-- **Preserve visitor records during demo deletion.** `addDemoData` marks inserted rows `demo_seed = true`; `deleteDemoData` (`server/db/reset.ts`) removes only `demo_seed` bookings and rows attached to them, `demo_seed` playbooks, the four demo `meta` keys plus `forecast_model_v1`, and every saved Mortar AI thread (`assistant_chats`). Visitor-created bookings stay untouched. Respect `MORTAR_DEMO_RESET=off` (`isResetEnabled` in `server/src/util.ts`), returning 403 on real-data deployments.
+- **Preserve visitor records during demo deletion.** `addDemoData` marks inserted rows `demo_seed = true`; `deleteDemoData` (`server/db/reset.ts`) removes only `demo_seed` bookings and rows attached to them, `demo_seed` playbooks, the four demo `meta` keys plus `forecast_model_v1`, and every saved Mortar AI thread (`assistant_chats`). Visitor-created bookings stay untouched unless `includeAdded` is exactly `true`. Respect `MORTAR_DEMO_RESET=off` (`isResetEnabled` in `server/src/util.ts`), returning 403 on real-data deployments.
 - **Keep `src` and `db` test runs in separate Bun processes.** `server/package.json` runs `bun --env-file=../.env test src && bun --env-file=../.env test db` because `mock.module('@mortar/core', ...)` in `server/src/__tests__/app.test.ts` leaks across a single process. Do not merge them into one `bun test` call.
 
 ## AI boundaries, secrets and logs

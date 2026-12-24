@@ -270,7 +270,7 @@ The system must persist state in PostgreSQL and manage demo data atomically.
 - **AC-11.1:** The schema must define tables for `meta`, `bookings`, `loan_applications`, `messages`, `events`, `playbooks`, `tasks`, and `jev_answers`.
 - **AC-11.2:** A fresh guest database starts empty after schema creation.
 - **AC-11.3:** `POST /api/admin/demo/add` inserts canonical generated bookings, story fixtures, playbooks, precomputed Jev cache entries and simulation metadata in one transaction. Repeated calls do not duplicate seed rows.
-- **AC-11.4:** `POST /api/admin/demo/delete` removes the whole seed dataset in one transaction: every demo booking with the rows attached to it, the demo playbooks, the demo Jev answers and the demo `meta` keys. Bookings a visitor created, and anything attached to one, are untouched. A later add succeeds and restores every demo booking.
+- **AC-11.4:** `POST /api/admin/demo/delete` removes the whole seed dataset in one transaction: every demo booking with the rows attached to it, the demo playbooks, the demo Jev answers and the demo `meta` keys. Bookings a visitor created, and anything attached to one, are untouched unless the Manager ticks Also Remove Bookings People Added. A later add succeeds and restores every demo booking.
 
 ### FR-12: High-Availability Offline Jev Fallback
 
@@ -393,7 +393,7 @@ The bookings ledger splits into Active and Closed tabs, so a case that will neve
 
 - **AC-21.1:** `BookingsPage.tsx` must split the ledger into Active and Closed tabs sharing one filter and sort state, each tab title showing a live count, e.g. "Active (42)" and "Closed (8)".
 - **AC-21.2:** A booking at stage `disbursed`, `cancelled`, or `lapsed` must fall on the Closed tab; `spa_signed` must stay on Active, because it still has a legal file to close.
-- **AC-21.3:** A closed booking must never be deleted, per the 7-year retention rule (TRD, Data Retention); it must only leave the Active list for its own filtered, sorted, paginated view on the Closed tab.
+- **AC-21.3:** A closed booking must never be deleted, per the 7-year retention rule (TRD, Data Retention), except by a demo reset on simulated data; it must only leave the Active list for its own filtered, sorted, paginated view on the Closed tab.
 - **AC-21.4:** The Closed tab must carry an Export To Excel button (`closedExport.ts`) that downloads `mortar-closed-cases-<referenceDate>.xlsx`, one row per booking currently shown, filtered and sorted, before pagination.
 - **AC-21.5:** The export must carry columns Booking, Unit, Project, Buyer, Final Stage, Closed On, Value (RM), Bank, Solicitor, Sales Agent, and Loan Officer, and must never include IC or phone.
 - **AC-21.6:** Closed On must be the date the closing event (`disbursed`, `cancelled`, or `lapsed`) was confirmed on the event log, or blank if none is on the log yet, written as `d mmm yyyy` (e.g. `31 May 2026`), matching `docs/DESIGN.md`'s date format.

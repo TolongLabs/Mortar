@@ -13,7 +13,7 @@ Contents:
 
 `applySchema` (`server/db/reset.ts`) executes `server/db/schema.sql` idempotently on every server boot without seeding demo rows. Every domain table linked to bookings cascades on delete from `bookings(id)`, while imports and booking-removal traces survive booking deletion; linked document rows cascade with bookings, and Delete Demo Data explicitly removes reviews belonging to demo-booking events.
 
-A `demo_seed` boolean column (`default false`) on `bookings`, `loan_applications`, `messages`, `events`, `documents`, `playbooks`, `tasks`, and `jev_answers` separates seed-owned fixtures from visitor records. Deleting demo data (`deleteDemoData` in `server/db/reset.ts`) removes seed records and all records attached to demo bookings, including visitor-created work on those bookings, while preserving visitor bookings and non-demo `meta` keys.
+A `demo_seed` boolean column (`default false`) on `bookings`, `loan_applications`, `messages`, `events`, `documents`, `playbooks`, `tasks`, and `jev_answers` separates seed-owned fixtures from visitor records. Deleting demo data (`deleteDemoData` in `server/db/reset.ts`) removes seed records and all records attached to demo bookings, including visitor-created work on those bookings, while preserving non-demo `meta` keys, and visitor bookings unless `includeAdded` is exactly `true`.
 
 ## Table definitions
 

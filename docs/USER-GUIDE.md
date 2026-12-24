@@ -72,7 +72,7 @@ On `All Actions`:
 
 Who can open the ledger: every persona (`/bookings`). The case page (`/bookings/:id`) is open to every persona.
 
-1. The ledger opens with `Active` checked inside `Filters`; checking `Closed` shows `disbursed`, `cancelled` and `lapsed` bookings (`spa_signed` stays Active because its legal file is still open). Closed never leaves the database under the 7-year rule; it only leaves the Active list.
+1. The ledger opens with `Active` checked inside `Filters`; checking `Closed` shows `disbursed`, `cancelled` and `lapsed` bookings (`spa_signed` stays Active because its legal file is still open). Closed never leaves the database under the 7-year rule, except by a demo reset on simulated data; it only leaves the Active list.
 2. Narrow the list with search and the filters for stage, holder, risk, `Stalled Only` and the no-recent-update flag. A Team row can open the ledger pre-filtered to one follow-up owner or to stalled cases only.
 3. Select a row to open its quick view over the table; `Open Full Case` opens the full case page.
 4. When `Closed` is checked in `Filters`, `Export To Excel` inside that popover downloads the closed rows currently shown (and the bulk selection bar also offers `Export To Excel` for selected rows). The export never includes IC or phone numbers (`frontend/src/components/bookings/closedExport.ts`).
@@ -186,7 +186,7 @@ Who can open it: every persona (`/settings`). Only a Manager profile can save or
 7. The app opens `Connect An AI App` in the browser (after sign-in, if needed). Check the app name (marked unverified), your profile and the return address, then choose `Allow` or `Deny`.
 8. Under `Connected Apps`, choose `Revoke` and confirm to stop an app. Staff see their own apps and the Manager sees all. `Use A Connection Key Instead` holds the shared key for apps that cannot sign in.
 
-**Notes:** Visitor-created bookings and their records survive Delete Demo Data; any visitor work attached directly to a demo booking is deleted with it so the next Add restores the canonical fixtures (`server/db/reset.ts`). Any server holding real data must set `MORTAR_DEMO_RESET=off` (or `false`, `0`, `no`), which turns both demo endpoints to `403` (`server/src/util.ts`).
+**Notes:** Visitor-created bookings and their records survive Delete Demo Data, unless the Manager ticks `Also Remove Bookings People Added` in the confirmation, which cannot be undone; any visitor work attached directly to a demo booking is deleted with it so the next Add restores the canonical fixtures (`server/db/reset.ts`). Any server holding real data must set `MORTAR_DEMO_RESET=off` (or `false`, `0`, `no`), which turns both demo endpoints to `403` (`server/src/util.ts`).
 
 ## Ask Mortar AI
 
