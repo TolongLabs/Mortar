@@ -372,7 +372,8 @@ export const deleteBooking = (bookingId: string, reportedBy: string) =>
   })
 
 export const addDemoData = () => post<SimulationMeta>('/api/admin/demo/add')
-export const deleteDemoData = () => post<{ ok: true }>('/api/admin/demo/delete')
+/** `includeAdded` also removes the bookings people added, so the next import takes the first number again. */
+export const deleteDemoData = (includeAdded = false) => post<{ ok: true }>('/api/admin/demo/delete', { includeAdded })
 
 /** A photo of a bank letter, a form or a WhatsApp message, up to 4 MB. */
 export interface AssistantImage {
