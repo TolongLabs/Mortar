@@ -44,8 +44,6 @@ export type QueueItem = {
   status: string
   tone: V2Tone
   owner: StaffProfile | null
-  overdue: number
-  since: number
 }
 
 /** Days without new evidence before a case reads as overdue, on Overview and in the full list. */
@@ -67,9 +65,7 @@ export function decisionItem(item: OverdueCase): QueueItem {
     blocker: headlineBlocker(item.summary.stallReasons)?.text ?? item.wait.reason,
     status: `Overdue ${overdue} ${unit}`,
     tone: 'warning',
-    owner: item.recipient,
-    overdue,
-    since: item.summary.daysSinceEvidence
+    owner: item.recipient
   }
 }
 

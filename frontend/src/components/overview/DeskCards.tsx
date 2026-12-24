@@ -152,7 +152,7 @@ export function WithTheBanks({ waits, className }: { waits: ReturnType<typeof lo
   const { total, late, columns } = waits
   const spoken = columns
     .filter(({ loans }) => loans.length > 0)
-    .map(({ label, loans }) => `${loans.length} at ${label}`)
+    .map(({ label, loans }) => `${loans.length} at ${label} (${loans.map(({ booking }) => booking.unit).join(', ')})`)
     .join(', ')
   return (
     <WidgetCard title="With The Banks" index={2} className={cn(DESK_CARD, className)} bodyClassName="flex flex-col">
@@ -247,13 +247,14 @@ function SplitCard({
           <div className="flex flex-wrap items-center justify-between gap-x-4">
             <span className={cn(FIGURE_M, 'tabular-nums')}>{total}</span>
             <ul className="flex flex-wrap gap-x-4">
-              {parts.map(({ label, count }, i) => (
+              {parts.map(({ label, count, tip }, i) => (
                 <li
                   key={label}
                   className="flex items-center gap-1.5 text-[13px] leading-[18px] whitespace-nowrap text-v2-text-secondary tabular-nums"
                 >
                   <span aria-hidden="true" className={cn('size-2 rounded-full', colours[i])} />
                   {count} {label}
+                  {tip && <span className="sr-only">: {tip}</span>}
                 </li>
               ))}
             </ul>

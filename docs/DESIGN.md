@@ -697,7 +697,7 @@ No desk shows a forecast figure or chart. The bars and dots follow the report ch
 
 - **Do This Now:** who to reach in `v2/Figure/M`, one line that says why, and the ways to reach them, the rule's own choice first as the Primary button. `What To Say` opens the message in a popover with `Copy`, and with `Send On WhatsApp` when WhatsApp opens with those same words. `Snooze` is a Ghost button in its header. The hero's Accent action is `Open The Case`, for that case, and is the page's only coral button.
 - **Next Up:** the cases after it in rank order, each on one line: buyer, unit, reason and how long. The full sentence is in the row's tooltip and on the case. It shows as many whole rows as fit, and `View All` opens All Actions.
-- **Fit:** a shorter window shows fewer rows, never half a row. A long name wraps, and the Status Pill beside it goes under it before a word breaks.
+- **Fit:** a shorter window shows fewer rows, never half a row. A long name wraps.
 - **Phone:** one column that scrolls, Do This Now and Next Up first.
 - **Empty desk:** every card stays, each with one line that says what is clear.
 - **Loading:** the skeleton keeps the page's own boxes and stays until the bookings and the bankers are both in. Nothing on the page changes after it clears: Mortar AI's wording waits behind `What To Say`.

@@ -58,6 +58,7 @@ import {
   Placeholder,
   WidgetLink
 } from '@/components/overview/Overview'
+import { SUGGESTION_ROW } from '@/components/overview/Suggested'
 import { useFitItems } from '@/components/overview/useFitRows'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -338,7 +339,7 @@ function DeskSkeleton({ desk }: { desk: Desk }) {
       <div className={cn('grid min-w-0', AREA.tip)}>
         <SuggestionCard
           variant="row"
-          className="gap-x-4 rounded-v2-lg pr-3 pl-6 xl:[@media(max-height:799px)]:min-h-13 xl:[@media(max-height:799px)]:py-2"
+          className={SUGGESTION_ROW}
           suggestion={
             <span aria-hidden="true" className="block h-3 w-65 max-w-full rounded-v2-xs bg-v2-data-lavender-soft" />
           }
@@ -516,18 +517,21 @@ function WhatToSay({
   /** The only button of the card, so it is the ink one. */
   lead: boolean
 }) {
-  const [said, setSaid] = useState<{ say: string; ai: boolean } | null>(ask ? null : { say: rule, ai: false })
+  const [said, setSaid] = useState<{ say: string; source: 'ai' | 'rules' | 'page' } | null>(
+    ask ? null : { say: rule, source: 'page' }
+  )
   useEffect(() => {
     if (!ask) return
     let live = true
     fetchSay(bookingId)
-      .then(({ say, source }) => live && setSaid({ say: say ?? rule, ai: source === 'ai' && !!say }))
-      .catch(() => live && setSaid({ say: rule, ai: false }))
+      .then(({ say, source }) => live && setSaid(say ? { say, source } : { say: rule, source: 'page' }))
+      .catch(() => live && setSaid({ say: rule, source: 'page' }))
     return () => {
       live = false
     }
   }, [ask, bookingId, rule])
-  const send = said && !said.ai ? sendHref : null
+  // Only the server's own rule line is sure to be what its WhatsApp link opens with.
+  const send = said?.source === 'rules' ? sendHref : null
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -546,7 +550,7 @@ function WhatToSay({
       >
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-[17px] leading-6 font-medium tracking-[-0.01em]">What To Say</h3>
-          {said?.ai && (
+          {said?.source === 'ai' && (
             <span className="flex items-center gap-1.5 text-[12px] leading-4 font-medium text-v2-link">
               <Sparkles aria-hidden="true" className="size-3.5" />
               Mortar AI wrote this

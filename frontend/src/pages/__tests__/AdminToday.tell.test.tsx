@@ -278,7 +278,9 @@ describe('Today tells me what to do (#652)', () => {
     it('shows the rule line, no error and no AI mark when the AI call fails', async () => {
       mocks.fetchSay.mockRejectedValue(new Error('AI is down'))
       await renderToday()
-      expect(await within(openSay()).findByText(RULE)).toBeTruthy()
+      const panel = openSay()
+      expect(await within(panel).findByText(RULE)).toBeTruthy()
+      expect(within(panel).queryByRole('link', { name: 'Send On WhatsApp' })).toBeNull()
       expect(screen.queryByText('Mortar AI wrote this')).toBeNull()
       expect(screen.queryByText(/AI is down/)).toBeNull()
       expect(screen.queryByRole('alert')).toBeNull()
@@ -307,8 +309,12 @@ describe('Today tells me what to do (#652)', () => {
 
     it('draws the queue with the rule line and never fetches the AI line when the tell facts cannot be read', async () => {
       mocks.fetchTellContext.mockRejectedValue(new Error('tell facts are down'))
-      await renderToday()
-      expect(within(openSay()).getByText(RULE)).toBeTruthy()
+      // A desk with no earlier read: facts read well before would still stand.
+      await renderToday('sales-farah-izzati')
+      const panel = openSay()
+      expect(within(panel).getByText(RULE)).toBeTruthy()
+      // The server may word it from facts this page never got, so its link is not offered.
+      expect(within(panel).queryByRole('link', { name: 'Send On WhatsApp' })).toBeNull()
       expect(mocks.fetchSay).not.toHaveBeenCalled()
       expect(screen.queryByText('Mortar AI wrote this')).toBeNull()
       expect(screen.queryByRole('alert')).toBeNull()

@@ -5,16 +5,26 @@ import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 
 /** One read per snapshot and profile, so the sidebar and the page share it and never disagree. */
-const reads = new WeakMap<Snapshot, { profileId: string; read: Promise<TellContext | null> }>()
+type Read = { profileId: string; read: Promise<TellContext | null>; done?: { tell: TellContext | null } }
+const reads = new WeakMap<Snapshot, Read>()
+
+/** The last facts read well, so a failed read after them leaves the sidebar and the page on the same ones. */
+let lastGood: { profileId: string; tell: TellContext } | null = null
 
 function readTell(snapshot: Snapshot, profileId: string) {
   const known = reads.get(snapshot)
   if (known?.profileId === profileId) return known.read
-  // A failed read gives no facts: the other rules still work.
   const read = Promise.resolve()
     .then(fetchTellContext)
-    .catch(() => null)
-  reads.set(snapshot, { profileId, read })
+    .then((tell) => {
+      lastGood = { profileId, tell }
+      return tell
+    })
+    // With no earlier facts a failed read gives none: the other rules still work.
+    .catch(() => (lastGood?.profileId === profileId ? lastGood.tell : null))
+  const entry: Read = { profileId, read }
+  reads.set(snapshot, entry)
+  void read.then((tell) => (entry.done = { tell }))
   return read
 }
 
@@ -31,13 +41,14 @@ export function useTell(): { tell: TellContext | null; settled: boolean } {
     if (!wanted || !snapshot) return
     let current = true
     void readTell(snapshot, profile.id).then((tell) => {
-      if (!current) return
-      setState((last) => (tell || last?.profileId !== profile.id ? { profileId: profile.id, tell } : last))
+      if (current) setState({ profileId: profile.id, tell })
     })
     return () => {
       current = false
     }
   }, [wanted, snapshot, profile.id])
-  const mine = state?.profileId === profile.id ? state : null
-  return { tell: mine?.tell ?? null, settled: mine !== null }
+  // A page that comes back finds the read already done, and draws at once with no skeleton.
+  const known = snapshot ? reads.get(snapshot) : undefined
+  const mine = state?.profileId === profile.id ? state : known?.profileId === profile.id ? known.done : undefined
+  return { tell: mine?.tell ?? null, settled: mine !== undefined }
 }

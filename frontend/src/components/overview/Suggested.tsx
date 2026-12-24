@@ -21,7 +21,7 @@ import type { OverdueCase } from '@/components/manager/managerQueue'
 import { OverviewErrorToast } from './Overview'
 
 /** On a desk the Suggestion Card is one slim line across the page; on a phone its parts stack. */
-const ROW =
+export const SUGGESTION_ROW =
   'gap-x-4 rounded-v2-lg pr-3 pl-6 xl:[@media(max-height:799px)]:min-h-13 xl:[@media(max-height:799px)]:py-2 max-sm:gap-y-3 max-sm:py-5'
 
 export function ManagerSuggested({
@@ -192,7 +192,7 @@ export function OverviewSuggested({
         {reading ? (
           <SuggestionCard
             variant="row"
-            className={ROW}
+            className={SUGGESTION_ROW}
             suggestion={
               <>
                 <strong className="font-medium">{reading.label}</strong> <Whose booking={reading.booking} />
@@ -214,7 +214,7 @@ export function OverviewSuggested({
         ) : suggestion ? (
           <SuggestionCard
             variant="row"
-            className={ROW}
+            className={SUGGESTION_ROW}
             suggestion={
               <>
                 <strong className="font-medium">
@@ -245,7 +245,7 @@ export function OverviewSuggested({
             }
           />
         ) : (
-          <SuggestionCard variant="row" className={ROW} suggestion="Nothing needs a decision today." />
+          <SuggestionCard variant="row" className={SUGGESTION_ROW} suggestion="Nothing needs a decision today." />
         )}
       </Swap>
       <OverviewErrorToast show={!!failure} message={failure?.message ?? ''} onRetry={retry} />

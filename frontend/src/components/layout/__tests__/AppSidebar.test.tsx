@@ -176,6 +176,7 @@ describe('AppSidebar', () => {
     data.cases = [stalledCase('BK-9001', { buyerConcern: true }), stalledCase('BK-0040', { buyerConcern: true })]
     renderSidebar()
     const overview = pagesNav().getByRole('link', { name: /Overview/ })
+    expect(overview.textContent).toBe('Overview')
     await waitFor(() => expect(overview.textContent).toContain('2'))
     expect(within(pagesNav().getByRole('group', { name: 'Work' })).getByRole('link', { name: /Overview/ })).toBe(
       overview
