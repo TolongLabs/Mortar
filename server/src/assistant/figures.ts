@@ -13,6 +13,7 @@
 import { NEARBY_PROJECTS } from '@mortar/core'
 import { createAnswerGate, plainId, writtenIds } from './answer-stream'
 import { replaceTokens, TOKEN } from './mask-turn'
+import { NO_PLAYBOOK } from './tools'
 
 export const FIGURE_FORMS = ['figures', 'bars', 'line', 'table'] as const
 export type FigureForm = (typeof FIGURE_FORMS)[number]
@@ -200,7 +201,7 @@ export function createFigureLedger() {
      * drawing asked for beside its own lookup was made before the figures were seen.
      */
     add(tool: string, result: string) {
-      if (tool === 'search_playbooks')
+      if (tool === 'search_playbooks' && !result.startsWith(NO_PLAYBOOK))
         for (const line of plain(result).split('\n')) guides.push({ words: spaced(line), facts: factsIn(line) })
       if (!SOURCES.has(tool)) return
       // A buyer or a banker can write any number, and messages come last in a case.

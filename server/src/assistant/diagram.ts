@@ -159,16 +159,20 @@ const STATES = ['done', 'current', 'blocked', 'to_come'] as const
 const SIDES = ['low', 'high'] as const
 const PER_QUADRANT = 4
 
-/** The dates in `when` a plan may suggest, from today to a year ahead, as lines that vouch for them. */
+/**
+ * The dates in `when` a plan may suggest, from today to a year ahead, as lines that vouch for them. One with no year
+ * is at most half a year off: "8 Dec" said on 25 December reads as gone.
+ */
 function planDates(when: string, now: Date): Line[] {
   const today = todayInMalaysia(now)
   const year = Number(today.slice(0, 4))
   const last = `${year + 1}${today.slice(4)}`
+  const soon = new Date(Date.parse(today) + 183 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
   return [...when.matchAll(PLAN_DATE)].flatMap(([found, day, month, written]) => {
     const ahead = (written ? [Number(written)] : [year, year + 1]).some((y) => {
       const at = new Date(Date.UTC(y, MONTHS.indexOf(month!), Number(day)))
       const iso = at.toISOString().slice(0, 10)
-      return at.getUTCDate() === Number(day) && iso >= today && iso <= last
+      return at.getUTCDate() === Number(day) && iso >= today && iso <= (written ? last : soon)
     })
     return ahead ? [{ words: ` ${found.toLowerCase()} `, facts: [] }] : []
   })

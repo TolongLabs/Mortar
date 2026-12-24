@@ -173,6 +173,9 @@ const PLAYBOOK_LIMIT = 3
 export const WAITING_PARTIES: readonly WaitingParty[] = ['buyer', 'bank', 'solicitor', 'developer']
 
 /** Tool declarations in the Gemini function-calling shape. `default` seeds the model's own arguments. */
+/** How a playbook search that found nothing begins. */
+export const NO_PLAYBOOK = 'No playbook matches that.'
+
 export const TOOL_DECLARATIONS = [
   {
     name: 'find_bookings',
@@ -713,7 +716,7 @@ export async function runTool(
       const query = typeof args.query === 'string' ? args.query : ''
       const limit = cap(args.limit, PLAYBOOK_LIMIT, PLAYBOOK_LIMIT)
       const hits = searchPlaybooks(snapshot.playbooks, query, limit)
-      if (hits.length === 0) return 'No playbook matches that. Say what the situation is in the words the desk uses.'
+      if (hits.length === 0) return `${NO_PLAYBOOK} Say what the situation is in the words the desk uses.`
       // Only a validated playbook's action and limits are guidance; any other is
       // an illustrative example no Loan or Legal reviewer has checked yet.
       return hits

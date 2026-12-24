@@ -9,9 +9,9 @@ const used = (part: object) =>
  * only its text, so without this "make that a swimlane" or "shorten it" has nothing to change. Empty when there is none.
  */
 export function lastShown(turns: readonly { blocks: readonly AssistantBlock[] }[]): string {
-  const blocks = turns.flatMap((turn) => turn.blocks)
-  const diagram = blocks.findLast((b) => b.kind === 'diagram')
-  const document = blocks.findLast((b) => b.kind === 'document')
+  const newestFirst = turns.flatMap((turn) => turn.blocks).reverse()
+  const diagram = newestFirst.find((b) => b.kind === 'diagram')
+  const document = newestFirst.find((b) => b.kind === 'document')
   const parts: string[] = []
   if (diagram) {
     const { form, title, basis, lanes, axes, nodes, edges } = diagram

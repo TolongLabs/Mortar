@@ -209,7 +209,7 @@ describe('words and figures', () => {
     expect(draw(timeline(when, 'general')).block).toBeNull()
   })
 
-  test.each(['24 Dec 2026', '26 Dec 2027', '31 Feb', 'Dec 28', '28 Dec 2031', '2027-01-05'])(
+  test.each(['24 Dec 2026', '9 Dec', '26 Dec 2027', '31 Feb', 'Dec 28', '28 Dec 2031', '2027-01-05'])(
     'a plan may not suggest %s',
     (when) => expect(draw(timeline(when, 'plan')).block).toBeNull()
   )
