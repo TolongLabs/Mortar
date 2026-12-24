@@ -93,7 +93,7 @@ describe('the three shapes', () => {
     '<a href="javascript:alert(1)">open</a>',
     '[open](javascript:alert(1))',
     '![x](https://example.com/x.png)',
-    '# Heading',
+    '##### Too Deep',
     '`code`'
   ])('shows %s as text, in a sentence, a list and a table', (markup) => {
     const { container } = render(view(`${markup}\n\n- ${markup}\n\n| ${markup} |\n|---|\n| ${markup} |`))
@@ -152,6 +152,75 @@ describe('the readable text', () => {
   it('drops the markers and reads a table row by row', () => {
     expect(readableAnswer('**Two** left:\n- Payslip\n\n| A | B |\n|---|---|\n| 1 | 2 |')).toBe(
       'Two left:\n\n- Payslip\n\nA, B\n1, 2'
+    )
+  })
+})
+
+const MIXED = [
+  '## What Is Left',
+  'Gin still needs **four** papers for BK-9009.',
+  '---',
+  '- [x] Payslip\n- [ ] **EPF statement**\n  1. Ask Gin\n  2. File BK-9001\n    - Keep a copy\n- Tax form',
+  '### Next',
+  '> The bank replies in a week.\n> Then **call** them.',
+  '1. Call Gin\n   - [ ] Morning\n2. Tell Farah',
+  '| Booking | Bank |\n|---|---|\n| BK-9001 | Apex Bank |',
+  '#### Done\n\nThat is all.'
+].join('\n\n')
+
+describe('a long mixed answer, split at every character', () => {
+  it('shows no marker, ends the same, and keeps every finished block', () => {
+    const final = drawn(render(view(MIXED)).container)
+    const live = render(view('', true))
+    const blocks = () => [...live.container.firstElementChild!.children]
+    let before: Element[] = []
+    for (let cut = 1; cut <= MIXED.length; cut += 1) {
+      live.rerender(view(MIXED.slice(0, cut), true, 1))
+      const shown = live.container.textContent!
+      expect(shown, `at ${cut}`).not.toMatch(/[|*#>[\]]|---/)
+      for (const line of live.container.querySelectorAll('p, li, h3, blockquote'))
+        expect(line.textContent, `at ${cut}`).not.toMatch(/^\s*(-|\d{1,3}[.)]?)\s*$/)
+      before.slice(0, -1).forEach((block, i) => expect(blocks()[i], `block ${i} at ${cut}`).toBe(block))
+      before = blocks()
+    }
+    live.rerender(view(MIXED))
+    expect(drawn(live.container)).toBe(final)
+    for (let cut = 1; cut < MIXED.length; cut += 7) {
+      const split = render(view(MIXED.slice(0, cut), true, cut))
+      split.rerender(view(MIXED, false, MIXED.length - cut))
+      expect(drawn(split.container), `cut at ${cut}`).toBe(final)
+      split.unmount()
+    }
+  })
+
+  it('draws headings, one level of nesting, boxes and quotes, and drops the rule', () => {
+    const { container } = render(view(MIXED))
+    expect([...container.querySelectorAll('h3')].map((h) => h.textContent)).toEqual(['What Is Left', 'Next', 'Done'])
+    const [checks, numbers] = [...container.firstElementChild!.children].filter((el) => /^[UO]L$/.test(el.tagName))
+    expect(checks!.querySelectorAll(':scope > li')).toHaveLength(3)
+    expect(checks!.querySelectorAll(':scope > li > ol > li')).toHaveLength(2)
+    // A deeper indent joins the second level, in a list of its own kind.
+    expect(checks!.querySelectorAll(':scope > li > ul > li')).toHaveLength(1)
+    expect(checks!.querySelectorAll('ul ul ul, ol ul, ul ol ul')).toHaveLength(0)
+    expect(numbers!.querySelectorAll(':scope > li > ul > li')).toHaveLength(1)
+    expect([...container.querySelectorAll('[data-box]')].map((b) => b.getAttribute('data-box'))).toEqual([
+      'done',
+      'todo',
+      'todo'
+    ])
+    expect([...container.querySelectorAll('li .sr-only')].map((s) => s.textContent)).toEqual([
+      'Done: ',
+      'To do: ',
+      'To do: '
+    ])
+    expect(container.querySelectorAll('input, button')).toHaveLength(0)
+    expect(container.querySelector('blockquote')!.textContent).toBe('The bank replies in a week.\nThen call them.')
+    expect(container.textContent).not.toContain('---')
+  })
+
+  it('reads the new shapes without their markers', () => {
+    expect(readableAnswer('## Plan\n- [x] One\n  - [ ] Two\n> Note\n---\n3. Three')).toBe(
+      'Plan\n\n- Done: One\n  - To do: Two\n\nNote\n\n3. Three'
     )
   })
 })
