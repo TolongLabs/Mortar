@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
-import { fetchTellContext, type TellContext } from '@/lib/api'
+import { useMemo } from 'react'
 import { useCases, useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
+import { useTell } from '@/lib/useTell'
 import { assignedTasksFor, defaultOwnerFilter } from '@/components/chase/today'
 import { managerQueue } from '@/components/manager/managerQueue'
 import { decisionItem, queueRows, shortReason, todayActions } from '@/components/overview/queue'
@@ -13,17 +13,7 @@ export function useQueue() {
   const { persona, profile } = usePersona()
   const manager = persona === 'manager'
   // Offers and bankers, as Today reads them; without them the other rules still work.
-  const [tell, setTell] = useState<TellContext | null>(null)
-  useEffect(() => {
-    if (manager) return
-    let current = true
-    fetchTellContext()
-      .then((context) => current && setTell(context))
-      .catch(() => {})
-    return () => {
-      current = false
-    }
-  }, [manager, snapshot])
+  const { tell } = useTell()
 
   const queue = useMemo(() => {
     if (!snapshot) return null

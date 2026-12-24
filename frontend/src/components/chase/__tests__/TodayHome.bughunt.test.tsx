@@ -68,7 +68,6 @@ function show(
             profile={profile}
             stalledValueRm={rs.reduce((sum, r) => sum + r.booking.priceRm, 0)}
             stalledCount={rs.length}
-            due={0}
             rows={rs}
             suggested={() => null}
             today="2026-09-18"
@@ -87,6 +86,11 @@ function show(
   return { rerender: (rs: TodayRow[], ready?: boolean) => view.rerender(ui(rs, ready)) }
 }
 const strip = () => screen.getByRole('region', { name: 'Do This Now' })
+/** Opens What To Say; Mortar AI's wording lives in this panel and nowhere on the page. */
+const openSay = () => {
+  fireEvent.click(within(strip()).getByRole('button', { name: 'What To Say' }))
+  return screen.getByRole('dialog', { name: 'What To Say' })
+}
 
 describe('claim 5: the AI line follows the case, not only its id (TodayHome half)', () => {
   beforeEach(() => {
@@ -96,20 +100,21 @@ describe('claim 5: the AI line follows the case, not only its id (TodayHome half
 
   it('drops the AI line and its mark when the same case loses its line to say', async () => {
     const { rerender } = show([row('BK-0001')])
-    expect(await within(strip()).findByText('Hi, the AI line.')).toBeTruthy()
-    expect(within(strip()).getByText('Mortar AI wrote this')).toBeTruthy()
+    const panel = openSay()
+    expect(await within(panel).findByText('Hi, the AI line.')).toBeTruthy()
+    expect(within(panel).getByText('Mortar AI wrote this')).toBeTruthy()
 
     rerender([row('BK-0001', { say: null, channel: null })])
 
     expect(screen.queryByText('Mortar AI wrote this')).toBeNull()
     expect(screen.queryByText('Hi, the AI line.')).toBeNull()
-    expect(within(strip()).queryByText('What to say')).toBeNull()
+    expect(within(strip()).queryByRole('button', { name: 'What To Say' })).toBeNull()
   })
 
   it('asks for a new line when the same case gets a different action', async () => {
     vi.mocked(fetchSay).mockResolvedValueOnce({ say: 'Hi, the AI line for the doubt.', source: 'ai' })
     const { rerender } = show([row('BK-0001')])
-    expect(await within(strip()).findByText('Hi, the AI line for the doubt.')).toBeTruthy()
+    expect(await within(openSay()).findByText('Hi, the AI line for the doubt.')).toBeTruthy()
 
     vi.mocked(fetchSay).mockResolvedValueOnce({ say: 'Hi, the AI line for the offer.', source: 'ai' })
     rerender([
@@ -136,7 +141,7 @@ describe('the AI line waits for the tell facts', () => {
 
   it('keeps the rule line and does not fetch the AI line while the facts are not ready', async () => {
     const { rerender } = show([row('BK-0001')], async () => {}, false)
-    expect(within(strip()).getByText('Hi SAMPLE, the rule line for BK-0001.')).toBeTruthy()
+    expect(within(openSay()).getByText('Hi SAMPLE, the rule line for BK-0001.')).toBeTruthy()
     await act(async () => {
       await Promise.resolve()
     })
@@ -144,7 +149,8 @@ describe('the AI line waits for the tell facts', () => {
 
     rerender([row('BK-0001')], true)
 
-    expect(await within(strip()).findByText('Hi, the AI line.')).toBeTruthy()
+    await waitFor(() => expect(fetchSay).toHaveBeenCalled())
+    expect(await within(openSay()).findByText('Hi, the AI line.')).toBeTruthy()
     expect(fetchSay).toHaveBeenCalledWith('BK-0001')
   })
 })

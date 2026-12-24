@@ -439,7 +439,7 @@ Status in Mortar is conveyed through explicit written language paired with a sta
 
 Queue row urgency repeats this rigor:
 
-- **`Overdue`:** "Overdue 3 Days" in danger tone, for a task past its due date or a Manager decision past its expected wait. This is what Overview's due or overdue figure counts.
+- **`Overdue`:** "Overdue 3 Days" in danger tone, for a task past its due date or a Manager decision past its expected wait.
 - **`No Update`:** "No Update 12 Days" in danger tone, for a case with no update for 10 days or more. It is not a missed due date, so it never says Overdue.
 - **`Due today`:** "Due today" in warning tone.
 - **`Upcoming`:** "In 2 days" in neutral tone.
@@ -686,24 +686,26 @@ Overview (`/chase`) is the first sidebar item. It is a bento of `v2/Widget Card`
 
 Each role has its own composition, so the page says whose desk it is with the names covered. A figure one card shows is not repeated in another.
 
-| Role        | The page is about | Cards, in reading order                                                                                                                                                      |
-| ----------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sales Admin | People            | Do This Now, Next Up with buyer initials, Gone Quiet (a bar for each buyer with no update for 10 days or more), New Bookings (initials over the last seven days), Suggested. |
-| Loan Admin  | Banks and papers  | Do This Now, Next Up, With The Banks (each loan a dot at its working days, against the usual nine), Papers (missing, and to send), Financing To Review, Suggested.           |
-| Legal Admin | Dates             | Do This Now, Next Up, Signings (Missed, the next seven days, Later when there are any, No Date Yet), Law Firms, Suggested as one line.                                       |
-| Manager     | The team          | KPI strip, 30-Day SPA Rate (Warm), Team Load, Legal Panel Load, Decisions For You, Suggested.                                                                                |
+| Role        | The page is about | Cards, in reading order                                                                                                                                                                                                   |
+| ----------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sales Admin | People            | Do This Now, Next Up, Gone Quiet (the count, and a bar for each buyer with no update for 10 days or more), Suggested.                                                                                                     |
+| Loan Admin  | Banks and papers  | Do This Now, Next Up, With The Banks (the loans at or past nine working days, and each loan a dot over the days it has waited), Papers (missing, and to send), Financing To Review (rejected, and valued low), Suggested. |
+| Legal Admin | Dates             | Do This Now, Next Up, Signings (the next seven days, then Missed, Later when there are any, and No Date Yet as counts), Suggested.                                                                                        |
+| Manager     | The team          | KPI strip, 30-Day SPA Rate (Warm), Team Load, Legal Panel Load, Decisions For You, Suggested.                                                                                                                             |
 
-No desk shows a forecast figure or chart. The bars and dots follow the report charts: coral for the longest, or for a loan at or past the usual days, and lavender for the rest. Amber marks a signing late to be booked and red a missed one.
+No desk shows a forecast figure or chart. The bars and dots follow the report charts: coral for the longest, or for a loan at or past the usual days, and lavender for the rest. On a desk a reason is plain text behind its tone's dot, not a Status Pill, and one figure in `v2/Figure/L` or `v2/Figure/M` leads each card.
 
-- **Do This Now:** the first case to act on: the channel, `Why first`, the next step and what to say. `Snooze` is a Ghost button in its header. The hero's Accent action is `Open The Case`, for that case, and is the page's only coral button.
-- **Next Up:** the cases after it in rank order, each with its buyer, unit, reason and next step in full. It shows as many whole rows as fit, and `View All` opens All Actions.
+- **Do This Now:** who to reach in `v2/Figure/M`, one line that says why, and the ways to reach them, the rule's own choice first as the Primary button. `What To Say` opens the message in a popover with `Copy`, and with `Send On WhatsApp` when WhatsApp opens with those same words. `Snooze` is a Ghost button in its header. The hero's Accent action is `Open The Case`, for that case, and is the page's only coral button.
+- **Next Up:** the cases after it in rank order, each on one line: buyer, unit, reason and how long. The full sentence is in the row's tooltip and on the case. It shows as many whole rows as fit, and `View All` opens All Actions.
 - **Fit:** a shorter window shows fewer rows, never half a row. A long name wraps, and the Status Pill beside it goes under it before a word breaks.
 - **Phone:** one column that scrolls, Do This Now and Next Up first.
 - **Empty desk:** every card stays, each with one line that says what is clear.
+- **Loading:** the skeleton keeps the page's own boxes and stays until the bookings and the bankers are both in. Nothing on the page changes after it clears: Mortar AI's wording waits behind `What To Say`.
+- **Counts:** the sidebar, the hero's meta line, and Do This Now with Next Up count one queue.
 
 All Actions (`/chase?view=all`) switches its lists with `v2/Tabs`, each with its count.
 
-Suggested always sits inside a [Suggestion Card](#suggestion-card). For every persona but the Manager, a reading to review leads, from the booking that has gone longest without an update, and a Status Pill says how long: `No Update For 10 Days`.
+Suggested always sits inside a [Suggestion Card](#suggestion-card). On a desk it is one slim line: what Mortar AI read or suggests, then the buyer and unit. A reading to review leads, from the booking that has gone longest without an update.
 
 Figures and money rules that carry over:
 

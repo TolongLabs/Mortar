@@ -3,7 +3,7 @@ import { DESK_OF_PERSONA, type Desk } from '@/components/people/RoleLabel'
 import { AvatarPhoto, RoleBadge } from '@/components/people/StaffIdentity'
 import { WidgetCard, StatusPill } from '@/components/v2/Card'
 
-export function PersonInitials({ name, size = 32 }: { name: string; size?: 24 | 32 }) {
+export function PersonInitials({ name, size = 32 }: { name: string; size?: 24 | 32 | 48 }) {
   const initials = name
     .split(/\s+/)
     .filter((part) => /^\p{L}/u.test(part))

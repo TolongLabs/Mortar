@@ -1,8 +1,17 @@
 /** #838: what each desk's Overview draws. Made-up data only. */
 import { describe, expect, it } from 'vitest'
-import { bankQueues, type CaseEvent, type CaseSummary } from '@mortar/core'
+import { bankQueues, nextAction, type CaseEvent, type CaseSummary } from '@mortar/core'
+import { recentBookings } from '@/components/chase/today'
 import { booking, REFERENCE_DATE, snapshot, stalledCase } from '@/pages/__tests__/mockSnapshot'
-import { BANK_LIMIT_DAYS, financingReviews, newBookingDays, papersToChase, quietBuyers, signingBoard } from '../desk'
+import {
+  BANK_LIMIT_DAYS,
+  caseWords,
+  financingReviews,
+  loansByWait,
+  papersToChase,
+  quietBuyers,
+  signingBoard
+} from '../desk'
 
 const ids = (rows: { booking: { id: string } }[]) => rows.map((row) => row.booking.id)
 const desk = (cases: CaseSummary[]) =>
@@ -27,9 +36,9 @@ describe('quietBuyers', () => {
   })
 })
 
-describe('newBookingDays', () => {
+describe('new this week', () => {
   it('covers seven days ending today, and never uses the booking date for a missing creation time', () => {
-    const days = newBookingDays(
+    const recent = recentBookings(
       snapshot({
         bookings: [
           booking('BK-1', { createdAt: `${REFERENCE_DATE}T09:00:00+08:00` }),
@@ -39,15 +48,7 @@ describe('newBookingDays', () => {
         ]
       })
     )
-    expect(days.map(({ date, bookings }) => [date, bookings.map(({ id }) => id)])).toEqual([
-      ['2026-09-12', ['BK-2']],
-      ['2026-09-13', []],
-      ['2026-09-14', []],
-      ['2026-09-15', []],
-      ['2026-09-16', []],
-      ['2026-09-17', []],
-      [REFERENCE_DATE, ['BK-1']]
-    ])
+    expect(recent.map(({ id }) => id)).toEqual(['BK-1', 'BK-2'])
   })
 })
 
@@ -139,5 +140,74 @@ describe('signingBoard', () => {
     expect(board.days.map((day) => ids(day.rows))).toEqual([['BK-2'], [], [], [], [], [], ['BK-3']])
     expect(ids(board.later)).toEqual(['BK-4', 'BK-5'])
     expect(ids(board.noDate)).toEqual(['BK-6'])
+  })
+})
+
+describe('loansByWait', () => {
+  it('stands every loan in one column, longer waits in the last, and counts the late ones from the limit', () => {
+    const [cases, bookings] = desk([
+      stalledCase('BK-1', { applications: [sent('Apex Bank', 0), sent('Bumi Bank', BANK_LIMIT_DAYS)] }),
+      stalledCase('BK-2', { applications: [sent('Apex Bank', BANK_LIMIT_DAYS - 1)] }),
+      stalledCase('BK-3', { applications: [sent('Apex Bank', 40)] })
+    ])
+    const { total, late, columns } = loansByWait(bankQueues(cases, bookings))
+    expect([total, late]).toEqual([4, 2])
+    expect(columns.filter(({ loans }) => loans.length).map(({ label, loans }) => [label, ids(loans)])).toEqual([
+      ['0', ['BK-1']],
+      [String(BANK_LIMIT_DAYS - 1), ['BK-2']],
+      [String(BANK_LIMIT_DAYS), ['BK-1']],
+      [`${BANK_LIMIT_DAYS + 4}+`, ['BK-3']]
+    ])
+  })
+})
+
+describe('caseWords', () => {
+  const words = (change: Partial<CaseSummary>, facts = {}) => {
+    const summary = stalledCase('BK-1', { daysSinceEvidence: 12, applications: [], ...change })
+    const owner = booking('BK-1')
+    return caseWords({ booking: owner, summary, action: nextAction(summary, owner, REFERENCE_DATE, facts) })
+  }
+
+  it('heads a silent bank with the banker and counts working days, as the rule does', () => {
+    const silent = { applications: [sent('Apex Bank', 3), sent('Bumi Bank', 13)] }
+    expect(words(silent, { bankers: { 'Bumi Bank': 'Sample Banker' } })).toMatchObject({
+      who: 'Sample Banker',
+      where: 'Bumi Bank',
+      line: 'No answer on Raymond Tan Wei Hong for 13 working days.',
+      bank: 'Bumi Bank',
+      wait: '13 working days'
+    })
+    // No banker on record: the bank heads it and is not named twice.
+    expect(words(silent)).toMatchObject({ who: 'Bumi Bank', where: null })
+  })
+
+  it('heads the other cases with the buyer and the unit', () => {
+    expect(words({ buyerConcern: true })).toMatchObject({
+      who: 'Raymond Tan Wei Hong',
+      where: 'A-12-03',
+      line: 'Buyer is doubting. No update for 12 days.',
+      wait: '12 days'
+    })
+    expect(words({ buyerConcern: true, daysSinceEvidence: 0 })).toMatchObject({
+      line: 'Buyer is doubting. Updated today.',
+      wait: 'today'
+    })
+  })
+
+  it('counts a signing from the loan approval, and an offer by its own deadline alone', () => {
+    const approved = { applications: [{ ...sent('Apex Bank', 0), status: 'approved' as const }] }
+    expect(words({ ...approved, stage: 'lo_issued', daysSinceLoIssued: 1 })).toMatchObject({
+      line: 'Loan approved 1 day ago. No signing date yet.',
+      wait: '1 day'
+    })
+    expect(words({}, { offerAcceptBy: REFERENCE_DATE, offerBank: 'Apex Bank' })).toMatchObject({
+      line: 'Loan offer ends today.',
+      wait: null
+    })
+  })
+
+  it("names the desk's own move, not what the unit is worth", () => {
+    const rejected = { applications: [{ ...sent('Apex Bank', 0), status: 'rejected' as const }] }
+    expect(words(rejected)).toMatchObject({ short: 'Financing to review' })
   })
 })

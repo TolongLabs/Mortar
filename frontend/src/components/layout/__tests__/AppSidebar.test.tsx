@@ -10,8 +10,13 @@ import { AppSidebar } from '../AppSidebar'
 import { SIDEBAR_GROUP_TITLES } from '../SidebarGroup'
 
 const data = vi.hoisted(() => ({ cases: [] as CaseSummary[] }))
+const SNAP = snapshot()
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  fetchTellContext: vi.fn(async () => ({ offers: {}, bankers: {} }))
+}))
 vi.mock('@/lib/data', () => ({
-  useSnapshot: () => ({ snapshot: snapshot(), loading: false, error: null, refresh: vi.fn() }),
+  useSnapshot: () => ({ snapshot: SNAP, loading: false, error: null, refresh: vi.fn() }),
   useCases: () => data.cases
 }))
 
@@ -166,12 +171,12 @@ describe('AppSidebar', () => {
     expect(window.localStorage.getItem('mortar.sidebar.groups')).toBeNull()
   })
 
-  it('shows the My Queue count beside Overview', () => {
-    // Two cases with no papers on file yet: the next step is to collect them (#642), which is the sales desk's.
-    data.cases = [stalledCase('BK-9001', { papersOnFile: [] }), stalledCase('BK-0040', { papersOnFile: [] })]
+  it('counts the cases Overview lists for the desk beside Overview, once the bankers are in', async () => {
+    // Two buyers in doubt to call.
+    data.cases = [stalledCase('BK-9001', { buyerConcern: true }), stalledCase('BK-0040', { buyerConcern: true })]
     renderSidebar()
     const overview = pagesNav().getByRole('link', { name: /Overview/ })
-    expect(overview.textContent).toContain('2')
+    await waitFor(() => expect(overview.textContent).toContain('2'))
     expect(within(pagesNav().getByRole('group', { name: 'Work' })).getByRole('link', { name: /Overview/ })).toBe(
       overview
     )

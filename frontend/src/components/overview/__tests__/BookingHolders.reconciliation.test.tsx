@@ -153,8 +153,7 @@ function renderDesk(persona: Persona, snap: Snapshot) {
             cases={summarizeCases(snap, REFERENCE_DATE)}
             profile={profileForPersona(persona)}
             stalledValueRm={0}
-            deskCount={0}
-            due={0}
+            stalledCount={0}
             rows={[]}
             suggested={() => null}
             today={REFERENCE_DATE}
@@ -170,13 +169,13 @@ function renderDesk(persona: Persona, snap: Snapshot) {
   )
 }
 
-/** With The Banks: the count beside its title, and the loans its rows draw. */
+/** With The Banks: the total in its caption, and the loans its dots stand for. */
 function readBanks() {
   const banks = card('With The Banks')
-  const rows = within(banks).queryAllByText(/^\d+ loans?, the longest/)
+  const dots = within(banks).queryByRole('img')?.getAttribute('aria-label') ?? ''
   return {
-    title: Number(within(banks).getByRole('heading').parentElement!.textContent!.replace('With The Banks', '')),
-    loans: rows.reduce((sum, row) => sum + parseInt(row.textContent!, 10), 0)
+    title: Number(/of (\d+) loans?/.exec(banks.textContent!)?.[1] ?? 0),
+    loans: [...dots.matchAll(/(\d+) at /g)].reduce((sum, [, count]) => sum + Number(count), 0)
   }
 }
 
@@ -247,7 +246,7 @@ describe('a desk Overview figure equals the same figure elsewhere (issue #501 AC
     if (holders) expect(holders.Bank).toBe(0)
   })
 
-  it('the signings strip and the law firms add up to the bookings awaiting SPA in the hero', () => {
+  it('the signings strip adds up to the bookings awaiting SPA in the hero', () => {
     const bookings = [1, 2, 3, 4].map((n) => booking(`BK-910${n}`, { unit: `A-13-0${n}` }))
     const events = bookings.flatMap(({ id }) => [
       ev(`${id}-B`, id, 'booked', '2026-08-02T09:00:00+08:00'),
@@ -266,14 +265,12 @@ describe('a desk Overview figure equals the same figure elsewhere (issue #501 AC
     renderDesk('legal-admin', snapshot({ bookings, events: [...events, ...dates] }))
     expect(screen.getByText('awaiting SPA').closest('div')!.textContent).toContain('4')
     const cell = (name: RegExp) => within(card('Signings')).getByRole('listitem', { name })
-    const units = (name: RegExp) =>
-      within(cell(name))
-        .getAllByRole('link')
-        .map((link) => link.getAttribute('href'))
-    expect(units(/^Missed/)).toEqual(['/bookings/BK-9101'])
-    expect(units(/^Sun 20/)).toEqual(['/bookings/BK-9102'])
-    expect(units(/^Later/)).toEqual(['/bookings/BK-9103'])
-    expect(units(/^No Date Yet/)).toEqual(['/bookings/BK-9104'])
-    expect(within(card('Law Firms')).getByRole('listitem').textContent).toMatch(/4$/)
+    const count = (name: RegExp) => Number(cell(name).querySelector('p')!.textContent)
+    const thisWeek = within(cell(/^Sun 20/)).getAllByRole('link')
+    expect(thisWeek.map((link) => link.getAttribute('href'))).toEqual(['/bookings/BK-9102'])
+    expect(count(/Missed/)).toBe(1)
+    expect(count(/Later/)).toBe(1)
+    expect(count(/No Date Yet/)).toBe(1)
+    expect(thisWeek.length + count(/Missed/) + count(/Later/) + count(/No Date Yet/)).toBe(4)
   })
 })

@@ -133,9 +133,9 @@ function data(count = 6) {
   )
 }
 
-function renderToday(profile = 'sales-nurul-aina') {
+async function renderToday(profile = 'sales-nurul-aina') {
   window.localStorage.setItem('mortar.profile', profile)
-  return render(
+  const view = render(
     <MemoryRouter initialEntries={['/chase']}>
       <ThemeProvider>
         <PersonaProvider>
@@ -147,8 +147,16 @@ function renderToday(profile = 'sales-nurul-aina') {
       </ThemeProvider>
     </MemoryRouter>
   )
+  // The page waits for the offers and bankers before it draws the queue.
+  await act(async () => {})
+  return view
 }
 const strip = () => screen.getByRole('region', { name: 'Do This Now' })
+/** Opens What To Say; Mortar AI's wording lives in this panel and nowhere on the page. */
+const openSay = () => {
+  fireEvent.click(within(strip()).getByRole('button', { name: 'What To Say' }))
+  return screen.getByRole('dialog', { name: 'What To Say' })
+}
 const rowIds = () =>
   screen.getAllByTestId(/^today-row-/).map((r) => r.getAttribute('data-testid')!.replace('today-row-', ''))
 
@@ -163,34 +171,42 @@ describe('Today tells me what to do (#652)', () => {
     data()
   })
 
-  it('AC1: the strip is the top-ranked case with its sentence, why and channel, not the one stalled longest', () => {
-    renderToday()
+  it('AC1: the strip is the top-ranked case with its sentence, why and channel, not the one stalled longest', async () => {
+    await renderToday()
     expect(strip().textContent).toContain('SAMPLE BUYER THREE')
-    expect(strip().textContent).toContain('Call SAMPLE BUYER THREE: loan offer ends in 4 days. Ask what to do next.')
-    expect(strip().textContent).toContain('Why first: Loan offer ends in 4 days')
-    expect(strip().textContent).toContain('1 of 6')
-    expect(within(strip()).getByText('Call')).toBeTruthy()
+    // One short reason on the page; the rule's full sentence is one hover away, and on the case.
+    expect(
+      within(strip()).getByTitle('Call SAMPLE BUYER THREE: loan offer ends in 4 days. Ask what to do next.')
+    ).toBeTruthy()
+    expect(strip().textContent).toContain('Loan offer ends in 4 days. No update for 22 days.')
+    expect(screen.getByText(/6 cases need you today\./)).toBeTruthy()
+    // The way the rule picked leads.
+    expect(
+      within(strip())
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+    ).toEqual(['Call SAMPLE BUYER THREE', 'WhatsApp'])
   })
 
-  it('AC1: the next cases follow in rankQueue order, each with its sentence and why chip', () => {
-    renderToday()
+  it('AC1: the next cases follow in rankQueue order, each with its reason on one line', async () => {
+    await renderToday()
     expect(rowIds()).toEqual(['BK-0001', 'BK-0005', 'BK-0002', 'BK-0006', 'BK-0004'])
     const row = screen.getByTestId('today-row-BK-0005')
-    expect(row.textContent).toContain('WhatsApp SAMPLE BUYER FIVE: papers missing.')
+    expect(row.textContent).toContain('14 days')
     expect(within(row).getByText('Papers missing')).toBeTruthy()
     expect(row.getAttribute('title')).toContain('Ask what to do next.')
     expect(screen.queryByRole('button', { name: '1 More Case' })).toBeNull()
     expect(screen.getByRole('link', { name: 'View All' })).toBeTruthy()
   })
 
-  it('has no Not Now: Snooze replaces it', () => {
-    renderToday()
+  it('has no Not Now: Snooze replaces it', async () => {
+    await renderToday()
     expect(screen.queryByRole('button', { name: 'Not Now' })).toBeNull()
     expect(within(strip()).getByRole('button', { name: 'Snooze' })).toBeTruthy()
   })
 
-  it('still has exactly one coral button, Open The Case, which opens that case', () => {
-    renderToday()
+  it('still has exactly one coral button, Open The Case, which opens that case', async () => {
+    await renderToday()
     const coral = [...document.querySelectorAll('a, button')].filter((el) => el.classList.contains('bg-v2-accent'))
     expect(coral).toHaveLength(1)
     const open = screen.getByRole('link', { name: 'Open The Case' })
@@ -199,8 +215,8 @@ describe('Today tells me what to do (#652)', () => {
     expect(screen.getByText('case page')).toBeTruthy()
   })
 
-  it('opens the rest of the queue from View All, with no order fold to unfold', () => {
-    renderToday()
+  it('opens the rest of the queue from View All, with no order fold to unfold', async () => {
+    await renderToday()
     expect(screen.queryByRole('button', { name: /How Mortar Chooses The Order/ })).toBeNull()
     expect(screen.queryByText('A loan offer is about to end')).toBeNull()
     expect(screen.queryByRole('button', { name: '1 More Case' })).toBeNull()
@@ -213,41 +229,62 @@ describe('Today tells me what to do (#652)', () => {
   })
 
   describe('what to say (rules first, AI only when it answers)', () => {
-    it('shows the rule line at once, with no AI mark, while the AI line is awaited', async () => {
-      renderToday()
-      expect(within(strip()).getByText('What to say')).toBeTruthy()
-      expect(within(strip()).getByText('Hi SAMPLE BUYER THREE, rule line for BK-0003.')).toBeTruthy()
+    const RULE = 'Hi SAMPLE BUYER THREE, rule line for BK-0003.'
+
+    it('waits in the panel while the AI line is awaited, and shows no wording it would then replace', async () => {
+      await renderToday()
+      expect(screen.queryByText(RULE)).toBeNull()
+      const panel = openSay()
+      expect(within(panel).getByRole('status').textContent).toBe('Writing the message.')
+      expect(screen.queryByText(RULE)).toBeNull()
+      expect(within(panel).getByRole('button', { name: 'Copy' }).hasAttribute('disabled')).toBe(true)
       expect(screen.queryByText('Mortar AI wrote this')).toBeNull()
       await waitFor(() => expect(mocks.fetchSay).toHaveBeenCalledWith('BK-0003'))
     })
 
-    it('swaps in the AI line with the mark only when the source is ai', async () => {
-      mocks.fetchSay.mockResolvedValue({ say: 'Hi, the AI line.', source: 'ai' })
-      renderToday()
-      expect(await within(strip()).findByText('Hi, the AI line.')).toBeTruthy()
-      expect(within(strip()).getByText('Mortar AI wrote this')).toBeTruthy()
-      expect(within(strip()).queryByText('Hi SAMPLE BUYER THREE, rule line for BK-0003.')).toBeNull()
+    it('changes nothing on the page when the AI line arrives (#859)', async () => {
+      let answer: (line: { say: string; source: 'ai' }) => void = () => {}
+      mocks.fetchSay.mockImplementation(() => new Promise((resolve) => (answer = resolve)))
+      await renderToday()
+      // The words, not the markup: a card still fading in changes its style on its own.
+      const before = document.body.textContent
+      await act(async () => answer({ say: 'Hi, the AI line.', source: 'ai' }))
+      expect(document.body.textContent).toBe(before)
+      expect(within(openSay()).getByText('Hi, the AI line.')).toBeTruthy()
     })
 
-    it('keeps the rule line and shows no AI mark when the source is rules', async () => {
-      mocks.fetchSay.mockResolvedValue({ say: 'Hi SAMPLE BUYER THREE, rule line for BK-0003.', source: 'rules' })
-      renderToday()
-      await waitFor(() => expect(mocks.fetchSay).toHaveBeenCalled())
-      expect(within(strip()).getByText('Hi SAMPLE BUYER THREE, rule line for BK-0003.')).toBeTruthy()
+    it('shows the AI line with the mark only when the source is ai, and offers no WhatsApp link that would send other words', async () => {
+      mocks.fetchSay.mockResolvedValue({ say: 'Hi, the AI line.', source: 'ai' })
+      await renderToday()
+      const panel = openSay()
+      expect(await within(panel).findByText('Hi, the AI line.')).toBeTruthy()
+      expect(within(panel).getByText('Mortar AI wrote this')).toBeTruthy()
+      expect(within(panel).queryByText(RULE)).toBeNull()
+      expect(within(panel).queryByRole('link', { name: 'Send On WhatsApp' })).toBeNull()
+      expect(within(panel).getByRole('button', { name: 'Copy' })).toBeTruthy()
+    })
+
+    it('shows the rule line, no AI mark and Send On WhatsApp when the source is rules', async () => {
+      mocks.fetchSay.mockResolvedValue({ say: RULE, source: 'rules' })
+      await renderToday()
+      const panel = openSay()
+      expect(await within(panel).findByText(RULE)).toBeTruthy()
+      expect(within(panel).getByRole('link', { name: 'Send On WhatsApp' }).getAttribute('href')).toBe(
+        '/api/bookings/BK-0003/whatsapp?kind=say'
+      )
       expect(screen.queryByText('Mortar AI wrote this')).toBeNull()
     })
 
-    it('keeps the rule line, shows no error and no AI mark when the AI call fails', async () => {
+    it('shows the rule line, no error and no AI mark when the AI call fails', async () => {
       mocks.fetchSay.mockRejectedValue(new Error('AI is down'))
-      renderToday()
-      await waitFor(() => expect(mocks.fetchSay).toHaveBeenCalled())
-      expect(within(strip()).getByText('Hi SAMPLE BUYER THREE, rule line for BK-0003.')).toBeTruthy()
+      await renderToday()
+      expect(await within(openSay()).findByText(RULE)).toBeTruthy()
       expect(screen.queryByText('Mortar AI wrote this')).toBeNull()
       expect(screen.queryByText(/AI is down/)).toBeNull()
       expect(screen.queryByRole('alert')).toBeNull()
     })
 
-    it('does not fetch the AI line until the tell facts have loaded, then fetches it', async () => {
+    it('keeps the skeleton until the tell facts have loaded, then draws the queue and asks for the AI line', async () => {
       let loadTell: (context: { offers: Record<string, never>; bankers: Record<string, never> }) => void = () => {}
       mocks.fetchTellContext.mockImplementation(
         () =>
@@ -255,37 +292,32 @@ describe('Today tells me what to do (#652)', () => {
             loadTell = resolve
           })
       )
-      renderToday()
-      // The rule line shows, but Mortar AI's line must wait for the page's own facts.
-      expect(within(strip()).getByText('Hi SAMPLE BUYER THREE, rule line for BK-0003.')).toBeTruthy()
-      await act(async () => {
-        await Promise.resolve()
-      })
+      await renderToday()
+      expect(screen.queryByRole('region', { name: 'Do This Now' })).toBeNull()
+      expect(document.querySelector('[aria-busy="true"]')).toBeTruthy()
       expect(mocks.fetchSay).not.toHaveBeenCalled()
 
       await act(async () => {
         loadTell({ offers: {}, bankers: {} })
       })
+      expect(strip()).toBeTruthy()
+      expect(document.querySelector('[aria-busy="true"]')).toBeNull()
       await waitFor(() => expect(mocks.fetchSay).toHaveBeenCalledWith('BK-0003'))
     })
 
-    it('keeps the rule line and never fetches the AI line when the tell facts cannot be read', async () => {
+    it('draws the queue with the rule line and never fetches the AI line when the tell facts cannot be read', async () => {
       mocks.fetchTellContext.mockRejectedValue(new Error('tell facts are down'))
-      renderToday()
-      expect(within(strip()).getByText('Hi SAMPLE BUYER THREE, rule line for BK-0003.')).toBeTruthy()
-      await act(async () => {
-        await Promise.resolve()
-        await Promise.resolve()
-      })
+      await renderToday()
+      expect(within(openSay()).getByText(RULE)).toBeTruthy()
       expect(mocks.fetchSay).not.toHaveBeenCalled()
       expect(screen.queryByText('Mortar AI wrote this')).toBeNull()
       expect(screen.queryByRole('alert')).toBeNull()
     })
 
-    it('shows no What to say block for a case with no line (no buyer phone)', () => {
+    it('shows no What To Say for a case with no line (no buyer phone)', async () => {
       core.actions['BK-0003'] = { ...core.actions['BK-0003'], say: null, channel: null }
-      renderToday()
-      expect(within(strip()).queryByText('What to say')).toBeNull()
+      await renderToday()
+      expect(within(strip()).queryByRole('button', { name: 'What To Say' })).toBeNull()
       expect(mocks.fetchSay).not.toHaveBeenCalled()
     })
   })
@@ -296,8 +328,8 @@ describe('Today tells me what to do (#652)', () => {
       return screen.getByRole('region', { name: 'Snooze SAMPLE BUYER THREE' })
     }
 
-    it('opens a panel with reasons and dates, and saves nothing until the button is pressed', () => {
-      renderToday()
+    it('opens a panel with reasons and dates, and saves nothing until the button is pressed', async () => {
+      await renderToday()
       const panel = openSnooze()
       for (const reason of ['Tried, no answer', 'Waiting on someone', 'Other'])
         expect(within(panel).getByRole('radio', { name: reason })).toBeTruthy()
@@ -307,7 +339,7 @@ describe('Today tells me what to do (#652)', () => {
     })
 
     it('puts focus on the checked reason, moves the reason with the arrow keys, and shows the date picker only when asked', async () => {
-      renderToday()
+      await renderToday()
       const panel = openSnooze()
       const first = within(panel).getByRole('radio', { name: 'Tried, no answer' })
       expect(first.getAttribute('aria-checked')).toBe('true')
@@ -330,7 +362,7 @@ describe('Today tells me what to do (#652)', () => {
     })
 
     it('closes on Escape and gives focus back to the Snooze button', async () => {
-      renderToday()
+      await renderToday()
       const panel = openSnooze()
       fireEvent.keyDown(within(panel).getByRole('radio', { name: 'Tried, no answer' }), { key: 'Escape' })
       await waitFor(() => expect(screen.queryByRole('region', { name: 'Snooze SAMPLE BUYER THREE' })).toBeNull())
@@ -346,7 +378,7 @@ describe('Today tells me what to do (#652)', () => {
     ] as const)(
       'closes on Escape with focus on %s, and gives focus back to the Snooze button',
       async (_where, target) => {
-        renderToday()
+        await renderToday()
         const panel = openSnooze()
         const element = target(panel)
         element.focus()
@@ -361,15 +393,15 @@ describe('Today tells me what to do (#652)', () => {
       // Mortar AI (fresh, usable) names another move for the top case; Snooze must still follow the shown rule: a call.
       SNAP = { ...SNAP, nextActions: [jevNextAction('BK-0003', 'request_document', 'sales_admin')] }
       mocks.postTask.mockResolvedValue({})
-      renderToday()
+      await renderToday()
       const panel = openSnooze()
       fireEvent.click(within(panel).getByRole('button', { name: /^Snooze Until/ }))
       await waitFor(() => expect(mocks.postTask).toHaveBeenCalledTimes(1))
       expect(mocks.postTask.mock.calls[0][0].action).toBe('call_buyer')
     })
 
-    it('Cancel closes the panel and saves nothing', () => {
-      renderToday()
+    it('Cancel closes the panel and saves nothing', async () => {
+      await renderToday()
       const panel = openSnooze()
       fireEvent.click(within(panel).getByRole('button', { name: 'Cancel' }))
       expect(screen.queryByRole('region', { name: 'Snooze SAMPLE BUYER THREE' })).toBeNull()
@@ -382,7 +414,7 @@ describe('Today tells me what to do (#652)', () => {
         SNAP = { ...SNAP, tasks: [{ ...payload, id: 'TASK-SNOOZE', status: 'open' } as Task] }
         return payload
       })
-      renderToday()
+      await renderToday()
       const panel = openSnooze()
       fireEvent.click(within(panel).getByRole('radio', { name: 'Waiting on someone' }))
       fireEvent.click(within(panel).getByRole('radio', { name: /^Tomorrow/ }))
@@ -399,16 +431,16 @@ describe('Today tells me what to do (#652)', () => {
       )
       await waitFor(() => expect(mocks.refresh).toHaveBeenCalled())
       cleanup()
-      renderToday()
+      await renderToday()
       // It left the queue: the next ranked case leads, and the snoozed one is nowhere on the list.
       expect(strip().textContent).toContain('SAMPLE BUYER ONE')
-      expect(strip().textContent).toContain('1 of 5')
+      expect(screen.getByText(/5 cases need you today\./)).toBeTruthy()
       expect(screen.queryByTestId('today-row-BK-0003')).toBeNull()
     })
 
     it('shows a plain sentence and keeps the case on the list when the save fails', async () => {
       mocks.postTask.mockRejectedValue(new Error('Could Not Save The Task. Try Again.'))
-      renderToday()
+      await renderToday()
       const panel = openSnooze()
       fireEvent.click(within(panel).getByRole('radio', { name: 'Other' }))
       fireEvent.click(within(panel).getByRole('radio', { name: /^Tomorrow/ }))
@@ -422,8 +454,8 @@ describe('Today tells me what to do (#652)', () => {
     const coral = () =>
       [...document.querySelectorAll('a, button')].filter((el) => el.classList.contains('bg-v2-accent'))
 
-    it('offers Call and WhatsApp as quiet links to the server routes, named with callName', () => {
-      renderToday()
+    it('offers Call and WhatsApp as quiet links to the server routes, named with callName', async () => {
+      await renderToday()
       const who = callName('SAMPLE BUYER THREE')
       const call = within(strip()).getByRole('link', { name: `Call ${who}` })
       const whatsapp = within(strip()).getByRole('link', { name: `WhatsApp ${who}` })
@@ -441,29 +473,29 @@ describe('Today tells me what to do (#652)', () => {
       ['Ahmad Faisal bin Abdullah', 'Ahmad Faisal'],
       ['Kavitha a/p Subramaniam', 'Kavitha'],
       ['Tan Wei Ming', 'Tan Wei Ming']
-    ])('names %s as %s on both buttons, never the first word alone', (full, expected) => {
+    ])('names %s as %s on both buttons, never the first word alone', async (full, expected) => {
       expect(callName(full)).toBe(expected)
       SNAP.bookings = SNAP.bookings.map((b) => (b.id === 'BK-0003' ? { ...b, buyer: { ...b.buyer, name: full } } : b))
-      renderToday()
+      await renderToday()
       expect(within(strip()).getByRole('link', { name: `Call ${expected}` })).toBeTruthy()
       expect(within(strip()).getByRole('link', { name: `WhatsApp ${expected}` })).toBeTruthy()
     })
 
-    it('still has exactly one coral button', () => {
-      renderToday()
+    it('still has exactly one coral button', async () => {
+      await renderToday()
       expect(coral().map((el) => el.textContent)).toEqual(['Open The Case'])
     })
 
-    it('hides both when the case has no channel (no buyer phone)', () => {
+    it('hides both when the case has no channel (no buyer phone)', async () => {
       core.actions['BK-0003'] = { ...core.actions['BK-0003'], channel: null }
-      renderToday()
+      await renderToday()
       expect(within(strip()).queryByRole('link', { name: /^Call / })).toBeNull()
       expect(within(strip()).queryByRole('link', { name: /^WhatsApp / })).toBeNull()
       expect(coral().map((el) => el.textContent)).toEqual(['Open The Case'])
     })
 
-    it('puts no phone number, tel: or wa.me link anywhere on the page', () => {
-      renderToday()
+    it('puts no phone number, tel: or wa.me link anywhere on the page', async () => {
+      await renderToday()
       const phone = SNAP.bookings[0].buyer.phone
       expect(document.body.innerHTML).not.toContain(phone)
       expect(document.body.innerHTML.replace(/\D/g, '')).not.toContain(phone.replace(/\D/g, ''))
@@ -471,8 +503,8 @@ describe('Today tells me what to do (#652)', () => {
     })
   })
 
-  it('shows the whole queue to the Manager unchanged: no strip on Manager Today', () => {
-    renderToday('manager')
+  it('shows the whole queue to the Manager unchanged: no strip on Manager Today', async () => {
+    await renderToday('manager')
     expect(screen.queryByRole('region', { name: 'Do This Now' })).toBeNull()
   })
 })
