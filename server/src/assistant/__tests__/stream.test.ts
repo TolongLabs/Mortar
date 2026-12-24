@@ -272,8 +272,12 @@ const request = (path: string, signal?: AbortSignal) =>
   })
 
 /** The route's events one at a time, so a test can see what has arrived before the reply goes on. */
-async function open(assistant: ReturnType<typeof assistantOn>['assistant'], signal?: AbortSignal) {
-  const response = await assistant.stream!({ req: request('/api/assistant/stream', signal), profile: PROFILE })
+async function open(
+  assistant: ReturnType<typeof assistantOn>['assistant'],
+  signal?: AbortSignal,
+  req = request('/api/assistant/stream', signal)
+) {
+  const response = await assistant.stream!({ req, profile: PROFILE })
   const reader = response.body!.getReader()
   const events: AssistantStreamEvent[] = []
   const next = async () => {
@@ -313,6 +317,29 @@ const never = new Promise<void>(() => {})
 const CLAIM = "I've proposed it, it is waiting on the card."
 const PROPOSE: Step[] = [start, ...toolCall('propose_add_task', TASK)]
 const MADE = 'The task is waiting for your approval.'
+
+test('a question that names a shape is asked once more when nothing was drawn, and only once', async () => {
+  const memo: Step[] = [start, ...toolCall('show_document', { form: 'memo', title: 'Handover', body: 'Call Gin.' })]
+  const asking = (question: string) =>
+    new Request('http://test/api/assistant/stream', { method: 'POST', body: JSON.stringify({ question }) })
+  const run = async (question: string, ...replies: Step[][]) => {
+    const api = upstream(...replies)
+    const events = await (await open(assistantOn(api.fetchImpl).assistant, undefined, asking(question))).rest()
+    return { events, bodies: api.seen.bodies }
+  }
+  const drawn = await run('Write me a memo', said('The memo is ready.'), memo, said('Check the date.'))
+  expect(JSON.stringify(drawn.bodies[1]!.messages)).toContain('Nothing was drawn')
+  expect(kinds(drawn.events)).toContain('block')
+  expect(answerIn(drawn.events)).toBe('Check the date.')
+  expect(JSON.stringify(drawn.events)).not.toContain('memo is ready')
+  const never = await run('Write me a memo', said('It is ready.'), said('Who is it for?'))
+  expect(never.bodies).toHaveLength(2)
+  expect(answerIn(never.events)).toBe('Who is it for?')
+  const bad: Step[] = [start, ...toolCall('show_document', { form: 'memo', title: 'Handover', body: '' })]
+  const refused = await run('Write me a memo', bad, said('In words, then.'), memo, said('Check the date.'))
+  expect(answerIn(refused.events)).toBe('Check the date.')
+  expect((await run('Which bank is slowest?', said('Apex Bank.'))).bodies).toHaveLength(1)
+})
 
 describe('an answer that claims a card nobody made', () => {
   const run = async (...replies: Step[][]) => {
@@ -360,6 +387,24 @@ describe('an answer that claims a card nobody made', () => {
     expect(bodies).toHaveLength(6)
     expect([...rows.values()]).toEqual(['pending'])
     expect(held(events)).toBe(MADE)
+  })
+
+  test('may say a document is on the card once one is shown, but not that an approval waits', async () => {
+    const memo: Step[] = [start, ...toolCall('show_document', { form: 'memo', title: 'Handover', body: 'Call Gin.' })]
+    const shown = await run(memo, said('The memo is on the card.'))
+    expect(shown.bodies).toHaveLength(2)
+    expect(answerIn(shown.events)).toBe('The memo is on the card.')
+    for (const claim of [
+      MADE,
+      'The task is on the card for your approval.',
+      'The memo and the task are on the card.',
+      'The memo and the reminder are on the card.',
+      'The memo follow-up is on the card.'
+    ]) {
+      const claimed = await run(memo, said(claim), said('Check the memo first.'))
+      expect(claimed.bodies).toHaveLength(3)
+      expect(answerIn(claimed.events)).toBe('Check the memo first.')
+    }
   })
 
   test('after a proposal the tool refused is not believed either', async () => {

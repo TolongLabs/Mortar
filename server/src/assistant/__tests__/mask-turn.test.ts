@@ -254,3 +254,9 @@ describe('createTurnMask', () => {
     expect(createTurnMask().unmask('[NAME_7] and [IC_1]')).toBe('[NAME_7] and [IC_1]')
   })
 })
+
+test('a desk is no person, and a person beside it still is', () => {
+  const turn = createTurnMask()
+  expect(turn.mask('Sales Admin, Loan Admin and Legal Admin')).toBe('Sales Admin, Loan Admin and Legal Admin')
+  expect(turn.mask('Legal Admin calls Puan Zaleha Contoh')).not.toContain('Zaleha')
+})

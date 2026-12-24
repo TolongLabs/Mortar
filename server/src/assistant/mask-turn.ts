@@ -71,6 +71,9 @@ const isDated = (text: string, at: number, token: string) =>
   /(?:\d(?:st|nd|rd|th)?|\b(?:in|since|until|till|during|last|next|this|early|mid|late)) ?$/i.test(text.slice(0, at)) ||
   /^,? ?\d/.test(text.slice(at + token.length))
 
+/** Mortar's desks, which the masker reads as people: "Legal Admin" loses only its second word. */
+const DESKS = ['Sales Admin', 'Loan Admin', 'Legal Admin', 'Admin']
+
 export function createTurnMask(safeTerms: Iterable<string> = []) {
   const known: KnownValue[] = []
   const learned = new Set<string>()
@@ -78,7 +81,7 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
   const toReal = new Map<string, string>()
   const counts: Record<string, number> = {}
   // Projects, banks and law firms are not personal and read as names to the masker; the model needs them as they are.
-  const safe = new Set([...safeTerms].map((t) => t.trim().toLowerCase()))
+  const safe = new Set([...DESKS, ...safeTerms].map((t) => t.trim().toLowerCase()))
 
   const learn = (kind: KnownValue['kind'], value: string | undefined) => {
     const v = value?.trim()

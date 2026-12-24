@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { STORIES } from './fixtures/stories'
 import { DEMO_PROFILES, scopeSnapshot } from './profiles'
-import { monthName, projectPace, PROJECTION_MEASURES, type Projection } from './projection'
+import { changePace, monthName, projectionCount, projectPace, PROJECTION_MEASURES, type Projection } from './projection'
 import { DEFAULT_SEED, generate, REFERENCE_DATE } from './sim'
 import { addDays } from './sim/dates'
 import { forecastInsights } from './sim/insights'
@@ -175,5 +175,50 @@ describe('projectPace', () => {
 
   test('a month is named in three letters', () => {
     expect(monthName('2026-09')).toBe('Sep 2026')
+  })
+})
+
+describe('changePace', () => {
+  test.each(PROJECTION_MEASURES)('no change to %s gives the projection back', (measure) => {
+    const p = drawn(DEMO, measure, 12)
+    expect(changePace(p, 0)).toEqual({ months: p.months, total: p.total })
+  })
+
+  test.each(PROJECTION_MEASURES)(
+    'across every change to %s, a faster pace is never less, nothing is below zero, and the total adds up',
+    (measure) => {
+      const p = drawn(DEMO, measure, 12)
+      const step = measure === 'booking_value' ? 100_000 : 1
+      let before = changePace(p, -100)
+      for (let percent = -99; percent <= 200; percent++) {
+        const changed = changePace(p, percent)
+        for (const key of ['expected', 'low', 'high'] as const) {
+          expect(changed.total[key]).toBe(changed.months.reduce((n, m) => n + m[key], 0))
+          changed.months.forEach((m, i) => {
+            expect(m[key]).toBeGreaterThanOrEqual(before.months[i]![key])
+            expect(m[key] % step).toBe(0)
+          })
+        }
+        before = changed
+      }
+      expect(changePace(p, -150).total).toEqual({ expected: 0, low: 0, high: 0 })
+    }
+  )
+
+  test('scales each month, rounded by the step of its measure', () => {
+    const month = { month: '2027-01', expected: 21, low: 15, high: 25 }
+    expect(changePace({ measure: 'spa_signings', months: [month] }, -20).months).toEqual([
+      { month: '2027-01', expected: 17, low: 12, high: 20 }
+    ])
+    const value = { month: '2027-01', expected: 4_300_000, low: 3_000_000, high: 5_100_000 }
+    expect(changePace({ measure: 'booking_value', months: [value, value] }, 30)).toMatchObject({
+      total: { expected: 11_200_000, low: 7_800_000, high: 13_200_000 }
+    })
+  })
+
+  test('one of a thing is named in the singular', () => {
+    expect(projectionCount('spa_signings', 1)).toBe('1 SPA signing')
+    expect(projectionCount('new_bookings', 2)).toBe('2 new bookings')
+    expect(projectionCount('booking_value', 12_300_000)).toBe('RM 12.3m of new bookings')
   })
 })

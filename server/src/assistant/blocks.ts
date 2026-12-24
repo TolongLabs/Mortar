@@ -39,8 +39,11 @@ import {
 import type { Database } from '../../db/index'
 import { factsFor, tellContext } from '../assist/context'
 import type { AssistantAbout } from './guardrails'
+import { DIAGRAM_DECLARATION, type DiagramBlock } from './diagram'
+import { DOCUMENT_DECLARATION, type DocumentBlock } from './document'
 import { FIGURES_DECLARATION, type FiguresBlock } from './figures'
 import { casesFor } from './tools'
+import { runWhatIf, WHAT_IF_DECLARATION, type WhatIfBlock } from './what-if'
 
 export type BuyerMessageBlock = {
   kind: 'buyer_message'
@@ -115,24 +118,29 @@ export type AssistantBlock =
   | ForecastChartBlock
   | AnalysisBlock
   | ProjectionBlock
+  | WhatIfBlock
   | FiguresBlock
+  | DiagramBlock
+  | DocumentBlock
   | ReadingBlock
   | BankEmailBlock
   | NextStepBlock
   | ThreadAskBlock
 
 export const isDrawingBlock = (block: AssistantBlock): boolean =>
-  block.kind !== 'buyer_message' && block.kind !== 'thread_ask'
+  block.kind !== 'buyer_message' && block.kind !== 'document' && block.kind !== 'thread_ask'
 
 /** More than this under one answer is a report, not a reply. */
-export const MAX_DRAWINGS = 2
+export const MAX_DRAWINGS = 3
 
 /** What makes two blocks the same drawing. The page's `blockKey` reads them alike. */
 export const blockKey = (block: AssistantBlock): string => {
   if ('bookingId' in block) return `${block.kind}:${block.bookingId}`
   if (block.kind === 'analysis') return `${block.kind}:${block.name}`
-  if (block.kind === 'projection') return `${block.kind}:${block.measure}:${block.months.length}`
-  if (block.kind === 'figures') return `${block.kind}:${block.title}`
+  if (block.kind === 'projection' || block.kind === 'what_if')
+    return `${block.kind}:${block.measure}:${block.months.length}`
+  if (block.kind === 'figures' || block.kind === 'diagram' || block.kind === 'document')
+    return `${block.kind}:${block.title}`
   return block.kind
 }
 
@@ -196,7 +204,10 @@ export const WEB_BLOCK_DECLARATIONS = [
       required: ['measure', 'months']
     }
   },
-  FIGURES_DECLARATION
+  WHAT_IF_DECLARATION,
+  FIGURES_DECLARATION,
+  DIAGRAM_DECLARATION,
+  DOCUMENT_DECLARATION
 ] as const
 
 const said = (label: string, value: string) => `${label.toLowerCase()} ${value === NO_DATA ? 'not known' : value}`
@@ -228,7 +239,7 @@ export function drawingsFull(existing: readonly AssistantBlock[], maxDrawings: n
  */
 export async function runWebBlockTool(
   name: string,
-  args: { bookingId?: unknown; analysis?: unknown; measure?: unknown; months?: unknown },
+  args: { bookingId?: unknown; analysis?: unknown; measure?: unknown; months?: unknown; change?: unknown },
   profile: StaffProfile,
   db: Database,
   existing: readonly AssistantBlock[] = [],
@@ -289,6 +300,8 @@ export async function runWebBlockTool(
         'Write one short sentence to go above it. The person reads the takeaway and the figures there, so repeat none of them.'
     }
   }
+
+  if (name === 'show_what_if') return runWhatIf(args, scoped, drawnAt)
 
   if (name === 'show_projection') {
     const measure = PROJECTION_MEASURES.find((known) => known === args.measure)

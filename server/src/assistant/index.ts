@@ -60,7 +60,11 @@ import {
   type AssistantBlock,
   type WebBlockResult
 } from './blocks'
+import { composeDiagram } from './diagram'
+import { composeDocument } from './document'
 import { composeFigures, createFigureLedger } from './figures'
+import { shapeAsked } from './shape'
+import { lastShown } from './shown'
 import { generateSuggestions } from './suggestions'
 import {
   createThreadTools,
@@ -84,8 +88,15 @@ export type { AssistantBlock, BankEmailBlock, NextStepBlock, ReadingBlock, Threa
 export const MAX_TOOL_ROUNDS = 4
 /** On the web a drawing needs a round after its lookups, and one more when it is refused and put right. */
 export const MAX_WEB_TOOL_ROUNDS = 6
-/** Room for a long answer, or a full table of figures, whatever the provider's own cap. */
-const WEB_MAX_TOKENS = 2_048
+/** Room for a long answer, a full diagram or a document, whatever the provider's own cap. */
+const WEB_MAX_TOKENS = 4_096
+/** The tools whose words are the model's own, so those keep their placeholders until the gate. */
+const COMPOSERS = {
+  show_figures: composeFigures,
+  show_diagram: composeDiagram,
+  show_document: composeDocument
+} as const
+const isComposer = (name: string): name is keyof typeof COMPOSERS => name in COMPOSERS
 /** A booking id, as it appears in an answer and in the citation chips. */
 const BOOKING_ID = /\bBK-\d{3,6}\b/g
 
@@ -226,6 +237,8 @@ export function createAssistant(options: AssistantOptions) {
       let scoped = scopeSnapshot(await options.db.snapshot(), profile!)
       carryOn()
       allowedBookingIds = new Set(scoped.bookings.map((booking) => booking.id))
+      /** The newest diagram and document of the saved thread, for a question that asks to change one. */
+      let shownBefore = ''
       if (thread) {
         // A saved thread is its own history: the request's is ignored, and so is a turn on a booking now out of reach.
         const sent = thread.earlier
@@ -236,6 +249,7 @@ export function createAssistant(options: AssistantOptions) {
           ...input,
           history: sent.map((t) => ({ question: t.question, answer: t.answer.slice(0, MAX_POSTED_ANSWER_CHARS) }))
         }
+        if (emit) shownBefore = lastShown(sent)
         for (const id of cited(input.question, allowedBookingIds)) used.add(id)
         for (const id of namedAnywhere(input.question, scoped.bookings)) used.add(id)
       }
@@ -284,11 +298,12 @@ export function createAssistant(options: AssistantOptions) {
       }
       // The booking the person is looking at, and any the question or history names, are known before the first call.
       // So are the buyers they name: "Gin" and the search's "Gin Tan Jia Yi" must be one person to the model.
-      const said = [input.question, ...input.history.flatMap((t) => [t.question, t.answer])].join(' ')
+      const said = [input.question, shownBefore, ...input.history.flatMap((t) => [t.question, t.answer])].join(' ')
       const asked = buyersNamed(input.question, scoped.bookings)
       for (const id of asked) known.add(id)
       // A follow-up may name what the last answers named, as long as the person may still see it.
       for (const turn of input.history) for (const id of cited(turn.answer, allowedBookingIds)) known.add(id)
+      for (const id of cited(shownBefore, allowedBookingIds)) known.add(id)
       for (const id of reach.from ?? []) used.add(id)
       dependenciesRead = true
       teach([...known, ...used, said, ...buyersNamed(said, scoped.bookings)].join(' '))
@@ -308,14 +323,17 @@ export function createAssistant(options: AssistantOptions) {
       const draw = async (name: string, args: Record<string, unknown>): Promise<string> => {
         const label = toolLabel(name)
         if (label) emit?.({ type: 'tool_call', label })
-        const full = drawingsFull(blocks, maxDrawings)
-        const drawing: WebBlockResult =
-          name !== 'show_figures'
-            ? await runWebBlockTool(name, mask.unmaskDeep(args), profile!, options.db, blocks, now(), maxDrawings)
-            : full
-              ? { block: null, text: full }
-              : // Its words are the model's own, so they keep their placeholders until the gate.
-                composeFigures(args, ledger, mask, known, now())
+        const full =
+          name !== 'show_document'
+            ? drawingsFull(blocks, maxDrawings)
+            : blocks.some((b) => b.kind === 'document')
+              ? 'An answer shows one document, and it has it. This one was not shown.'
+              : null
+        const drawing: WebBlockResult = !isComposer(name)
+          ? await runWebBlockTool(name, mask.unmaskDeep(args), profile!, options.db, blocks, now(), maxDrawings)
+          : full
+            ? { block: null, text: full }
+            : COMPOSERS[name](args, ledger, mask, known, now())
         const { block, text, bookingIds = [], redraw } = drawing
         carryOn()
         for (const id of bookingIds) used.add(id)
@@ -375,6 +393,7 @@ export function createAssistant(options: AssistantOptions) {
         conclude(answer)
         return withExtras(answer)
       }
+      const shape = emit && !drawn ? shapeAsked(input.question) : ''
       const contents: ModelContent[] = [
         ...input.history.flatMap((turn) => [
           { role: 'user' as const, parts: [{ text: mask.maskAsked(turn.question, isOwnQuestion(turn.question)) }] },
@@ -387,14 +406,22 @@ export function createAssistant(options: AssistantOptions) {
         ]),
         {
           role: 'user' as const,
-          parts: userParts(input, asked, Boolean(turn), drawn).map((p) => ({
-            text: mask.maskAsked(p.text, isOwnQuestion(input.question))
-          }))
+          parts: [
+            // The model's own words, like an earlier answer: a name in them may be on no case.
+            ...(shownBefore ? [{ text: mask.mask(shownBefore) }] : []),
+            ...userParts(input, asked, Boolean(turn), drawn).map((p) => ({
+              text: mask.maskAsked(p.text, isOwnQuestion(input.question))
+            })),
+            ...(shape ? [{ text: shape }] : [])
+          ]
         }
       ]
 
       let proposed = false
       let reminded = false
+      /** A document is a card too, so "it is on the card" is true once one is shown; a waiting approval still is not. */
+      const claims = (text: string) =>
+        claimsCard(blocks.some((b) => b.kind === 'document') ? text.replace(CARD_CLAUSE, documentClause) : text)
       // The reminder below brings two calls of its own, for the tool and its sentence, even after the last round.
       for (let round = 0; round < (emit ? MAX_WEB_TOOL_ROUNDS : MAX_TOOL_ROUNDS) + (reminded ? 2 : 0); round += 1) {
         const gate = createAnswerGate(mask.restore, known)
@@ -414,7 +441,7 @@ export function createAssistant(options: AssistantOptions) {
           if (round === 0 || (reminded && !proposed)) return
           live = true
           held += gate.push(piece)
-          if (!proposed && claimsCard(shown + space + held)) return
+          if (!proposed && claims(shown + space + held)) return
           release(held)
           held = ''
         }
@@ -456,11 +483,19 @@ export function createAssistant(options: AssistantOptions) {
           const rest = held + (live ? '' : gate.push(parts.map((p) => p.text ?? '').join(' '))) + gate.flush()
           const words = (shown + space + rest).trim()
           // Asked again, a model can copy its last answer's "it is on the card" and call nothing.
-          if (!proposed && claimsCard(words)) {
+          if (!proposed && claims(words)) {
             takeBack()
             if (reminded) break
             reminded = true
             contents.push({ role: 'model', parts }, { role: 'user', parts: [{ text: NO_CARD }] })
+            continue
+          }
+          // The same for a shape the question names: "the flowchart is ready", with none drawn, or one refused.
+          const made = blocks.some((b) => b.kind === 'diagram' || b.kind === 'document' || b.kind === 'what_if')
+          if (shape && !reminded && !made && !CUT_SHORT.test(candidate.finishReason ?? '')) {
+            takeBack()
+            reminded = true
+            contents.push({ role: 'model', parts }, { role: 'user', parts: [{ text: `${NOT_SHOWN} ${shape}` }] })
             continue
           }
           if (live) release(rest)
@@ -774,7 +809,10 @@ function toolLabel(name: string): string | null {
     read_thread: 'Reading A Thread',
     ask_thread: 'Asking Your Threads',
     show_projection: 'Projecting The Past Pace',
-    show_figures: 'Drawing The Figures'
+    show_what_if: 'Working Out The What-If',
+    show_figures: 'Drawing The Figures',
+    show_diagram: 'Drawing A Diagram',
+    show_document: 'Writing The Document'
   }
   return labels[name] ?? null
 }
@@ -884,8 +922,17 @@ const claimsCard = (text: string) =>
       const at = clause.search(CLAIMS_CARD)
       return at >= 0 && !/\b(?:no|not|nothing|none|never)\b|n['\u2019]t\b/i.test(clause.slice(0, at))
     })
+const CARD_CLAUSE = /[^.!?;\n]*\bon the card\b[^.!?;\n]*/gi
+/** Drops a clause that says only that one document is on its card. Any other subject, or one more, keeps it. */
+const documentClause = (clause: string) =>
+  /^\W*(?:(?:the|your|this|that|a) )?(?:(?!and |task|change|update|proposal|reminder)[\w'\u2019-]+ ){0,3}(?:memo|document|email|letter|note|report|checklist|agenda|minutes|procedure|message|draft) (?:is|are|sits) (?:now |ready )?on the card\W*$/i.test(
+    clause
+  )
+    ? ''
+    : clause
 const NO_CARD =
   'No card exists: no propose tool made one for this question. If you have a propose tool and the person asked for a change, call it now. Otherwise answer again without mentioning a card or a proposal.'
+const NOT_SHOWN = 'Nothing was drawn or written yet. If you must ask the person something first, ask only that.'
 
 /** How each provider says an answer hit the length limit. */
 const CUT_SHORT = /^(?:max_tokens|length)$/i

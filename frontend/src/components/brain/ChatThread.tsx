@@ -15,6 +15,8 @@ import { BankEmailBlock } from './BankEmailBlock'
 import { blockKey } from './blockKey'
 import { BuyerMessageBlock } from './BuyerMessageBlock'
 import { AnalysisBlock, BookingProgressBlock, ForecastChartBlock } from './DrawingBlock'
+import { DiagramBlock, heardDiagram } from './DiagramBlock'
+import { DocumentBlock, heardDocument } from './DocumentBlock'
 import { FiguresBlock, heardFigures } from './FiguresBlock'
 import { NextStepBlock } from './NextStepBlock'
 import { readableAnswer } from './parseAnswer'
@@ -24,6 +26,7 @@ import { ProposalCard } from './ProposalCard'
 import { ReadingBlock } from './ReadingBlock'
 import { SuggestionChips } from './SuggestionChips'
 import { ThreadAskBlock } from './ThreadAskBlock'
+import { WhatIfBlock, heardWhatIf } from './WhatIfBlock'
 import type { Chat, ChatSessions, Turn } from './chatSessions'
 
 /** Tasks Ask raises fall due in two days: soon, without claiming an urgency it cannot judge. */
@@ -134,6 +137,12 @@ function Block({
       return <ProjectionBlock block={block} onNavigate={onNavigate} />
     case 'figures':
       return <FiguresBlock block={block} onNavigate={onNavigate} />
+    case 'what_if':
+      return <WhatIfBlock block={block} onNavigate={onNavigate} />
+    case 'diagram':
+      return <DiagramBlock block={block} onNavigate={onNavigate} />
+    case 'document':
+      return <DocumentBlock block={block} />
     case 'forecast_chart':
       return <ForecastChartBlock block={block} onNavigate={onNavigate} />
     case 'reading':
@@ -159,6 +168,12 @@ function heard(block: AssistantBlock): string {
       return block.takeaway
     case 'figures':
       return heardFigures(block)
+    case 'what_if':
+      return heardWhatIf(block)
+    case 'diagram':
+      return heardDiagram(block)
+    case 'document':
+      return heardDocument(block)
     case 'forecast_chart':
       return block.supported ? 'Forecast chart shown.' : 'Forecast note shown.'
     case 'reading':
@@ -419,6 +434,8 @@ export function ChatThread({
                     )}
                     <AnswerActions
                       text={readableAnswer(text ?? '', turn.stopped)}
+                      source={text ?? ''}
+                      partial={turn.stopped}
                       onCopied={onCopied}
                       onRetry={newest && !readOnly ? () => onRetry(turn) : undefined}
                       notes={[

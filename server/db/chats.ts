@@ -107,6 +107,18 @@ const STREET_NAME = /\b\d{1,4}[A-Z]?,? +(?:\p{Lu}[\p{L}'-]* ){1,3}(?:Road|Rd|Str
 const HELD = 0xe000
 
 /**
+ * The masker joins spaces, and drops a blank line where it splits a long text. Lines with words match one to one, so
+ * each goes back in its place behind the spaces it began with, which tell a nested list.
+ */
+const keepIndents = (clean: (text: string) => string) => (text: string) => {
+  const cleaned = clean(text)
+  const lines = text.split('\n')
+  const after = cleaned.split('\n').filter((line) => line.trim())
+  if (lines.filter((line) => line.trim()).length !== after.length) return cleaned
+  return lines.map((line) => (line.trim() ? /^ */.exec(line)![0] + after.shift()!.trimStart() : '')).join('\n')
+}
+
+/**
  * What a thread may store: names and amounts come back through mask-turn's `restore`, as on the page, and nothing
  * else does. A saved text outlives its question, so it is also read for numbers and streets the masker cannot tell.
  * `drawn` is for text Mortar wrote from its records: what reads as an address there is the project or the unit.
@@ -265,7 +277,7 @@ export function createChatStore(sql: SQL): ChatStore {
           // A full thread makes room by losing its oldest turn.
           await tx`delete from assistant_turns where id in (
             select id from assistant_turns where chat_id = ${chatId} order by id desc offset ${MAX_TURNS - 1})`
-          const scrub = scrubWith(mask)
+          const scrub = keepIndents(scrubWith(mask))
           // Mortar wrote a block's message, so it is kept as drawn: with no name taught, "Hi Test," stays a first name.
           const scrubDrawn = scrubWith(createTurnMask(), true)
           // A bank's, a project's and a unit's name are typed by staff.
@@ -304,16 +316,43 @@ export function createChatStore(sql: SQL): ChatStore {
                                 values: row.values.map((v) => (v.value === null ? { ...v, text: scrub(v.text) } : v))
                               }))
                             }
-                          : b.kind === 'next_step'
+                          : b.kind === 'diagram'
                             ? {
                                 ...b,
-                                why: scrub(b.why),
-                                sentence: scrub(b.sentence),
-                                say: b.say === null ? null : scrub(b.say)
+                                title: scrub(b.title),
+                                lanes: b.lanes.map(scrub),
+                                axes: b.axes && {
+                                  x: [scrub(b.axes.x[0]), scrub(b.axes.x[1])],
+                                  y: [scrub(b.axes.y[0]), scrub(b.axes.y[1])]
+                                },
+                                nodes: b.nodes.map((n) => ({
+                                  ...n,
+                                  label: scrub(n.label),
+                                  note: n.note && scrub(n.note),
+                                  // The same words as its lane's, so they still match once scrubbed.
+                                  lane: n.lane && scrub(n.lane),
+                                  when: n.when && scrub(n.when)
+                                })),
+                                edges: b.edges.map((e) => ({ ...e, label: e.label && scrub(e.label) }))
                               }
-                            : b.kind === 'thread_ask'
-                              ? { ...b, question: scrub(b.question), answer: scrub(b.answer) }
-                              : b
+                            : b.kind === 'document'
+                              ? {
+                                  ...b,
+                                  title: scrub(b.title),
+                                  to: b.to && scrub(b.to),
+                                  subject: b.subject && scrub(b.subject),
+                                  body: scrub(b.body)
+                                }
+                              : b.kind === 'next_step'
+                                ? {
+                                    ...b,
+                                    why: scrub(b.why),
+                                    sentence: scrub(b.sentence),
+                                    say: b.say === null ? null : scrub(b.say)
+                                  }
+                                : b.kind === 'thread_ask'
+                                  ? { ...b, question: scrub(b.question), answer: scrub(b.answer) }
+                                  : b
                 )
               )}::text::jsonb,
               ${JSON.stringify((turn.suggestions ?? []).map(scrub))}::text::jsonb, ${now})`
