@@ -15,8 +15,10 @@ import { callModel, type ModelTarget } from './model'
 export const SUGGESTIONS_MAX_TOKENS = 128
 export const SUGGESTIONS_TIMEOUT_MS = 5_000
 export const MAX_SUGGESTIONS = 3
-export const MAX_SUGGESTION_WORDS = 7
-export const MAX_SUGGESTION_CHARS = 48
+/** Models overshoot the length they are asked for by a word or three, so what is kept is a little longer than that. */
+const ASKED_WORDS = 7
+export const MAX_SUGGESTION_WORDS = 10
+export const MAX_SUGGESTION_CHARS = 60
 const MAX_HISTORY_FOR_SUGGESTIONS = 3
 const MAX_HISTORY_ANSWER_FOR_SUGGESTIONS = 400
 const MAX_CURRENT_ANSWER_FOR_SUGGESTIONS = 2_400
@@ -79,7 +81,7 @@ Mortar can only look up or work out:
 Rules:
 - Each question is about what was just said and asks a different next thing to know, see drawn or have drafted.
 - When a page is given, prefer a next thing that fits the work of that page.
-- At most ${MAX_SUGGESTION_WORDS} words and ${MAX_SUGGESTION_CHARS} characters each.
+- At most ${ASKED_WORDS} words each. A longer one is thrown away.
 - End every question with ?.
 - Write it as a plain sentence, with capitals only for the first word, names and terms such as SPA, LO and EPF.
 - Name a person (using their exact [NAME_1] placeholder) or a booking id (e.g. BK-0042) only if the latest answer used it.

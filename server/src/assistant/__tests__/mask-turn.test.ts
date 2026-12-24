@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { Booking } from '@mortar/core'
-import { createTurnMask } from '../mask-turn'
+import { createTurnMask, plainWaits } from '../mask-turn'
 
 const BOOKING = {
   buyer: { name: 'Raymond Tan Wei Hong', ic: '000000-00-9001', phone: '+60 00-000 9001' },
@@ -28,6 +28,36 @@ describe('createTurnMask', () => {
     expect(out.split('\n')).toHaveLength(200)
     expect(out).toContain('Aster Heights A-12-03 price RM 550,000')
     expect(out).not.toContain('Raymond')
+  })
+
+  test('a request that opens with Mark is not a person, and a person called Mark is still hidden', () => {
+    const m = createTurnMask()
+    for (const asked of ['Mark every stalled booking as signed', 'Please mark this as done', 'Mark BK-0042 as signed'])
+      expect(m.mask(asked).toLowerCase()).toBe(asked.toLowerCase())
+    expect(m.mask('Mark Lim called about the loan')).not.toMatch(/Mark|Lim/)
+    expect(m.mask('Please call Mark this week')).not.toContain('Mark')
+    expect(m.mask('Mark wants to cancel')).not.toContain('Mark')
+  })
+
+  test('what a booking waits on stays readable, and a person in that line is still hidden', () => {
+    const m = createTurnMask()
+    m.learnBooking(BOOKING, [], [])
+    for (const wait of [
+      'developer: A Decision To Release The Unit',
+      'buyer: The Buyer To Settle Their Concern',
+      'developer: A Financing Review After The Valuation Shortfall',
+      'solicitor: The Solicitor To Get The SPA Signed',
+      'solicitor: The Solicitor To Schedule The SPA',
+      'developer: The Papers To Be Submitted To A Bank',
+      'buyer: The Loan Documents To Be Collected'
+    ])
+      expect(m.mask(plainWaits(`BK-0024: A-12-03; waiting on ${wait}; next step: call`))).not.toContain('[')
+    expect(m.mask(plainWaits('; waiting on bank: Harbour Bank To Decide On The Loan'))).toContain(
+      'Bank to decide on the'
+    )
+    expect(m.mask(plainWaits('; waiting on bank: Raymond Tan Wei Hong To Decide On The Loan'))).not.toMatch(
+      /Raymond|Hong/
+    )
   })
 
   test('a phone or an IC typed into a firm or bank field is still hidden', () => {

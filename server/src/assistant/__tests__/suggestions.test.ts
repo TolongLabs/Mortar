@@ -183,9 +183,9 @@ describe('generateSuggestions checks', () => {
       [
         JSON.stringify({
           questions: [
-            // > 7 words
-            'One Two Three Four Five Six Seven Eight?',
-            // > 48 chars
+            // Too many words
+            `${'Who '.repeat(MAX_SUGGESTION_WORDS)}now?`,
+            // Too many characters
             `Is ${'A'.repeat(MAX_SUGGESTION_CHARS)}?`,
             // Missing ?
             'Who Owns BK-9001 Now',
@@ -215,6 +215,15 @@ describe('generateSuggestions checks', () => {
     expect(questions).toEqual(['Who Holds BK-9001 Now?'])
     expect(questions[0]!.length).toBeLessThanOrEqual(MAX_SUGGESTION_CHARS)
     expect(questions[0]!.split(/\s+/).length).toBeLessThanOrEqual(MAX_SUGGESTION_WORDS)
+  })
+
+  test('keeps a question a few words over the length it asked for', async () => {
+    const written = [
+      'Which of the developer-side bookings are oldest?',
+      'Show the nine bookings at least 30 days old?',
+      'What is the booking value projected for those months?'
+    ]
+    expect((await run([JSON.stringify({ questions: written })])).questions).toEqual(written)
   })
 
   test('is told the page and its booking, and still names only a booking the answer used', async () => {

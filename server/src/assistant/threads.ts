@@ -137,7 +137,8 @@ export function createThreadTools(today: {
   }
 
   async function readOne(id: string): Promise<string> {
-    if (!(await openNow()).has(id)) return unavailable(id)
+    const booking = (await openNow()).get(id)
+    if (!booking) return unavailable(id)
     const row = (await db.chats!.list(profile.id)).find((c) => c.bookingId === id && c.questionCount > 0)
     const saved = row && (await readSavedThread(db, profile, row.id, now()))
     if (!saved) return `There is no thread for ${id} yet.`
@@ -153,7 +154,10 @@ export function createThreadTools(today: {
     })
     return fenced(
       id,
-      [`the thread's latest ${turns.length} of ${saved.turns.length} question(s), oldest first:`, ...lines].join('\n'),
+      [
+        `${id} is ${booking.buyer.name}'s booking, unit ${booking.unit}. The thread's latest ${turns.length} of ${saved.turns.length} question(s), oldest first:`,
+        ...lines
+      ].join('\n'),
       THREAD_NOTE
     )
   }

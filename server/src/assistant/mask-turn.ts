@@ -43,6 +43,20 @@ const PRIVATE_KIND = /\[(?!NAME_|AMOUNT_)[A-Z]+_\d+\]/
 const ALWAYS_HIDDEN = new Set(['IC', 'PHONE', 'EMAIL', 'ACCOUNT'])
 /** The arguments that name a record. They are matched against the scoped snapshot, never shown as written. */
 const RECORD_IDS = new Set(['bookingId', 'taskId', 'eventId'])
+/** "Mark every stalled booking" opens with a request, not with a person called Mark. */
+const MARK = /^\s*(?:please\s+)?mark(?=\s+(?:all|both|each|every|it|that|the|them|these|this|those|my|our|BK-\d+)\b)/i
+/** The words of `ballInCourt`'s own phrases. In Title Case the masker reads them as people. */
+const WAIT_WORDS =
+  /\b(?:a|after|be|booking|closed|collected|concern|decide|decision|documents|financing|for|from|get|has|is|nothing|on|papers|rejection|release|review|schedule|sent|settle|shortfall|submitted|the|their|to)\b/gi
+/**
+ * A booking's `waiting on` line with those words in lower case and no colon, since `buyer:` labels a name to the masker.
+ * A bank's or a paper's name keeps its capitals.
+ */
+export const plainWaits = (text: string) =>
+  text.replace(
+    /(; waiting on \w+): ([^;\n]+)/g,
+    (_, who: string, what: string) => `${who}, ${what.replace(WAIT_WORDS, (word) => word.toLowerCase())}`
+  )
 /** The first private-use character: stands in for a token while the masker reads the text around it. */
 const HELD = 0xe000
 /** A long tool result is masked a few lines at a time, for speed. A line is never cut, so no name or number is. */
@@ -109,7 +123,7 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
    * "The Loan"), so only people taught from a case get a token. ICs, phones and the rest are unchanged.
    */
   const mask = (text: string, caseNamesOnly = false): string => {
-    return pieces(text)
+    return pieces(text.replace(MARK, (said) => said.toLowerCase()))
       .map((piece) => {
         // A token already issued stands aside, or this call's own [NAME_1] would be read as it.
         const issued: string[] = []

@@ -44,7 +44,7 @@ import {
   type ModelContent,
   type ModelTarget
 } from './model'
-import { createTurnMask } from './mask-turn'
+import { createTurnMask, plainWaits } from './mask-turn'
 import { systemPrompt } from './prompt'
 import type { createActions, WriteContext, ActionTurn, AssistantAction } from './actions'
 import {
@@ -539,7 +539,7 @@ export function createAssistant(options: AssistantOptions) {
             continue
           }
           const args = mask.unmaskDeep(call.args ?? {})
-          const text = await runTool(name, args as ToolInput, profile!, options.db, Boolean(turn), used)
+          const text = plainWaits(await runTool(name, args as ToolInput, profile!, options.db, Boolean(turn), used))
           carryOn()
           for (const id of await inReach(text)) known.add(id)
           carryOn()
