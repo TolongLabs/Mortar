@@ -106,6 +106,12 @@ beforeEach(() => {
   vi.mocked(fetchBookingDocuments).mockResolvedValue({ documents: [] })
 })
 
+/** A row's fold: the button that opens it and the part it opens. */
+const foldOf = (row: HTMLElement) => {
+  const toggle = row.querySelector<HTMLElement>('button[aria-controls]')!
+  return { toggle, body: document.getElementById(toggle.getAttribute('aria-controls')!)! }
+}
+
 describe('Key Events (#641)', () => {
   it('is a Key Events card with a key, and no plain Timeline list', () => {
     show([ev('booked', '2026-09-02T09:00:00+08:00')])
@@ -270,13 +276,13 @@ describe('Key Events (#641)', () => {
       ev('documents_received', '2026-09-07T10:01:00+08:00', { document: 'ic_copy' })
     ])
     const row = rows()[0]
-    const fold = row.querySelector('details') as HTMLDetailsElement
-    expect(fold.open).toBe(false)
-    fireEvent.click(fold.querySelector('summary')!)
-    expect(fold.open).toBe(true)
-    expect(within(fold).getByText('Payslip')).toBeTruthy()
-    expect(within(fold).getByText('IC Copy')).toBeTruthy()
-    const paperRows = [...fold.querySelectorAll('li')]
+    const fold = foldOf(row)
+    expect(fold.toggle.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(fold.toggle)
+    expect(fold.toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(within(fold.body).getByText('Payslip')).toBeTruthy()
+    expect(within(fold.body).getByText('IC Copy')).toBeTruthy()
+    const paperRows = [...fold.body.querySelectorAll('li')]
     const payslipRow = paperRows.find((li) => li.textContent?.includes('Payslip'))
     const icRow = paperRows.find((li) => li.textContent?.includes('IC Copy'))
     expect(payslipRow?.textContent).toContain('5 Sep 2026')
@@ -287,10 +293,10 @@ describe('Key Events (#641)', () => {
 
   it('Loan Approved folds open to the bank, date and note', () => {
     show([ev('loan_approved', '2026-09-09T10:00:00+08:00', { applicationId: 'APP-2', note: 'Offer letter received.' })])
-    const fold = rows()[0].querySelector('details') as HTMLDetailsElement
-    fireEvent.click(fold.querySelector('summary')!)
-    expect(fold.open).toBe(true)
-    const details = fold.querySelector('dl')!
+    const fold = foldOf(rows()[0])
+    fireEvent.click(fold.toggle)
+    expect(fold.toggle.getAttribute('aria-expanded')).toBe('true')
+    const details = fold.body.querySelector('dl')!
     expect(within(details).getByText('Bank')).toBeTruthy()
     expect(within(details).getByText('Crestline Bank')).toBeTruthy()
     expect(within(details).getByText('Approved')).toBeTruthy()
@@ -320,6 +326,7 @@ describe('Key Events (#641)', () => {
       ]
     })
     show([approved])
+    fireEvent.click(foldOf(rows()[0]).toggle)
     const link = await screen.findByRole('link', { name: 'View Document' })
     expect(link.getAttribute('href')).toBe('/api/documents/DOC-1/file')
   })
@@ -334,15 +341,15 @@ describe('Key Events (#641)', () => {
     await waitFor(() => expect(fetchBookingDocuments).toHaveBeenCalledWith('BK-9001'))
     // Newest first: Crestline, then Apex. The letters arrived in the reverse order.
     const [crestRow, apexRow] = rows()
-    const crestFold = crestRow.querySelector('details') as HTMLDetailsElement
-    fireEvent.click(crestFold.querySelector('summary')!)
-    expect(crestFold.open).toBe(true)
+    const crestFold = foldOf(crestRow)
+    fireEvent.click(crestFold.toggle)
+    expect(crestFold.toggle.getAttribute('aria-expanded')).toBe('true')
     expect((await within(crestRow).findByRole('link', { name: 'View Document' })).getAttribute('href')).toBe(
       '/api/documents/DOC-CREST/file'
     )
-    const apexFold = apexRow.querySelector('details') as HTMLDetailsElement
-    fireEvent.click(apexFold.querySelector('summary')!)
-    expect(apexFold.open).toBe(true)
+    const apexFold = foldOf(apexRow)
+    fireEvent.click(apexFold.toggle)
+    expect(apexFold.toggle.getAttribute('aria-expanded')).toBe('true')
     expect((await within(apexRow).findByRole('link', { name: 'View Document' })).getAttribute('href')).toBe(
       '/api/documents/DOC-APEX/file'
     )
@@ -369,6 +376,7 @@ describe('Key Events (#641)', () => {
       ]
     })
     show([approved])
+    fireEvent.click(foldOf(rows()[0]).toggle)
     await waitFor(() => expect(fetchBookingDocuments).toHaveBeenCalledWith('BK-9001'))
     expect(screen.queryByRole('link', { name: 'View Document' })).toBeNull()
   })
@@ -385,9 +393,9 @@ describe('Key Events (#641)', () => {
     show([ev('loan_approved', '2026-09-09T10:00:00+08:00', { applicationId: 'APP-1' })])
     expect(titles()).toEqual(['Loan Approved'])
     const row = rows()[0]
-    const fold = row.querySelector('details') as HTMLDetailsElement
-    fireEvent.click(fold.querySelector('summary')!)
-    expect(fold.open).toBe(true)
+    const fold = foldOf(row)
+    fireEvent.click(fold.toggle)
+    expect(fold.toggle.getAttribute('aria-expanded')).toBe('true')
     const tryAgain = await within(row).findByRole('button', { name: 'Try Again' })
     expect(within(row).getByText('Could Not Load The Document.')).toBeTruthy()
     fireEvent.click(tryAgain)

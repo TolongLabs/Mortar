@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { byOccurred, type CaseEvent, type EventKind, type LoanApplication } from '@mortar/core'
 import { CalendarDays, CheckCircle2, FileText, Lock, PenLine, Send, Bookmark, XCircle } from 'lucide-react'
 import { displayNote } from '@/components/bookings/MessagesPanel'
@@ -6,6 +6,7 @@ import { DOCUMENT_LABELS } from '@/components/bookings/labels'
 import { formatDate } from '@/components/case/format'
 import { documentFileUrl, fetchBookingDocuments, type BookingDocument } from '@/lib/api'
 import { Button } from '@/components/ui/button'
+import { Fold, FoldChevron } from '@/components/ui/fold'
 import { cn } from '@/lib/utils'
 
 /** The steps that moved a case. Everything else stays in the full history. */
@@ -157,6 +158,8 @@ function Row({
   documentsFailed: boolean
   onRetryDocuments: () => void
 }) {
+  const [open, setOpen] = useState(false)
+  const foldId = useId()
   const { title, word, bg, text, Icon } = KEY[item.kind]
   const event = item.events[0]
   const bank = applications.find((a) => a.id === event.applicationId)?.bank
@@ -202,52 +205,57 @@ function Row({
           {formatDate(item.at.slice(0, 10))} · {item.at.slice(11, 16)}
         </time>
         {fold ? (
-          <details className="group/fold">
-            <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 rounded-v2-sm outline-none focus-visible:ring-2 focus-visible:ring-v2-focus [&::-webkit-details-marker]:hidden">
+          <>
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={foldId}
+              onClick={() => setOpen(!open)}
+              className="flex min-h-8 w-full items-center justify-between gap-2 rounded-v2-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-v2-focus"
+            >
               <span className="min-w-0">{summary}</span>
-              <span
-                aria-hidden="true"
-                className="mr-1 size-2 shrink-0 rotate-45 border-r-2 border-b-2 border-v2-text-secondary transition-transform group-open/fold:-rotate-[135deg]"
-              />
-            </summary>
-            <div className="mt-2 grid gap-2 rounded-v2-md bg-v2-surface-muted p-3">
-              {item.kind === 'documents_received' ? (
-                <ul className="grid gap-1 text-[13px] leading-5">
-                  {item.events.map((e) => (
-                    <li key={e.id} className="flex justify-between gap-3">
-                      <span>{e.document ? DOCUMENT_LABELS[e.document] : 'A paper'}</span>
-                      <time dateTime={e.occurredAt} className="text-v2-text-muted tabular-nums">
-                        {formatDate(e.occurredAt.slice(0, 10))}
-                      </time>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <dl className="grid gap-1">
-                  <Detail label="Bank">{bank ?? 'Not recorded'}</Detail>
-                  <Detail label="Approved">{formatDate(event.occurredAt.slice(0, 10))}</Detail>
-                  {note && <Detail label="Note">{note}</Detail>}
-                </dl>
-              )}
-              {letter ? (
-                <a
-                  href={documentFileUrl(letter.id)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="justify-self-start text-sm font-medium text-v2-link hover:underline"
-                >
-                  View Document
-                </a>
-              ) : item.kind === 'loan_approved' && documentsFailed ? (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <p className="text-sm text-v2-text-secondary">Could Not Load The Document.</p>
-                  <Button type="button" variant="ghost" size="sm" onClick={onRetryDocuments}>
-                    Try Again
-                  </Button>
-                </div>
-              ) : null}
-            </div>
-          </details>
+              <FoldChevron open={open} className="mr-1 size-4 text-v2-text-secondary" />
+            </button>
+            <Fold open={open} id={foldId}>
+              <div className="mt-2 grid gap-2 rounded-v2-md bg-v2-surface-muted p-3">
+                {item.kind === 'documents_received' ? (
+                  <ul className="grid gap-1 text-[13px] leading-5">
+                    {item.events.map((e) => (
+                      <li key={e.id} className="flex justify-between gap-3">
+                        <span>{e.document ? DOCUMENT_LABELS[e.document] : 'A paper'}</span>
+                        <time dateTime={e.occurredAt} className="text-v2-text-muted tabular-nums">
+                          {formatDate(e.occurredAt.slice(0, 10))}
+                        </time>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <dl className="grid gap-1">
+                    <Detail label="Bank">{bank ?? 'Not recorded'}</Detail>
+                    <Detail label="Approved">{formatDate(event.occurredAt.slice(0, 10))}</Detail>
+                    {note && <Detail label="Note">{note}</Detail>}
+                  </dl>
+                )}
+                {letter ? (
+                  <a
+                    href={documentFileUrl(letter.id)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="justify-self-start text-sm font-medium text-v2-link hover:underline"
+                  >
+                    View Document
+                  </a>
+                ) : item.kind === 'loan_approved' && documentsFailed ? (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <p className="text-sm text-v2-text-secondary">Could Not Load The Document.</p>
+                    <Button type="button" variant="ghost" size="sm" onClick={onRetryDocuments}>
+                      Try Again
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            </Fold>
+          </>
         ) : (
           <div className="min-h-8">{summary}</div>
         )}

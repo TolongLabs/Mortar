@@ -4,7 +4,7 @@
  * its word, decision 0022). It stays open while any paper is needed, and folds once every paper is in.
  */
 import { useId, useState, type ReactNode } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { Fold, FoldChevron } from '@/components/ui/fold'
 import { SMALL_GHOST, StatusPill, WidgetCard, type V2Tone } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
@@ -63,8 +63,7 @@ export function PapersStatusBar({
           <i key={paper.document} className={cn('h-1.5 rounded-full', SEGMENT[paper.state])} />
         ))}
       </div>
-      {/* Always in the page, so the toggle's aria-controls names a real element; hidden while folded. */}
-      <div id={id} hidden={!shown} className={embedded ? 'space-y-2' : 'space-y-4'}>
+      <Fold open={shown} keep id={id}>
         <ul
           aria-label="Papers on file"
           className={cn('space-y-2', embedded ? 'text-[13px] leading-[18px]' : 'text-sm')}
@@ -84,8 +83,8 @@ export function PapersStatusBar({
             )
           })}
         </ul>
-        {needed && footer}
-      </div>
+        {needed && footer && <div className={embedded ? 'mt-2' : 'mt-4'}>{footer}</div>}
+      </Fold>
     </div>
   )
   if (embedded) {
@@ -119,7 +118,7 @@ export function PapersStatusBar({
             onClick={() => setOpen(!open)}
           >
             {open ? 'Hide' : 'Show'}
-            <ChevronDown aria-hidden="true" className={cn('size-4', open && 'rotate-180')} />
+            <FoldChevron open={open} className="size-4" />
           </button>
         )
       }

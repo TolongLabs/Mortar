@@ -4,7 +4,9 @@
  * and its actions (Undo, review, attach); an item that failed before matching shows its reason.
  */
 import type { Booking, CaseSummary, LoanApplication } from '@mortar/core'
+import { ARRIVE, arriveDelay } from '@/components/ui/arrive'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { PreviewSampleLink, type SampleFile } from '@/components/samples/samples'
 import { UploadResultCard } from '@/components/documents/UploadResult'
 import { CARD, StatusPill } from '@/components/v2/Card'
@@ -66,8 +68,12 @@ export function BringInList({ items, bookings, applications, cases, today, revie
         {count('check')} Need Your Check, {count('linked')} Already Linked, {count('none')} Could Not Match
         {pending.length > 0 ? ` (${pending.length} still reading)` : ''}
       </p>
-      {pending.map((i) => (
-        <p key={i.id} className={`${CARD} px-4 py-3 text-[13px] text-v2-text-muted wrap-anywhere`}>
+      {pending.map((i, index) => (
+        <p
+          key={i.id}
+          style={arriveDelay(index)}
+          className={cn(CARD, ARRIVE, 'px-4 py-3 text-[13px] text-v2-text-muted wrap-anywhere')}
+        >
           {i.state === 'reading' ? 'Reading' : 'Waiting For'} {i.name}…
         </p>
       ))}
@@ -80,23 +86,28 @@ export function BringInList({ items, bookings, applications, cases, today, revie
               <StatusPill tone={tone}>{title}</StatusPill>
               {rows.length}
             </h2>
-            {rows.map((i) =>
+            {rows.map((i, index) =>
               i.document && i.result ? (
-                <UploadResultCard
-                  key={i.id}
-                  document={i.document}
-                  result={i.result}
-                  bookings={bookings}
-                  applications={applications}
-                  cases={cases}
-                  today={today}
-                  reviewer={reviewer}
-                  filePreview={i.sample ? <PreviewSampleLink sample={i.sample} /> : undefined}
-                  onAnother={() => onRemove(i.id)}
-                  onChanged={onChanged}
-                />
+                <div key={i.id} style={arriveDelay(index)} className={cn(ARRIVE, 'min-w-0')}>
+                  <UploadResultCard
+                    document={i.document}
+                    result={i.result}
+                    bookings={bookings}
+                    applications={applications}
+                    cases={cases}
+                    today={today}
+                    reviewer={reviewer}
+                    filePreview={i.sample ? <PreviewSampleLink sample={i.sample} /> : undefined}
+                    onAnother={() => onRemove(i.id)}
+                    onChanged={onChanged}
+                  />
+                </div>
               ) : (
-                <div key={i.id} className={`${CARD} flex flex-col gap-2 px-4 py-3`}>
+                <div
+                  key={i.id}
+                  style={arriveDelay(index)}
+                  className={cn(CARD, ARRIVE, 'flex flex-col gap-2 px-4 py-3')}
+                >
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-1">
                       <p className="min-w-0 text-[13px] font-medium wrap-anywhere">{i.name}</p>

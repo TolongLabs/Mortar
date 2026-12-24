@@ -3,6 +3,7 @@
  * (block + unit range), and an optional site plan that fills the rest. Settings ranges win.
  */
 import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence } from 'framer-motion'
 import { Plus, Trash2 } from 'lucide-react'
 import {
   Dialog,
@@ -23,6 +24,7 @@ import {
 } from '@/lib/api'
 import { usePersona } from '@/lib/persona'
 import { Button } from '@/components/ui/button'
+import { FoldItem } from '@/components/ui/fold'
 import { Input } from '@/components/ui/input'
 import { StatusPill } from '@/components/v2/Card'
 import { notify } from '@/components/ui/toastConfig'
@@ -58,7 +60,9 @@ export function LayoutsCard() {
   const canEdit = profile.persona === 'manager'
   const [data, setData] = useState<LayoutsOverview | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [rules, setRules] = useState<LayoutRule[]>([])
+  // Each range keeps a key of its own, so removing one folds away that row and no other.
+  const [rules, setRules] = useState<(LayoutRule & { key: number })[]>([])
+  const nextKey = useRef(0)
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<{ file: string; message: string } | null>(null)
@@ -71,7 +75,8 @@ export function LayoutsCard() {
 
   const apply = (next: LayoutsOverview) => {
     setData(next)
-    setRules(next.rules)
+    const keys = next.rules.map(() => nextKey.current++)
+    setRules((current) => next.rules.map((rule, i) => ({ ...rule, key: current[i]?.key ?? keys[i]! })))
     setDirty(false)
     setLoadError(null)
   }
@@ -130,7 +135,7 @@ export function LayoutsCard() {
   const save = async () => {
     setBusy(true)
     try {
-      await saveLayoutRules(rules)
+      await saveLayoutRules(rules.map(({ block, from, to, layout }) => ({ block, from, to, layout })))
       notify.success('Unit Ranges Saved.', { href: '/settings' })
       clearUnitLayoutCache()
       await load()
@@ -260,7 +265,7 @@ export function LayoutsCard() {
 
           <div className="flex flex-col gap-3">
             <p className={LABEL}>Unit To Layout</p>
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col">
               {rules.length > 0 && (
                 <div className="grid grid-cols-[3.5rem_1fr_1fr_1fr_auto] items-center gap-2" aria-hidden="true">
                   <span className={LABEL}>Block</span>
@@ -270,49 +275,58 @@ export function LayoutsCard() {
                   <span className="w-9" />
                 </div>
               )}
-              {rules.map((r, i) => (
-                <div key={i} className="grid grid-cols-[3.5rem_1fr_1fr_1fr_auto] items-center gap-2">
-                  <Input
-                    value={r.block}
-                    onChange={(e) => edit(i, 'block', e.target.value)}
-                    aria-label={`Block, range ${i + 1}`}
-                    className={`${FIELD} px-2`}
-                  />
-                  <Input
-                    value={r.from}
-                    onChange={(e) => edit(i, 'from', e.target.value)}
-                    aria-label={`First unit, range ${i + 1}`}
-                    className={`${FIELD} px-2`}
-                  />
-                  <Input
-                    value={r.to}
-                    onChange={(e) => edit(i, 'to', e.target.value)}
-                    aria-label={`Last unit, range ${i + 1}`}
-                    className={`${FIELD} px-2`}
-                  />
-                  <Input
-                    value={r.layout}
-                    onChange={(e) => edit(i, 'layout', e.target.value)}
-                    aria-label={`Layout, range ${i + 1}`}
-                    className={`${FIELD} px-2`}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className={MOTION}
-                    aria-label={`Remove Range ${i + 1}`}
-                    onClick={() => {
-                      setRules((current) => current.filter((_, j) => j !== i))
-                      setDirty(true)
-                    }}
-                  >
-                    <Trash2 />
-                  </Button>
-                </div>
-              ))}
+              {/* Mounted with the saved ranges, so only a range added or removed here moves. */}
+              {data && (
+                <AnimatePresence initial={false}>
+                  {rules.map((r, i) => (
+                    <FoldItem key={r.key}>
+                      <div className="grid grid-cols-[3.5rem_1fr_1fr_1fr_auto] items-center gap-2 pt-2">
+                        <Input
+                          value={r.block}
+                          onChange={(e) => edit(i, 'block', e.target.value)}
+                          aria-label={`Block, range ${i + 1}`}
+                          className={`${FIELD} px-2`}
+                        />
+                        <Input
+                          value={r.from}
+                          onChange={(e) => edit(i, 'from', e.target.value)}
+                          aria-label={`First unit, range ${i + 1}`}
+                          className={`${FIELD} px-2`}
+                        />
+                        <Input
+                          value={r.to}
+                          onChange={(e) => edit(i, 'to', e.target.value)}
+                          aria-label={`Last unit, range ${i + 1}`}
+                          className={`${FIELD} px-2`}
+                        />
+                        <Input
+                          value={r.layout}
+                          onChange={(e) => edit(i, 'layout', e.target.value)}
+                          aria-label={`Layout, range ${i + 1}`}
+                          className={`${FIELD} px-2`}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className={MOTION}
+                          aria-label={`Remove Range ${i + 1}`}
+                          onClick={() => {
+                            setRules((current) => current.filter((_, j) => j !== i))
+                            setDirty(true)
+                          }}
+                        >
+                          <Trash2 />
+                        </Button>
+                      </div>
+                    </FoldItem>
+                  ))}
+                </AnimatePresence>
+              )}
               {rules.length === 0 && <p className="text-[13px] text-v2-text-muted">No Ranges Set Yet</p>}
-              {rules.length > 0 && <p className="text-xs text-v2-text-muted">Enter unit numbers like 01 or 03A.</p>}
+              {rules.length > 0 && (
+                <p className="pt-2 text-xs text-v2-text-muted">Enter unit numbers like 01 or 03A.</p>
+              )}
             </div>
             <div className="flex gap-2">
               <Button
@@ -321,7 +335,8 @@ export function LayoutsCard() {
                 size="sm"
                 className={MOTION}
                 onClick={() => {
-                  setRules((current) => [...current, { block: '', from: '01', to: '01', layout: names[0] ?? '' }])
+                  const key = nextKey.current++
+                  setRules((current) => [...current, { key, block: '', from: '01', to: '01', layout: names[0] ?? '' }])
                   setDirty(true)
                 }}
               >

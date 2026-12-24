@@ -1,5 +1,5 @@
 import { Connection } from './Connection'
-import { CardShell, Code, ConfirmDialog, Copy, Fold, NOTE, ROW, ROWS, Section } from './parts'
+import { CardShell, Code, ConfirmDialog, Copy, TitledFold, NOTE, ROW, ROWS, Section } from './parts'
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { fetchConnectedApps, revokeApp, setMcpSignIn, type ConnectedApp } from '@/lib/api'
@@ -209,7 +209,7 @@ export function McpCard(props: Omit<React.ComponentProps<typeof Connection>, 'ki
       </ConfirmDialog>
       {signIn?.available ? (
         <div className="border-t border-v2-hairline pt-4">
-          <Fold title="Use A Connection Key Instead">{keyForm}</Fold>
+          <TitledFold title="Use A Connection Key Instead">{keyForm}</TitledFold>
         </div>
       ) : (
         keyForm

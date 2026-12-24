@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+import { Fold } from '@/components/ui/fold'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
@@ -132,31 +133,35 @@ export function CloseCaseDialog({
           <DialogTitle>Close Case · {booking.id}</DialogTitle>
           <DialogDescription>Say why the client stopped. This is saved on the case.</DialogDescription>
         </DialogHeader>
-        <RadioGroup
-          aria-label="Close reason"
-          value={reason}
-          onValueChange={(value) => {
-            setReason(value as Reason)
-            setRelease(true)
-          }}
-          className="gap-2"
-        >
-          {REASONS.map((r) => (
-            <div key={r.id} className="flex items-center gap-2">
-              <RadioGroupItem id={`close-reason-${r.id}`} value={r.id} />
-              <Label htmlFor={`close-reason-${r.id}`}>{r.label}</Label>
+        <div>
+          <RadioGroup
+            aria-label="Close reason"
+            value={reason}
+            onValueChange={(value) => {
+              setReason(value as Reason)
+              setRelease(true)
+            }}
+            className="gap-2"
+          >
+            {REASONS.map((r) => (
+              <div key={r.id} className="flex items-center gap-2">
+                <RadioGroupItem id={`close-reason-${r.id}`} value={r.id} />
+                <Label htmlFor={`close-reason-${r.id}`}>{r.label}</Label>
+              </div>
+            ))}
+          </RadioGroup>
+          <Fold open={reason === 'other'}>
+            <div className="pt-5">
+              <Input
+                aria-label="Other reason"
+                value={other}
+                maxLength={MAX_OTHER}
+                onChange={(e) => setOther(e.target.value)}
+                placeholder="Write the reason in plain words"
+              />
             </div>
-          ))}
-        </RadioGroup>
-        {reason === 'other' && (
-          <Input
-            aria-label="Other reason"
-            value={other}
-            maxLength={MAX_OTHER}
-            onChange={(e) => setOther(e.target.value)}
-            placeholder="Write the reason in plain words"
-          />
-        )}
+          </Fold>
+        </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="close-case-note">Note</Label>
           <textarea

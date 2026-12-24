@@ -17,6 +17,7 @@ import { StagePill } from '@/components/case/StagePill'
 import { formatDate, formatDaysLong, formatRm } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { useLast } from '@/hooks/useLast'
 import { usePersona } from '@/lib/persona'
 import type { BookingRow } from './BookingsTable'
 import { ReadingsToReviewLink } from './MessagesPanel'
@@ -24,14 +25,7 @@ import { RecordUpdateForm } from './RecordUpdateForm'
 import { TaskCell } from './TaskCell'
 import { CaseJourney, WaitingOnPanel } from './WaitingOn'
 
-export function CaseQuickView({
-  row,
-  referenceDate,
-  suggestion,
-  readingsToReview,
-  onClose,
-  onChanged
-}: {
+export function CaseQuickView(props: {
   /** The case to show; `null` keeps the sheet closed. */
   row: BookingRow | null
   referenceDate: string
@@ -42,16 +36,20 @@ export function CaseQuickView({
   onClose: () => void
   onChanged: () => Promise<void>
 }) {
+  const open = props.row !== null
+  // While it closes, the panel keeps the case it showed.
+  const { row, referenceDate, suggestion, readingsToReview, onClose, onChanged } = useLast(open ? props : null) ?? props
   const { persona, profile } = usePersona()
   // The sheet has no trigger of its own (any row can open it), so it puts focus back by hand.
   const opener = useRef<HTMLElement | null>(null)
   const closed = row?.summary.stage === 'cancelled' || row?.summary.stage === 'lapsed'
   const hasTask = row ? Boolean(row.openTask) || (row.otherOpen ?? 0) > 0 : false
   return (
-    <Sheet open={row !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
+    <Sheet open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
       {row ? (
         <SheetContent
           side="floating"
+          inert={!open}
           className="gap-6"
           // Focus the panel itself on open. Left to the default, focus lands on
           // the first control, the risk chip, and pops its tooltip unasked.

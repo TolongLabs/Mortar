@@ -12,11 +12,12 @@
 
 import { createContext, useContext, useId, type JSX, type MouseEvent, type ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { ChevronDown } from 'lucide-react'
 import type { Booking } from '@mortar/core'
+import { useLast } from '@/hooks/useLast'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Fold, FoldChevron } from '@/components/ui/fold'
 import { StatusPill } from '@/components/ui/status-pill'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 
@@ -145,6 +146,7 @@ export function WorklistRow({
   const isSelectable = selectable ?? Boolean(onToggleSelected)
   const checkboxDisabled = selectionDisabled ?? selectionCtx.disabled
   const detailsId = useId()
+  const kept = useLast<ReactNode>(details || null)
   const toggleLabel = `${expanded ? 'Hide Details' : 'Details'} For ${label}`
 
   const handleRowClick = (event: MouseEvent<HTMLElement>) => {
@@ -172,10 +174,7 @@ export function WorklistRow({
               onToggleExpanded()
             }}
           >
-            <ChevronDown
-              aria-hidden="true"
-              className={cn('transition-transform duration-[var(--motion-fast)]', expanded && 'rotate-180')}
-            />
+            <FoldChevron open={expanded} />
           </Button>
         </TooltipTrigger>
         <TooltipContent side="top">{expanded ? 'Hide Details' : 'Details'}</TooltipContent>
@@ -191,54 +190,51 @@ export function WorklistRow({
         data-state={selected ? 'selected' : undefined}
         aria-label={label}
         onClick={handleRowClick}
-        className={cn(
-          hasSelection ? SELECT_ROW_GRID : ROW_GRID,
-          'min-h-14 cursor-pointer px-3 py-2.5 transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover data-[state=selected]:bg-v2-tint-lavender lg:items-start lg:px-4 lg:py-2.5'
-        )}
+        className="min-h-14 cursor-pointer px-3 py-2.5 transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover data-[state=selected]:bg-v2-tint-lavender lg:px-4"
       >
-        {hasSelection ? (
-          <>
-            <div
-              className="col-start-1 row-start-1 flex w-10 items-center self-start pt-[3px]"
-              onClick={(event) => {
-                if (isSelectable) event.stopPropagation()
-              }}
-            >
-              {isSelectable ? (
-                <Checkbox
-                  data-tour={checkboxTourTarget}
-                  data-row-id={rowId}
-                  aria-label={`Select ${label}`}
-                  checked={Boolean(selected)}
-                  disabled={checkboxDisabled}
-                  onCheckedChange={() => onToggleSelected?.()}
-                />
-              ) : null}
-            </div>
-            <div className="col-start-2 min-w-0">{identity}</div>
-            <div className="col-start-2 min-w-0 lg:col-start-3">{blocker}</div>
-            <div className="col-start-2 flex min-w-0 items-start justify-between gap-2 md:col-start-3 md:row-span-2 md:row-start-1 lg:col-start-4 lg:row-span-1">
-              <div className="min-w-0 flex-1">{action}</div>
-              {chevron}
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="min-w-0">{identity}</div>
-            <div className="min-w-0 md:col-start-1 lg:col-start-2">{blocker}</div>
-            <div className="flex min-w-0 items-start justify-between gap-2 md:col-start-2 md:row-span-2 md:row-start-1 lg:col-start-3 lg:row-span-1">
-              <div className="min-w-0 flex-1">{action}</div>
-              {chevron}
-            </div>
-          </>
-        )}
-        {details ? (
-          <WorklistSelectionContext.Provider value={{ hasSelection, disabled: checkboxDisabled }}>
-            <div id={detailsId} className="col-span-full">
-              {details}
-            </div>
-          </WorklistSelectionContext.Provider>
-        ) : null}
+        <div className={cn(hasSelection ? SELECT_ROW_GRID : ROW_GRID, 'lg:items-start')}>
+          {hasSelection ? (
+            <>
+              <div
+                className="col-start-1 row-start-1 flex w-10 items-center self-start pt-[3px]"
+                onClick={(event) => {
+                  if (isSelectable) event.stopPropagation()
+                }}
+              >
+                {isSelectable ? (
+                  <Checkbox
+                    data-tour={checkboxTourTarget}
+                    data-row-id={rowId}
+                    aria-label={`Select ${label}`}
+                    checked={Boolean(selected)}
+                    disabled={checkboxDisabled}
+                    onCheckedChange={() => onToggleSelected?.()}
+                  />
+                ) : null}
+              </div>
+              <div className="col-start-2 min-w-0">{identity}</div>
+              <div className="col-start-2 min-w-0 lg:col-start-3">{blocker}</div>
+              <div className="col-start-2 flex min-w-0 items-start justify-between gap-2 md:col-start-3 md:row-span-2 md:row-start-1 lg:col-start-4 lg:row-span-1">
+                <div className="min-w-0 flex-1">{action}</div>
+                {chevron}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="min-w-0">{identity}</div>
+              <div className="min-w-0 md:col-start-1 lg:col-start-2">{blocker}</div>
+              <div className="flex min-w-0 items-start justify-between gap-2 md:col-start-2 md:row-span-2 md:row-start-1 lg:col-start-3 lg:row-span-1">
+                <div className="min-w-0 flex-1">{action}</div>
+                {chevron}
+              </div>
+            </>
+          )}
+        </div>
+        <WorklistSelectionContext.Provider value={{ hasSelection, disabled: checkboxDisabled }}>
+          <Fold open={Boolean(details)} id={detailsId}>
+            <div className="pt-1.5">{kept}</div>
+          </Fold>
+        </WorklistSelectionContext.Provider>
       </article>
     </li>
   )

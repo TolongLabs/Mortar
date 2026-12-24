@@ -57,7 +57,7 @@ export function RecordLegalUpdateDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  if (!open || bookings.length === 0) return null
+  if (bookings.length === 0) return null
 
   const copy = LEGAL_UPDATES[kind]
   const primary = bookings[0]
@@ -71,6 +71,7 @@ export function RecordLegalUpdateDialog({
       }}
     >
       <DialogContent
+        inert={!open}
         onEscapeKeyDown={(e) => {
           if (saving) e.preventDefault()
         }}

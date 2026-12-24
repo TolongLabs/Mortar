@@ -30,6 +30,7 @@ import {
   RecordLegalUpdateDialog,
   type LegalUpdateKind
 } from '@/components/legal/RecordLegalUpdateDialog'
+import { useLast } from '@/hooks/useLast'
 import { FirmLoadCard } from '@/components/legal/FirmLoadCard'
 import { firmLoad, isLegalStall, legalQueue, missedFirst } from '@/components/legal/legal'
 
@@ -216,6 +217,13 @@ export function LegalPage() {
     const target = firstCheckbox ?? section
     target?.focus({ preventScroll: true })
   }
+
+  // The dialog keeps its case and form while it closes.
+  const target = useMemo(
+    () => (recording && selectedRows.length > 0 ? { ...recording, rows: selectedRows } : null),
+    [recording, selectedRows]
+  )
+  const shownTarget = useLast(target)
 
   const initialError = Boolean(error && !snapshot)
   const initialLoading = loading && !snapshot
@@ -420,19 +428,19 @@ export function LegalPage() {
               Export To Excel
             </Button>
           </SelectionIsland>
-          {recording && selectedRows.length > 0 && (
+          {shownTarget && (
             <RecordLegalUpdateDialog
-              open
+              open={target !== null}
               saving={saving}
               onSavingChange={setSaving}
               isTargetEligible={isTargetInQueue}
               onOpenChange={(next) => {
                 if (!next && !saving) setRecording(null)
               }}
-              bookings={selectedRows.map((r) => r.booking)}
-              kind={recording.kind}
-              reschedule={recording.reschedule}
-              summary={selectedRows[0].summary}
+              bookings={shownTarget.rows.map((r) => r.booking)}
+              kind={shownTarget.kind}
+              reschedule={shownTarget.reschedule}
+              summary={shownTarget.rows[0].summary}
               referenceDate={referenceDate}
               reportedBy={reviewer}
               onRecorded={async () => {
