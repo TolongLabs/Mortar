@@ -40,6 +40,7 @@ import { ApiError, postApplication, postEvent, postTask, postUpdateAssist, type 
 import { UpdateAssistPanel } from './UpdateAssistPanel'
 import { notify } from '@/components/ui/toastConfig'
 import { Button } from '@/components/ui/button'
+import { Fold } from '@/components/ui/fold'
 import {
   Dialog,
   DialogClose,
@@ -940,11 +941,9 @@ export function RecordUpdateForm({
       >
         {open ? 'Close' : 'Record An Update'}
       </Button>
-      {open && (
-        <div id="record-update-form" className="flex w-full flex-col gap-3">
-          {form}
-        </div>
-      )}
+      <Fold open={open} id="record-update-form" className="-mt-3 w-full">
+        <div className="flex flex-col gap-3 pt-3">{form}</div>
+      </Fold>
     </section>
   )
 }

@@ -1,6 +1,4 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
-import { ChevronDown } from 'lucide-react'
 import {
   bookedAgainstExpected,
   cohortResult,
@@ -12,6 +10,7 @@ import {
 } from '@mortar/core'
 import { formatDate, formatPercent, formatRmCompact } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
+import { Fold, FoldChevron } from '@/components/ui/fold'
 import { notify } from '@/components/ui/toastConfig'
 import { CARD } from '@/components/v2/Card'
 import { HeroCard } from '@/components/v2/HeroCard'
@@ -132,7 +131,6 @@ function DetailedReports({ insights, dataset }: ForecastData) {
   const [open, setOpen] = useState(false)
   const contentId = useId()
   const descriptionId = useId()
-  const reduce = useReducedMotion()
   return (
     <div>
       <h2>
@@ -159,23 +157,15 @@ function DetailedReports({ insights, dataset }: ForecastData) {
               Signing outlook, where bookings wait, conversion and lost bookings
             </span>
           </span>
-          <ChevronDown aria-hidden="true" className={cn('size-5', open && 'rotate-180')} />
+          <FoldChevron open={open} className="size-5" />
         </Button>
       </h2>
-      <div id={contentId} hidden={!open}>
-        {open ? (
-          <motion.div
-            initial={{ opacity: 0, y: reduce ? 0 : 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reduce ? 0.12 : 0.2 }}
-          >
-            <p className="mt-4 text-[13px] text-v2-text-secondary">All Bookings</p>
-            <div className="mt-4 lg:flex lg:h-[max(38rem,calc(100dvh-12rem))] lg:flex-col">
-              <ForecastReports insights={insights} dataset={dataset} />
-            </div>
-          </motion.div>
-        ) : null}
-      </div>
+      <Fold open={open} id={contentId}>
+        <p className="pt-4 text-[13px] text-v2-text-secondary">All Bookings</p>
+        <div className="mt-4 lg:flex lg:h-[max(38rem,calc(100dvh-12rem))] lg:flex-col">
+          <ForecastReports insights={insights} dataset={dataset} />
+        </div>
+      </Fold>
     </div>
   )
 }

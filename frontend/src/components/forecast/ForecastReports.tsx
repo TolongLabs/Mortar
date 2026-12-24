@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { cohortResult, type Dataset, type ForecastInsights } from '@mortar/core'
 import { BALL_HOLDER_LABELS, formatDate, formatDays, formatPercent, formatRmCompact } from '@/components/case'
+import { Swap } from '@/components/ui/arrive'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { ApprovedReport } from './ApprovedReport'
@@ -150,7 +151,9 @@ export function ForecastReports({
           </p>
         ) : null}
       </nav>
-      {panes[selected]}
+      <Swap id={selected} still className="grid min-h-0 min-w-0 grid-cols-1 lg:grid-rows-[minmax(0,1fr)]">
+        {panes[selected]}
+      </Swap>
     </div>
   )
 }

@@ -76,7 +76,7 @@ export function AddMenu({
           align={align}
           sideOffset={8}
           aria-label="Add"
-          className="w-[280px] rounded-v2-lg border-v2-hairline bg-v2-surface p-2 font-v2-sans text-v2-text shadow-v2-overlay duration-200"
+          className="w-[280px] rounded-v2-lg border-v2-hairline bg-v2-surface p-2 font-v2-sans text-v2-text shadow-v2-overlay [--menu-from:0.96]"
         >
           {entries.map(({ label, icon: Icon, run }) => (
             <DropdownMenuItem

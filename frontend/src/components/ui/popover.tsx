@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { MENU_MOTION } from '@/components/ui/motion'
 import { cn } from '@/lib/utils'
 import { Popover as PopoverPrimitive } from 'radix-ui'
 
@@ -28,7 +29,7 @@ function PopoverContent({
           // z-[80] above DialogContent (z-[71]), as DropdownMenu does: a date picker
           // inside a dialog must open over it, not under it.
           'z-[80] w-72 origin-(--radix-popover-content-transform-origin) rounded-v2-lg border border-v2-hairline bg-v2-surface p-3 font-v2-sans text-v2-text shadow-v2-overlay outline-hidden',
-          'motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=closed]:zoom-out-95 motion-safe:data-[state=open]:zoom-in-95 motion-safe:data-[side=bottom]:slide-in-from-top-2 motion-safe:data-[side=left]:slide-in-from-right-2 motion-safe:data-[side=right]:slide-in-from-left-2 motion-safe:data-[side=top]:slide-in-from-bottom-2',
+          MENU_MOTION,
           className
         )}
         {...props}

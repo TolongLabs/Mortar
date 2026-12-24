@@ -966,47 +966,57 @@ describe('SalesChartBuilding camera and HUD fixes', () => {
     try {
       const host = document.createElement('div')
       Object.defineProperty(host, 'clientWidth', { configurable: true, value: 592 })
-      const { container, rerender } = render(
-        <InteriorChrome
-          plan={PLAN}
-          active=""
-          onPreset={vi.fn()}
-          onBack={vi.fn()}
-          renovation={{
-            mode: 'bare',
-            packages: [{ id: 'pkg-1', name: 'Warm Minimalist', priceRm: 38000, packId: 'warm', finishId: 'warm' }],
-            packageId: null,
-            onMode: vi.fn(),
-            onPackage: vi.fn()
-          }}
-          variant="glass"
-        />,
-        { container: document.body.appendChild(host) }
+      let measure = () => {}
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: () => void) {
+            measure = callback
+          }
+          observe() {}
+          disconnect() {}
+        }
       )
-      const backBtn = within(container).getByRole('button', { name: 'Back To Building' })
-      Object.defineProperty(backBtn, 'offsetParent', { configurable: true, value: host })
-      Object.defineProperty(backBtn, 'offsetWidth', { configurable: true, value: 140 })
-      const finishGroup = within(container).getByRole('group', { name: 'Interior finish' })
-      Object.defineProperty(finishGroup, 'offsetWidth', { configurable: true, value: 160 })
-
-      rerender(
+      const chrome = (mode: 'bare' | 'renovated') => (
         <InteriorChrome
           plan={PLAN}
           active=""
           onPreset={vi.fn()}
           onBack={vi.fn()}
           renovation={{
-            mode: 'renovated',
+            mode,
             packages: [{ id: 'pkg-1', name: 'Warm Minimalist', priceRm: 38000, packId: 'warm', finishId: 'warm' }],
-            packageId: 'pkg-1',
+            packageId: mode === 'bare' ? null : 'pkg-1',
             onMode: vi.fn(),
             onPackage: vi.fn()
           }}
           variant="glass"
         />
       )
+      const { container, rerender } = render(chrome('bare'), { container: document.body.appendChild(host) })
+      const backBtn = within(container).getByRole('button', { name: 'Back To Building' })
+      Object.defineProperty(backBtn, 'offsetParent', { configurable: true, value: host })
+      Object.defineProperty(backBtn, 'offsetWidth', { configurable: true, value: 140 })
+      const finishGroup = within(container).getByRole('group', { name: 'Interior finish' })
+      Object.defineProperty(finishGroup, 'offsetWidth', { configurable: true, value: 160 })
+
+      act(() => measure())
       expect(finishGroup.parentElement?.className).toContain('left-3')
       expect(finishGroup.parentElement?.className).toContain('top-14')
+
+      // With room for the switch it is centred, and the package list never moves it.
+      for (const width of [900, 1400]) {
+        Object.defineProperty(host, 'clientWidth', { configurable: true, value: width })
+        rerender(chrome('bare'))
+        act(() => measure())
+        const place = finishGroup.parentElement?.className
+        expect(place).toContain('left-1/2')
+        rerender(chrome('renovated'))
+        act(() => measure())
+        expect(finishGroup.parentElement?.className).toBe(place)
+        const list = within(container).getByRole('combobox', { name: 'Renovation package' })
+        expect(list.parentElement?.className).toContain('absolute')
+      }
 
       const roomsGroup = within(container).getByRole('group', { name: 'Rooms' })
       expect(roomsGroup.className).toContain('overflow-x-auto')
@@ -1016,6 +1026,7 @@ describe('SalesChartBuilding camera and HUD fixes', () => {
       expect(within(roomsGroup).getByRole('button', { name: 'Bedroom 1' }).className).toContain('whitespace-nowrap')
       host.remove()
     } finally {
+      vi.unstubAllGlobals()
       restoreDesktop()
     }
 

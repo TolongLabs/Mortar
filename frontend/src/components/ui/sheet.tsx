@@ -7,6 +7,7 @@
 import * as React from 'react'
 import { X } from 'lucide-react'
 import { Dialog as SheetPrimitive } from 'radix-ui'
+import { DRAWER_MOTION, MODAL_MOTION, SCRIM_MOTION } from '@/components/ui/motion'
 import { cn } from '@/lib/utils'
 
 const Sheet = SheetPrimitive.Root
@@ -22,7 +23,8 @@ function SheetOverlay({ className, ...props }: React.ComponentProps<typeof Sheet
     <SheetPrimitive.Overlay
       className={cn(
         // z-[70] sits above AppSidebar (z-[60]) and AppNav (z-50), as Dialog does.
-        'fixed inset-0 z-[70] bg-v2-overlay-modal backdrop-blur-[6px] motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=open]:fade-in-0',
+        'fixed inset-0 z-[70] bg-v2-overlay-modal backdrop-blur-[6px]',
+        SCRIM_MOTION,
         className
       )}
       {...props}
@@ -31,17 +33,22 @@ function SheetOverlay({ className, ...props }: React.ComponentProps<typeof Sheet
 }
 
 const SIDE_STYLES = {
-  right:
-    'inset-y-0 right-0 h-full w-[calc(100vw-2rem)] max-w-[440px] gap-4 rounded-l-v2-xl p-2 motion-safe:data-[state=closed]:slide-out-to-right motion-safe:data-[state=open]:slide-in-from-right',
-  left: 'inset-y-0 left-0 h-full w-[calc(100vw-2rem)] max-w-[440px] gap-4 rounded-r-v2-xl p-2 motion-safe:data-[state=closed]:slide-out-to-left motion-safe:data-[state=open]:slide-in-from-left',
-  bottom:
-    'inset-x-0 bottom-0 max-h-[85vh] gap-5 rounded-v2-xl p-6 motion-safe:data-[state=closed]:slide-out-to-bottom motion-safe:data-[state=open]:slide-in-from-bottom',
+  right: cn(
+    DRAWER_MOTION,
+    'inset-y-0 right-0 h-full w-[calc(100vw-2rem)] max-w-[440px] gap-4 rounded-l-v2-xl p-2 motion-safe:data-[state=closed]:slide-out-to-right-[100%] motion-safe:data-[state=open]:slide-in-from-right-[100%]'
+  ),
+  left: cn(
+    DRAWER_MOTION,
+    'inset-y-0 left-0 h-full w-[calc(100vw-2rem)] max-w-[440px] gap-4 rounded-r-v2-xl p-2 motion-safe:data-[state=closed]:slide-out-to-left-[100%] motion-safe:data-[state=open]:slide-in-from-left-[100%]'
+  ),
+  bottom: cn(
+    DRAWER_MOTION,
+    'inset-x-0 bottom-0 max-h-[85vh] gap-5 rounded-v2-xl p-6 motion-safe:data-[state=closed]:slide-out-to-bottom-[100%] motion-safe:data-[state=open]:slide-in-from-bottom-[100%]'
+  ),
   // The case panel: a card centred in the middle of the screen, as tall as its
   // content and at most 16px in from every edge (auto margins, no transform, so
-  // the rise animation cannot fight the centring). It rises from below where
-  // motion is welcome and only fades under reduced motion.
-  floating:
-    'inset-4 m-auto h-fit max-h-[calc(100dvh-2rem)] max-w-[720px] gap-5 rounded-v2-xl p-6 data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 motion-safe:data-[state=closed]:slide-out-to-bottom motion-safe:data-[state=open]:slide-in-from-bottom'
+  // the rise animation cannot fight the centring). It moves as a dialog does.
+  floating: cn(MODAL_MOTION, 'inset-4 m-auto h-fit max-h-[calc(100dvh-2rem)] max-w-[720px] gap-5 rounded-v2-xl p-6')
 } as const
 
 function SheetContent({
@@ -56,7 +63,7 @@ function SheetContent({
       <SheetPrimitive.Content
         data-side={side}
         className={cn(
-          'fixed z-[71] flex flex-col overflow-y-auto border border-v2-hairline bg-v2-surface font-v2-sans text-v2-text outline-none shadow-v2-overlay duration-[var(--motion-slow)] data-[state=open]:animate-in data-[state=closed]:animate-out',
+          'fixed z-[71] flex flex-col overflow-y-auto border border-v2-hairline bg-v2-surface font-v2-sans text-v2-text outline-none shadow-v2-overlay',
           SIDE_STYLES[side],
           className
         )}

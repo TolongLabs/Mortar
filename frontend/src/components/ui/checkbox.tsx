@@ -21,7 +21,9 @@ function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxP
     >
       <CheckboxPrimitive.Indicator
         data-slot="checkbox-indicator"
-        className="grid place-content-center text-current data-[state=indeterminate]:before:h-0.5 data-[state=indeterminate]:before:w-2 data-[state=indeterminate]:before:bg-v2-on-primary data-[state=indeterminate]:[&>svg]:hidden"
+        // Always there, so the tick draws on a press and stands still on first load.
+        forceMount
+        className="grid place-content-center [clip-path:inset(0)] data-[state=unchecked]:[clip-path:inset(0_100%_0_0)] motion-safe:not-data-[state=unchecked]:transition-[clip-path] not-data-[state=unchecked]:duration-[var(--motion-fast)] ease-[var(--ease-out)] text-current data-[state=indeterminate]:before:h-0.5 data-[state=indeterminate]:before:w-2 data-[state=indeterminate]:before:bg-v2-on-primary data-[state=indeterminate]:[&>svg]:hidden"
       >
         {props.checked === 'indeterminate' ? <MinusIcon className="size-3" /> : <CheckIcon className="size-3.5" />}
       </CheckboxPrimitive.Indicator>

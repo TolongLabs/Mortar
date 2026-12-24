@@ -1,4 +1,5 @@
 import { offersComparison, type UnitState } from '@mortar/core'
+import { motion, useReducedMotion } from 'framer-motion'
 import { Sparkles, X } from 'lucide-react'
 import { askMortarAI } from '@/components/brain/askBus'
 import type { BookingRow } from '@/components/bookings/BookingsTable'
@@ -112,12 +113,17 @@ export function UnitCard({
   showClose: boolean
   inDrawer?: boolean
 }) {
+  const reduce = useReducedMotion()
   const next = row ? nextStepFor(row.booking, row.summary, NEXT_ACTION_LABELS) : null
   const step = next && !next.waitingOnNobody ? next.defaultStep : null
   const owner = step && row ? ownerName(step.ownerRole, row.booking) : null
 
   return (
-    <section
+    <motion.section
+      // It takes the figures' place; in the drawer it arrives with the drawer.
+      initial={inDrawer ? false : { opacity: 0, y: reduce ? 0 : 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reduce ? 0.12 : 0.2, ease: [0.2, 0.7, 0.3, 1] }}
       aria-label={inDrawer ? undefined : 'Selected Unit'}
       className={cn('relative flex shrink-0 flex-col gap-3 text-[13px] text-v2-text', !inDrawer && cn(CARD, 'p-5'))}
     >
@@ -201,6 +207,6 @@ export function UnitCard({
       ) : overview.kind === 'held' ? (
         <p className="text-v2-text-secondary">{`Held By ${overview.heldBy}’s Desk`}</p>
       ) : null}
-    </section>
+    </motion.section>
   )
 }

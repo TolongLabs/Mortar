@@ -3,10 +3,13 @@
  * one line on what it does, set up, actions in one row with Turn Off last,
  * then lists (docs/DESIGN.md, Components).
  */
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { CARD, StatusPill, type V2Tone } from '@/components/v2/Card'
 import { Button } from '@/components/ui/button'
+import { Fold } from '@/components/ui/fold'
+import { useLast } from '@/hooks/useLast'
+import { cn } from '@/lib/utils'
 import {
   Dialog,
   DialogClose,
@@ -50,21 +53,34 @@ export function Field({ children }: { children: ReactNode }) {
 export function Steps({ folded, children }: { folded: boolean; children: ReactNode }) {
   const [fold] = useState(folded)
   const list = <ol className={`${NOTE} list-decimal space-y-1 pl-5`}>{children}</ol>
-  return fold ? <Fold title="Setup Steps">{list}</Fold> : list
+  return fold ? <TitledFold title="Setup Steps">{list}</TitledFold> : list
 }
 
-export function Fold({ title, children }: { title: string; children: ReactNode }) {
+export function TitledFold({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
   return (
-    <details className="group min-w-0">
-      <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-v2-xs text-[14px] font-medium leading-5 text-v2-text outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus [&::-webkit-details-marker]:hidden">
+    <div className="min-w-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+        className="flex w-fit items-center gap-1 rounded-v2-xs text-[14px] font-medium leading-5 text-v2-text outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+      >
         <ChevronRight
           aria-hidden="true"
-          className="size-4 text-v2-text-muted group-open:rotate-90 motion-safe:transition-transform motion-safe:duration-[var(--motion-fast)]"
+          className={cn(
+            'size-4 text-v2-text-muted transition-transform duration-[var(--motion-fast)]',
+            open && 'rotate-90'
+          )}
         />
         {title}
-      </summary>
-      <div className="mt-3 flex min-w-0 flex-col gap-4">{children}</div>
-    </details>
+      </button>
+      <Fold open={open} keep id={id}>
+        <div className="flex min-w-0 flex-col gap-4 pt-3">{children}</div>
+      </Fold>
+    </div>
   )
 }
 
@@ -114,13 +130,7 @@ export function Copy({ text, label = 'Copy' }: { text: string; label?: string })
 }
 
 /** Asks before a change that takes access away. The dialog focuses Cancel first. */
-export function ConfirmDialog({
-  action,
-  children,
-  destructive = true,
-  onClose,
-  onConfirm
-}: {
+export function ConfirmDialog(props: {
   /** Null keeps the dialog shut. */
   action: string | null
   children: ReactNode
@@ -128,14 +138,17 @@ export function ConfirmDialog({
   onClose: () => void
   onConfirm: () => void
 }) {
+  const open = !!props.action
+  // While it closes, the question and its button keep their words.
+  const { action, children, destructive = true, onClose, onConfirm } = useLast(open ? props : null) ?? props
   return (
     <Dialog
-      open={!!action}
-      onOpenChange={(open) => {
-        if (!open) onClose()
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose()
       }}
     >
-      <DialogContent>
+      <DialogContent inert={!open}>
         <DialogTitle>{action}</DialogTitle>
         <DialogDescription>{children}</DialogDescription>
         <DialogFooter>

@@ -3,6 +3,7 @@ import { DEMO_PROFILES } from '@mortar/core'
 import * as connections from '@/lib/connections'
 import { SLACK_APPS_URL, SLACK_BOT_TOKEN_PATTERN, SLACK_SIGNING_SECRET_PATTERN, slackManifest } from '@/lib/slackSetup'
 import { Button } from '@/components/ui/button'
+import { Fold } from '@/components/ui/fold'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -144,7 +145,11 @@ export function SlackCard({
                   {showManifest ? 'Hide Manifest' : 'Show Manifest'}
                 </Button>
               </div>
-              {showManifest && <Code className="max-h-64 overflow-auto">{manifest}</Code>}
+              <Fold open={showManifest} className="-mt-4">
+                <div className="pt-4">
+                  <Code className="max-h-64 overflow-auto">{manifest}</Code>
+                </div>
+              </Fold>
               <Field>
                 <Label htmlFor="slack-signing-secret">Signing Secret</Label>
                 <Input

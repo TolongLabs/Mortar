@@ -52,7 +52,7 @@ export function ProfileChooser({ value, onChange, onPreview }: Props) {
             onMouseEnter={() => onPreview(id)}
             onMouseLeave={() => onPreview(null)}
             onFocus={() => onChange(id)}
-            className="flex min-h-18 items-center gap-2 rounded-v2-lg bg-v2-surface px-3 text-left shadow-v2-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus data-[state=checked]:shadow-v2-raised [@media(max-height:720px)]:min-h-14"
+            className="flex min-h-18 items-center gap-2 rounded-v2-lg bg-v2-surface px-3 text-left shadow-v2-card transition-[background-color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-v2-hover data-[state=checked]:hover:bg-v2-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus data-[state=checked]:shadow-v2-raised [@media(max-height:720px)]:min-h-14"
           >
             <AvatarPhoto profile={profile} size={48} className="[@media(max-height:720px)]:size-9!" />
             <span className="flex-1">
@@ -66,7 +66,10 @@ export function ProfileChooser({ value, onChange, onPreview }: Props) {
                 {lines[persona]}
               </span>
             </span>
-            <RadioGroup.Indicator className="grid size-5 shrink-0 place-items-center rounded-full bg-v2-primary text-v2-on-primary">
+            <RadioGroup.Indicator
+              forceMount
+              className="grid size-5 shrink-0 place-items-center rounded-full bg-v2-primary text-v2-on-primary ease-[var(--ease-out)] data-[state=unchecked]:opacity-0 motion-safe:data-[state=checked]:transition-opacity data-[state=checked]:duration-[var(--motion-fast)]"
+            >
               <Check aria-hidden="true" size={14} />
             </RadioGroup.Indicator>
           </RadioGroup.Item>

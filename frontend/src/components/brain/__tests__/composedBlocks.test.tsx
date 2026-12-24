@@ -1,5 +1,5 @@
 /** The projection and the drawings the model composes: what is read, what is drawn and what a screen reader hears. */
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import type { FiguresBlock as Figures, ProjectionBlock as Projection } from '@/lib/api'
@@ -55,7 +55,9 @@ describe('Projection', () => {
 
   it('gives every month as a table row a keyboard can open', () => {
     const region = show(projection)
-    expect(region.querySelector('details > summary')!.textContent).toBe('Month By Month')
+    const fold = within(region).getByRole('button', { name: 'Month By Month', expanded: false })
+    fireEvent.click(fold)
+    expect(fold.getAttribute('aria-expanded')).toBe('true')
     const rows = [...region.querySelectorAll('tbody tr')].map((row) => [...row.children].map((c) => c.textContent))
     expect(rows).toEqual([
       ['Nov 2026', '17', 'Recorded'],

@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { Fold } from '@/components/ui/fold'
 import { cn } from '@/lib/utils'
 import { Count, NOTHING, QueueRow, Retry, ROW, type OnRow } from './QueueCards'
 import { ThreadName } from './ThreadName'
@@ -124,7 +125,9 @@ function Group({
           />
         </button>
       </h2>
-      {!folded && <ul>{children}</ul>}
+      <Fold open={!folded}>
+        <ul>{children}</ul>
+      </Fold>
     </section>
   )
 }

@@ -29,6 +29,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { CaseQuickView } from '@/components/bookings/CaseQuickView'
 import { quickViewRow } from '@/components/bookings/quickViewRow'
@@ -449,8 +450,8 @@ export function SalesChartPage() {
           aria-label="Loading Sales Chart"
           className="mx-2 grid min-h-0 flex-1 gap-4 lg:mx-6 lg:grid-cols-[1fr_352px]"
         >
-          <div className="h-full min-h-0 rounded-v2-lg bg-v2-hover" />
-          <div className="h-full min-h-0 rounded-v2-lg bg-v2-hover" />
+          <Skeleton className="h-full min-h-0 rounded-v2-lg" />
+          <Skeleton className="h-full min-h-0 rounded-v2-lg" />
         </div>
       ) : (
         <>
@@ -478,8 +479,10 @@ export function SalesChartPage() {
             aria-label={expanded ? 'Expanded Sales Chart' : undefined}
             tabIndex={expanded ? -1 : undefined}
             initial={false}
-            animate={expanded ? { opacity: [0, 1] } : { opacity: 1 }}
-            transition={{ duration: expanded ? overlayDuration : 0, ease: [0.2, 0.7, 0.3, 1] }}
+            // Two names for one fade: it plays each time the chart changes size, and the canvas inside stays mounted.
+            variants={{ expanded: { opacity: [0, 1] }, collapsed: { opacity: [0, 1] } }}
+            animate={expanded ? 'expanded' : 'collapsed'}
+            transition={{ duration: overlayDuration, ease: [0.2, 0.7, 0.3, 1] }}
             className={cn(
               'min-w-0',
               expanded
@@ -591,7 +594,7 @@ export function SalesChartPage() {
                       setView('grid')
                     }}
                   >
-                    <Suspense fallback={<div aria-label="Loading Building" className="h-full bg-v2-hover" />}>
+                    <Suspense fallback={<Skeleton aria-label="Loading Building" className="h-full rounded-none" />}>
                       <SalesChartBuilding
                         units={units}
                         lit={lit}
@@ -600,6 +603,7 @@ export function SalesChartPage() {
                         projectName={settings.projectName}
                         expanded={expanded}
                         toolbarPresets={toolbarPresets}
+                        drawerOpen={showDrawer}
                         onInteriorChange={setInsideUnit}
                         onCardReady={setCardReady}
                         onClearSelection={closeCard}
@@ -679,32 +683,42 @@ export function SalesChartPage() {
               )}
             </section>
 
-            {showDrawer && (
-              <motion.aside
-                aria-label="Selected Unit"
-                initial={{ opacity: 0, x: reduceMotion ? 0 : 24 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: overlayDuration, ease: [0.2, 0.7, 0.3, 1] }}
-                className="absolute inset-y-0 right-0 z-20 flex w-(--sales-drawer) flex-col gap-4 overflow-y-auto overscroll-contain bg-v2-surface p-6 pb-20 shadow-v2-overlay"
-              >
-                <header className="flex items-center justify-between gap-2">
-                  <h2 className="text-[17px] leading-6 font-medium">Selected Unit</h2>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Close"
-                    className="shrink-0"
-                    onClick={closeCard}
+            {/* Inside `expanded`, so Collapse takes an open drawer with it. */}
+            {expanded && (
+              <AnimatePresence>
+                {showDrawer && (
+                  <motion.aside
+                    aria-label="Selected Unit"
+                    initial={{ opacity: 0, x: reduceMotion ? 0 : 24 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{
+                      opacity: 0,
+                      x: reduceMotion ? 0 : 24,
+                      transition: { duration: reduceMotion ? 0 : 0.12, ease: [0.4, 0, 1, 1] }
+                    }}
+                    transition={{ duration: overlayDuration, ease: [0.2, 0.7, 0.3, 1] }}
+                    className="absolute inset-y-0 right-0 z-20 flex w-[min(360px,45vw)] flex-col gap-4 overflow-y-auto overscroll-contain bg-v2-surface p-6 pb-20 shadow-v2-overlay"
                   >
-                    <X aria-hidden="true" />
-                  </Button>
-                </header>
-                {unitCard}
-                {lit !== null && (
-                  <MatchedStrip matched={matched} showEmpty onSelect={select} inDrawer selected={selected} />
+                    <header className="flex items-center justify-between gap-2">
+                      <h2 className="text-[17px] leading-6 font-medium">Selected Unit</h2>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Close"
+                        className="shrink-0"
+                        onClick={closeCard}
+                      >
+                        <X aria-hidden="true" />
+                      </Button>
+                    </header>
+                    {unitCard}
+                    {lit !== null && (
+                      <MatchedStrip matched={matched} showEmpty onSelect={select} inDrawer selected={selected} />
+                    )}
+                  </motion.aside>
                 )}
-              </motion.aside>
+              </AnimatePresence>
             )}
             <aside
               aria-label="Sales Chart Details"

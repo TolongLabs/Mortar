@@ -314,7 +314,7 @@ function SidebarShell({ collapsed, children }: { collapsed: boolean; children: R
 }
 
 const QUICK =
-  'flex h-8 flex-1 items-center justify-center gap-1.5 rounded-v2-sm bg-v2-surface p-2 text-[12px] font-medium leading-4 text-v2-text outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus active:scale-[0.98]'
+  'flex h-8 flex-1 items-center justify-center gap-1.5 rounded-v2-sm bg-v2-surface p-2 text-[12px] font-medium leading-4 text-v2-text outline-none transition-[background-color,border-color,color,scale] duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus motion-safe:active:scale-[0.98]'
 
 function SidebarBody({
   expanded,

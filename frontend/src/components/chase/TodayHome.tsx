@@ -380,7 +380,11 @@ function DoThisNow({
                   Snooze
                 </Button>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-auto border-0 bg-transparent p-0 shadow-none">
+              <PopoverContent
+                align="end"
+                collisionPadding={16}
+                className="w-auto max-w-[calc(100vw-2rem)] border-0 bg-transparent p-0 shadow-none"
+              >
                 <SnoozePanel
                   name={hero.booking.buyer.name}
                   today={today}

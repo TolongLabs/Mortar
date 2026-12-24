@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { journeyCurrent, type BookingJourneyModel, type JourneyStopId } from '@mortar/core'
 import { journeyDetails } from '@/components/bookings/journey/details'
 import { Button } from '@/components/ui/button'
+import { Fold } from '@/components/ui/fold'
 import { StatusPill, WidgetCard } from '@/components/v2/Card'
 import { cn } from '@/lib/utils'
 
@@ -75,33 +76,21 @@ export function StageTracker({ model, onLoanHistory }: { model: BookingJourneyMo
           })}
         </ol>
       </WidgetCard>
-      <div
-        id={`${id}-detail`}
-        role="region"
-        aria-labelledby={stop ? `${id}-${stop.id}` : undefined}
-        inert={!open}
-        aria-hidden={!open}
-        className={cn(
-          'grid transition-[grid-template-rows,opacity] duration-[var(--motion-base)] ease-[var(--ease-out)] motion-reduce:transition-none',
-          open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-        )}
-      >
-        <div className="min-h-0 overflow-hidden pb-1">
-          <div className="mt-2 rounded-v2-lg border border-v2-hairline bg-v2-surface px-6 py-4 shadow-v2-card">
-            <div className="space-y-1 text-[13px] text-v2-text-secondary">
-              {detail && (
-                <>
-                  <p className="font-medium text-v2-text">{detail.title}</p>
-                  {detail.lines.map((line) => (
-                    <p key={line}>{line.replace(/\u2014/g, 'Not Recorded')}</p>
-                  ))}
-                  {detail.rule && <p>{detail.rule.replace(/\u2014/g, ',')}</p>}
-                </>
-              )}
-            </div>
+      <Fold open={open} id={`${id}-detail`} role="region" aria-labelledby={stop ? `${id}-${stop.id}` : undefined}>
+        <div className="pt-2 pb-1">
+          <div className="space-y-1 rounded-v2-lg border border-v2-hairline bg-v2-surface px-6 py-4 text-[13px] text-v2-text-secondary shadow-v2-card">
+            {detail && (
+              <>
+                <p className="font-medium text-v2-text">{detail.title}</p>
+                {detail.lines.map((line) => (
+                  <p key={line}>{line.replace(/\u2014/g, 'Not Recorded')}</p>
+                ))}
+                {detail.rule && <p>{detail.rule.replace(/\u2014/g, ',')}</p>}
+              </>
+            )}
           </div>
         </div>
-      </div>
+      </Fold>
       {model.detour && (
         <Button
           type="button"

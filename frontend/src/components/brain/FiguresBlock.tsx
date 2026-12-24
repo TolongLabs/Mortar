@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { BarTrack } from '@/components/forecast/ReportCharts'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ChartTip } from '@/components/v2/ChartTip'
-import { Fold } from '@/components/settings/parts'
+import { TitledFold } from '@/components/settings/parts'
 import type { FiguresBlock as FiguresBlockData } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { BlockFooter, BlockFrame } from './DrawingBlock'
@@ -182,9 +182,9 @@ export function FiguresBlock({ block, onNavigate }: { block: FiguresBlockData; o
       {block.form === 'bars' && <Bars points={points} />}
       {block.form === 'line' && <Line points={points} says={heardFigures(block)} />}
       {block.form === 'line' && isCrowded(points) && (
-        <Fold title="Every Figure">
+        <TitledFold title="Every Figure">
           <Rows block={block} onNavigate={onNavigate} />
-        </Fold>
+        </TitledFold>
       )}
       {block.form === 'table' && <Rows block={block} onNavigate={onNavigate} />}
       <BlockFooter drawnAt={block.drawnAt} />

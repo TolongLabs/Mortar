@@ -35,7 +35,7 @@ export type HeroStat = { value: ReactNode; label: string }
 export type HeroAction = { label: string; tour?: string } & ({ to: string } | { onClick: () => void })
 
 const ACTION =
-  'inline-flex h-8 shrink-0 items-center justify-center gap-2 rounded-full bg-v2-accent px-3 text-[12px] font-medium leading-4 text-v2-on-accent outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-accent-hover focus-visible:ring-2 focus-visible:ring-v2-on-image focus-visible:ring-offset-2 focus-visible:ring-offset-v2-primary active:scale-[0.98]'
+  'inline-flex h-8 shrink-0 items-center justify-center gap-2 rounded-full bg-v2-accent px-3 text-[12px] font-medium leading-4 text-v2-on-accent outline-none transition-[background-color,border-color,color,scale] duration-[var(--motion-fast)] hover:bg-v2-accent-hover focus-visible:ring-2 focus-visible:ring-v2-on-image focus-visible:ring-offset-2 focus-visible:ring-offset-v2-primary motion-safe:active:scale-[0.98]'
 
 export function HeroCard({
   image,
@@ -175,7 +175,7 @@ export function HeroCard({
                   data-tour={secondaryAction.tour}
                   onClick={secondaryAction.onClick}
                   disabled={secondaryAction.disabled}
-                  className="inline-flex h-8 shrink-0 items-center rounded-full border border-v2-glass-chip-edge bg-v2-glass-chip px-3 text-[12px] font-medium leading-4 text-v2-on-image outline-none backdrop-blur-[20px] transition-colors duration-[var(--motion-fast)] hover:bg-v2-glass-chip-edge focus-visible:ring-2 focus-visible:ring-v2-on-image disabled:cursor-not-allowed disabled:text-v2-on-image-muted active:scale-[0.98]"
+                  className="inline-flex h-8 shrink-0 items-center rounded-full border border-v2-glass-chip-edge bg-v2-glass-chip px-3 text-[12px] font-medium leading-4 text-v2-on-image outline-none backdrop-blur-[20px] transition-[background-color,border-color,color,scale] duration-[var(--motion-fast)] hover:bg-v2-glass-chip-edge focus-visible:ring-2 focus-visible:ring-v2-on-image disabled:cursor-not-allowed disabled:text-v2-on-image-muted motion-safe:active:scale-[0.98]"
                 >
                   {secondaryAction.label}
                 </button>

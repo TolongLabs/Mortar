@@ -85,6 +85,8 @@ type SalesChartBuildingProps = {
   renovationPackageId?: string | null
   expanded?: boolean
   toolbarPresets?: HTMLDivElement | null
+  /** The expanded chart's unit drawer is in. */
+  drawerOpen?: boolean
 }
 
 type Side = 'front' | 'back'
@@ -1756,7 +1758,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
           <Suspense fallback={null}>
             <div
               className={cn(
-                'pointer-events-none absolute inset-0 z-[2] [&>*]:pointer-events-auto [&>button]:rounded-full [&_[aria-label=Rooms]]:rounded-full [&_[aria-label=Rooms]_button]:rounded-full',
+                'pointer-events-none absolute inset-0 z-[2] [&>*]:pointer-events-auto [&>button]:rounded-full',
                 props.expanded && 'right-(--sales-drawer)'
               )}
             >
@@ -1767,6 +1769,7 @@ export function SalesChartBuilding(props: SalesChartBuildingProps) {
                 onBack={back}
                 renovation={renovation}
                 variant="glass"
+                drawerOpen={props.drawerOpen}
               />
             </div>
           </Suspense>

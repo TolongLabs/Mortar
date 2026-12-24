@@ -665,7 +665,7 @@ describe('ChasePage', () => {
     renderPage()
 
     const row = screen.getByTestId('chase-card-BK-9001')
-    expect(row.className).toContain('grid-cols-[40px_minmax(0,1fr)]')
+    expect(row.firstElementChild?.className).toContain('grid-cols-[40px_minmax(0,1fr)]')
   })
 
   describe('the case panel', () => {

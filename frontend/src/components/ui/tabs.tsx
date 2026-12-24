@@ -9,7 +9,15 @@ export const PILL_OPTION =
   'relative inline-flex h-7 items-center justify-center gap-1.5 rounded-v2-xs px-3 font-v2-sans text-[12px] font-medium leading-4 whitespace-nowrap outline-none transition-colors duration-[var(--motion-fast)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-v2-focus disabled:pointer-events-none disabled:text-v2-text-muted'
 
 /** The chosen option draws the pill. Options of one switch share an `id`, so it slides when `chosen` changes. */
-export function SlidingPill({ id, chosen }: { id: string; chosen: unknown }) {
+export function SlidingPill({
+  id,
+  chosen,
+  className = 'rounded-v2-xs'
+}: {
+  id: string
+  chosen: unknown
+  className?: string
+}) {
   const reduce = useReducedMotion()
   return (
     <motion.span
@@ -17,7 +25,7 @@ export function SlidingPill({ id, chosen }: { id: string; chosen: unknown }) {
       layoutId={reduce ? undefined : id}
       layoutDependency={chosen}
       transition={{ duration: 0.12, ease: [0.4, 0, 0.2, 1] }}
-      className="absolute inset-0 -z-10 rounded-v2-xs bg-v2-surface shadow-v2-raised"
+      className={cn('absolute inset-0 -z-10 bg-v2-surface shadow-v2-raised', className)}
     />
   )
 }

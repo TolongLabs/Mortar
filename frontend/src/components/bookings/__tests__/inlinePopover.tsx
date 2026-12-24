@@ -62,6 +62,10 @@ export function PopoverTrigger({
   )
 }
 
+export function PopoverAnchor({ children }: { asChild?: boolean; children?: ReactNode }) {
+  return <>{children}</>
+}
+
 export function PopoverContent({ children }: { children?: ReactNode; align?: string; className?: string }) {
   const { open } = useContext(PopoverState)
   return open ? <div role="dialog">{children}</div> : null

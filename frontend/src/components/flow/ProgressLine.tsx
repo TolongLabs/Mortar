@@ -39,7 +39,7 @@ export function ProgressLine({ step }: { step: FlowStep }) {
               <span
                 aria-hidden="true"
                 className={cn(
-                  'mb-1 h-1.5 w-full rounded-full',
+                  'mb-1 h-1.5 w-full rounded-full transition-colors duration-[var(--motion-base)] motion-reduce:transition-none!',
                   current ? 'bg-v2-data-coral' : done ? 'bg-v2-inverse' : 'bg-v2-surface-muted'
                 )}
               />

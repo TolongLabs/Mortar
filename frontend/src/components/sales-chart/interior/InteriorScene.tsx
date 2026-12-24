@@ -17,6 +17,7 @@ import {
   type ReactNode,
   type RefObject
 } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowLeft } from 'lucide-react'
 import { ContactShadows, useGLTF, useTexture } from '@react-three/drei'
 import { createPortal, useFrame, useThree } from '@react-three/fiber'
@@ -26,7 +27,7 @@ import type { RenovationPackage } from '@mortar/core/cad'
 import { formatRm } from '@/components/case/format'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
-import { BUILDING_OVERLAY_GLASS } from '@/components/sales-chart/ViewControls'
+import { Segmented } from '@/components/sales-chart/ViewControls'
 import { cn } from '@/lib/utils'
 import { useRefreshShadows } from '../WorldEnvironment'
 import { useBuildingProbe } from '../materials'
@@ -1124,6 +1125,14 @@ export default function UnitInterior(props: UnitInteriorProps) {
 
 const READY_CAP_MS = 900
 
+const FINISHES = [
+  { id: 'bare', label: 'Bare' },
+  { id: 'renovated', label: 'Renovated' }
+] as const
+/** The package list's `w-56`, and the room Help and Collapse take at the panel's top right. */
+const PACKAGE_LIST_W = 224
+const CHART_ACTIONS_W = 222
+
 const GLASS =
   'rounded-v2-sm border border-v2-hairline bg-v2-surface/85 text-v2-text shadow-[var(--shadow-overlay)] backdrop-blur-md'
 
@@ -1134,7 +1143,8 @@ export function InteriorChrome({
   onPreset,
   onBack,
   renovation,
-  variant
+  variant,
+  drawerOpen = false
 }: {
   plan: PlanJson
   active: string
@@ -1149,19 +1159,20 @@ export function InteriorChrome({
     onPackage: (id: string) => void
   } | null
   variant: 'glass' | 'plain'
+  /** The expanded chart's unit drawer is in, so the panel is narrower. */
+  drawerOpen?: boolean
 }) {
   const vps = useMemo(() => viewpoints(plan), [plan])
   const g = variant === 'glass'
+  const reduce = useReducedMotion()
   const backRef = useRef<HTMLButtonElement | null>(null)
   const switchRef = useRef<HTMLDivElement | null>(null)
-  const selectRef = useRef<HTMLButtonElement | null>(null)
   const roomsRef = useRef<HTMLDivElement | null>(null)
-  const [hudFit, setHudFit] = useState({ stackFinish: false, roomsAlignLeft: false })
+  const [hudFit, setHudFit] = useState({ stackFinish: false, listBelow: false, roomsAlignLeft: false })
 
   const hasRenovation = Boolean(renovation)
-  const renovationMode = renovation?.mode
-  const renovationPackageId = renovation?.packageId
 
+  // Measured from the switch alone, so choosing Renovated never moves it.
   useLayoutEffect(() => {
     if (!g) return
     const panel = (backRef.current?.offsetParent ?? backRef.current?.parentElement) as HTMLElement | null
@@ -1171,16 +1182,17 @@ export function InteriorChrome({
       if (panelW <= 0) return
       const backW = backRef.current?.offsetWidth ?? 0
       const switchW = switchRef.current?.offsetWidth ?? 0
-      const selectW = selectRef.current?.offsetWidth ?? 0
-      const finishW = switchW + (selectW > 0 ? 8 + selectW : 0)
       const roomsW = roomsRef.current?.scrollWidth ?? 0
       const stackFinish =
-        finishW > 0 && (panelW / 2 - finishW / 2 < 12 + backW + 12 || panelW / 2 + finishW / 2 > panelW - 296)
+        switchW > 0 && (panelW / 2 - switchW / 2 < 12 + backW + 12 || panelW / 2 + switchW / 2 > panelW - 296)
+      const listBelow = panelW / 2 + switchW / 2 + 8 + PACKAGE_LIST_W > panelW - CHART_ACTIONS_W
       const roomsAlignLeft = roomsW > panelW - 120
       setHudFit((current) =>
-        current.stackFinish === stackFinish && current.roomsAlignLeft === roomsAlignLeft
+        current.stackFinish === stackFinish &&
+        current.listBelow === listBelow &&
+        current.roomsAlignLeft === roomsAlignLeft
           ? current
-          : { stackFinish, roomsAlignLeft }
+          : { stackFinish, listBelow, roomsAlignLeft }
       )
     }
     measure()
@@ -1188,7 +1200,14 @@ export function InteriorChrome({
     const observer = new ResizeObserver(measure)
     observer.observe(panel)
     return () => observer.disconnect()
-  }, [g, hasRenovation, renovationMode, renovationPackageId, vps.length])
+  }, [g, hasRenovation, vps.length])
+
+  // The unit drawer narrows the panel, and what is centred in it glides to its new middle with the drawer.
+  const glide = {
+    layout: g && !reduce ? ('position' as const) : false,
+    layoutDependency: `${drawerOpen} ${hudFit.stackFinish} ${hudFit.roomsAlignLeft}`,
+    transition: { layout: { duration: 0.25, ease: [0.2, 0.7, 0.3, 1] as const } }
+  }
 
   return (
     <>
@@ -1204,79 +1223,82 @@ export function InteriorChrome({
         <span>Back To Building</span>
       </Button>
       {renovation ? (
-        <div
+        <motion.div
+          {...glide}
           className={cn(
             g
               ? hudFit.stackFinish
                 ? 'absolute left-3 top-14 z-[2] flex max-w-[calc(100%-18.5rem)] flex-wrap items-start gap-2'
-                : 'absolute left-1/2 top-3 z-[2] flex -translate-x-1/2 items-start gap-2'
-              : 'mt-2 flex flex-col gap-2'
+                : 'absolute left-1/2 top-3 z-[2] flex -translate-x-1/2'
+              : // The controls stand on the viewer's foot, so a row above the switch leaves the switch where it is.
+                'mt-2 flex flex-col-reverse items-start gap-2'
           )}
         >
-          <div
+          <Segmented
             ref={switchRef}
-            role="group"
-            aria-label="Interior finish"
-            className={cn('flex shrink-0 gap-0.5 p-1', g ? BUILDING_OVERLAY_GLASS : 'rounded-full bg-v2-surface-muted')}
-          >
-            {(['bare', 'renovated'] as const).map((m) => (
-              <Button
-                key={m}
-                type="button"
-                variant="chip"
-                aria-pressed={renovation.mode === m}
-                onClick={() => renovation.onMode(m)}
-                className={cn('shrink-0 whitespace-nowrap', g ? 'h-7' : 'h-11')}
+            label="Interior finish"
+            glass={g}
+            touch={!g}
+            options={FINISHES}
+            value={renovation.mode}
+            onPick={renovation.onMode}
+          />
+          <AnimatePresence initial={false}>
+            {renovation.mode === 'renovated' ? (
+              <motion.div
+                key="packages"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1, transition: { duration: reduce ? 0.12 : 0.2, ease: [0.2, 0.7, 0.3, 1] } }}
+                exit={{ opacity: 0, transition: { duration: reduce ? 0 : 0.12, ease: [0.4, 0, 1, 1] } }}
+                className={cn(
+                  g ? 'w-56' : 'w-full',
+                  g &&
+                    !hudFit.stackFinish &&
+                    (hudFit.listBelow ? 'absolute left-1/2 top-full mt-2 -translate-x-1/2' : 'absolute left-full ml-2')
+                )}
               >
-                {m === 'bare' ? 'Bare' : 'Renovated'}
-              </Button>
-            ))}
-          </div>
-          {renovation.mode === 'renovated' ? (
-            <Select value={renovation.packageId ?? ''} onValueChange={renovation.onPackage}>
-              <SelectTrigger
-                ref={selectRef}
-                aria-label="Renovation package"
-                className={cn('text-xs', g ? `h-9 w-auto min-w-40 max-w-full ${GLASS}` : 'h-11 w-full')}
-              >
-                <SelectValue placeholder="Preview a package" />
-              </SelectTrigger>
-              <SelectContent>
-                {renovation.packages.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.name} · {formatRm(p.priceRm)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : null}
-        </div>
+                <Select value={renovation.packageId ?? ''} onValueChange={renovation.onPackage}>
+                  <SelectTrigger
+                    aria-label="Renovation package"
+                    className={cn('w-full text-xs', g ? `h-9 ${GLASS}` : 'h-11')}
+                  >
+                    <SelectValue placeholder="Preview a package" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {renovation.packages.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name} · {formatRm(p.priceRm)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+        </motion.div>
       ) : null}
-      <div
-        ref={roomsRef}
-        role="group"
-        aria-label="Rooms"
+      <motion.div
+        {...glide}
         className={cn(
+          'flex',
           g
             ? hudFit.roomsAlignLeft
-              ? `absolute bottom-3 left-3 right-[60px] z-[2] flex gap-0.5 overflow-x-auto p-1 ${GLASS}`
-              : `absolute bottom-3 left-1/2 z-[2] flex max-w-[calc(100%-7.5rem)] -translate-x-1/2 gap-0.5 overflow-x-auto p-1 ${GLASS}`
-            : 'mt-2 flex max-w-full gap-2 overflow-x-auto'
+              ? 'absolute bottom-3 left-3 right-[60px] z-[2]'
+              : 'absolute bottom-3 left-1/2 z-[2] max-w-[calc(100%-7.5rem)] -translate-x-1/2'
+            : 'mt-2 max-w-full'
         )}
       >
-        {vps.map((v) => (
-          <Button
-            key={v.id}
-            type="button"
-            variant="chip"
-            aria-pressed={active === v.id}
-            onClick={() => onPreset(v.id)}
-            className={cn('shrink-0 whitespace-nowrap', g ? 'h-7' : 'h-11')}
-          >
-            {v.label}
-          </Button>
-        ))}
-      </div>
+        <Segmented
+          ref={roomsRef}
+          label="Rooms"
+          glass={g}
+          touch={!g}
+          options={vps}
+          value={active}
+          onPick={onPreset}
+          className="max-w-full shrink overflow-x-auto"
+        />
+      </motion.div>
     </>
   )
 }

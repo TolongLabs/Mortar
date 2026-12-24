@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { DateField } from '@/components/bookings/DateField'
 import { formatDate } from '@/components/case/format'
 import { Button } from '@/components/ui/button'
+import { Fold } from '@/components/ui/fold'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { CARD } from '@/components/v2/Card'
@@ -112,8 +113,8 @@ export function SnoozePanel({
           </Label>
         </div>
       </RadioGroup>
-      {when === 'pick' ? (
-        <div className="w-44">
+      <Fold open={when === 'pick'} className="-mt-4">
+        <div className="w-44 pt-4">
           <DateField
             id={`${uid}-date`}
             label="Comes Back On"
@@ -123,7 +124,7 @@ export function SnoozePanel({
             onChange={setPicked}
           />
         </div>
-      ) : null}
+      </Fold>
       {error ? (
         <p role="alert" className="text-[14px] text-v2-danger-fg">
           {error}

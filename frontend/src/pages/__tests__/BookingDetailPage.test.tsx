@@ -151,6 +151,8 @@ describe('BookingDetailPage', () => {
     fireEvent.click(approval)
     expect(drawer.hasAttribute('inert')).toBe(false)
     expect(drawer.querySelector('.bg-v2-surface.shadow-v2-card')?.textContent).toContain('Awaiting Decision')
+    // jsdom runs no transitions, so stand in for the one that closes it.
+    drawer.getAnimations = () => [{ finished: new Promise(() => {}) } as unknown as Animation]
     fireEvent.keyDown(approval, { key: 'Escape' })
     expect(approval.getAttribute('aria-expanded')).toBe('false')
     expect(drawer.hasAttribute('inert')).toBe(true)

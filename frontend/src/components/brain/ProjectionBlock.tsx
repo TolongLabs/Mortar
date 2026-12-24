@@ -1,7 +1,7 @@
 /** The past pace carried on: what was recorded as solid bars, what is projected as a mark inside its range. */
 import { monthName, projectionFigure, type ProjectionMeasure } from '@mortar/core'
 import { ChartBlock } from '@/components/forecast/ReportCharts'
-import { Fold } from '@/components/settings/parts'
+import { TitledFold } from '@/components/settings/parts'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ChartTip } from '@/components/v2/ChartTip'
 import type { ProjectionBlock as ProjectionBlockData } from '@/lib/api'
@@ -139,7 +139,7 @@ export function ProjectionBlock({ block, onNavigate }: { block: ProjectionBlockD
           </ul>
         </div>
       </ChartBlock>
-      <Fold title="Month By Month">
+      <TitledFold title="Month By Month">
         <Table aria-label="Month By Month" className="text-[13px]">
           <TableHeader>
             <TableRow className="in-[thead]:border-b in-[thead]:bg-transparent in-[thead]:hover:bg-transparent">
@@ -173,7 +173,7 @@ export function ProjectionBlock({ block, onNavigate }: { block: ProjectionBlockD
             ))}
           </TableBody>
         </Table>
-      </Fold>
+      </TitledFold>
       <p className="text-[13px] leading-[18px] text-v2-text-secondary">{basis}</p>
       <BlockFooter drawnAt={block.drawnAt} to="/bookings" linkLabel="Open Bookings" onNavigate={onNavigate} />
     </BlockFrame>

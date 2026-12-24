@@ -7,6 +7,7 @@
 
 import type { ReactNode } from 'react'
 import type { Booking } from '@mortar/core'
+import { useLast } from '@/hooks/useLast'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 
 export type CaseAction = 'record' | 'message'
@@ -16,14 +17,7 @@ const TITLES: Record<CaseAction, string> = {
   message: 'Paste A Message'
 }
 
-export function CaseActionSheet({
-  action,
-  booking,
-  onClose,
-  closeBlocked = false,
-  opener,
-  children
-}: {
+export function CaseActionSheet(props: {
   action: CaseAction | null
   booking: Booking
   onClose: () => void
@@ -33,11 +27,15 @@ export function CaseActionSheet({
   opener?: () => HTMLElement | null
   children: ReactNode
 }) {
+  const open = props.action !== null
+  // While it closes, the panel keeps the form it showed.
+  const { action, booking, onClose, closeBlocked = false, opener, children } = useLast(open ? props : null) ?? props
   return (
-    <Sheet open={action !== null} onOpenChange={(open) => (open || closeBlocked ? undefined : onClose())}>
+    <Sheet open={open} onOpenChange={(next) => (next || closeBlocked ? undefined : onClose())}>
       {action ? (
         <SheetContent
           side="floating"
+          inert={!open}
           className="gap-5 p-4 md:p-6"
           onEscapeKeyDown={(event) => {
             if (closeBlocked) event.preventDefault()
