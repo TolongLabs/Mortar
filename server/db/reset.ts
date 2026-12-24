@@ -23,11 +23,12 @@ import {
   unitKey,
   uniqueUnits
 } from '@mortar/core'
+import { parseFloorPlan } from '@mortar/core/cad'
 import type { CaseEvent, Extraction, IsoDate, JevCacheEntry, Message, SimulationMeta, StoryFixture } from '@mortar/core'
 import { QUESTION_VERSION, extractJob, jevInputHash, nextActionJob, signalsJob } from '@mortar/jev'
 import { newId } from '../src/util'
 import { createChatStore } from './chats'
-import { createDatabase } from './index'
+import { createDatabase, LAYOUTS_LOCK } from './index'
 import { rowToMessage } from './mappers'
 
 const SCHEMA_PATH = new URL('./schema.sql', import.meta.url)
@@ -54,6 +55,26 @@ async function readJevCacheEntries(): Promise<JevCacheEntry[]> {
 function textArray(values: string[]): string {
   const quoted = values.map((v) => `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`)
   return `{${quoted.join(',')}}`
+}
+
+/**
+ * The made-up floor plans and the units that use them, so the Sales Chart can walk into any unit. Plans or unit ranges
+ * already in Mortar are a Manager's, and stay as they are.
+ */
+async function addFloorPlans(tx: SQL): Promise<void> {
+  await tx`select pg_advisory_xact_lock(${LAYOUTS_LOCK})`
+  const had = await tx`select exists(select 1 from layout_plans) or exists(select 1 from unit_layouts) as had`
+  if (had[0]?.had) return
+  for (const name of ['A', 'B']) {
+    const filename = `layout-${name.toLowerCase()}.dxf`
+    const plan = parseFloorPlan(await Bun.file(new URL(`../fixtures/layouts/${filename}`, import.meta.url)).text())
+    await tx`insert into layout_plans (name, plan, filename) values (${name}, ${JSON.stringify(plan)}::text::jsonb, ${filename})`
+  }
+  for (const block of DEFAULT_PROJECT_SETTINGS.blocks!) {
+    // B has two bedrooms, as most units do, and A has three.
+    await tx`insert into unit_layouts (source, block, from_unit, to_unit, layout)
+      values ('settings', ${block}, '01', '08', 'B'), ('settings', ${block}, '09', '12', 'A')`
+  }
 }
 
 /** A story booking's unit is already held by an open visitor booking. */
@@ -173,6 +194,7 @@ export async function addDemoData(sql: SQL, seedDay?: IsoDate, at: Date = new Da
     // The demo bookings sit in the demo layout, so seeding restores it.
     await tx`insert into meta (key, value) values ('project_settings', ${JSON.stringify(DEFAULT_PROJECT_SETTINGS)}::text::jsonb)
       on conflict (key) do update set value = excluded.value`
+    await addFloorPlans(tx)
     // Multi-row inserts: one round trip per chunk instead of one per row.
     const chunks = <T>(rows: T[]) => {
       const out: T[][] = []

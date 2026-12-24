@@ -21,9 +21,7 @@ describe.skipIf(!URL)('layout plan list', () => {
   })
 
   test('a stored plan lists its real room count and is stored as a JSON object, not a string', async () => {
-    const plan = parseFloorPlan(
-      readFileSync(resolve(import.meta.dir, '../../../docs/cad/samples/layout-a.dxf'), 'utf8')
-    )
+    const plan = parseFloorPlan(readFileSync(resolve(import.meta.dir, '../../fixtures/layouts/layout-a.dxf'), 'utf8'))
     await db.layouts!.setPlan('ZZ-ROOMS', 'layout-a.dxf', plan)
     const row = (await db.layouts!.listPlans()).find((p) => p.name === 'ZZ-ROOMS')
     expect(plan.rooms.length).toBeGreaterThan(0)

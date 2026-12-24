@@ -485,7 +485,7 @@ const MESSAGE_LOCK = 20_260_919
 const BOOKING_APPLICATIONS_LOCK = 20_260_920
 /** One-key advisory locks that serialise the delete-then-insert replaces of renovation packages and layout mappings. */
 const RENOVATION_LOCK = 20_260_921
-const LAYOUTS_LOCK = 20_260_922
+export const LAYOUTS_LOCK = 20_260_922
 /** Highest imported booking number; the story fixtures start at `BK-9001`. */
 const LAST_IMPORT_NUMBER = 8999
 

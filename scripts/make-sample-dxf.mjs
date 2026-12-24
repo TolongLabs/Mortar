@@ -1,11 +1,14 @@
-// Writes the made-up sample CAD files in docs/cad/samples/ (millimetres, layers as in docs/cad/README.md).
+// Writes the made-up sample CAD files: the demo's floor plans in server/fixtures/layouts/ and a site plan in
+// docs/cad/samples/ (millimetres, layers as in docs/cad/README.md).
 // Run: node scripts/make-sample-dxf.mjs
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const out = resolve(dirname(fileURLToPath(import.meta.url)), '../docs/cad/samples')
-mkdirSync(out, { recursive: true })
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const plans = resolve(root, 'server/fixtures/layouts')
+const samples = resolve(root, 'docs/cad/samples')
+for (const dir of [plans, samples]) mkdirSync(dir, { recursive: true })
 
 const WALL = 150 // outer wall thickness
 
@@ -140,7 +143,7 @@ names.forEach((n, i) => {
   site.push(text('M-UNIT', [x + 4000, y + 4500], `A-05-${n} ${layout}`))
 })
 
-writeFileSync(resolve(out, 'layout-a.dxf'), dxf(A))
-writeFileSync(resolve(out, 'layout-b.dxf'), dxf(B))
-writeFileSync(resolve(out, 'site-plan.dxf'), dxf(site))
-console.log('wrote 3 files to', out)
+writeFileSync(resolve(plans, 'layout-a.dxf'), dxf(A))
+writeFileSync(resolve(plans, 'layout-b.dxf'), dxf(B))
+writeFileSync(resolve(samples, 'site-plan.dxf'), dxf(site))
+console.log('wrote 3 files')
