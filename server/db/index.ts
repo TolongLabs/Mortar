@@ -1182,9 +1182,9 @@ export function createDatabase(sql: SQL, clock: () => Date = () => new Date()): 
         // alone would let a later import land on the same `BK-nnnn` an undone
         // one already used, pointing the old import's `booking_ids` (and its
         // `removed` snapshot) at a different buyer. `imports.booking_ids`
-        // keeps every id an import ever assigned, undone or not (it is never
-        // deleted, see `imports` in schema.sql), so the floor is the higher
-        // of the two.
+        // keeps every id an import ever assigned, undone or not (only a reset
+        // with `includeAdded` deletes it), so the floor is the higher of the
+        // two.
         const rows = await tx`select greatest(
             140,
             coalesce((select max(substring(b.id from 4)::int) from bookings b where b.id ~ '^BK-[0-8][0-9]{3}$'), 0),

@@ -174,7 +174,7 @@ const app = createApp({
   db,
   jev,
   addDemoData: () => addDemoData(sql, undefined, clock()),
-  deleteDemoData: () => deleteDemoData(sql),
+  deleteDemoData: (options) => deleteDemoData(sql, options),
   jevAvailable,
   jevLastError: () => jevLastError,
   resetEnabled,

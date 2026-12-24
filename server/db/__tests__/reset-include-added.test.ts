@@ -102,4 +102,37 @@ describe.skipIf(!TEST_DATABASE_URL)('db:reset and the bookings people added (#85
     db.forgetSnapshot()
     expect(await importOne()).toBe(FIRST_IMPORT)
   })
+
+  test('an import under way finishes first, so its booking and its import row go together', async () => {
+    await deleteDemoData(sql, { includeAdded: true })
+    const other = new SQL(TEST_DATABASE_URL!)
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    let started = () => {}
+    const ready = new Promise<void>((resolve) => (started = resolve))
+    // An import that holds its lock and has not committed yet.
+    const importing = other.begin(async (tx) => {
+      await tx`select pg_advisory_xact_lock(20_260_918)`
+      await tx`insert into bookings ${tx({
+        id: FIRST_IMPORT,
+        project: draft.project,
+        unit: draft.unit,
+        price_rm: draft.priceRm,
+        booking_date: draft.bookingDate,
+        buyer: draft.buyer,
+        sales_owner: draft.salesOwner,
+        loan_owner: draft.loanOwner,
+        legal_firm: draft.legalFirm
+      })}`
+      started()
+      await held
+    })
+    await ready
+    const deleting = deleteDemoData(sql, { includeAdded: true })
+    await Bun.sleep(300)
+    release()
+    await Promise.all([importing, deleting])
+    await other.end()
+    expect((await left()).bookings).toBe(0)
+  })
 })

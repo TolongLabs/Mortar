@@ -37,7 +37,7 @@ Contents:
 
 It also deletes every saved Mortar AI thread, whoever wrote it and whatever it is about, and the confirmation says so.
 
-Visitor-created bookings (`demo_seed = false`), their attached records, unlinked visitor document uploads, and `project_settings` remain untouched. Any visitor-created tasks, messages, or updates attached directly to a demo booking are deleted with the demo booking so a subsequent Add Demo Data restores the canonical fixtures cleanly.
+Visitor-created bookings (`demo_seed = false`), their attached records, unlinked visitor document uploads, and `project_settings` remain untouched, unless the Manager ticks **Also Remove Bookings People Added**, which removes those bookings, signed ones included, and their records. Any visitor-created tasks, messages, or updates attached directly to a demo booking are deleted with the demo booking so a subsequent Add Demo Data restores the canonical fixtures cleanly.
 
 ## Who may run them
 
@@ -60,9 +60,11 @@ Because `addDemoData` is idempotent and exits early when `demo_seed` rows alread
 
 ## Practising a booking created on stage
 
-Delete Demo Data keeps a booking someone added, so its unit stays held, and a used `BK-nnnn` number is never given out again. A demo that imports a booking and walks it to signed therefore cannot repeat after the Settings steps alone.
+Delete Demo Data keeps a booking someone added, so its unit stays held, and a used `BK-nnnn` number is never given out again. A demo that imports a booking and walks it to signed therefore cannot repeat unless those go too.
 
-`bun run db:reset --include-added` returns the database to the seed. On top of what `bun run db:reset` does, it deletes every booking with `demo_seed = false` with everything on it, every `imports` row and every `booking_removals` row, so the next import is `BK-0141`. It prints how many added bookings it removed. It cannot be undone, and it removes teammates' added bookings too. `MORTAR_DEMO_RESET=off` refuses it, and an unknown flag stops the command before it connects.
+In Settings, as **Robert Khoo**: click **Delete Demo Data**, tick **Also Remove Bookings People Added**, confirm, then click **Add Demo Data**. The next import is `BK-0141`. The box is off each time the dialog opens. This keeps the saved email senders, the connections and MCP sign-in.
+
+From a terminal, `bun run db:reset --include-added` returns the bookings to the seed. On top of what `bun run db:reset` does, it deletes every booking with `demo_seed = false` with everything on it, every `imports` row and every `booking_removals` row, so the next import is `BK-0141`. It prints how many added bookings it removed. It cannot be undone, and it removes teammates' added bookings too. `MORTAR_DEMO_RESET=off` refuses it, and an unknown flag stops the command before it connects.
 
 Like every `bun run db:reset`, it clears the saved email senders, so save the demo bank address again afterwards.
 

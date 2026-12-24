@@ -137,7 +137,7 @@ export interface AppOptions {
   db: Database
   jev: JevService
   addDemoData?: () => Promise<SimulationMeta>
-  deleteDemoData?: () => Promise<void>
+  deleteDemoData?: (options: { includeAdded: boolean }) => Promise<void>
   /** Kept for internal test/service wiring; no public reset route calls it. */
   reset?: () => Promise<SimulationMeta>
   /** What `/api/health` reports for Jev: whether a live service is wired. */
@@ -1832,14 +1832,15 @@ export function createApp(options: AppOptions): App {
     [
       'POST',
       '/api/admin/demo/delete',
-      async ({ profile }) => {
+      async ({ req, profile }) => {
         if (profile.persona !== 'manager') return error(403, 'manager profile required')
         if (options.resetEnabled === false) {
           return error(403, 'Demo Data is turned off on this server (MORTAR_DEMO_RESET=off)')
         }
         if (!options.deleteDemoData) return error(503, 'Demo Data is not configured on this server')
         try {
-          await options.deleteDemoData()
+          // Only an exact `true` widens the delete; no body keeps the bookings people added.
+          await options.deleteDemoData({ includeAdded: (await body(req))?.includeAdded === true })
         } finally {
           db.forgetSnapshot()
         }

@@ -253,6 +253,30 @@ describe('SettingsPage', () => {
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalled())
   })
 
+  it('removes the bookings people added only when the box is ticked, and starts unticked each time', async () => {
+    SNAP.meta.seed = 20260918
+    mocks.deleteDemoData.mockRejectedValue(new Error('Stopped.'))
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Demo Data' }))
+    let dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete Demo Data' }))
+    await waitFor(() => expect(mocks.deleteDemoData).toHaveBeenLastCalledWith(false))
+
+    const box = () => within(dialog).getByRole('checkbox', { name: 'Also Remove Bookings People Added' })
+    await waitFor(() => expect((box() as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(box())
+    expect(dialog.textContent).toContain('This cannot be undone')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete Demo Data' }))
+    await waitFor(() => expect(mocks.deleteDemoData).toHaveBeenLastCalledWith(true))
+
+    await waitFor(() => expect((box() as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Demo Data' }))
+    dialog = await screen.findByRole('dialog')
+    expect(box().getAttribute('aria-checked')).toBe('false')
+  })
+
   it('reports the API client’s message when a demo action fails', async () => {
     const { notify } = await import('@/components/ui/toastConfig')
     mocks.deleteDemoData.mockRejectedValue(new Error('Demo Reset Is Switched Off.'))

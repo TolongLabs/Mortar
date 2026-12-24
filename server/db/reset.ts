@@ -347,12 +347,18 @@ export async function addDemoData(sql: SQL, seedDay?: IsoDate, at: Date = new Da
  * a visitor did *on* a demo booking goes with the demo case, so Add Demo Data
  * can restore the whole dataset afterwards.
  *
- * `includeAdded` is for `bun run db:reset --include-added` only: it also removes the bookings a visitor
- * added, with everything on them, and the import and removal traces that keep their numbers from being reused.
+ * `includeAdded` is for `bun run db:reset --include-added` and the tick box in Settings: it also removes the
+ * bookings a visitor added, signed ones included, with everything on them, their removal traces, and the import
+ * rows that keep their numbers from being reused. `MORTAR_DEMO_RESET=off` keeps it off a real-data server.
  */
 export async function deleteDemoData(sql: SQL, { includeAdded = false } = {}): Promise<void> {
   await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(20_260_917)`
+    if (includeAdded) {
+      // No import may land between the delete's steps, and an undo locks its import before its bookings.
+      await tx`select pg_advisory_xact_lock(20_260_918)`
+      await tx`select id from imports order by id for update`
+    }
     // Bookings before threads, as every other delete takes them. A thread is a working note that may quote demo
     // cases anywhere in its text, so all of them go, in ID order, before a booking's delete can cascade into one.
     await tx`select id from bookings where demo_seed or ${includeAdded} order by id for update`
