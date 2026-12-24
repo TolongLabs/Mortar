@@ -206,7 +206,14 @@ describe('words and figures', () => {
 
   test.each(['28 Dec 2026', '25 Dec', '5 Jan', '25 Dec 2027', 'By 28 Dec'])('a plan may suggest %s', (when) => {
     expect(draw(timeline(when, 'plan')).block!.nodes[0]!.when).toBe(when)
-    expect(draw(timeline(when, 'general')).block).toBeNull()
+    expect(draw(timeline(when, 'records')).block!.basis).toBe('plan')
+  })
+
+  test('a plan may name its days in the title, and a timeline of days records gave keeps its basis', () => {
+    expect(draw({ ...timeline('28 Dec', 'records'), title: 'Week From 28 Dec' }).block!.basis).toBe('plan')
+    expect(draw(timeline('8 Dec 2026', 'records')).block!.basis).toBe('records')
+    const mixed = [node('a', 'Booked', { when: '8 Dec 2026' }), node('b', 'Sign', { when: '28 Dec' })]
+    expect(draw(args('timeline', mixed, { basis: 'records' })).block).toBeNull()
   })
 
   test.each(['24 Dec 2026', '9 Dec', '26 Dec 2027', '31 Feb', 'Dec 28', '28 Dec 2031', '2027-01-05'])(

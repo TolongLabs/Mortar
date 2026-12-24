@@ -160,15 +160,15 @@ const SIDES = ['low', 'high'] as const
 const PER_QUADRANT = 4
 
 /**
- * The dates in `when` a plan may suggest, from today to a year ahead, as lines that vouch for them. One with no year
+ * The dates in `text` a plan may suggest, from today to a year ahead, as lines that vouch for them. One with no year
  * is at most half a year off: "8 Dec" said on 25 December reads as gone.
  */
-function planDates(when: string, now: Date): Line[] {
+function planDates(text: string, now: Date): Line[] {
   const today = todayInMalaysia(now)
   const year = Number(today.slice(0, 4))
   const last = `${year + 1}${today.slice(4)}`
   const soon = new Date(Date.parse(today) + 183 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-  return [...when.matchAll(PLAN_DATE)].flatMap(([found, day, month, written]) => {
+  return [...text.matchAll(PLAN_DATE)].flatMap(([found, day, month, written]) => {
     const ahead = (written ? [Number(written)] : [year, year + 1]).some((y) => {
       const at = new Date(Date.UTC(y, MONTHS.indexOf(month!), Number(day)))
       const iso = at.toISOString().slice(0, 10)
@@ -191,20 +191,30 @@ function draw(
   const check = createWordCheck(ledger, mask, mayName, { anyNumberWords: true })
   const form = DIAGRAM_FORMS.find((known) => known === args.form)
   if (!form) return refuse(`form is one of ${DIAGRAM_FORMS.join(', ')}.`)
-  const basis = DIAGRAM_BASES.find((known) => known === args.basis)
+  let basis = DIAGRAM_BASES.find((known) => known === args.basis)
   if (!basis) return refuse(`basis is one of ${DIAGRAM_BASES.join(', ')}.`)
   if (basis === 'records' && !ledger.lines.length)
     refuse('No records have been looked up for this question. Look them up first, or use the basis general.')
   if (basis === 'playbooks' && !ledger.guides.length)
     refuse('No playbook has been looked up for this question. Search them first, or use the basis general.')
 
+  // A timeline of days still to come that no result gave is a plan, whatever the model called it, and says so.
+  if (form === 'timeline' && Array.isArray(args.nodes)) {
+    const whens = args.nodes.map((raw) => (isRecord(raw) ? string(raw.when) : ''))
+    const ahead = whens.flatMap((when) => planDates(when, now))
+    const written = whens.flatMap((when) => [...when.matchAll(PLAN_DATE)])
+    const known = (date: Line) => ledger.lines.some((line) => line.words.includes(date.words.trim()))
+    if (ahead.length === written.length && ahead.some((date) => !known(date))) basis = 'plan'
+  }
+
   /** `subject` is what the words are about, so a figure for one booking is not put beside another. */
-  const words = (raw: unknown, what: string, max: number, subject = '', also: Line[] = []): string => {
+  const words = (raw: unknown, what: string, max: number, subject = ''): string => {
     if (typeof raw !== 'string' && !absent(raw)) refuse(`${what} must be words.`)
     const found = check.about(`${subject} ${string(raw)}`)
     // `about` hands back every line when nothing is named, and only then can a playbook's figure belong.
     const guides = basis === 'playbooks' && found === ledger.lines ? ledger.guides : []
-    return check.words(raw, what, max, [...found, ...guides, ...also], -1)
+    const dates = basis === 'plan' ? planDates(string(raw), now) : []
+    return check.words(raw, what, max, [...found, ...guides, ...dates], -1)
   }
   const optional = (raw: unknown, what: string, max: number, subject?: string) =>
     absent(raw) ? null : words(raw, what, max, subject)
@@ -265,10 +275,7 @@ function draw(
     let lane: string | null = null
     if (form === 'lanes') lane = lanes.get(laneKey(raw.lane)) ?? refuse(`The lane of ${node} is not one of lanes.`)
     let when: string | null = null
-    if (form === 'timeline') {
-      const dates = basis === 'plan' ? planDates(string(raw.when), now) : []
-      when = words(raw.when, `The when of ${node}`, DIAGRAM_LIMITS.when, subject, dates)
-    }
+    if (form === 'timeline') when = words(raw.when, `The when of ${node}`, DIAGRAM_LIMITS.when, subject)
     let x: DiagramNode['x'] = null
     let y: DiagramNode['y'] = null
     if (form === 'matrix') {
