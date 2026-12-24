@@ -491,7 +491,7 @@ export function createAssistant(options: AssistantOptions) {
             continue
           }
           // The same for a shape the question names: "the flowchart is ready", with none drawn, or one refused.
-          const made = blocks.some((b) => b.kind === 'diagram' || b.kind === 'document')
+          const made = blocks.some((b) => b.kind === 'diagram' || b.kind === 'document' || b.kind === 'what_if')
           if (shape && !reminded && !made && !CUT_SHORT.test(candidate.finishReason ?? '')) {
             takeBack()
             reminded = true

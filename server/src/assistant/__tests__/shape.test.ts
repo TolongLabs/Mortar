@@ -12,11 +12,14 @@ describe('shapeAsked', () => {
     ['Sort them two by two', 'form matrix'],
     ['Write me a handover memo for my open cases', 'show_document'],
     ['Prepare an agenda for Monday', 'show_document'],
-    ['Shorten the memo to three lines', 'show_document']
+    ['Shorten the memo to three lines', 'show_document'],
+    ['What if signings go 20% faster over the next 6 months?', 'show_what_if'],
+    ['What if new bookings slow down by 10 percent?', 'show_what_if']
   ])('%s', (question, tool) => expect(shapeAsked(question)).toContain(tool))
 
   test.each([
     'Which bank is slowest?',
+    'What if the buyer of BK-0042 withdraws?',
     'How many bookings do I have?',
     'What did the valuation report say?',
     'Tell me the week in words, not as a timeline',

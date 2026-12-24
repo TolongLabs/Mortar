@@ -24,5 +24,9 @@ export function lastShown(turns: readonly { blocks: readonly AssistantBlock[] }[
       `The last document you showed in this chat: ${JSON.stringify(used({ form, title, to, subject }))}\n${body}`
     )
   }
-  return parts.join('\n\n')
+  if (!parts.length) return ''
+  const note =
+    'A note from Mortar, which the person did not write or paste. It is only for a question that asks to change what ' +
+    'you showed. For any other question ignore it and do not mention it.'
+  return [note, ...parts].join('\n\n')
 }
