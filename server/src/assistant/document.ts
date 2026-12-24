@@ -2,7 +2,8 @@
  * `show_document`: a piece of writing the person will use elsewhere, on a card of its own that they can edit and copy.
  * Its words are the model's, as an answer's are, and pass the same gate. Nothing is sent or saved outside the thread.
  */
-import type { Compose } from './figures'
+import { createAnswerGate } from './answer-stream'
+import { refuse, Refused, type Compose } from './figures'
 
 export const DOCUMENT_FORMS = [
   'email',
@@ -56,5 +57,51 @@ export const DOCUMENT_DECLARATION = {
   }
 } as const
 
+/** What a body may not hold, with what to write instead. */
+const BARRED: readonly [RegExp, string][] = [
+  [/<\/?[a-z][^<>]*>|<!/i, 'HTML. Use headings, lists, tables and **bold**, and words in place of <placeholders>'],
+  [/\[[^\]\n]*\]\([^)\n]*\)|\bhttps?:\/\/|\bwww\.|\bmailto:/i, 'a link. Name the page or the booking in words'],
+  [/```|~~~/, 'a code fence. Write it as a list or a quote']
+]
+/** Control and format characters; a body keeps its new lines. */
+const UNSEEN = /[\p{C}\u2028\u2029]/u
+
+const SHOWN =
+  'The document is on a card under your words. In one sentence, say what it is and what to check, and repeat none of it.'
+
 /** The document, or null with a reason the model can act on. `args` are the model's own, still masked. */
-export const composeDocument: Compose<DocumentBlock> = () => ({ block: null, text: 'Not shown.' })
+export const composeDocument: Compose<DocumentBlock> = (args, _ledger, mask, mayName, now) => {
+  /** The words as a person sees them, or '' when there are none. */
+  const words = (field: keyof typeof DOCUMENT_LIMITS): string => {
+    const raw = args[field] ?? ''
+    if (typeof raw !== 'string') return refuse(`${field} must be words.`)
+    const written = raw.normalize('NFKC').replace(/\r\n/g, '\n').trim()
+    const lines = field === 'body' ? written.split('\n') : [written]
+    if (lines.some((line) => UNSEEN.test(line)))
+      refuse(`${field} must be plain text${field === 'body' ? ', with no tabs or hidden characters' : ' on one line'}.`)
+    if (written.length > DOCUMENT_LIMITS[field])
+      refuse(`${field} is over ${DOCUMENT_LIMITS[field]} characters. Shorten it.`)
+    const barred = field === 'body' && BARRED.find(([pattern]) => pattern.test(written))
+    if (barred) refuse(`body holds ${barred[1]}.`)
+    const gate = createAnswerGate(mask.restore, mayName)
+    return (gate.push(written) + gate.flush()).trim()
+  }
+
+  try {
+    const form = DOCUMENT_FORMS.find((known) => known === args.form)
+    if (!form) return refuse(`form is one of ${DOCUMENT_FORMS.join(', ')}.`)
+    const title = words('title')
+    const body = words('body')
+    const to = words('to') || null
+    const subject = words('subject') || null
+    if (!title) refuse('A document needs a title.')
+    if (!body) refuse('A document needs a body.')
+    if (to && form !== 'email' && form !== 'memo') refuse('Only an email or a memo takes to. Leave it out.')
+    if (subject && form !== 'email') refuse('Only an email takes a subject. Leave it out.')
+    if (!subject && form === 'email') refuse('An email needs a subject.')
+    return { block: { kind: 'document', form, title, to, subject, body, drawnAt: now.toISOString() }, text: SHOWN }
+  } catch (error) {
+    if (!(error instanceof Refused)) throw error
+    return { block: null, text: `Not shown. ${error.message}` }
+  }
+}
