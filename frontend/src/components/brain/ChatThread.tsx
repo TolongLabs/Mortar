@@ -16,7 +16,7 @@ import { BuyerMessageBlock } from './BuyerMessageBlock'
 import { AnalysisBlock, BookingProgressBlock, ForecastChartBlock } from './DrawingBlock'
 import { NextStepBlock } from './NextStepBlock'
 import { readableAnswer } from './parseAnswer'
-import { CitedBookings } from './CitedBookings'
+import { CitedBookings, NamedBookings } from './CitedBookings'
 import { ProposalCard } from './ProposalCard'
 import { ReadingBlock } from './ReadingBlock'
 import { SuggestionChips } from './SuggestionChips'
@@ -153,6 +153,7 @@ export function ChatThread({
   context,
   onAsk,
   onRetry,
+  citedBeside,
   after,
   onNavigate,
   readOnly
@@ -165,6 +166,8 @@ export function ChatThread({
   /** Asks a turn's question again, as a new turn. */
   onRetry: (turn: Turn) => void
   /** Shown under the newest answer, inside its turn. */
+  /** The bookings the answers named are listed beside the thread, so an answer only says them to a screen reader. */
+  citedBeside?: boolean
   after?: ReactNode
   onNavigate?: () => void
   /** An earlier day: nothing is asked again. */
@@ -353,7 +356,11 @@ export function ChatThread({
                 ))}
                 {!turn.live && (
                   <>
-                    <CitedBookings ids={citations} bookings={bookings} onNavigate={onNavigate} />
+                    {citedBeside ? (
+                      <NamedBookings ids={citations} bookings={bookings} />
+                    ) : (
+                      <CitedBookings ids={citations} bookings={bookings} onNavigate={onNavigate} />
+                    )}
                     {text && turn.reply?.action && !turn.acted && (
                       <div className="flex flex-wrap items-center gap-3">
                         <Button

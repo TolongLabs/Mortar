@@ -195,6 +195,8 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
+const pane = () => screen.getByRole('complementary', { name: 'Side Panel' })
+
 describe('saved threads come back', () => {
   it('restores Today, and reads a booking thread only when it is opened', async () => {
     mocks.chats.mockResolvedValue(list({ today: todayRow(), bookings: [bookingRow(first.id, 0)] }))
@@ -203,12 +205,12 @@ describe('saved threads come back', () => {
     }))
     await open()
     expect(within(log()).getByText('About Today one')).toBeTruthy()
-    // A refresh does not bring back what the first question put away.
-    expect(screen.queryByRole('region', { name: 'Needs You Today' })).toBeNull()
-    expect(screen.getByRole('button', { name: /^Needs You Today/ })).toBeTruthy()
+    // A refresh does not bring back what the first question put away: its lists are in the side pane.
+    expect(within(screen.getByRole('main')).queryByRole('heading', { name: /^What do you need/ })).toBeNull()
+    expect(within(pane()).getByText('Nothing to act on today.')).toBeTruthy()
     expect(mocks.chat.mock.calls).toEqual([['c-today']])
     expect(links(todaysThreads()!)).toEqual([name(first)])
-    expect(screen.getByRole('list', { name: 'Threads' }).textContent).toContain('1 Question')
+    expect(within(pane()).getByRole('region', { name: 'Threads' }).textContent).toContain('1 Question')
     await click(within(todaysThreads()!).getByRole('link'))
     expect(within(log()).getByText('About Booking one')).toBeTruthy()
     expect(mocks.chat).toHaveBeenCalledTimes(2)

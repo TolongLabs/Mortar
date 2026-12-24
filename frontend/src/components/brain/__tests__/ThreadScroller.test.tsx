@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react'
+import { act, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ThreadScroller } from '../ThreadScroller'
 import type { Chat, Turn } from '../chatSessions'
@@ -104,5 +104,53 @@ describe('ThreadScroller', () => {
     // One drawing that a row of the first view asked for.
     asked.about = { kind: 'next_step', bookingId: 'BK-1' }
     expect(answered('next_step')).toBe(76)
+  })
+
+  it('stays at the end of an answer being followed when the width changes, and leaves one being read alone', () => {
+    let top = 0
+    let height = 1000
+    let width = 720
+    vi.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockImplementation(() => top)
+    vi.spyOn(HTMLElement.prototype, 'scrollTop', 'set').mockImplementation(
+      (value) => void (top = Math.max(0, Math.min(value, height - 200)))
+    )
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => height)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200)
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: 0 } as DOMRect)
+    let resized = () => {}
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(run: () => void) {
+          resized = run
+        }
+        observe() {}
+        disconnect() {}
+      }
+    )
+    const answer = { text: 'Here.', citations: [] }
+    const pending: Turn = { id: 0, question: 'Q', answer, reply: null, source: 'assistant', tools: [] }
+    const chat = { id: 'c', history: 'loaded', at: '', turns: [], pending, decisions: {}, due: {} } as Chat
+    const { container } = render(
+      <ThreadScroller chat={chat} className="">
+        <p data-turn="" />
+      </ThreadScroller>
+    )
+    const box = container.querySelector('[data-thread]')!
+    const rewrap = (to: number, tall: number) => {
+      width = to
+      height = tall
+      act(() => resized())
+    }
+    top = 800
+    fireEvent.scroll(box)
+    rewrap(600, 1200)
+    expect(top).toBe(1000)
+    top = 300
+    fireEvent.scroll(box)
+    rewrap(720, 1000)
+    expect(top).toBe(300)
+    vi.unstubAllGlobals()
   })
 })

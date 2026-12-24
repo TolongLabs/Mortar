@@ -408,8 +408,11 @@ describe('Mortar AI on a phone and without data', () => {
 const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
 const queue = () => screen.getByRole('region', { name: 'Needs You Today' })
 const chips = () => screen.queryAllByRole('button', { name: /\?$/ })
-/** The panel that holds every row, opened here from the card's own title. */
-const lists = () => screen.queryByRole('dialog', { name: 'Today' })
+/** The sheet that holds every row, opened here from the card's own title. */
+const lists = () => screen.queryByRole('dialog', { name: 'Side Panel' })
+/** The same lists beside a started chat, and the button that opens and closes them. */
+const pane = () => screen.queryByRole('complementary', { name: 'Side Panel' })
+const control = () => screen.getByRole('button', { name: /^Side Panel/ })
 const openLists = () => fireEvent.click(within(queue()).getByRole('button', { name: /^Needs You Today/ }))
 /** The page renders once more over the mocked snapshot. */
 
@@ -603,14 +606,25 @@ describe('Mortar AI composer and thread', () => {
     expect(within(thread()).getByRole('heading', { name: 'Question 1' })).toBeTruthy()
   })
 
-  it('draws each cited booking as a card', async () => {
-    mocks.ask.mockImplementation(answers('One booking.', [], ['BK-9001']))
+  it('lists the bookings the answers named beside the chat, newest answer first and once each', async () => {
     await open()
-    send('Which?')
-    await answered('One booking.')
-    const card = within(thread()).getByRole('link', { name: /BK-9001/ })
-    expect(card.getAttribute('href')).toBe('/bookings/BK-9001')
-    expect(card.textContent).toContain(base.bookings.find((b) => b.id === 'BK-9001')!.buyer.name)
+    for (const ids of [['BK-9001', 'BK-9002'], ['BK-9003', 'BK-9001'], ['BK-0000']]) {
+      mocks.ask.mockImplementation(answers(`About ${ids[0]}.`, [], ids))
+      await act(async () => send('Which?'))
+      await waitFor(() => expect(thread().getAttribute('aria-busy')).toBe('false'))
+    }
+    // One the person cannot open has nothing to open.
+    const cards = within(within(pane()!).getByRole('region', { name: 'Bookings' })).getAllByRole('link')
+    expect(cards.map((card) => card.getAttribute('href'))).toEqual(
+      ['BK-9003', 'BK-9001', 'BK-9002'].map((id) => `/bookings/${id}`)
+    )
+    const { buyer, unit } = base.bookings.find((b) => b.id === 'BK-9001')!
+    expect(cards[1]!.textContent).toContain(buyer.name)
+    // The answer has no list under it, and still says what it named to a screen reader.
+    expect(within(thread()).queryByRole('list', { name: 'Bookings Cited' })).toBeNull()
+    expect(
+      within(thread()).getByText(new RegExp(`^Bookings Named: .*BK-9001, ${buyer.name}, ${unit}; BK-9002`))
+    ).toBeTruthy()
   })
 
   it('keeps a photo attached while the first answer arrives on the composer', async () => {
@@ -996,6 +1010,7 @@ describe('Mortar AI booking threads', () => {
     expect(tabs().map((t) => t.textContent)).toEqual([name(due), name(other)])
     fireEvent.click(today())
     const rows = within(screen.getByRole('list', { name: 'Threads' })).getAllByRole('button')
+    expect(pane()).toBeNull()
     expect(rows.map((r) => r.textContent)).toEqual([`${name(due)}· 2 Questions`, `${name(other)}· 0 Questions`])
     fireEvent.click(rows[1]!)
     expect(crumb()!.textContent).toContain(name(other))
@@ -1215,9 +1230,10 @@ describe('Mortar AI booking threads', () => {
 
   it('counts a scripted answer in a thread from its booking only', async () => {
     mocks.ask.mockImplementation(() => refusal(500))
+    localStorage.setItem('mortar.ai.pane', 'open')
     await open()
     const cited = () =>
-      within(thread())
+      within(pane()!)
         .queryAllByRole('link', { name: /BK-\d{4}/ })
         .map((a) => a.getAttribute('href'))
     await act(async () => send('Who Has Gone Quiet?'))
@@ -1311,7 +1327,7 @@ describe('Mortar AI brief', () => {
     await show()
     const region = brief('Since Yesterday')!
     expect(before(queue(), region)).toBe(true)
-    const row = within(region).getByRole('button')
+    const row = within(within(region).getByRole('list')).getByRole('button')
     expect(row.textContent).toBe(text(a!, 'Change 1.'))
     await act(async () => fireEvent.click(row))
     expect(mocks.ask.mock.calls[0]![0]).toMatchObject({ question: 'What changed recently?', bookingId: a!.id })
@@ -1319,21 +1335,29 @@ describe('Mortar AI brief', () => {
     expect(at()).toBe('/ai')
   })
 
-  it('shows three rows, then opens the rest in place and moves focus to the first of them', async () => {
+  it('folds a list under its heading, which keeps the focus, and opens it again from its card', async () => {
     mocks.brief.mockResolvedValue({ ready: [], first: false, rows })
     await show()
-    expect(changes()).toHaveLength(3)
-    fireEvent.click(within(brief()!).getByRole('button', { name: 'Show All' }))
     expect(changes()).toHaveLength(4)
-    expect(document.activeElement).toBe(changes()[3])
-    expect(within(brief()!).queryByRole('button', { name: 'Show All' })).toBeNull()
+    const heading = () => within(brief()!).getByRole('button', { name: 'Since You Last Looked' })
+    heading().focus()
+    fireEvent.click(heading())
+    expect(heading().getAttribute('aria-expanded')).toBe('false')
+    expect(within(brief()!).queryByRole('list')).toBeNull()
+    expect(document.activeElement).toBe(heading())
+    fireEvent.click(within(queue()).getByRole('button', { name: /^Needs You Today/ }))
+    expect(within(queue()).queryByRole('list')).toBeNull()
+    fireEvent.keyDown(lists()!, { key: 'Escape' })
+    await waitFor(() => expect(lists()).toBeNull())
+    openLists()
+    expect(within(queue()).getByRole('list')).toBeTruthy()
+    expect(within(brief()!).queryByRole('list')).toBeNull()
     expect(at()).toBe('/ai')
   })
 
   it('leaves focus on the row the person is on when the open list changes', async () => {
     mocks.brief.mockResolvedValue({ ready: [], first: false, rows })
     await show()
-    fireEvent.click(within(brief()!).getByRole('button', { name: 'Show All' }))
     const on = changes()[0]!
     on.focus()
     const last = listed()[3]
@@ -1381,7 +1405,6 @@ describe('Mortar AI brief', () => {
     const view = await open()
     send('What is stuck?')
     await answered('Here it is.')
-    fireEvent.click(screen.getByRole('button', { name: /^Needs You Today/ }))
     expect(listed()).toEqual([text(a!, 'Change 1.')])
     expect(mocks.brief.mock.calls).toEqual([[false]])
     mocks.brief.mockResolvedValue({ ready: [], first: false, rows: rows.slice(1, 2) })
@@ -1401,7 +1424,14 @@ describe('Mortar AI brief', () => {
     fireEvent.keyDown(find, { key: 'Enter' })
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeTruthy()
     expect(screen.queryByRole('region', { name: 'Needs You Today' })).toBeNull()
-    expect(screen.queryByRole('button', { name: /^Needs You Today/ })).toBeNull()
+    // Before its first question there is no pane and no button for one, and after it only the booking.
+    expect(screen.queryByRole('button', { name: /^Side Panel/ })).toBeNull()
+    await act(async () => send('What is stuck?'))
+    expect(pane()).toBeNull()
+    fireEvent.click(control())
+    const inPane = within(pane()!)
+    expect(inPane.getAllByRole('region').map((x) => x.getAttribute('aria-label'))).toEqual(['Bookings'])
+    expect(inPane.getByRole('link').getAttribute('href')).toBe(`/bookings/${a!.id}`)
   })
 
   it('says so and offers another try when the brief does not load', async () => {
@@ -1458,8 +1488,21 @@ describe('Today once it has started', () => {
     email: { to: 'banker@apex.example', subject: 'Subject', body: 'Body', attachments: [] },
     notAttached: []
   }
-  const control = () => screen.getByRole('button', { name: /^Needs You Today/ })
-  const cards = () => screen.queryAllByRole('region', { name: /^(Waiting For Your Check|Since|Needs You Today)/ })
+  const cards = () =>
+    screen
+      .queryAllByRole('region', { name: /^(Waiting For Your Check|Since|Needs You Today)/ })
+      .filter((card) => !pane()?.contains(card))
+  const names = (box: HTMLElement) =>
+    within(box)
+      .getAllByRole('region')
+      .map((region) => region.getAttribute('aria-label'))
+  /** A window with no room beside the chat, where the pane is a sheet. */
+  const phone = () =>
+    vi.mocked(window.matchMedia).mockReturnValue({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    } as unknown as MediaQueryList)
   const never = (_input: unknown, _onEvent: unknown, signal: AbortSignal) =>
     new Promise((_, fail) => signal.addEventListener('abort', () => fail(new Error('aborted'))))
 
@@ -1478,41 +1521,83 @@ describe('Today once it has started', () => {
     expect(screen.getByRole('main').querySelectorAll('img[src^="/heroes/"]')).toHaveLength(0)
   })
 
-  it('counts what needs the person on one pill, and opens every list from it, that one first', async () => {
+  it('counts what needs the person on the button, and lists it beside the chat in one order', async () => {
     await open()
-    const title = within(queue()).getByRole('button', { name: /^Needs You Today/ }).textContent!
-    expect(Number(/\d+$/.exec(title)![0])).toBeGreaterThan(0)
+    const count = (name: string) =>
+      Number(/\d+$/.exec(screen.getByRole('region', { name }).querySelector('h3')!.textContent!)![0])
+    const due = count('Needs You Today') + count('Waiting For Your Check')
+    expect(count('Needs You Today')).toBeGreaterThan(0)
+    expect(pane()).toBeNull()
+    mocks.ask.mockImplementation(answers('Here it is.', [], [booking.id]))
     await act(async () => send('What is stuck?'))
-    expect(control().textContent).toBe(title)
+    expect(control().textContent).toBe(`Side Panel${due}Need You`)
+    expect(names(pane()!)).toEqual(['Bookings', 'Waiting For Your Check', 'Needs You Today', 'Since You Last Looked'])
+    // The first view opens the same lists over itself.
+    expect(lists()).toBeNull()
+  })
+
+  it('opens and closes from its button, keeps the draft focused, and is remembered on this device', async () => {
+    const view = await open()
+    await act(async () => send('What is stuck?'))
+    expect(control().getAttribute('aria-expanded')).toBe('true')
+    field().focus()
+    expect(fireEvent.mouseDown(control())).toBe(false)
     fireEvent.click(control())
-    const names = () =>
-      within(lists()!)
-        .getAllByRole('region')
-        .map((region) => region.getAttribute('aria-label'))
-    expect(names()).toEqual(['Needs You Today', 'Waiting For Your Check', 'Since You Last Looked'])
-  })
-
-  it('opens the panel on the list whose title was pressed', async () => {
+    await waitFor(() => expect(pane()).toBeNull())
+    expect(control().getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(field())
+    view.unmount()
     await open()
-    const card = screen.getByRole('region', { name: 'Waiting For Your Check' })
-    fireEvent.click(within(card).getByRole('button', { name: /^Waiting For Your Check/ }))
-    expect(within(lists()!).getAllByRole('region')[0]!.getAttribute('aria-label')).toBe('Waiting For Your Check')
+    await act(async () => send('What is stuck?'))
+    expect(pane()).toBeNull()
+    fireEvent.click(control())
+    expect(pane()).toBeTruthy()
+    expect(localStorage.getItem('mortar.ai.pane')).toBe('open')
   })
 
-  it('shows a bank email that arrives while the panel is open', async () => {
+  it('stays closed until asked for where the window is only just wide enough', async () => {
+    vi.mocked(window.matchMedia).mockImplementation(
+      (query) =>
+        ({
+          matches: query !== '(min-width: 1280px)',
+          addEventListener: () => {},
+          removeEventListener: () => {}
+        }) as unknown as MediaQueryList
+    )
+    await open()
+    await act(async () => send('What is stuck?'))
+    expect(pane()).toBeNull()
+    fireEvent.click(control())
+    expect(pane()).toBeTruthy()
+  })
+
+  it('starts a chat from a row beside the chat', async () => {
+    await open()
+    await act(async () => send('What is stuck?'))
+    await act(async () => fireEvent.click(within(pane()!).getByRole('button', { name: /^Check Bank Email/ })))
+    expect(mocks.ask.mock.calls[1]![0]).toMatchObject({ about: { kind: 'bank_email', bookingId: booking.id } })
+    expect(document.activeElement).toBe(screen.getByRole('main'))
+    fireEvent.click(screen.getByRole('link', { name: 'Today' }))
+    const row = within(within(pane()!).getByRole('region', { name: 'Threads' })).getAllByRole('button')[1]!
+    expect(row.textContent).toBe(`${booking.buyer.name} · ${booking.unit}1 Question`)
+    fireEvent.click(row)
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toContain(booking.buyer.name)
+  })
+
+  it('shows a bank email that arrives while the pane is open', async () => {
     mocks.brief.mockResolvedValue({ ready: [], first: false, rows: [] })
     await open()
     await act(async () => send('What is stuck?'))
-    fireEvent.click(control())
     expect(screen.queryByRole('region', { name: 'Waiting For Your Check' })).toBeNull()
     mocks.brief.mockResolvedValue({ ready: [email], first: false, rows: [] })
     mocks.snapshot.current = { ...base }
     readAgain()
-    const list = await within(lists()!).findByRole('region', { name: 'Waiting For Your Check' })
-    expect(within(list).getByRole('button', { name: /Bank Email Ready · To Apex Bank/ })).toBeTruthy()
+    const list = await within(pane()!).findByRole('region', { name: 'Waiting For Your Check' })
+    expect(within(list).getByTitle(/Bank Email Ready · To Apex Bank/)).toBeTruthy()
   })
 
-  it('gives the draft back its focus and its place when the panel closes', async () => {
+  it('gives the draft back its focus and its place when the sheet closes', async () => {
+    phone()
     await open()
     await act(async () => send('What is stuck?'))
     fireEvent.change(field(), { target: { value: 'Half typed' } })
@@ -1529,6 +1614,7 @@ describe('Today once it has started', () => {
   })
 
   it('gives focus back to the button when the keyboard opened it', async () => {
+    phone()
     await open()
     await act(async () => send('What is stuck?'))
     control().focus()
@@ -1602,14 +1688,14 @@ describe('Mortar AI ready emails', () => {
     expect(send.getAttribute('href')).toBe(`/bookings/${mine[0]!.id}/flow?email=1`)
   })
 
-  it('shows three rows on the card and every one in the panel', async () => {
+  it('shows three rows on the card and every one in the side pane', async () => {
     await show(rows)
     expect(emails()).toHaveLength(3)
     const title = within(card()!).getByRole('button', { name: /^Waiting For Your Check/ })
     expect(title.textContent).toBe('Waiting For Your Check4')
     fireEvent.click(title)
     expect(emails()).toHaveLength(4)
-    expect(within(card()!).queryByRole('button', { name: 'Show All' })).toBeNull()
+    expect(within(lists()!).queryByRole('button', { name: 'Show All' })).toBeNull()
   })
 
   /** What the server has now, read again while the page is open. */
