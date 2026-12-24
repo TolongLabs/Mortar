@@ -1,6 +1,5 @@
 import {
   ballInCourt,
-  currentCaseAssignee,
   inQueue,
   nextAction,
   rankQueue,
@@ -19,15 +18,14 @@ import type { TellContext } from '@/lib/api'
 import { nextStepFor, type CaseNextStep } from '@/components/case/nextStep'
 import { NEXT_ACTION_LABELS } from '@/components/chase/chase'
 import {
-  assignedTasksFor,
   coverOfStep,
   defaultOwnerFilter,
   headlineBlocker,
   matchesSuggestedTask,
   missedAppointment
 } from '@/components/chase/today'
-import { daysTitle } from '@/components/chase/worklist'
 import type { V2Tone } from '@/components/v2/Card'
+import type { Persona } from '@/lib/persona'
 import { overdueBy, type OverdueCase } from '@/components/manager/managerQueue'
 
 function specificBlocker(reasons: readonly string[]): string | undefined {
@@ -46,76 +44,10 @@ export type QueueItem = {
   status: string
   tone: V2Tone
   owner: StaffProfile | null
-  overdue: number
-  since: number
 }
 
-const DAY_MS = 86_400_000
 /** Days without new evidence before a case reads as overdue, on Overview and in the full list. */
 export const OVERDUE_DAYS = 10
-
-export function personalQueue({
-  actions,
-  assignedTasks,
-  bookings,
-  cases,
-  steps,
-  readings,
-  profile,
-  referenceDate
-}: {
-  actions: readonly CaseSummary[]
-  assignedTasks: readonly Task[]
-  bookings: ReadonlyMap<string, Booking>
-  cases: ReadonlyMap<string, CaseSummary>
-  steps: ReadonlyMap<string, CaseNextStep>
-  readings: ReadonlyMap<string, number>
-  profile: StaffProfile
-  referenceDate: string
-}): QueueItem[] {
-  const rows: QueueItem[] = []
-  for (const summary of actions) {
-    const booking = bookings.get(summary.bookingId)
-    const next = steps.get(summary.bookingId)
-    if (!booking || !next || next.waitingOnNobody || currentCaseAssignee(booking, summary)?.id !== profile.id) continue
-    const overdue = summary.daysSinceEvidence >= OVERDUE_DAYS ? summary.daysSinceEvidence : 0
-    const readingCount = readings.get(booking.id) ?? 0
-    rows.push({
-      id: booking.id,
-      booking,
-      // The status pill beside it already counts the days without an update.
-      blocker: shortReason(summary),
-      // Ten days with no update, not a missed due date: "Overdue" is kept for tasks past their due
-      // date and the Manager's decisions, which is what Overview's due or overdue figure counts.
-      status: overdue
-        ? `No Update ${daysTitle(overdue)}`
-        : readingCount
-          ? `${readingCount} ${readingCount === 1 ? 'Reading' : 'Readings'} To Review`
-          : 'Needs A Move',
-      tone: overdue ? 'danger' : readingCount ? 'info' : 'neutral',
-      owner: profile,
-      overdue,
-      since: summary.daysSinceEvidence
-    })
-  }
-  for (const task of assignedTasks) {
-    const booking = bookings.get(task.bookingId)
-    const summary = cases.get(task.bookingId)
-    if (!booking || !summary) continue
-    const overdue = Math.max(0, (Date.parse(referenceDate) - Date.parse(task.dueOn)) / DAY_MS)
-    rows.push({
-      id: task.id,
-      booking,
-      blocker: task.title,
-      status: overdue ? `Overdue ${daysTitle(overdue)}` : task.dueOn === referenceDate ? 'Due Today' : 'Open Task',
-      tone: overdue ? 'danger' : 'neutral',
-      owner: profile,
-      overdue,
-      since: summary.daysSinceEvidence
-    })
-  }
-  return rows.sort((a, b) => b.overdue - a.overdue || b.since - a.since)
-}
 
 export function decisionItem(item: OverdueCase): QueueItem {
   const overdue = overdueBy(item.wait)
@@ -133,9 +65,7 @@ export function decisionItem(item: OverdueCase): QueueItem {
     blocker: headlineBlocker(item.summary.stallReasons)?.text ?? item.wait.reason,
     status: `Overdue ${overdue} ${unit}`,
     tone: 'warning',
-    owner: item.recipient,
-    overdue,
-    since: item.summary.daysSinceEvidence
+    owner: item.recipient
   }
 }
 
@@ -252,37 +182,6 @@ export function queueRows({
   }
 }
 
-/** My Queue on Overview: the desk's rows at the default filters, less the ones an open task already covers, plus the person's own tasks. */
-export function myQueueItems({
-  snapshot,
-  cases,
-  profile,
-  suggestions
-}: {
-  snapshot: Snapshot | null
-  cases: readonly CaseSummary[]
-  profile: StaffProfile
-  suggestions: ReadonlyMap<string, NextActionSuggestion>
-}): QueueItem[] {
-  const rows = queueRows({
-    snapshot,
-    cases,
-    suggestions,
-    riskFilter: 'all',
-    ownerFilter: defaultOwnerFilter(profile.persona)
-  })
-  return personalQueue({
-    actions: rows.actionRows.filter((summary) => !rows.coverMap.get(summary.bookingId)?.openTask),
-    assignedTasks: assignedTasksFor(rows.openTasks, profile),
-    bookings: rows.bookings,
-    cases: rows.caseMap,
-    steps: rows.steps,
-    readings: rows.readings,
-    profile,
-    referenceDate: snapshot?.meta.referenceDate ?? ''
-  })
-}
-
 /** Today's rules actions for a desk, in `rankQueue` order: the stalled cases still in the queue. */
 export function todayActions(
   {
@@ -302,4 +201,27 @@ export function todayActions(
       return action.kind === 'none' ? [] : [action]
     })
   )
+}
+
+/** The desk's queue with no filter set: what the sidebar counts, the hero counts and Overview lists. */
+export function deskQueue({
+  snapshot,
+  cases,
+  persona,
+  tell
+}: {
+  snapshot: Snapshot
+  cases: readonly CaseSummary[]
+  persona: Persona
+  tell: TellContext | null
+}) {
+  const suggestions = new Map(snapshot.nextActions.map((s) => [s.bookingId, s]))
+  const rows = queueRows({
+    snapshot,
+    cases,
+    suggestions,
+    riskFilter: 'all',
+    ownerFilter: defaultOwnerFilter(persona)
+  })
+  return todayActions(rows, snapshot.meta.referenceDate, tell)
 }

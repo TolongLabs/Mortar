@@ -25,10 +25,11 @@ import { NotificationPopover } from '@/components/ui/NotificationPopover'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { managerQueue } from '@/components/manager/managerQueue'
 import { isActiveBooking } from '@/components/bookings/bookingHolders'
-import { myQueueItems } from '@/components/overview/queue'
+import { deskQueue } from '@/components/overview/queue'
 import { useTheme } from '@/hooks/useTheme'
 import { useCases, useSnapshot } from '@/lib/data'
 import { sidebarGroupsFor, usePersona, type PersonaPage } from '@/lib/persona'
+import { useTell } from '@/lib/useTell'
 import { cn } from '@/lib/utils'
 import { AddMenu } from './AddMenu'
 import { ModeSwitch, useAiView } from './ModeSwitch'
@@ -102,17 +103,17 @@ export function useIsDesktop() {
   return desktop
 }
 
-/** The count beside a link: the persona's My Queue (the Manager's Decisions For You) on Overview, its bookings on Bookings. */
+/** The count beside a link: the desk's queue (the Manager's Decisions For You) on Overview, its bookings on Bookings. */
 function useNavCounts(): Record<string, number | undefined> {
   const { snapshot } = useSnapshot()
   const cases = useCases()
-  const { profile } = usePersona()
+  const { persona } = usePersona()
+  const { tell, settled } = useTell()
   const queue = useMemo(() => {
     if (!snapshot) return undefined
-    if (profile.persona === 'manager') return managerQueue(snapshot, cases).decisions.length
-    const suggestions = new Map(snapshot.nextActions.map((s) => [s.bookingId, s]))
-    return myQueueItems({ snapshot, cases, profile, suggestions }).length
-  }, [snapshot, cases, profile])
+    if (persona === 'manager') return managerQueue(snapshot, cases).decisions.length
+    return settled ? deskQueue({ snapshot, cases, persona, tell }).length : undefined
+  }, [snapshot, cases, persona, tell, settled])
   const bookings = useMemo(() => {
     if (!snapshot) return undefined
     const active = cases.filter(isActiveBooking).length

@@ -89,7 +89,9 @@ Choose A Desk (`frontend/src/pages/SignInPage.tsx`) presents the five named prof
 `ChasePage` (`frontend/src/pages/ChasePage.tsx`) draws `/chase`: `ManagerOverview` for the Manager, `TodayHome` for the three desks, and All Actions for both at `?view=all`.
 
 - **Composition:** `LAYOUT` in `TodayHome` holds one named CSS grid for each desk, used from the `xl` breakpoint. The markup keeps one order, Do This Now, Next Up, then the desk's cards, for a phone and a screen reader.
-- **Figures:** `overview/desk.ts` turns the snapshot into what each card draws, with the functions other pages use (`ballInCourt`, `usualPapers`, `legalQueue`, `recentBookings`), so a figure is the same on every page. `overview/DeskCards.tsx` only draws.
+- **Figures:** `overview/desk.ts` turns the snapshot into what each card draws, with the functions other pages use (`ballInCourt`, `usualPapers`, `legalQueue`, `recentBookings`), so a figure is the same on every page. `caseWords` there shortens the rule's sentence to the one line a card has room for. `overview/DeskCards.tsx` only draws.
+- **One queue:** `deskQueue` (`overview/queue.ts`) gives the sidebar its count, and Overview lists the same cases. Both read the offers and bankers through `useTell` (`frontend/src/lib/useTell.ts`), which asks `GET /api/tell-context` once per snapshot and profile.
+- **Loading:** `TodayHome` keeps its skeleton until `useTell` has settled, so the queue is drawn once. A failed read settles too, and the rules run without those facts. `WhatToSay` asks for Mortar AI's wording in the background and shows it only in its popover.
 - **Fit:** `useFitItems` (`overview/useFitRows.ts`) measures the real rows and hides every row from the first that would be cut. Where nothing is measured, as in jsdom, every row shows.
 - **Tabs:** `components/ui/tabs.tsx` holds the pill switch for All Actions, the report tables and the connection steps in Settings. `SlidingPill` is the pill, and `Your Tasks` uses it for Mine and Everyone.
 

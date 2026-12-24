@@ -23,7 +23,8 @@ import { useSearchParams } from 'react-router-dom'
 import { teamSummary } from '@mortar/core'
 import type { EventKind, NextActionSuggestion, OwnerRole, RiskLevel, Task } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
-import { fetchNextAction, fetchTellContext, postTask, type TellContext, updateTask, type TaskCloseOut } from '@/lib/api'
+import { fetchNextAction, postTask, updateTask, type TaskCloseOut } from '@/lib/api'
+import { useTell } from '@/lib/useTell'
 import { notify } from '@/components/ui/toastConfig'
 import { Button } from '@/components/ui/button'
 import { Pagination, usePagination } from '@/components/ui/Pagination'
@@ -114,25 +115,7 @@ function AdminToday({ all }: { all: boolean }) {
   const [inspecting, setInspecting] = useState<string | null>(null)
   const [live, setLive] = useState<Record<string, NextActionSuggestion>>({})
   // Offers and bankers, so "the loan offer ends" can lead. Without them the other rules still work.
-  const [tell, setTell] = useState<TellContext | null>(null)
-  // Mortar AI's line waits until the offers and bankers for the current bookings have been read; a failed read keeps the rule line.
-  const [tellReady, setTellReady] = useState(false)
-  useEffect(() => {
-    if (all) return
-    let current = true
-    fetchTellContext()
-      .then((context) => {
-        if (!current) return
-        setTell(context)
-        setTellReady(true)
-      })
-      .catch(() => {
-        /* Today carries on with no offer facts. */
-      })
-    return () => {
-      current = false
-    }
-  }, [all, snapshot])
+  const { tell, settled } = useTell()
   const [creating, setCreating] = useState<ReadonlySet<string>>(new Set())
   const [completing, setCompleting] = useState<ReadonlySet<string>>(new Set())
   const [sendingTasks, setSendingTasks] = useState(false)
@@ -451,23 +434,22 @@ function AdminToday({ all }: { all: boolean }) {
     return (
       <TodayHome
         today={today}
-        factsReady={tellReady}
+        factsReady={tell !== null}
         onSnooze={snoozeCase}
         snapshot={snapshot}
         cases={cases}
         profile={profile}
         stalledValueRm={valueAtRisk}
         stalledCount={allStalled.length}
-        due={dueToday}
         rows={deskRows}
-        loading={!snapshot && (loading || !error)}
+        // The skeleton stays until the offers and bankers are in too, so the queue is drawn once.
+        loading={snapshot ? !settled : loading || !error}
         failed={!!error && !snapshot}
         refreshFailed={!!error && !!snapshot}
         onRetry={() => void refresh()}
         suggested={(heroBookingId) => (
           <OverviewSuggested
             learnedLinkOn={heroBookingId}
-            variant={persona === 'legal-admin' ? 'row' : 'card'}
             snapshot={snapshot}
             cases={cases}
             steps={steps}

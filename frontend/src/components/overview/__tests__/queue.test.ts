@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { profileFor, type Booking, type CaseSummary, type Snapshot } from '@mortar/core'
-import { myQueueItems, queueRows } from '@/components/overview/queue'
+import { type Booking, type CaseSummary, type Snapshot } from '@mortar/core'
+import { deskQueue, queueRows, shortReason } from '@/components/overview/queue'
 
 const BOOKING: Booking = {
   id: 'BK-TEST-1',
@@ -63,8 +63,7 @@ const snapshot: Snapshot = {
 }
 
 describe('queueRows with a standing pass', () => {
-  test('a healthy passed case is in the receiving desk queue and the receiver personal queue', () => {
-    const legal = profileFor('legal-admin')!
+  test('a healthy passed case is in the full list of the receiving desk, uncovered, with why it is there', () => {
     const rows = queueRows({
       snapshot,
       cases: [PASSED_CASE],
@@ -76,14 +75,20 @@ describe('queueRows with a standing pass', () => {
     expect(rows.passed.map((c) => c.bookingId)).toEqual([BOOKING.id])
     expect(rows.actionRows.map((c) => c.bookingId)).toEqual([BOOKING.id])
 
-    const mine = myQueueItems({ snapshot, cases: [PASSED_CASE], profile: legal, suggestions: new Map() })
-    expect(mine.map((r) => r.id)).toEqual([BOOKING.id])
-    expect(mine[0]!.blocker).toBe('Passed To You')
+    expect(rows.coverMap.get(BOOKING.id)).toEqual({ openTask: null, otherOpen: 0 })
+    expect(shortReason(PASSED_CASE)).toBe('Passed To You')
   })
 
-  test('a healthy passed case is not in the sender personal queue', () => {
-    const loan = profileFor('loan-tan-mei-ling')!
-    const mine = myQueueItems({ snapshot, cases: [PASSED_CASE], profile: loan, suggestions: new Map() })
-    expect(mine).toHaveLength(0)
+  test('a healthy passed case is not in the list of the sender, and adds no case to act on to either desk', () => {
+    const rows = queueRows({
+      snapshot,
+      cases: [PASSED_CASE],
+      suggestions: new Map(),
+      riskFilter: 'all',
+      ownerFilter: 'loan_admin'
+    })
+    expect(rows.actionRows).toHaveLength(0)
+    for (const persona of ['loan-admin', 'legal-admin'] as const)
+      expect(deskQueue({ snapshot, cases: [PASSED_CASE], persona, tell: null })).toHaveLength(0)
   })
 })
