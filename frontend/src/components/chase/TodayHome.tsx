@@ -1,15 +1,16 @@
 /**
  * The Overview of the three desk roles. Every desk has the hero, Do This Now, Next Up and Mortar AI's suggestion, and
  * its own composition around them: people for Sales Admin, banks and papers for Loan Admin, signing dates for Legal
- * Admin. Do This Now is who to reach, how, why it comes first and what to say, opened by the hero's one Accent button.
- * Next Up ranks the cases after it, as many whole rows as fit, and View All opens All Actions. Snooze moves a case out
- * of the list until the day the person picks.
+ * Admin. Do This Now is who to reach, why, and how. Next Up ranks the cases after it, as many whole rows as fit, and
+ * View All opens All Actions. Snooze moves a case out of the list until the day the person picks.
  *
- * `rows` arrive in `rankQueue` order (the rules rank; Mortar AI only words the
- * line to say, and its mark shows only when that wording was used).
+ * Nothing on the page changes once the skeleton clears: Mortar AI's wording of what to say waits behind What To Say.
+ * `rows` arrive in `rankQueue` order (the rules rank; Mortar AI only words the line to say, and its mark shows only
+ * when that wording was used).
  */
 
 import { useEffect, useState, type ReactNode } from 'react'
+import { Copy, MessageCircle, Phone, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import {
   bankQueues,
@@ -20,41 +21,51 @@ import {
   type StaffProfile,
   type TellAction
 } from '@mortar/core'
-import { countBookingHolders } from '@/components/bookings/bookingHolders'
+import { DOCUMENT_LABELS } from '@/components/bookings/labels'
 import { formatRmCompact } from '@/components/case'
 import type { NextStep } from '@/components/case/nextStep'
 import { LearnedByMortar } from '@/components/case/LearnedByMortar'
 import { PersonInitials } from '@/components/case-v2/AssignedTeam'
-import { firmLoad, legalQueue, type LegalRow } from '@/components/legal/legal'
+import { copyMessageText } from '@/components/case-v2/CopyMessageDialog'
+import { legalQueue, type LegalRow } from '@/components/legal/legal'
 import {
   DESK_CARD,
   EmptyNote,
+  FIGURE_M,
   FIT_BOX,
   FIT_LIST,
   FinancingReviews,
   GoneQuiet,
-  LawFirms,
-  NewBookings,
   Papers,
+  ROW_LINK,
   Signings,
+  ToneDot,
   WithTheBanks
 } from '@/components/overview/DeskCards'
-import { financingReviews, newBookingDays, papersToChase, quietBuyers, signingBoard } from '@/components/overview/desk'
+import {
+  caseWords,
+  financingReviews,
+  loansByWait,
+  papersToChase,
+  quietBuyers,
+  signingBoard
+} from '@/components/overview/desk'
 import {
   ALL_ACTIONS,
   LoadFailure,
   OverviewErrorToast,
   OverviewHero,
-  WidgetLink,
-  WidgetPlaceholder
+  Placeholder,
+  WidgetLink
 } from '@/components/overview/Overview'
+import { SUGGESTION_ROW } from '@/components/overview/Suggested'
 import { useFitItems } from '@/components/overview/useFitRows'
-import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { StatusPill, WidgetCard, type V2Tone } from '@/components/v2/Card'
+import { StatusPill, SuggestionCard, WidgetCard, type V2Tone } from '@/components/v2/Card'
 import { fetchSay } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { recentBookings } from './today'
 import { SnoozePanel } from './SnoozePanel'
 
 /** Rows Next Up draws at most: more than the tallest window holds. */
@@ -67,49 +78,30 @@ export type TodayRow = { booking: Booking; summary: CaseSummary; step: NextStep;
 type Desk = 'sales-admin' | 'loan-admin' | 'legal-admin'
 
 /**
- * Where each desk's cards stand from `xl`. The page's own order, for a phone and a screen reader, is Do This Now, Next
- * Up, then the desk's cards. In each column one list takes the room that is left and drops rows; the rest keep their
- * own height.
+ * Where each desk's cards stand from `xl`, on six columns. The page's own order, for a phone and a screen reader, is Do
+ * This Now, Next Up, then the desk's cards. Lists take the room that is left and drop rows.
  */
 const LAYOUT: Record<Desk, string> = {
-  // The talk on the left, the long list of people beside it.
   'sales-admin':
-    "xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1.05fr)_minmax(0,1.7fr)] xl:grid-rows-[auto_minmax(min-content,1fr)_auto] xl:[grid-template-areas:'now_now_next'_'quiet_new_next'_'quiet_tip_next']",
-  // One slim band to act on, then the pipeline: banks, the queue, and what the desk still owes.
+    "xl:grid-rows-[auto_minmax(min-content,1fr)_auto] xl:[grid-template-areas:'now_now_now_now_side_side'_'next_next_next_next_side_side'_'tip_tip_tip_tip_tip_tip']",
   'loan-admin':
-    "xl:grid-cols-[minmax(0,1.12fr)_minmax(0,1.55fr)_minmax(0,1fr)] min-[1440px]:grid-cols-[minmax(0,1.12fr)_minmax(0,1.55fr)_minmax(0,0.9fr)] xl:grid-rows-[auto_minmax(min-content,1fr)] xl:[grid-template-areas:'now_now_tip'_'banks_next_owed']",
-  // The dates across the whole page, the work under them, the suggestion as one line.
+    "xl:grid-rows-[auto_minmax(min-content,1fr)_auto] xl:[grid-template-areas:'now_now_now_main_main_main'_'next_next_next_next_side_side'_'tip_tip_tip_tip_tip_tip']",
+  // The dates across the whole page, the work under them.
   'legal-admin':
-    "xl:grid-cols-[minmax(0,1.42fr)_minmax(0,1.25fr)_minmax(0,0.95fr)] xl:grid-rows-[minmax(min-content,1fr)_auto_auto] xl:[@media(min-height:960px)]:grid-rows-[minmax(min-content,1fr)_minmax(312px,auto)_auto] xl:[grid-template-areas:'dates_dates_dates'_'now_next_firms'_'tip_tip_tip']"
+    "xl:grid-rows-[minmax(min-content,1fr)_minmax(min-content,1fr)_auto] xl:[@media(max-height:799px)]:grid-rows-[minmax(min-content,1fr)_auto_auto] xl:[grid-template-areas:'main_main_main_main_main_main'_'now_now_now_now_next_next'_'tip_tip_tip_tip_tip_tip']"
 }
 
 /** Each card's place, by its name in `LAYOUT`. */
 const AREA = {
   now: 'xl:[grid-area:now]',
   next: 'xl:[grid-area:next]',
-  tip: 'xl:[grid-area:tip]',
-  quiet: 'xl:[grid-area:quiet]',
-  new: 'xl:[grid-area:new]',
-  banks: 'xl:[grid-area:banks]',
-  owed: 'xl:[grid-area:owed]',
-  dates: 'md:max-xl:col-span-2 xl:[grid-area:dates]',
-  firms: 'xl:[grid-area:firms]'
+  tip: 'md:max-xl:col-span-2 xl:[grid-area:tip]',
+  main: 'md:max-xl:col-span-2 xl:[grid-area:main]',
+  side: 'md:max-xl:col-span-2 xl:[grid-area:side]'
 }
 
-const LOADING_CARDS: Record<Desk, [string, keyof typeof AREA][]> = {
-  'sales-admin': [
-    ['Gone Quiet', 'quiet'],
-    ['New Bookings', 'new']
-  ],
-  'loan-admin': [
-    ['With The Banks', 'banks'],
-    ['Papers', 'owed']
-  ],
-  'legal-admin': [
-    ['Signings', 'dates'],
-    ['Law Firms', 'firms']
-  ]
-}
+/** The room Do This Now's body takes, so the card is one height while it loads and after. */
+const NOW_BODY = 'flex flex-col justify-between gap-5 min-h-30 xl:[@media(max-height:799px)]:min-h-[114px]'
 
 const WHY_TONE: Record<Action['whyKind'], V2Tone> = {
   offer_expiring: 'danger',
@@ -147,7 +139,6 @@ export function TodayHome({
   profile,
   stalledValueRm,
   stalledCount,
-  due,
   rows,
   suggested,
   today,
@@ -164,14 +155,12 @@ export function TodayHome({
   stalledValueRm: number
   /** Every stalled booking the person can open, as Bookings counts them and as `stalledValueRm` adds them up. */
   stalledCount: number
-  /** The person's own tasks due today or overdue. */
-  due: number
   rows: TodayRow[]
   /** Mortar AI's reading or suggestion, told which case Do This Now shows. */
   suggested: (heroBookingId: string | null) => ReactNode
   /** The desks' today, for the Snooze dates. */
   today: string
-  /** The offers and bankers have been read, so Mortar AI's line may replace the rule line; until then the rule line stays. */
+  /** The offers and bankers were read, so Mortar AI may word the line to say; without them the rule line stands. */
   factsReady?: boolean
   /** Raises the "Snoozed: <reason>" task due on the chosen day. Rejects when it could not save. */
   onSnooze: (row: TodayRow, reason: string, dueOn: string) => Promise<void>
@@ -183,11 +172,10 @@ export function TodayHome({
   const desk = profile.persona as Desk
   const hero = rows[0]
   const first = profile.callName ?? profile.name.split(' ')[0]
-  const valueRm = rows.reduce((sum, row) => sum + row.booking.priceRm, 0)
   const detail = failed
     ? 'Your queue could not load.'
     : hero
-      ? `${rows.length} ${rows.length === 1 ? 'case' : 'cases'} to act on today. ${formatRmCompact(valueRm)} is waiting on ${rows.length === 1 ? 'it' : 'them'}.`
+      ? `${rows.length} ${rows.length === 1 ? 'case needs' : 'cases need'} you today.`
       : 'Nothing is waiting on you today.'
   const awaiting = snapshot && desk === 'legal-admin' ? legalQueue(snapshot.bookings, cases, snapshot.events) : []
 
@@ -199,7 +187,6 @@ export function TodayHome({
           desk === 'legal-admin'
             ? [
                 { label: 'awaiting SPA', value: awaiting.length },
-                { label: 'due or overdue', value: due },
                 {
                   label: 'value held',
                   value: formatRmCompact(awaiting.reduce((sum, row) => sum + row.booking.priceRm, 0))
@@ -207,8 +194,10 @@ export function TodayHome({
               ]
             : [
                 { label: 'stalled', value: stalledCount },
-                { label: 'due or overdue', value: due },
-                { label: 'stalled value', value: formatRmCompact(stalledValueRm) }
+                { label: 'stalled value', value: formatRmCompact(stalledValueRm) },
+                ...(snapshot && desk === 'sales-admin'
+                  ? [{ label: 'new this week', value: recentBookings(snapshot).length }]
+                  : [])
               ]
         }
         loading={loading}
@@ -223,7 +212,7 @@ export function TodayHome({
       <div
         aria-busy={loading}
         className={cn(
-          'grid flex-1 grid-cols-1 gap-4 px-2 pb-4 md:max-xl:grid-cols-2 lg:px-6 lg:pb-6 xl:pb-10 xl:[@media(max-height:859px)]:gap-3 xl:[@media(max-height:859px)]:pb-4',
+          'grid flex-1 grid-cols-1 gap-4 px-2 pb-4 md:max-xl:grid-cols-2 lg:px-6 lg:pb-6 xl:grid-cols-6 xl:pb-10 xl:[@media(max-height:859px)]:gap-3 xl:[@media(max-height:859px)]:pb-4',
           !failed && LAYOUT[desk]
         )}
       >
@@ -232,34 +221,17 @@ export function TodayHome({
             <LoadFailure title="Could Not Load Your Desk" detail="Your bookings did not arrive." onRetry={onRetry} />
           </WidgetCard>
         ) : loading || !snapshot ? (
-          (
-            [['Do This Now', 'now'], ['Next Up', 'next'], ...LOADING_CARDS[desk], ['Suggested', 'tip']] as [
-              string,
-              keyof typeof AREA
-            ][]
-          ).map(([title, area], i) => (
-            <WidgetCard
-              key={title}
-              title={title}
-              index={i}
-              data-tour={area === 'next' ? 'open-tasks' : undefined}
-              className={cn(DESK_CARD, AREA[area], area === 'tip' && 'bg-v2-tint-lavender')}
-            >
-              <WidgetPlaceholder />
-            </WidgetCard>
-          ))
+          <DeskSkeleton desk={desk} />
         ) : (
           <>
             <DoThisNow
               key={hero?.booking.id ?? 'none'}
               hero={hero}
-              total={rows.length}
               today={today}
               factsReady={factsReady}
               onSnooze={onSnooze}
-              desk={desk}
             />
-            <NextUp rows={rows} faces={desk === 'sales-admin'} />
+            <NextUp rows={rows} nameBank={desk === 'loan-admin'} />
             <DeskCards desk={desk} snapshot={snapshot} cases={cases} awaiting={awaiting} />
             <section aria-label="Suggested" className={cn('grid min-w-0', AREA.tip)}>
               {suggested(hero?.booking.id ?? null)}
@@ -285,220 +257,344 @@ function DeskCards({
   awaiting: LegalRow[]
 }) {
   const bookings = new Map(snapshot.bookings.map((booking) => [booking.id, booking]))
-  if (desk === 'sales-admin') {
-    return (
-      <>
-        <GoneQuiet buyers={quietBuyers(cases, bookings)} className={AREA.quiet} />
-        <NewBookings days={newBookingDays(snapshot)} className={AREA.new} />
-      </>
-    )
-  }
+  if (desk === 'sales-admin') return <GoneQuiet buyers={quietBuyers(cases, bookings)} className={AREA.side} />
   if (desk === 'loan-admin') {
     return (
       <>
-        <WithTheBanks
-          banks={bankQueues(cases, bookings)}
-          held={countBookingHolders(cases).bank.total}
-          className={AREA.banks}
-        />
-        <div className={cn('flex min-w-0 flex-col gap-4 xl:[@media(max-height:859px)]:gap-3', AREA.owed)}>
-          <Papers papers={papersToChase(cases, bookings, snapshot.events)} />
+        <WithTheBanks waits={loansByWait(bankQueues(cases, bookings))} className={AREA.main} />
+        <div className={cn('flex min-w-0 flex-col gap-4 xl:[@media(max-height:859px)]:gap-3', AREA.side)}>
+          <Papers papers={papersToChase(cases, bookings, snapshot.events)} labels={DOCUMENT_LABELS} />
           <FinancingReviews reviews={financingReviews(cases, bookings, snapshot.events)} />
         </div>
       </>
     )
   }
   const today = snapshot.meta.referenceDate
+  return <Signings board={signingBoard(awaiting, today)} today={today} className={AREA.main} />
+}
+
+/** The page's own boxes with nothing in them yet, so no card moves when the queue arrives. */
+function DeskSkeleton({ desk }: { desk: Desk }) {
+  const bars = (count: number, className: string) =>
+    Array.from({ length: count }, (_, i) => <Placeholder key={i} className={className} />)
+  // From `xl` the shapes take no height of their own, as the lists they stand for take none.
+  const clip = (shapes: ReactNode) => (
+    <div className={cn(FIT_BOX, 'h-full')}>
+      <div className="xl:absolute xl:inset-x-0 xl:top-0">{shapes}</div>
+    </div>
+  )
+  const card = (title: string, area: keyof typeof AREA, body: ReactNode, index: number) => (
+    <WidgetCard
+      title={title}
+      index={index}
+      data-tour={area === 'next' ? 'open-tasks' : undefined}
+      className={cn(DESK_CARD, AREA[area])}
+    >
+      {body}
+    </WidgetCard>
+  )
   return (
     <>
-      <Signings board={signingBoard(awaiting, today)} today={today} className={AREA.dates} />
-      <LawFirms firms={firmLoad(awaiting)} className={AREA.firms} />
+      {card(
+        'Do This Now',
+        'now',
+        <div className={NOW_BODY}>
+          <div className="flex items-center gap-4">
+            <Placeholder className="size-12 shrink-0 rounded-full!" />
+            <div className="min-w-0 flex-1 space-y-3">
+              <Placeholder className="h-6 w-48 max-w-full" />
+              <Placeholder className="h-3 w-70 max-w-full" />
+            </div>
+          </div>
+          <div className="flex gap-2">{bars(2, 'h-9 w-28 rounded-full!')}</div>
+        </div>,
+        0
+      )}
+      {card('Next Up', 'next', clip(<div className="space-y-8 pt-3">{bars(4, 'h-3 w-full')}</div>), 1)}
+      {desk === 'sales-admin' &&
+        card(
+          'Gone Quiet',
+          'side',
+          clip(
+            <div className="space-y-8">
+              <Placeholder className="h-11 w-40" />
+              {bars(6, 'h-2 w-full')}
+            </div>
+          ),
+          2
+        )}
+      {desk === 'loan-admin' && (
+        <>
+          {card('With The Banks', 'main', clip(<Placeholder className="h-28 w-full" />), 2)}
+          <div className={cn('flex min-w-0 flex-col gap-4 xl:[@media(max-height:859px)]:gap-3', AREA.side)}>
+            {['Papers', 'Financing To Review'].map((title, i) => (
+              <WidgetCard key={title} title={title} index={3 + i} className={cn(DESK_CARD, 'flex-1')}>
+                <Placeholder className="h-9 w-full" />
+              </WidgetCard>
+            ))}
+          </div>
+        </>
+      )}
+      {desk === 'legal-admin' && card('Signings', 'main', clip(<Placeholder className="h-28 w-full" />), 2)}
+      <div className={cn('grid min-w-0', AREA.tip)}>
+        <SuggestionCard
+          variant="row"
+          className={SUGGESTION_ROW}
+          suggestion={
+            <span aria-hidden="true" className="block h-3 w-65 max-w-full rounded-v2-xs bg-v2-data-lavender-soft" />
+          }
+        />
+      </div>
     </>
   )
 }
 
 function DoThisNow({
   hero,
-  total,
   today,
   factsReady,
-  onSnooze,
-  desk
+  onSnooze
 }: {
   hero: TodayRow | undefined
-  total: number
   today: string
   factsReady: boolean
   onSnooze: (row: TodayRow, reason: string, dueOn: string) => Promise<void>
-  desk: Desk
 }) {
   const [snoozing, setSnoozing] = useState(false)
   const [snooze, setSnooze] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
-
-  // The rule line shows at once; Mortar AI's wording replaces it only when the server says it wrote it.
-  const hasLine = !!hero?.action.say
-  // An answer belongs to one case, one sentence and one rule line: if any changes, it is stale.
-  const sayKey = hero ? `${hero.booking.id}|${hero.action.sentence}|${hero.action.say ?? ''}` : ''
-  const heroId = hero?.booking.id ?? null
-  const [said, setSaid] = useState<{ key: string; say: string; source: 'ai' | 'rules' } | null>(null)
-  useEffect(() => {
-    if (!heroId || !hasLine || !factsReady) return
-    let live = true
-    fetchSay(heroId)
-      .then((result) => {
-        if (live && result.say) setSaid({ key: sayKey, say: result.say, source: result.source })
-      })
-      .catch(() => {
-        /* The rule wording stays. */
-      })
-    return () => {
-      live = false
-    }
-  }, [heroId, hasLine, sayKey, factsReady])
-  const aiSay = factsReady && hasLine && said && said.key === sayKey && said.source === 'ai' ? said.say : null
-  const say = aiSay ?? hero?.action.say ?? null
-  // The buyer's buttons only when the step reaches the buyer: a silent bank is a call to the banker.
-  const toBuyer = !!hero?.action.channel && hero.action.kind !== 'bank'
-  // The Loan desk's band keeps its chips on the title's line, where there is room for them.
-  const band = useMediaQuery('(min-width: 1280px)') && desk === 'loan-admin'
-  const chips = hero ? <Chips action={hero.action} first /> : null
-
-  return (
-    <WidgetCard
-      title="Do This Now"
-      meta={hero ? `1 of ${total}` : undefined}
-      index={0}
-      role="region"
-      aria-label="Do This Now"
-      action={
-        hero ? (
-          <div className="flex shrink-0 items-center gap-2">
-            {band && chips}
-            <Popover open={snoozing} onOpenChange={(open) => !snooze.busy && setSnoozing(open)}>
-              <PopoverTrigger asChild>
-                <Button type="button" variant="ghost" size="sm">
-                  Snooze
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                align="end"
-                collisionPadding={16}
-                className="w-auto max-w-[calc(100vw-2rem)] border-0 bg-transparent p-0 shadow-none"
-              >
-                <SnoozePanel
-                  name={hero.booking.buyer.name}
-                  today={today}
-                  busy={snooze.busy}
-                  error={snooze.error}
-                  onCancel={() => setSnoozing(false)}
-                  onSnooze={(reason, dueOn) => {
-                    setSnooze({ busy: true, error: null })
-                    onSnooze(hero, reason, dueOn)
-                      .then(() => {
-                        setSnooze({ busy: false, error: null })
-                        setSnoozing(false)
-                      })
-                      .catch((e: unknown) =>
-                        setSnooze({
-                          busy: false,
-                          error: e instanceof Error ? e.message : 'Could Not Snooze The Case. Try Again.'
-                        })
-                      )
-                  }}
-                />
-              </PopoverContent>
-            </Popover>
-          </div>
-        ) : undefined
-      }
-      className={cn(DESK_CARD, AREA.now)}
-    >
-      {hero ? (
-        <div
-          className={cn(
-            'grid gap-3',
-            desk === 'loan-admin' && 'xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] xl:gap-5'
-          )}
-        >
-          <div className={cn('min-w-0', desk === 'sales-admin' && 'flex gap-3')}>
-            {desk === 'sales-admin' && <PersonInitials name={hero.booking.buyer.name} />}
-            <div className="min-w-0 space-y-2">
-              {!band && <p className="flex flex-wrap items-center gap-2">{chips}</p>}
-              <p
-                title={hero.action.sentence}
-                className="text-[17px] font-medium leading-6 tracking-[-0.01em] text-pretty [overflow-wrap:anywhere] xl:[@media(max-height:895px)]:text-[15px] xl:[@media(max-height:895px)]:leading-[22px]"
-              >
-                {hero.action.sentence}
-              </p>
-            </div>
-          </div>
-          {say ? (
-            <div
-              className={cn(
-                'flow-root self-start rounded-v2-md bg-v2-surface-muted px-3.5 py-2.5 xl:[@media(max-height:895px)]:px-3 xl:[@media(max-height:895px)]:py-2 xl:[@media(max-height:895px)]:text-[13px] xl:[@media(max-height:895px)]:leading-[18px]',
-                desk === 'sales-admin' && 'rounded-tl-v2-xs sm:ml-11'
-              )}
-            >
-              {/* On a short window the quote says it is what to say, and the mark shares its first line. */}
-              <p className="flex items-center justify-between gap-3 text-[12px] font-medium leading-4 text-v2-text-secondary xl:[@media(max-height:895px)]:float-right xl:[@media(max-height:895px)]:ml-3 xl:[@media(max-height:895px)]:leading-[18px]">
-                <span className="xl:[@media(max-height:895px)]:sr-only">What to say</span>
-                {aiSay ? <span className="text-v2-link">Mortar AI wrote this</span> : null}
-              </p>
-              <q className="mt-1 block text-[14px] leading-5 [overflow-wrap:anywhere] xl:[@media(max-height:895px)]:mt-0 xl:[@media(max-height:895px)]:inline xl:[@media(max-height:895px)]:text-[13px]">
-                {say}
-              </q>
-            </div>
-          ) : null}
-          {toBuyer || hero.step.learned ? (
-            <div
-              className={cn(
-                'flex flex-wrap items-center gap-2',
-                desk === 'sales-admin' && 'sm:ml-11',
-                // The hero opens the case, so a short window leaves Call and WhatsApp to the case page.
-                !hero.step.learned && 'xl:[@media(max-height:959px)]:hidden'
-              )}
-            >
-              {toBuyer ? (
-                <div className="contents xl:[@media(max-height:959px)]:hidden">
-                  <Button asChild variant="secondary" size="sm">
-                    <a
-                      href={`/api/bookings/${encodeURIComponent(hero.booking.id)}/call`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Call {callName(hero.booking.buyer.name)}
-                    </a>
-                  </Button>
-                  <Button asChild variant="secondary" size="sm">
-                    <a
-                      href={`/api/bookings/${encodeURIComponent(hero.booking.id)}/whatsapp?kind=say`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      WhatsApp {callName(hero.booking.buyer.name)}
-                    </a>
-                  </Button>
-                </div>
-              ) : null}
-              {hero.step.learned ? <LearnedByMortar /> : null}
-            </div>
-          ) : null}
-        </div>
-      ) : (
+  if (!hero) {
+    return (
+      <WidgetCard
+        title="Do This Now"
+        index={0}
+        role="region"
+        aria-label="Do This Now"
+        className={cn(DESK_CARD, AREA.now)}
+      >
         <div className="flex h-full min-h-28 flex-col items-center justify-center gap-1 text-center">
           <p className="text-[17px] font-medium">Nothing To Act On Today</p>
           <p className="v2-body text-v2-text-secondary">Every case on your desk has a next step in hand.</p>
         </div>
-      )}
+      </WidgetCard>
+    )
+  }
+
+  const { booking, action, step } = hero
+  const { who, where, line } = caseWords(hero)
+  // The buyer's buttons only when the step reaches the buyer: a silent bank is a call to the banker.
+  const toBuyer = !!action.channel && action.kind !== 'bank'
+  const called = callName(booking.buyer.name)
+  const path = `/api/bookings/${encodeURIComponent(booking.id)}`
+  const reach = [
+    { key: 'call', word: 'Call', href: `${path}/call`, Icon: Phone },
+    { key: 'whatsapp', word: 'WhatsApp', href: `${path}/whatsapp?kind=say`, Icon: MessageCircle }
+  ]
+  // The way the rule picked comes first, in ink.
+  if (action.channel === 'whatsapp') reach.reverse()
+
+  return (
+    <WidgetCard
+      title="Do This Now"
+      index={0}
+      role="region"
+      aria-label="Do This Now"
+      action={
+        <Popover open={snoozing} onOpenChange={(open) => !snooze.busy && setSnoozing(open)}>
+          <PopoverTrigger asChild>
+            <Button type="button" variant="ghost" size="sm" className="-mr-3">
+              Snooze
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            collisionPadding={16}
+            className="w-auto max-w-[calc(100vw-2rem)] border-0 bg-transparent p-0 shadow-none"
+          >
+            <SnoozePanel
+              name={booking.buyer.name}
+              today={today}
+              busy={snooze.busy}
+              error={snooze.error}
+              onCancel={() => setSnoozing(false)}
+              onSnooze={(reason, dueOn) => {
+                setSnooze({ busy: true, error: null })
+                onSnooze(hero, reason, dueOn)
+                  .then(() => {
+                    setSnooze({ busy: false, error: null })
+                    setSnoozing(false)
+                  })
+                  .catch((e: unknown) =>
+                    setSnooze({
+                      busy: false,
+                      error: e instanceof Error ? e.message : 'Could Not Snooze The Case. Try Again.'
+                    })
+                  )
+              }}
+            />
+          </PopoverContent>
+        </Popover>
+      }
+      className={cn(DESK_CARD, AREA.now)}
+      bodyClassName="grid grid-cols-1"
+    >
+      <div className={NOW_BODY}>
+        <div className="flex min-w-0 items-center gap-4">
+          <PersonInitials name={who} size={48} />
+          <div className="min-w-0 space-y-0.5">
+            <p className="flex flex-wrap items-baseline gap-x-3">
+              <span className={cn(FIGURE_M, 'max-w-full [overflow-wrap:anywhere]')}>{who}</span>
+              {where && (
+                <span
+                  className={cn(
+                    'text-v2-text-muted',
+                    where === booking.unit
+                      ? 'font-v2-mono text-[13px] leading-[18px] font-medium'
+                      : 'text-[15px] leading-[22px]'
+                  )}
+                >
+                  {where}
+                </span>
+              )}
+            </p>
+            <p
+              title={action.sentence}
+              className="flex items-baseline gap-2 text-[15px] leading-[22px] text-v2-text-secondary"
+            >
+              <span className="flex h-[22px] items-center self-start">
+                <ToneDot tone={WHY_TONE[action.whyKind]} />
+              </span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{line}</span>
+            </p>
+          </div>
+        </div>
+        {(toBuyer || action.say || step.learned) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {toBuyer &&
+              reach.map(({ key, word, href, Icon }, i) => (
+                <Button key={key} asChild variant={i === 0 ? 'primary' : 'secondary'}>
+                  <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`${word} ${called}`.trim()}>
+                    <Icon aria-hidden="true" />
+                    {/* A very long name ends in dots here; it stands in full above and in the button's own name. */}
+                    <span className="max-w-56 truncate">{i === 0 ? `${word} ${called}`.trim() : word}</span>
+                  </a>
+                </Button>
+              ))}
+            {action.say && (
+              <WhatToSay
+                // An answer belongs to one sentence and one rule line: if either changes, it is asked for again.
+                key={`${factsReady}|${action.sentence}|${action.say}`}
+                bookingId={booking.id}
+                rule={action.say}
+                ask={factsReady}
+                sendHref={toBuyer ? `${path}/whatsapp?kind=say` : null}
+                lead={!toBuyer}
+              />
+            )}
+            {step.learned ? <LearnedByMortar /> : null}
+          </div>
+        )}
+      </div>
     </WidgetCard>
   )
 }
 
-function NextUp({ rows, faces }: { rows: TodayRow[]; faces: boolean }) {
+/**
+ * The message to send, behind a button. Mortar AI words it in the background from the moment the page is drawn, so it is
+ * usually ready when the panel opens; until then the panel waits, and never shows one wording and then another.
+ */
+function WhatToSay({
+  bookingId,
+  rule,
+  ask,
+  sendHref,
+  lead
+}: {
+  bookingId: string
+  rule: string
+  ask: boolean
+  /** The server's WhatsApp link, which always carries the rule's wording. */
+  sendHref: string | null
+  /** The only button of the card, so it is the ink one. */
+  lead: boolean
+}) {
+  const [said, setSaid] = useState<{ say: string; source: 'ai' | 'rules' | 'page' } | null>(
+    ask ? null : { say: rule, source: 'page' }
+  )
+  useEffect(() => {
+    if (!ask) return
+    let live = true
+    fetchSay(bookingId)
+      .then(({ say, source }) => live && setSaid(say ? { say, source } : { say: rule, source: 'page' }))
+      .catch(() => live && setSaid({ say: rule, source: 'page' }))
+    return () => {
+      live = false
+    }
+  }, [ask, bookingId, rule])
+  // Only the server's own rule line is sure to be what its WhatsApp link opens with.
+  const send = said?.source === 'rules' ? sendHref : null
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button type="button" variant={lead ? 'primary' : 'ghost'}>
+          <Sparkles aria-hidden="true" />
+          What To Say
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        collisionPadding={16}
+        role="dialog"
+        aria-label="What To Say"
+        aria-busy={!said}
+        className="grid w-100 max-w-[calc(100vw-2rem)] gap-4 rounded-v2-lg border-0 bg-v2-surface p-5 font-v2-sans text-v2-text shadow-v2-overlay"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-[17px] leading-6 font-medium tracking-[-0.01em]">What To Say</h3>
+          {said?.source === 'ai' && (
+            <span className="flex items-center gap-1.5 text-[12px] leading-4 font-medium text-v2-link">
+              <Sparkles aria-hidden="true" className="size-3.5" />
+              Mortar AI wrote this
+            </span>
+          )}
+        </div>
+        {said ? (
+          <q className="text-[15px] leading-[22px] [overflow-wrap:anywhere] [quotes:none]">{said.say}</q>
+        ) : (
+          <div role="status" className="space-y-2.5 py-1">
+            <span className="sr-only">Writing the message.</span>
+            <Placeholder className="h-3 w-full" />
+            <Placeholder className="h-3 w-11/12" />
+            <Placeholder className="h-3 w-1/2" />
+          </div>
+        )}
+        <div className="flex gap-2">
+          {send && (
+            <Button asChild size="sm">
+              <a href={send} target="_blank" rel="noopener noreferrer">
+                <MessageCircle aria-hidden="true" />
+                Send On WhatsApp
+              </a>
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant={send ? 'secondary' : 'primary'}
+            disabled={!said}
+            onClick={() => said && void copyMessageText(said.say, bookingId)}
+          >
+            <Copy aria-hidden="true" />
+            Copy
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function NextUp({ rows, nameBank }: { rows: TodayRow[]; nameBank: boolean }) {
   const rest = rows.slice(1, 1 + NEXT_UP)
-  const { list, shown } = useFitItems<HTMLOListElement>(rest.length, 110)
-  // A list this short would leave the card half empty, so it says that it ends.
-  const short = rest.length < 3
+  const { list, shown } = useFitItems<HTMLOListElement>(rest.length, 56)
   return (
     <WidgetCard
       id="overview-queue"
@@ -508,82 +604,53 @@ function NextUp({ rows, faces }: { rows: TodayRow[]; faces: boolean }) {
       index={1}
       action={<WidgetLink to={ALL_ACTIONS}>View All</WidgetLink>}
       data-tour="open-tasks"
-      className={cn(DESK_CARD, AREA.next, 'outline-none focus-visible:ring-2 focus-visible:ring-v2-focus')}
+      className={cn(DESK_CARD, 'gap-3', AREA.next, 'outline-none focus-visible:ring-2 focus-visible:ring-v2-focus')}
       bodyClassName="flex flex-col"
     >
       {rest.length === 0 ? (
         <EmptyNote>No other case to act on.</EmptyNote>
       ) : (
-        <div className={short ? undefined : cn(FIT_BOX, 'xl:min-h-40')}>
-          <ol {...list} className={cn(short ? 'flex flex-col' : FIT_LIST, '*:not-first:border-t *:border-v2-hairline')}>
+        <div className={cn(FIT_BOX, '@container/rows xl:min-h-24')}>
+          <ol {...list} className={cn(FIT_LIST, '*:not-first:border-t *:border-v2-hairline')}>
             {rest.map((row, i) => (
-              <li key={row.booking.id} hidden={!short && i >= shown} className="flex-1 max-xl:nth-[n+6]:hidden">
-                <QueueRow row={row} rank={i + 2} face={faces} />
+              <li key={row.booking.id} hidden={i >= shown} className="flex-1 max-xl:nth-[n+6]:hidden">
+                <QueueRow row={row} rank={i + 2} nameBank={nameBank} />
               </li>
             ))}
           </ol>
-        </div>
-      )}
-      {short && rest.length > 0 && (
-        // The note fills the room that is left; with less than its own height left, it goes.
-        <div className="flex flex-1 flex-col xl:[container-type:size]">
-          <div className="flex flex-1 flex-col [@container(max-height:63px)]:hidden">
-            <EmptyNote>Nothing else waits today.</EmptyNote>
-          </div>
         </div>
       )}
     </WidgetCard>
   )
 }
 
-function QueueRow({ row, rank, face }: { row: TodayRow; rank: number; face: boolean }) {
+/** One case on one line: buyer, unit, reason, how long. A narrow card puts the reason under the name. */
+function QueueRow({ row, rank, nameBank }: { row: TodayRow; rank: number; nameBank: boolean }) {
   const { booking, action } = row
+  const { short, bank, wait } = caseWords(row)
   return (
     <Link
       to={`/bookings/${booking.id}`}
       data-testid={`today-row-${booking.id}`}
       title={action.sentence}
       className={cn(
-        'grid h-full content-center items-start gap-x-3 rounded-v2-sm py-2 xl:[@media(max-height:895px)]:py-1.5 outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus focus-visible:ring-inset',
-        face ? 'grid-cols-[32px_minmax(0,1fr)]' : 'grid-cols-[18px_minmax(0,1fr)]'
+        ROW_LINK,
+        'grid h-full min-h-11 grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-x-3 py-1.5',
+        '@min-[520px]/rows:grid-cols-[24px_minmax(0,184px)_68px_minmax(0,1fr)_auto]'
       )}
     >
-      <span
-        className={cn(
-          'relative text-v2-text-secondary tabular-nums',
-          face ? 'h-8 text-[11px]' : 'text-right text-[13px] leading-5'
-        )}
-      >
-        <span
-          aria-hidden="true"
-          className={cn(
-            face &&
-              'absolute -right-1 -bottom-1.5 z-[1] grid size-[18px] place-items-center rounded-full bg-v2-surface shadow-v2-raised'
-          )}
-        >
-          {rank}
-        </span>
-        <span className="sr-only">
-          Rank {rank}, unit {booking.unit}.{' '}
-        </span>
-        {face && <PersonInitials name={booking.buyer.name} />}
+      <PersonInitials name={booking.buyer.name} size={24} />
+      <span className="sr-only">Rank {rank}. </span>
+      <span className="min-w-0 text-[14px] leading-5 font-medium break-words">{booking.buyer.name}</span>
+      <span className="font-v2-mono text-right text-[12px] leading-4 text-v2-text-muted @min-[520px]/rows:text-left">
+        {booking.unit}
       </span>
-      <span className="min-w-0 space-y-0.5">
-        {/* A name keeps its longest word whole: the pill goes under it first. */}
-        <span className="flex flex-wrap items-start gap-x-2 gap-y-0.5">
-          <span className="flex max-w-full min-w-min flex-1 flex-wrap items-baseline gap-x-1.5">
-            <span className="max-w-full text-[14px] font-medium leading-5 break-words">{booking.buyer.name}</span>
-            <span aria-hidden="true" className="font-v2-mono text-[11px] leading-5 text-v2-text-muted">
-              {booking.unit}
-            </span>
-          </span>
-          <StatusPill tone={WHY_TONE[action.whyKind]} className="h-5 px-1.5 text-[11px]">
-            {action.why}
-          </StatusPill>
-        </span>
-        <span className="block text-[13px] leading-[18px] text-pretty text-v2-text-secondary [overflow-wrap:anywhere]">
-          {action.sentence}
-        </span>
+      <span className="flex min-w-0 items-center gap-2 text-[13px] leading-[18px] text-v2-text-secondary @max-[519px]/rows:col-start-2">
+        <ToneDot tone={WHY_TONE[action.whyKind]} />
+        <span className="min-w-0 break-words">{nameBank && bank ? `${bank} is silent` : short}</span>
+      </span>
+      <span className="text-right text-[13px] leading-[18px] whitespace-nowrap text-v2-text-secondary tabular-nums">
+        {wait}
       </span>
     </Link>
   )

@@ -12,22 +12,17 @@ import { documentStepLabel } from '@/components/chase/chase'
 import { matchesSuggestedTask } from '@/components/chase/today'
 import { LearnedByMortar } from '@/components/case/LearnedByMortar'
 import type { CaseNextStep, NextStep } from '@/components/case/nextStep'
-import { SuggestionCard, StatusPill } from '@/components/v2/Card'
+import { SuggestionCard } from '@/components/v2/Card'
 import { Swap } from '@/components/ui/arrive'
 import { Button } from '@/components/ui/button'
 import { ApiError, reviewEvent } from '@/lib/api'
 import { notify } from '@/components/ui/toastConfig'
-import { daysTitle } from '@/components/chase/worklist'
 import type { OverdueCase } from '@/components/manager/managerQueue'
 import { OverviewErrorToast } from './Overview'
-import { OVERDUE_DAYS } from './queue'
 
-/** On a desk the Suggestion Card is a card of the page, its actions at the bottom. */
-const TILE =
-  'rounded-v2-lg p-5 shadow-v2-card xl:[@media(max-height:959px)]:gap-2 xl:[@media(max-height:959px)]:p-4 xl:[@media(max-height:895px)]:gap-1.5 xl:[@media(max-height:895px)]:[&>p]:text-[14px] xl:[@media(max-height:895px)]:[&>p]:leading-5 [&>div:last-child]:mt-auto'
-/** As one slim line across the page; on a phone its reason and actions stack like the card's. */
-const ROW =
-  'rounded-v2-lg px-5 shadow-v2-card max-sm:gap-y-3 max-sm:py-5 max-sm:[&>p>span]:mt-3 max-sm:[&>p>span]:ml-0 max-sm:[&>p>span]:block'
+/** On a desk the Suggestion Card is one slim line across the page; on a phone its parts stack. */
+export const SUGGESTION_ROW =
+  'gap-x-4 rounded-v2-lg pr-3 pl-6 xl:[@media(max-height:799px)]:min-h-13 xl:[@media(max-height:799px)]:py-2 max-sm:gap-y-3 max-sm:py-5'
 
 export function ManagerSuggested({
   item,
@@ -85,6 +80,12 @@ export function ManagerSuggested({
   )
 }
 
+const Whose = ({ booking }: { booking: Booking }) => (
+  <span className="text-v2-text-secondary">
+    {booking.buyer.name}, {booking.unit}
+  </span>
+)
+
 export function OverviewSuggested({
   snapshot,
   cases,
@@ -94,12 +95,8 @@ export function OverviewSuggested({
   profile,
   onCreate,
   onChanged,
-  learnedLinkOn = null,
-  variant = 'card'
+  learnedLinkOn = null
 }: {
-  /** One slim line, for a desk whose page has no column for the card. */
-  variant?: 'card' | 'row'
-
   /** The booking whose Learned By Mortar link is already on the page, so this card does not repeat it. */
   learnedLinkOn?: string | null
   snapshot: Snapshot | null
@@ -111,7 +108,6 @@ export function OverviewSuggested({
   onCreate: (booking: Booking, step: NextStep) => Promise<void>
   onChanged: () => Promise<void>
 }) {
-  const tile = variant === 'row' ? ROW : TILE
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<{ id: string; message: string; retry: boolean } | null>(null)
@@ -125,7 +121,8 @@ export function OverviewSuggested({
     .flatMap(({ message, event, label }) => {
       const summary = byId.get(message.bookingId)
       if (!summary || !readings.has(message.bookingId) || hidden.has(event.id)) return []
-      return [{ event, label, quietDays: summary.daysSinceEvidence }]
+      const booking = snapshot?.bookings.find(({ id }) => id === message.bookingId)
+      return booking ? [{ event, label, booking }] : []
     })[0]
   const suggestion = snapshot?.bookings
     .flatMap((booking) => {
@@ -194,24 +191,19 @@ export function OverviewSuggested({
       <Swap id={hidden.size} className="grid min-w-0">
         {reading ? (
           <SuggestionCard
-            variant={variant}
-            className={tile}
+            variant="row"
+            className={SUGGESTION_ROW}
             suggestion={
               <>
-                <strong className="font-medium">{reading.label}</strong> For {reading.event.bookingId}
+                <strong className="font-medium">{reading.label}</strong> <Whose booking={reading.booking} />
               </>
-            }
-            reason={
-              reading.quietDays > 0 && (
-                <StatusPill tone={reading.quietDays >= OVERDUE_DAYS ? 'danger' : 'neutral'}>
-                  No Update For {daysTitle(reading.quietDays)}
-                </StatusPill>
-              )
             }
             actions={
               <>
                 <Button asChild variant="secondary" size="sm">
-                  <Link to={`/bookings/${reading.event.bookingId}?view=messages`}>Review Reading</Link>
+                  <Link to={`/bookings/${reading.event.bookingId}?view=messages`} aria-label="Review Reading">
+                    Review
+                  </Link>
                 </Button>
                 <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={dismissReading}>
                   Dismiss
@@ -221,9 +213,16 @@ export function OverviewSuggested({
           />
         ) : suggestion ? (
           <SuggestionCard
-            variant={variant}
-            className={tile}
-            suggestion={`${documentStepLabel(suggestion.step.label, suggestion.step.document)} for ${suggestion.booking.unit}, ${suggestion.booking.buyer.name}.`}
+            variant="row"
+            className={SUGGESTION_ROW}
+            suggestion={
+              <>
+                <strong className="font-medium">
+                  {documentStepLabel(suggestion.step.label, suggestion.step.document)}
+                </strong>{' '}
+                <Whose booking={suggestion.booking} />
+              </>
+            }
             reason={suggestion.step.learned && suggestion.booking.id !== learnedLinkOn && <LearnedByMortar />}
             actions={
               <>
@@ -246,7 +245,7 @@ export function OverviewSuggested({
             }
           />
         ) : (
-          <SuggestionCard variant={variant} className={tile} suggestion="Nothing needs a decision today." />
+          <SuggestionCard variant="row" className={SUGGESTION_ROW} suggestion="Nothing needs a decision today." />
         )}
       </Swap>
       <OverviewErrorToast show={!!failure} message={failure?.message ?? ''} onRetry={retry} />

@@ -72,7 +72,7 @@ function createdWithinLastSevenDays(createdAt: string | null | undefined, refere
   return created >= firstDate && created <= reference
 }
 
-/** The bookings added in the last seven days, newest first: Recent Bookings on All Actions and New Bookings on Overview. */
+/** The bookings added in the last seven days, newest first: Recent Bookings on All Actions and Overview's new this week. */
 export function recentBookings(snapshot: Snapshot): Booking[] {
   return snapshot.bookings
     .filter((b) => createdWithinLastSevenDays(b.createdAt, snapshot.meta.referenceDate))

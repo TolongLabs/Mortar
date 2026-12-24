@@ -4,7 +4,7 @@
  */
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { DEFAULT_PROJECT_SETTINGS, DEMO_PROFILES, REFERENCE_DATE, STORIES, summarizeCases } from '@mortar/core'
 import type { CaseEvent, CaseSummary, ChartUnit, Snapshot } from '@mortar/core'
@@ -113,6 +113,8 @@ async function stepOn(screenElement: ReactNode, path = '/', profile = 'sales-nur
       </ThemeProvider>
     </MemoryRouter>
   )
+  // Today waits for the offers and bankers before it draws its queue.
+  await act(async () => {})
   await open?.()
   const found = STEPS.filter((step) =>
     [...document.body.querySelectorAll('p, span, strong')].some(
@@ -120,9 +122,9 @@ async function stepOn(screenElement: ReactNode, path = '/', profile = 'sales-nur
     )
   )
   const learned = screen.queryAllByRole('link', { name: 'Learned By Mortar' }).map((link) => link.getAttribute('href'))
-  // The desk Today's strip carries the action sentence, not a step label: read its sentence paragraph.
+  // The desk Today's strip carries the action sentence in its reason's title, not a step label.
   const strip = screen.queryByRole('region', { name: 'Do This Now' })
-  const sentences = strip ? [...strip.querySelectorAll('p[title]')].map((node) => node.textContent) : []
+  const sentences = strip ? [...strip.querySelectorAll('p[title]')].map((node) => node.getAttribute('title')) : []
   view.unmount()
   return { found, learned, sentences }
 }

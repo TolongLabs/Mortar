@@ -6,14 +6,16 @@ import {
   DEFAULT_ASSUMPTIONS,
   USUAL_PAPERS,
   ballInCourt,
+  callName,
   usualPapers,
+  type bankQueues,
   type Booking,
   type CaseEvent,
   type CaseSummary,
-  type Snapshot
+  type NextAction,
+  type TellAction
 } from '@mortar/core'
 import { addDays } from '@/components/chase/chase'
-import { recentBookings } from '@/components/chase/today'
 import { appointmentDate, missedFirst, type LegalRow } from '@/components/legal/legal'
 import { OVERDUE_DAYS } from './queue'
 
@@ -34,15 +36,6 @@ export function quietBuyers(cases: readonly CaseSummary[], bookings: Bookings) {
       return booking && quiet ? [{ booking, days: summary.daysSinceEvidence, doubting: summary.buyerConcern }] : []
     })
     .sort((a, b) => b.days - a.days || Number(b.doubting) - Number(a.doubting) || b.booking.priceRm - a.booking.priceRm)
-}
-
-/** The bookings added on each of the last seven days, today last. */
-export function newBookingDays(snapshot: Snapshot) {
-  const recent = recentBookings(snapshot)
-  return WEEK.map((back) => addDays(snapshot.meta.referenceDate, back - 6)).map((date) => ({
-    date,
-    bookings: recent.filter((booking) => booking.createdAt?.startsWith(date))
-  }))
 }
 
 /** For each usual paper, the bookings still missing it and the ones where a bank waits for us to send it. */
@@ -103,5 +96,92 @@ export function signingBoard(rows: LegalRow[], today: string) {
     // A date the note does not name sorts with the later ones: it is set, but nobody can say it is this week.
     later: dated.filter(({ on }) => !on || on > last).sort((a, b) => (a.on || '9').localeCompare(b.on || '9')),
     noDate: rows.filter(({ summary }) => summary.daysSinceSpaSet === null)
+  }
+}
+
+/** The last column of the dots; every longer wait stands in it. */
+const LAST_WAIT = BANK_LIMIT_DAYS + 4
+
+/** Every loan a bank is deciding, in one column for each working day waited, and how many are at or past the limit. */
+export function loansByWait(banks: ReturnType<typeof bankQueues>) {
+  const loans = banks.flatMap(({ bank, loans }) =>
+    loans.map(({ booking, workDays }) => ({ booking, bank, days: workDays ?? 0 }))
+  )
+  const over = loans.some(({ days }) => days > LAST_WAIT)
+  return {
+    total: loans.length,
+    late: loans.filter(({ days }) => days >= BANK_LIMIT_DAYS).length,
+    columns: Array.from({ length: LAST_WAIT + 1 }, (_, day) => ({
+      day,
+      label: day === LAST_WAIT && over ? `${day}+` : String(day),
+      loans: loans.filter(({ days }) => Math.min(days, LAST_WAIT) === day)
+    }))
+  }
+}
+
+const countOf = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`
+
+/** The move a desk makes itself, in a few words; the rule's own reason says only what the unit is worth. */
+const OWN_MOVES: Partial<Record<NextAction, string>> = {
+  review_financing: 'Financing to review',
+  review_release: 'Unit to release',
+  send_documents: 'Papers to send'
+}
+
+/**
+ * A case in the few words Overview has room for. `who` and `where` head Do This Now, `line` is its one reason, `short`
+ * and `wait` are its row in Next Up. The rule's full sentence stays on the case.
+ */
+export function caseWords({
+  booking,
+  summary,
+  action
+}: {
+  booking: Booking
+  summary: CaseSummary
+  action: TellAction
+}): { who: string; where: string | null; line: string; short: string; bank: string | null; wait: string | null } {
+  const quiet = summary.daysSinceEvidence
+  const words = {
+    who: booking.buyer.name.trim() || booking.unit,
+    where: booking.buyer.name.trim() ? booking.unit : null,
+    line: `${action.why}. ${quiet > 0 ? `No update for ${countOf(quiet, 'day')}.` : 'Updated today.'}`,
+    short: action.why,
+    bank: null,
+    wait: quiet > 0 ? countOf(quiet, 'day') : 'today'
+  }
+  switch (action.whyKind) {
+    case 'offer_expiring':
+      return { ...words, line: `${action.why}.`, wait: null }
+    case 'bank_silent': {
+      // The bank the rule names: the one that has kept the loan longest.
+      const slowest = summary.applications
+        .filter(({ status }) => status === 'submitted')
+        .sort((a, b) => (b.pendingWorkDays ?? 0) - (a.pendingWorkDays ?? 0))[0]
+      if (!slowest) return words
+      const wait = countOf(slowest.pendingWorkDays ?? 0, 'working day')
+      return {
+        who: action.who,
+        where: action.who === slowest.bank ? null : slowest.bank,
+        line: `No answer on ${callName(booking.buyer.name) || booking.unit} for ${wait}.`,
+        short: action.why,
+        bank: slowest.bank,
+        wait
+      }
+    }
+    case 'signing_not_set': {
+      const approved = summary.daysSinceLoIssued
+      if (approved === null) return { ...words, line: 'No signing date yet.', wait: null }
+      const wait = countOf(approved, 'day')
+      return { ...words, line: `Loan approved ${approved ? `${wait} ago` : 'today'}. No signing date yet.`, wait }
+    }
+    case 'value':
+    case 'other': {
+      const { nextMove } = ballInCourt(summary)
+      const move = nextMove && OWN_MOVES[nextMove]
+      return move ? { ...words, line: action.sentence, short: move } : words
+    }
+    default:
+      return words
   }
 }

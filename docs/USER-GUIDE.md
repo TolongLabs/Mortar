@@ -45,17 +45,17 @@ Who can open it: every persona (`/chase` in `frontend/src/App.tsx`). Sales Admin
 
 Sales, Loan and Legal Admin open on Overview with no forecast (`frontend/src/components/chase/TodayHome.tsx`). On every desk:
 
-- `Do This Now` names the first case to act on, why it comes first, the next step and what to say. `Open The Case` in the header opens it. `Snooze` takes it off the list until the day you pick.
-- `Next Up` ranks the cases after it, as many as fit your window. `View All` opens the full `All Actions` list below.
+- `Do This Now` names who to reach first, why, and how. `What To Say` opens a message you can copy, or send on WhatsApp when it goes to the buyer in those words. `Open The Case` in the header opens the case. `Snooze` takes it off the list until the day you pick.
+- `Next Up` ranks the cases after it, one line each, as many as fit your window. The number beside Overview in the sidebar counts these and the first case together. `View All` opens the full `All Actions` list below.
 - `Mortar AI Suggests` holds one reading or step for you to confirm or dismiss.
 
 The other cards belong to the desk (`frontend/src/components/overview/DeskCards.tsx`):
 
-| Desk        | Cards                                                                                                                                                                                                                        |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sales Admin | `Gone Quiet`: buyers with no update for 10 days or more, longest first. `New Bookings`: bookings added in the last seven days.                                                                                               |
-| Loan Admin  | `With The Banks`: the loans each bank has yet to decide, by working days waited. `Papers`: how many of each paper are missing or still to send. `Financing To Review`: loans every bank rejected, or valued below the price. |
-| Legal Admin | `Signings`: missed signings with the days since, the next seven days, and bookings with no date yet with the days since the loan was approved. `Law Firms`: how many bookings awaiting SPA each firm holds.                  |
+| Desk        | Cards                                                                                                                                                                                                                                                           |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sales Admin | `Gone Quiet`: buyers with no update for 10 days or more, longest first. The header counts the bookings added in the last seven days.                                                                                                                            |
+| Loan Admin  | `With The Banks`: each loan a bank has yet to decide, by working days waited; point at a dot for its unit, buyer and bank. `Papers`: how many papers are missing or still to send. `Financing To Review`: loans every bank rejected, or valued below the price. |
+| Legal Admin | `Signings`: the next seven days, then how many signings were missed and how many bookings have no date yet, with the longest wait. `Open Legal` lists them, and shows how many each law firm holds.                                                             |
 
 On `All Actions`:
 

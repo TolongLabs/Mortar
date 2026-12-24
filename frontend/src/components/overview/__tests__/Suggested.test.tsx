@@ -86,7 +86,8 @@ describe('Suggested readings', () => {
       ]
     )
     expect(reviewing()).toBe('/bookings/BK-0102?view=messages')
-    expect(screen.getByText('No Update For 11 Days')).toBeTruthy()
+    // One line: what it read, and whose booking.
+    expect(screen.getByText('Raymond Tan Wei Hong, A-12-03')).toBeTruthy()
   })
 
   it('shows the newest message first when two bookings have been quiet equally long', () => {
@@ -95,7 +96,7 @@ describe('Suggested readings', () => {
       stalledCase('BK-0102', { daysSinceEvidence: 1 })
     ])
     expect(reviewing()).toBe('/bookings/BK-0102?view=messages')
-    expect(screen.getByText('No Update For 1 Day')).toBeTruthy()
+    expect(screen.queryByText(/No Update For/)).toBeNull()
   })
 
   it('shows no quiet pill for a booking updated today', () => {
