@@ -434,6 +434,8 @@ export function ChatThread({
                     )}
                     <AnswerActions
                       text={readableAnswer(text ?? '', turn.stopped)}
+                      source={text ?? ''}
+                      partial={turn.stopped}
                       onCopied={onCopied}
                       onRetry={newest && !readOnly ? () => onRetry(turn) : undefined}
                       notes={[
