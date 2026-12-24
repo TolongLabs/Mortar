@@ -82,7 +82,7 @@ export function NotificationPopover() {
           type="button"
           data-tour="notifications"
           aria-label="Notifications"
-          className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-v2-text-secondary outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus active:scale-[0.98] motion-reduce:active:scale-100"
+          className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-v2-text-secondary outline-none transition-[background-color,border-color,color,scale] duration-[var(--motion-fast)] hover:bg-v2-hover hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus motion-safe:active:scale-[0.98]"
         >
           <Bell aria-hidden="true" className="size-[18px]" />
           {unreadCount > 0 && (
@@ -103,7 +103,7 @@ export function NotificationPopover() {
         collisionPadding={16}
         role="dialog"
         aria-label="Notifications"
-        className="max-h-[400px] w-[380px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-v2-lg border-v2-hairline bg-v2-surface p-5 font-v2-sans text-v2-text shadow-v2-overlay duration-200"
+        className="max-h-[400px] w-[380px] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-v2-lg border-v2-hairline bg-v2-surface p-5 font-v2-sans text-v2-text shadow-v2-overlay [--menu-from:0.96]"
       >
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-[17px] font-medium leading-6 tracking-[-0.01em]">Notifications</h3>
@@ -111,7 +111,7 @@ export function NotificationPopover() {
             <button
               type="button"
               onClick={() => notificationStore.clearAll()}
-              className={cn(SMALL_GHOST, '-mr-2 shrink-0 motion-reduce:transition-none motion-reduce:active:scale-100')}
+              className={cn(SMALL_GHOST, '-mr-2 shrink-0 motion-reduce:transition-none')}
             >
               Clear All
             </button>

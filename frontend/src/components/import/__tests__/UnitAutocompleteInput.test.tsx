@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { UnitAutocompleteInput } from '@/components/import/UnitAutocompleteInput'
 
 describe('UnitAutocompleteInput', () => {
@@ -63,5 +64,35 @@ describe('UnitAutocompleteInput', () => {
 
     expect(screen.getByText(/No unsold units found/i)).toBeTruthy()
     expect(screen.getByText(/No units match "Z-99" in this range/i)).toBeTruthy()
+  })
+
+  it('keeps focus in the field and the rows out of the tab order, and closes when focus moves on', async () => {
+    function Field() {
+      const [unit, setUnit] = useState('')
+      return (
+        <>
+          <UnitAutocompleteInput value={unit} onChange={setUnit} availableUnits={sampleAvailableUnits} />
+          <input aria-label="Buyer Name" />
+        </>
+      )
+    }
+    render(<Field />)
+    const input = screen.getByRole<HTMLInputElement>('combobox')
+    input.focus()
+    fireEvent.change(input, { target: { value: 'A-12' } })
+    const rows = screen.getAllByRole('button', { name: /Unsold$/ })
+    expect(rows).toHaveLength(2)
+    for (const row of rows) expect(row.tabIndex).toBe(-1)
+    expect(document.activeElement).toBe(input)
+
+    fireEvent.click(rows[1]!)
+    expect(input.value).toBe('A-12-08')
+    expect(document.activeElement).toBe(input)
+    await waitFor(() => expect(screen.queryByText(/available$/)).toBeNull())
+
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(screen.getByText(/1 available/)).toBeTruthy()
+    screen.getByRole('textbox', { name: 'Buyer Name' }).focus()
+    await waitFor(() => expect(screen.queryByText(/available$/)).toBeNull())
   })
 })

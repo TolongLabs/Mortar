@@ -144,7 +144,7 @@ export function ProfileMenu({ compact = false }: { compact?: boolean }) {
           align="start"
           sideOffset={8}
           aria-label="Profile"
-          className="flex w-[336px] flex-col gap-3 rounded-v2-lg border-v2-hairline bg-v2-surface p-3 font-v2-sans text-v2-text shadow-v2-overlay"
+          className="flex w-[336px] flex-col gap-3 rounded-v2-lg border-v2-hairline bg-v2-surface p-3 font-v2-sans text-v2-text shadow-v2-overlay [--menu-from:0.96]"
         >
           <div className="flex flex-col gap-2">
             <p className="text-[12px] leading-4 text-v2-text-muted">Signed In As</p>

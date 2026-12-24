@@ -2,6 +2,7 @@ import * as React from 'react'
 import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu'
 import { Check, ChevronRight, Circle } from 'lucide-react'
 
+import { MENU_MOTION } from '@/components/ui/motion'
 import { cn } from '@/lib/utils'
 
 const DropdownMenu = ({
@@ -22,9 +23,7 @@ const DropdownMenuSub = DropdownMenuPrimitive.Sub
 const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup
 
 const MENU_SURFACE =
-  'z-[80] overflow-hidden rounded-v2-lg border border-v2-hairline bg-v2-surface p-2 font-v2-sans text-v2-text shadow-v2-overlay'
-const MENU_MOTION =
-  'origin-(--radix-dropdown-menu-content-transform-origin) motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=closed]:zoom-out-95 motion-safe:data-[state=open]:zoom-in-95 motion-safe:data-[side=bottom]:slide-in-from-top-2 motion-safe:data-[side=left]:slide-in-from-right-2 motion-safe:data-[side=right]:slide-in-from-left-2 motion-safe:data-[side=top]:slide-in-from-bottom-2'
+  'z-[80] overflow-hidden rounded-v2-lg border border-v2-hairline bg-v2-surface p-2 font-v2-sans text-v2-text shadow-v2-overlay origin-(--radix-dropdown-menu-content-transform-origin)'
 const MENU_ITEM =
   'relative flex h-10 cursor-default select-none items-center gap-3 rounded-v2-sm px-3 py-2 text-sm font-medium leading-5 tracking-[-0.005em] text-v2-text outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus:bg-v2-hover data-[highlighted]:bg-v2-hover data-[disabled]:pointer-events-none data-[disabled]:text-v2-text-muted data-[variant=destructive]:text-v2-danger-fg [&>svg]:size-5 [&>svg]:shrink-0'
 

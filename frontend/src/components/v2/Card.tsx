@@ -194,6 +194,6 @@ export function SuggestionCard({
 
 /** The Suggestion Card's two actions: a Secondary pill and a Ghost pill, Small size. */
 export const SMALL_SECONDARY =
-  'inline-flex h-8 items-center justify-center gap-2 rounded-full border border-v2-strong bg-v2-surface px-3 text-[12px] font-medium leading-4 text-v2-text outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus active:scale-[0.98] disabled:cursor-not-allowed disabled:text-v2-text-muted'
+  'inline-flex h-8 items-center justify-center gap-2 rounded-full border border-v2-strong bg-v2-surface px-3 text-[12px] font-medium leading-4 text-v2-text outline-none transition-[background-color,border-color,color,scale] duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:text-v2-text-muted'
 export const SMALL_GHOST =
-  'inline-flex h-8 items-center justify-center gap-2 rounded-full px-3 text-[12px] font-medium leading-4 text-v2-text outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus active:scale-[0.98] disabled:cursor-not-allowed disabled:text-v2-text-muted'
+  'inline-flex h-8 items-center justify-center gap-2 rounded-full px-3 text-[12px] font-medium leading-4 text-v2-text outline-none transition-[background-color,border-color,color,scale] duration-[var(--motion-fast)] hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:text-v2-text-muted'

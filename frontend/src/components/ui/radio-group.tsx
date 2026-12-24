@@ -25,7 +25,9 @@ function RadioGroupItem({ className, children, ...props }: React.ComponentProps<
       {children}
       <RadioGroupPrimitive.Indicator
         data-slot="radio-group-indicator"
-        className="relative flex items-center justify-center"
+        // Always there, so the dot fades in on a press and stands still on first load.
+        forceMount
+        className="relative flex items-center justify-center ease-[var(--ease-out)] data-[state=unchecked]:opacity-0 motion-safe:data-[state=checked]:transition-opacity data-[state=checked]:duration-[var(--motion-fast)]"
       >
         <CircleIcon className="absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-v2-primary stroke-none" />
       </RadioGroupPrimitive.Indicator>

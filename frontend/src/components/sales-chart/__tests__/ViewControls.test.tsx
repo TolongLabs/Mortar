@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
-import { ChartActions, ViewControls } from '@/components/sales-chart/ViewControls'
+import { ChartActions, Segmented, ViewControls } from '@/components/sales-chart/ViewControls'
 
 function Harness({
   initialExpanded = false,
@@ -134,5 +134,34 @@ describe('ViewControls', () => {
       expect(button.className).toContain('backdrop-blur-md')
       expect(button.className).toContain('size-9')
     }
+  })
+})
+
+describe('Segmented', () => {
+  it('draws one pill, under the chosen option only', () => {
+    function Blocks() {
+      const [block, setBlock] = useState<string | null>(null)
+      return (
+        <Segmented
+          label="Frame the building"
+          options={[
+            { id: null, label: 'All' },
+            { id: 'A', label: 'A', accessibleLabel: 'Block A' }
+          ]}
+          value={block}
+          onPick={setBlock}
+        />
+      )
+    }
+    render(<Blocks />)
+    const all = screen.getByRole('button', { name: 'All', pressed: true })
+    const a = screen.getByRole('button', { name: 'Block A', pressed: false })
+    const pills = () => [all, a].map((option) => option.querySelectorAll('[aria-hidden]').length)
+    expect(pills()).toEqual([1, 0])
+    a.focus()
+    fireEvent.click(a)
+    expect(a.getAttribute('aria-pressed')).toBe('true')
+    expect(pills()).toEqual([0, 1])
+    expect(document.activeElement).toBe(a)
   })
 })

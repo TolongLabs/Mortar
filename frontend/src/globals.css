@@ -859,11 +859,6 @@ h3 {
   }
 }
 
-/* SIDEBAR TRANSITION: defined in CSS so it's never re-set by React renders */
-[data-sidebar] {
-  transition: width var(--motion-base) var(--ease-out);
-}
-
 /* An expanded view makes the app inert; the guided-tour button and the tour's
    own chrome then hide rather than float, dead, over the view. */
 #root[inert] [data-tour-button],
@@ -905,12 +900,6 @@ h3 {
 
 @media (prefers-reduced-motion: reduce) {
   .sidebar-scrim {
-    transition: none;
-  }
-
-  /* DESIGN.md: all translation, expansion and sliding is disabled; colour
-     transitions collapse to an immediate cross-fade. */
-  [data-sidebar] {
     transition: none;
   }
 

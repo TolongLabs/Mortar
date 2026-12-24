@@ -438,16 +438,32 @@ describe('SalesChartPage', () => {
     expect(within(drawer).getByText('A-12-03')).toBeTruthy()
     expect(within(drawer).getByRole('button', { name: 'Open Case' })).toBeTruthy()
     fireEvent.click(within(drawer).getByRole('button', { name: 'Close' }))
-    expect(screen.queryByRole('complementary', { name: 'Selected Unit' })).toBeNull()
+    // It leaves with motion and with its words, then goes.
+    expect(drawer.isConnected).toBe(true)
+    expect(within(drawer).getByText('A-12-03')).toBeTruthy()
     expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe('')
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Selected Unit' })).toBeNull())
     expect(screen.getByRole('button', { name: 'Collapse' })).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: label9001() }))
     fireEvent.keyDown(window, { key: 'Escape' })
-    expect(screen.queryByRole('complementary', { name: 'Selected Unit' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Selected Unit' })).toBeNull())
     expect(screen.getByRole('button', { name: 'Collapse' })).toBeTruthy()
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.getByRole('button', { name: 'Expand' })).toBeTruthy()
+  })
+
+  it('takes an open unit drawer away at once with Collapse, and shows the unit in the side column', async () => {
+    renderPage('manager', {
+      projectSettings: { ...DEFAULT_PROJECT_SETTINGS, blocks: ['A'], minFloor: 12, maxFloor: 12, unitsPerFloor: 3 }
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Expand' }))
+    fireEvent.click(screen.getByRole('button', { name: label9001() }))
+    expect(screen.getByRole('complementary', { name: 'Selected Unit' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }))
+    expect(screen.queryByRole('complementary', { name: 'Selected Unit' })).toBeNull()
+    expect(within(screen.getByRole('region', { name: 'Selected Unit' })).getByText('A-12-03')).toBeTruthy()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Expand' }))
   })
 
   it('finds units by exact code or prefix on Enter and reports no match', async () => {

@@ -2,6 +2,7 @@ import * as React from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 
+import { MODAL_MOTION, SCRIM_MOTION } from '@/components/ui/motion'
 import { cn } from '@/lib/utils'
 
 const Dialog = DialogPrimitive.Root
@@ -20,7 +21,8 @@ const DialogOverlay = React.forwardRef<
     ref={ref}
     className={cn(
       // z-[70] sits above AppSidebar (z-[60]) and AppNav (z-50) so modals dim everything.
-      'fixed inset-0 z-[70] bg-v2-overlay-modal backdrop-blur-[6px] motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=open]:fade-in-0',
+      'fixed inset-0 z-[70] bg-v2-overlay-modal backdrop-blur-[6px]',
+      SCRIM_MOTION,
       className
     )}
     {...props}
@@ -38,8 +40,8 @@ const DialogContent = React.forwardRef<
       ref={ref}
       className={cn(
         // z-[71] sits above the modal scrim.
-        'fixed left-[50%] top-[50%] z-[71] grid max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-[480px] translate-x-[-50%] translate-y-[-50%] gap-5 overflow-y-auto rounded-v2-xl border border-v2-hairline bg-v2-surface p-6 font-v2-sans text-v2-text shadow-v2-overlay duration-[var(--motion-slow)]',
-        'motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=closed]:slide-out-to-bottom-8 motion-safe:data-[state=open]:slide-in-from-bottom-8',
+        'fixed left-[50%] top-[50%] z-[71] grid max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-[480px] translate-x-[-50%] translate-y-[-50%] gap-5 overflow-y-auto rounded-v2-xl border border-v2-hairline bg-v2-surface p-6 font-v2-sans text-v2-text shadow-v2-overlay',
+        MODAL_MOTION,
         className
       )}
       {...props}

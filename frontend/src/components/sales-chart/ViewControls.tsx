@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode, type Ref } from 'react'
 import { CircleHelp, Maximize2, Minimize2, Minus, Plus, RotateCcw } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { PILL_OPTION, SlidingPill } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 
 const ZOOM_STEP = 1.25
@@ -26,7 +26,10 @@ export function Segmented<T extends string | null>({
   value,
   onPick,
   glass = true,
-  toolbar = false
+  toolbar = false,
+  touch = false,
+  className,
+  ref
 }: {
   label: string
   options: readonly { id: T; label: string; accessibleLabel?: string; disabled?: boolean }[]
@@ -34,31 +37,44 @@ export function Segmented<T extends string | null>({
   onPick: (id: T) => void
   glass?: boolean
   toolbar?: boolean
+  /** 44 px options, for a finger. */
+  touch?: boolean
+  className?: string
+  ref?: Ref<HTMLDivElement>
 }) {
+  const pill = useId()
   return (
     <div
+      ref={ref}
       role="group"
       data-tour={label === 'Chart view' ? 'sales-chart-view' : undefined}
       aria-label={label}
       className={cn(
-        'inline-flex shrink-0 items-center p-0.5',
+        'isolate inline-flex shrink-0 items-center p-0.5',
         glass ? BUILDING_OVERLAY_GLASS : 'rounded-full bg-v2-surface-muted',
-        toolbar && 'h-10'
+        toolbar && 'h-10',
+        className
       )}
     >
       {options.map((option) => (
-        <Button
-          key={option.label}
+        <button
+          key={String(option.id)}
           type="button"
-          variant="segment"
           aria-label={option.accessibleLabel}
           aria-pressed={value === option.id}
           disabled={option.disabled}
           onClick={() => onPick(option.id)}
-          className={cn('h-7 min-w-8', toolbar && 'h-[34px]')}
+          className={cn(
+            PILL_OPTION,
+            'min-w-8 shrink-0 rounded-full! px-4',
+            toolbar && 'h-[34px]',
+            touch && 'h-11',
+            value === option.id ? 'text-v2-text' : 'text-v2-text-secondary hover:text-v2-text'
+          )}
         >
+          {value === option.id && <SlidingPill id={pill} chosen={value} className="rounded-full" />}
           {option.label}
-        </Button>
+        </button>
       ))}
     </div>
   )

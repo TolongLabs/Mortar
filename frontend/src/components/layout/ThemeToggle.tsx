@@ -6,10 +6,12 @@
  * 120 ms crossfade, no width change.
  */
 
+import { useId } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useTheme } from '@/hooks/useTheme'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { SlidingPill } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 
 const MODES = [
@@ -71,8 +73,9 @@ function RoundSwitch() {
 
 function Segments() {
   const { resolved, setTheme } = useTheme()
+  const pill = useId()
   return (
-    <div role="radiogroup" aria-label="Theme" className="flex size-full gap-1 p-1">
+    <div role="radiogroup" aria-label="Theme" className="isolate flex size-full gap-1 p-1">
       {MODES.map(({ id, label, icon: Icon }) => {
         const active = resolved === id
         return (
@@ -87,15 +90,9 @@ function Segments() {
               active ? 'text-v2-text' : 'text-v2-text-muted hover:text-v2-text'
             )}
           >
-            {active && (
-              <motion.span
-                layoutId="theme-pill"
-                transition={{ duration: 0.12, ease: [0.4, 0, 0.2, 1] }}
-                className="absolute inset-0 rounded-v2-xs bg-v2-surface shadow-v2-raised"
-              />
-            )}
-            <Icon aria-hidden="true" className="relative size-3.5" />
-            <span className="relative">{label}</span>
+            {active && <SlidingPill id={pill} chosen={resolved} />}
+            <Icon aria-hidden="true" className="size-3.5" />
+            {label}
           </button>
         )
       })}
