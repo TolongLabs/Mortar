@@ -55,9 +55,8 @@ function AskPanelBody({
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const page = useMemo(() => assistantPage(pathname), [pathname])
-  const pageLabel = page?.name === 'Case' && page.bookingId ? `Case ${page.bookingId}` : page?.name
   const composer = useAsk(sessions, chat, { bookingId, page })
-  const { context, chips, ask, pass, retry, fieldRef } = composer
+  const { context, questions, missed, ask, pass, retry, fieldRef } = composer
   const { turns } = chat
   const { load, closed } = sessions
   // Typing starts in the field, not on the header's first button.
@@ -87,8 +86,6 @@ function AskPanelBody({
       cancelled = true
     }
   }, [initialQuestion, context, ready, thinking, pass, onAsked])
-
-  const lastMissed = turns.length > 0 && !turns[turns.length - 1].answer && !turns[turns.length - 1].reply
 
   const firstName = profile?.name?.split(' ')[0]
   const hour = new Date().getHours()
@@ -139,12 +136,12 @@ function AskPanelBody({
                     Answers come from Mortar&apos;s own data. You approve each proposed change.
                   </p>
                 </div>
-                {!offer && <SuggestionChips questions={chips} onAsk={(q) => void ask(q)} />}
+                {!offer && <SuggestionChips questions={questions} onAsk={(q) => void ask(q)} />}
               </>
             )}
 
-            {!offer && lastMissed && !thinking && !threadLoading && !failed && (
-              <SuggestionChips questions={chips} onAsk={(q) => void ask(q)} />
+            {!offer && missed && !threadLoading && !failed && (
+              <SuggestionChips questions={questions} onAsk={(q) => void ask(q)} />
             )}
           </div>
         </ThreadScroller>
@@ -173,7 +170,6 @@ function AskPanelBody({
         composer={composer}
         busy={thinking}
         onStop={() => sessions.stop(chat.id)}
-        pageLabel={pageLabel}
         hint="Enter to send · Shift+Enter for a new line · Esc to close"
       />
     </>

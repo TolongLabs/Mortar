@@ -11,7 +11,7 @@ const NEAR_PX = 40
 const gapBelow = (box: HTMLElement) => box.scrollHeight - box.scrollTop - box.clientHeight
 
 /** Where the box scrolls to so its newest turn is at the top. Its scroll padding is the room kept above that turn. */
-export function newestTop(box: HTMLElement): number {
+function newestTop(box: HTMLElement): number {
   const turns = box.querySelectorAll('[data-turn]')
   const newest = turns[turns.length - 1]
   if (!newest) return box.scrollTop
@@ -47,17 +47,13 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
     setAway(!following.current)
   }
 
-  // A question just sent, a chat just opened, or its saved turns just read, comes into view once. An empty chat stays
-  // at its top.
-  const asked = chat.pending?.id
-  const opened = `${chat.id} ${chat.history === 'loaded'}`
-  const placed = useRef<string>(undefined)
-  useLayoutEffect(() => {
-    // The answer ending is neither: nothing moves to the top of its turn then.
-    if (asked === undefined && placed.current === opened) return
-    placed.current = opened
-    place()
-  }, [opened, asked])
+  const end = () => {
+    const box = ref.current!
+    following.current = true
+    box.scrollTop = box.scrollHeight
+    lastTop.current = box.scrollTop
+    setAway(false)
+  }
 
   // Empty is left out, so sending a question is not itself a new word to follow.
   const words = chat.pending?.answer?.text || undefined
@@ -67,15 +63,35 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
   const last = chat.pending ?? chat.turns[chat.turns.length - 1]
   const fromTop =
     !!last?.about || !!last?.blocks?.some((b) => ['analysis', 'projection', 'figures', 'thread_ask'].includes(b.kind))
+
+  // A question just sent goes to the top. A chat just opened, or its saved turns just read, shows its end, where the
+  // suggested questions are, so the page and the Ask window open one thread alike.
+  const asked = chat.pending?.id
+  const opened = `${chat.id} ${chat.history === 'loaded'}`
+  const turns = chat.turns.length
+  const placed = useRef<{ opened: string; asked?: number }>(undefined)
+  /** The number of turns it opened on, until a question is asked: none of them is a new answer to read from its top. */
+  const openedOn = useRef(-1)
+  useLayoutEffect(() => {
+    const was = placed.current
+    placed.current = { opened, asked }
+    const opening = was?.opened !== opened
+    // The answer ending is neither: nothing moves to the top of its turn then.
+    if (!opening && (asked === undefined || asked === was.asked)) return
+    openedOn.current = asked === undefined ? turns : -1
+    // A page opens on its first question, so one with no answer yet was only just sent.
+    if (opening && (asked === undefined || words)) end()
+    else place()
+  }, [opened, asked, words, turns])
   useLayoutEffect(() => {
     const box = ref.current!
     // A move up whose scroll event has not arrived yet still counts.
     if (box.scrollTop < lastTop.current && gapBelow(box) > 1) following.current = false
-    if (following.current && fromTop) return place()
+    if (following.current && fromTop && turns !== openedOn.current) return place()
     if (following.current) box.scrollTop = box.scrollHeight
     lastTop.current = box.scrollTop
     setAway(!following.current && gapBelow(box) > 1)
-  }, [words, checks, fromTop, chat.turns.length])
+  }, [words, checks, fromTop, turns])
 
   // The side pane, the sidebar and the window change the width, and the words wrap again. The browser keeps the line
   // being read in its place; an answer being followed is followed on.
@@ -96,17 +112,13 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
   }, [follows])
 
   const jump = () => {
-    const box = ref.current!
-    following.current = true
-    box.scrollTop = box.scrollHeight
-    lastTop.current = box.scrollTop
-    setAway(false)
+    end()
     // The button goes away, so the keyboard lands on the newest turn instead of the top of the page.
-    const turns = box.querySelectorAll<HTMLElement>('[data-turn]')
-    turns[turns.length - 1]?.focus({ preventScroll: true })
+    const drawn = ref.current!.querySelectorAll<HTMLElement>('[data-turn]')
+    drawn[drawn.length - 1]?.focus({ preventScroll: true })
   }
 
-  const started = chat.turns.length > 0 || chat.pending !== null
+  const started = turns > 0 || chat.pending !== null
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">

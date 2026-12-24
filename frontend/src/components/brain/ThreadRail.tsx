@@ -1,13 +1,13 @@
 /**
- * Mortar AI's part of the sidebar: the Today tab with its new-thread picker, the
- * booking threads used today indented under it, each with its two options, and
- * then the older threads and earlier days under Earlier.
+ * Mortar AI's part of the sidebar: the Today tab, the booking threads used today
+ * indented under it, each with its two options as Today has, and then the older
+ * threads and earlier days under Earlier. Today's options open the booking picker.
  */
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useReducedMotion } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, Calendar, EllipsisVertical, Plus, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Calendar, EllipsisVertical, Search, Trash2 } from 'lucide-react'
 import { todayInMalaysia, type Booking } from '@mortar/core'
 import { FocusScrim } from '@/components/layout/FocusScrim'
 import { Reveal } from '@/components/layout/Reveal'
@@ -23,7 +23,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/DropdownMenu'
-import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { notify } from '@/components/ui/toastConfig'
 import { useSnapshot } from '@/lib/data'
@@ -32,7 +32,6 @@ import type { Chat } from './chatSessions'
 import { useChatStore } from './chatStore'
 import { dayName } from './dayName'
 import { ThreadName } from './ThreadName'
-import { newestTop } from './ThreadScroller'
 import { useQueue } from './useQueue'
 
 export type Thread = { chat: Chat; booking: Booking }
@@ -57,7 +56,7 @@ export function useThreads() {
 const questionBox = () => document.querySelector<HTMLTextAreaElement>('main textarea')
 
 /**
- * Shows that Today heard the press: the question box takes the focus, one ring leaves it, and the newest turn comes
+ * Shows that Today heard the press: the question box takes the focus, one ring leaves it, and the thread's end comes
  * into view. From the drawer the box is not focused, so no keyboard opens, and the ring waits for the drawer to go.
  */
 function answerToday({ drawer, reduce }: { drawer: boolean; reduce: boolean }) {
@@ -71,7 +70,7 @@ function answerToday({ drawer, reduce }: { drawer: boolean; reduce: boolean }) {
     easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)'
   })
   const thread = document.querySelector<HTMLElement>('main [data-thread]')
-  thread?.scrollTo?.({ top: newestTop(thread), behavior: reduce ? 'instant' : 'smooth' })
+  thread?.scrollTo?.({ top: thread.scrollHeight, behavior: reduce ? 'instant' : 'smooth' })
 }
 
 /** The focus ring of the rail's controls. */
@@ -140,22 +139,136 @@ function PickerList({ onPick }: { onPick: (bookingId: string) => void }) {
   )
 }
 
+/** A row's three dots and their menu: Open Booking on a booking's thread or Find My Bookings on Today, then Delete Thread. */
+function ThreadOptions({
+  findRow,
+  name,
+  current,
+  open,
+  onOpenChange,
+  bookingId,
+  onFind,
+  empty,
+  onDelete
+}: {
+  /** The row the menu opens under. A stable function. */
+  findRow: () => HTMLElement | null
+  name: string
+  current: boolean
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  bookingId?: string
+  /** Opens the picker, and is told where focus came from. */
+  onFind?: (dots: HTMLButtonElement | null) => void
+  /** Nothing is in the thread to delete. */
+  empty?: boolean
+  /** Asks before it deletes, and is told where focus came from. */
+  onDelete: (dots: HTMLButtonElement | null) => void
+}) {
+  // The menu opens under the row's left edge, though the dots are at its right end.
+  const [offset, setOffset] = useState(0)
+  const dots = useRef<HTMLButtonElement>(null)
+  /** Set while an option opens the picker or the dialog, which takes focus itself. */
+  const moving = useRef(false)
+  const touched = useRef(false)
+  const change = (next: boolean) => {
+    if (next) setOffset(findRow()!.getBoundingClientRect().left - dots.current!.getBoundingClientRect().left)
+    onOpenChange(next)
+  }
+
+  return (
+    <>
+      <DropdownMenu modal open={open} onOpenChange={change}>
+        <DropdownMenuTrigger asChild>
+          <button
+            ref={dots}
+            type="button"
+            aria-label={`Thread options for ${name}`}
+            // A tap opens it as it ends. Opened as it begins, the menu lets the tap fall on the drawer's scrim, which
+            // closes the drawer.
+            onPointerDown={(e) => {
+              touched.current = e.pointerType === 'touch'
+              if (touched.current) e.preventDefault()
+            }}
+            onClick={() => touched.current && change(true)}
+            className={cn(
+              'flex size-7 shrink-0 items-center justify-center rounded-v2-sm text-v2-text-secondary focus-visible:opacity-100 group-focus-within/thread:opacity-100 group-hover/thread:opacity-100 pointer-coarse:opacity-100 [@media(hover:none)]:opacity-100',
+              current || open ? 'opacity-100 hover:bg-v2-hover' : 'opacity-0 hover:bg-v2-surface',
+              RING
+            )}
+          >
+            <EllipsisVertical aria-hidden="true" className="size-4" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          sideOffset={8}
+          alignOffset={offset}
+          aria-label="Thread options"
+          className="w-[208px]"
+          onCloseAutoFocus={(e) => {
+            if (moving.current) e.preventDefault()
+            moving.current = false
+          }}
+        >
+          {bookingId ? (
+            <DropdownMenuItem asChild>
+              <Link to={`/bookings/${encodeURIComponent(bookingId)}`}>
+                <ArrowUpRight aria-hidden="true" />
+                Open Booking
+              </Link>
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem
+              onSelect={() => {
+                moving.current = true
+                onFind!(dots.current)
+              }}
+            >
+              <Search aria-hidden="true" />
+              Find My Bookings
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem
+            data-variant="destructive"
+            disabled={empty}
+            onSelect={() => {
+              moving.current = true
+              onDelete(dots.current)
+            }}
+          >
+            <Trash2 aria-hidden="true" />
+            Delete Thread
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <FocusScrim open={open} around={findRow} />
+    </>
+  )
+}
+
 function TodayTab({
   expanded,
   current,
+  empty,
   onOpen,
   onPick,
-  onPicked
+  onPicked,
+  onDelete
 }: {
   expanded: boolean
   current: boolean
+  empty: boolean
   onOpen: () => void
   onPick: (bookingId: string) => void
-  /** Takes focus once the picker has closed on a pick. Closed without one, it returns to +. */
+  /** Takes focus once the picker has closed on a pick. Closed without one, it returns to the dots. */
   onPicked: () => void
+  onDelete: (dots: HTMLButtonElement | null) => void
 }) {
   const reduce = useReducedMotion()
+  const [menu, setMenu] = useState(false)
   const [picking, setPicking] = useState(false)
+  const dots = useRef<HTMLButtonElement | null>(null)
   const tab = useRef<HTMLDivElement>(null)
   const findTab = useCallback(() => tab.current, [])
   const picked = useRef(false)
@@ -169,15 +282,15 @@ function TodayTab({
   return (
     <>
       <Popover modal open={picking} onOpenChange={setPicking}>
-        {/* The picker opens under the whole tab, though its + is at the right end. */}
+        {/* The picker opens where the menu was, under the whole tab. */}
         <PopoverAnchor asChild>
           <div
             ref={tab}
             data-today-tab=""
             className={cn(
-              'relative isolate mt-2 flex h-9 shrink-0 items-center overflow-hidden rounded-v2-sm text-v2-text transition-[width,margin] duration-[240ms] motion-safe:has-[a:active]:scale-[0.98] motion-reduce:transition-none',
+              'group/thread relative isolate mt-2 flex h-9 shrink-0 items-center overflow-hidden rounded-v2-sm text-v2-text transition-[width,margin] duration-[240ms] motion-safe:has-[a:active]:scale-[0.98] motion-reduce:transition-none',
               expanded ? 'w-full' : 'ml-1.5 w-9',
-              (current || picking) && 'bg-v2-nav-active shadow-v2-raised'
+              (current || menu || picking) && 'bg-v2-nav-active shadow-v2-raised'
             )}
           >
             <TooltipProvider>
@@ -190,7 +303,7 @@ function TodayTab({
                     aria-label={expanded ? undefined : 'Today'}
                     className={cn(
                       'flex h-full min-w-0 flex-1 items-center gap-2 rounded-v2-sm px-[9px] text-[14px] leading-5',
-                      // It lights the whole tab, and + lights only itself, so the two never light together.
+                      // It lights the whole tab, and the dots light only themselves, so the two never light together.
                       'before:absolute before:inset-0 before:-z-10 before:transition-colors before:duration-[var(--motion-fast)] hover:before:bg-v2-text/6 active:before:bg-v2-text/12',
                       RING
                     )}
@@ -203,31 +316,31 @@ function TodayTab({
               </Tooltip>
             </TooltipProvider>
             {expanded && (
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="New booking thread"
-                  className={cn(
-                    'mr-0.5 flex size-8 shrink-0 items-center justify-center rounded-v2-sm transition-colors duration-[var(--motion-fast)] hover:bg-v2-text/6 active:bg-v2-text/12 motion-safe:active:scale-[0.96]',
-                    RING
-                  )}
-                >
-                  <Plus aria-hidden="true" className="size-4" />
-                </button>
-              </PopoverTrigger>
+              <ThreadOptions
+                findRow={findTab}
+                name="Today"
+                current={current}
+                open={menu}
+                onOpenChange={setMenu}
+                onFind={(from) => {
+                  dots.current = from
+                  setPicking(true)
+                }}
+                empty={empty}
+                onDelete={onDelete}
+              />
             )}
           </div>
         </PopoverAnchor>
         <PopoverContent
           align="start"
           sideOffset={8}
-          aria-label="New booking thread"
+          aria-label="Find My Bookings"
           collisionPadding={8}
           onCloseAutoFocus={(e) => {
-            if (picked.current) {
-              e.preventDefault()
-              onPicked()
-            }
+            e.preventDefault()
+            if (picked.current) onPicked()
+            else dots.current?.focus()
             picked.current = false
           }}
           className="flex max-h-(--radix-popover-content-available-height) w-[264px] flex-col p-2 shadow-v2-overlay"
@@ -259,88 +372,40 @@ function ThreadTab({
   onDelete: (dots: HTMLButtonElement | null) => void
 }) {
   const [menu, setMenu] = useState(false)
-  // The menu opens under the row's left edge, though the dots are at its right end.
-  const [offset, setOffset] = useState(0)
-  const dots = useRef<HTMLButtonElement>(null)
   const row = useRef<HTMLDivElement>(null)
   const findRow = useCallback(() => row.current, [])
   const { booking } = thread
-  /** Set while Delete Thread opens its dialog, which takes focus itself. */
-  const deleting = useRef(false)
 
   return (
     <li>
-      <DropdownMenu
-        modal
-        open={menu}
-        onOpenChange={(next) => {
-          if (next) setOffset((dots.current?.offsetWidth ?? 0) - (row.current?.offsetWidth ?? 0))
-          setMenu(next)
-        }}
+      <div
+        ref={row}
+        className={cn(
+          'group/thread flex h-8 items-center rounded-v2-sm',
+          current || menu ? 'bg-v2-nav-active shadow-v2-raised' : 'hover:bg-v2-hover'
+        )}
       >
-        <div
-          ref={row}
+        <Link
+          to="/ai"
+          onClick={onOpen}
+          aria-current={current ? 'page' : undefined}
           className={cn(
-            'group/thread flex h-8 items-center rounded-v2-sm',
-            current || menu ? 'bg-v2-nav-active shadow-v2-raised' : 'hover:bg-v2-hover'
+            'flex h-full min-w-0 flex-1 items-center rounded-v2-sm pl-2 text-[13px] leading-[18px] text-v2-text',
+            RING
           )}
         >
-          <Link
-            to="/ai"
-            onClick={onOpen}
-            aria-current={current ? 'page' : undefined}
-            className={cn(
-              'flex h-full min-w-0 flex-1 items-center rounded-v2-sm pl-2 text-[13px] leading-[18px] text-v2-text',
-              RING
-            )}
-          >
-            <ThreadName booking={booking} />
-          </Link>
-          <DropdownMenuTrigger asChild>
-            <button
-              ref={dots}
-              type="button"
-              aria-label={`Thread options for ${booking.buyer.name} · ${booking.unit}`}
-              className={cn(
-                'flex size-7 shrink-0 items-center justify-center rounded-v2-sm text-v2-text-secondary focus-visible:opacity-100 group-focus-within/thread:opacity-100 group-hover/thread:opacity-100 pointer-coarse:opacity-100 [@media(hover:none)]:opacity-100',
-                current || menu ? 'opacity-100 hover:bg-v2-hover' : 'opacity-0 hover:bg-v2-surface',
-                RING
-              )}
-            >
-              <EllipsisVertical aria-hidden="true" className="size-4" />
-            </button>
-          </DropdownMenuTrigger>
-        </div>
-        <DropdownMenuContent
-          align="start"
-          sideOffset={8}
-          alignOffset={offset}
-          aria-label="Thread options"
-          className="w-[208px]"
-          onCloseAutoFocus={(e) => {
-            if (deleting.current) e.preventDefault()
-            deleting.current = false
-          }}
-        >
-          <DropdownMenuItem asChild>
-            <Link to={`/bookings/${encodeURIComponent(booking.id)}`}>
-              <ArrowUpRight aria-hidden="true" />
-              Open Booking
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            data-variant="destructive"
-            onSelect={() => {
-              deleting.current = true
-              onDelete(dots.current)
-            }}
-          >
-            <Trash2 aria-hidden="true" />
-            Delete Thread
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <FocusScrim open={menu} around={findRow} />
+          <ThreadName booking={booking} />
+        </Link>
+        <ThreadOptions
+          findRow={findRow}
+          name={`${booking.buyer.name} · ${booking.unit}`}
+          current={current}
+          open={menu}
+          onOpenChange={setMenu}
+          bookingId={booking.id}
+          onDelete={onDelete}
+        />
+      </div>
     </li>
   )
 }
@@ -401,10 +466,18 @@ export function ThreadRail({
     ...threads.filter((t) => !isToday(t)).map((thread) => ({ chat: thread.chat, thread })),
     ...days.map((chat) => ({ chat, thread: undefined }))
   ].sort((a, b) => b.chat.at.localeCompare(a.chat.at))
-  const [asked, setAsked] = useState<Thread | null>(null)
+  /** The chat the dialog asks about. It keeps its words while it closes. */
+  const [asked, setAsked] = useState<Chat | null>(null)
+  const [asking, setAsking] = useState(false)
   /** The control to hand focus back to when the dialog closes. */
   const back = useRef<HTMLElement | null>(null)
   const rail = useRef<HTMLDivElement>(null)
+  const askDelete = (chat: Chat, dots: HTMLButtonElement | null) => {
+    back.current = dots
+    setAsked(chat)
+    setAsking(true)
+  }
+  const { today } = sessions
 
   const row = (thread: Thread) => (
     <ThreadTab
@@ -412,10 +485,7 @@ export function ThreadRail({
       thread={thread}
       current={thread.chat.id === activeId}
       onOpen={() => openThread(thread.booking.id)}
-      onDelete={(dots) => {
-        back.current = dots
-        setAsked(thread)
-      }}
+      onDelete={(dots) => askDelete(thread.chat, dots)}
     />
   )
 
@@ -423,7 +493,9 @@ export function ThreadRail({
     <div ref={rail} className="flex min-h-0 flex-1 flex-col">
       <TodayTab
         expanded={expanded}
-        current={activeId === sessions.today.id}
+        current={activeId === today.id}
+        empty={today.turns.length === 0 && !today.pending && !today.unread}
+        onDelete={(dots) => askDelete(today, dots)}
         onOpen={() => {
           // Drawn first, so it is Today's box that answers.
           flushSync(sessions.openToday)
@@ -462,7 +534,7 @@ export function ThreadRail({
           )}
         </div>
       )}
-      <Dialog open={asked !== null} onOpenChange={(open) => !open && !deleting && setAsked(null)}>
+      <Dialog open={asking} onOpenChange={(open) => !open && !deleting && setAsking(false)}>
         <DialogContent
           // Above the drawer (z-[71]), so below `lg` it dims too.
           overlayClassName="z-[72]"
@@ -478,7 +550,11 @@ export function ThreadRail({
         >
           <DialogHeader>
             <DialogTitle>Delete This Thread?</DialogTitle>
-            <DialogDescription>The booking and its approved tasks stay.</DialogDescription>
+            <DialogDescription>
+              {asked?.bookingId
+                ? 'The booking and its approved tasks stay.'
+                : 'Your booking threads and approved tasks stay.'}
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
             <DialogClose asChild>
@@ -493,13 +569,13 @@ export function ThreadRail({
               onClick={async () => {
                 if (!asked) return
                 setDeleting(true)
-                const deleted = await sessions.deleteThread(asked.chat)
+                const deleted = await sessions.deleteThread(asked)
                 setDeleting(false)
                 if (deleted) {
                   back.current = null
                   sessions.openToday()
                 } else notify.error('Could Not Delete The Thread. Try Again.')
-                setAsked(null)
+                setAsking(false)
               }}
             >
               {deleting ? 'Deleting…' : 'Delete Thread'}

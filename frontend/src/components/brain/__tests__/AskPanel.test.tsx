@@ -327,7 +327,7 @@ describe('AskPanel', () => {
     expect(chip).toBeTruthy()
     // A tile with its question's icon, as the Start frame draws it.
     expect(chip.closest('button')?.querySelectorAll('svg')).toHaveLength(2)
-    expect(screen.getAllByRole('button').filter((button) => button.textContent?.includes('?'))).toHaveLength(4)
+    expect(screen.getAllByRole('button').filter((button) => button.textContent?.includes('?'))).toHaveLength(3)
   })
 
   it('shows the question being answered above the Thinking card', async () => {

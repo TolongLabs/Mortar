@@ -7,10 +7,10 @@
  * request, answer and approve flow as the Ask Mortar AI modal. Threads are saved
  * by the server, one Today for each day, and an earlier day is read only.
  */
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ChevronRight } from 'lucide-react'
-import { bookingOpening, QUEUE_QUESTION, todayInMalaysia, type Booking } from '@mortar/core'
+import { todayInMalaysia, type Booking } from '@mortar/core'
 import { ChatThread, ThreadStatus } from '@/components/brain/ChatThread'
 import { Composer } from '@/components/brain/Composer'
 import { OpeningScene } from '@/components/brain/OpeningScene'
@@ -22,6 +22,7 @@ import { ThreadName } from '@/components/brain/ThreadName'
 import { useThreads, type Thread } from '@/components/brain/ThreadRail'
 import { ThreadRows } from '@/components/brain/ThreadRows'
 import { ThreadScroller } from '@/components/brain/ThreadScroller'
+import { useDashboardPage } from '@/components/brain/assistantPage'
 import type { Chat, ChatSessions } from '@/components/brain/chatSessions'
 import { askContext, useAsk } from '@/components/brain/useAsk'
 import { useBrief } from '@/components/brain/useBrief'
@@ -33,8 +34,6 @@ import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
 
-/** Suggested questions on the page, `What Needs Me Today?` first. */
-const QUESTIONS = 3
 /** One column for the heading, the composer and the cards, so their edges line up. */
 const COLUMN = 'mx-auto w-full max-w-[720px]'
 const OPENING_TITLE =
@@ -78,8 +77,8 @@ function ChatPane({
   onToday: () => void
   onThread: (bookingId: string) => void
 }) {
-  const composer = useAsk(sessions, chat, { bookingId: chat.bookingId })
-  const { context, chips, pass, retry } = composer
+  const composer = useAsk(sessions, chat, { bookingId: chat.bookingId, page: useDashboardPage() })
+  const { context, opening, questions, missed, pass, retry } = composer
   const { persona, profile } = usePersona()
   const { snapshot } = useSnapshot()
   const lists = useToday(brief, queue)
@@ -105,11 +104,7 @@ function ChatPane({
   // Until its saved turns were looked for, a chat with nothing in it is not known to be new.
   const fresh = !started && chat.history === 'loaded'
   useFit(pane, fresh)
-  const last = chat.turns[chat.turns.length - 1]
-  const missed = !thinking && !!last && !last.restored && !last.answer && !last.reply
   const today = !booking && !earlierDay
-  const opening = useMemo(() => booking && context && bookingOpening(context, booking.id), [booking, context])
-  const questions = booking ? (opening?.questions ?? []) : [QUEUE_QUESTION, ...chips].slice(0, QUESTIONS)
   const side = useSidePane(prefs, { beside: started, preferred: today })
   // Newest answer first. A thread's own booking is there from the start, so an answer does not open the pane.
   const cited = [...chat.turns].reverse().flatMap((turn) => (turn.answer ?? turn.reply)?.citations ?? [])

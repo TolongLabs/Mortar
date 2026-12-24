@@ -162,12 +162,19 @@ function freshStore(owner: string, saved: boolean) {
     listed: false,
     /** Signed out: nothing is read, which would open a session again. */
     closed: false,
-    dashboard: '/chase',
+    /** The last dashboard address of this visit. Unset until there is one. */
+    dashboard: undefined as string | undefined,
     lost: [] as string[]
   }
 }
 
 type Store = ReturnType<typeof freshStore>
+
+/** The saved list's row for a chat. */
+const rowOf = (rows: SavedChats, chat: Chat) =>
+  chat.bookingId
+    ? rows.bookings.find((r) => r.bookingId === chat.bookingId)
+    : [rows.today, ...rows.earlierDays].find((r) => r?.day === chat.day)
 
 /** Adds the server's threads to the chats. A chat already here keeps its id, so nothing typed or asked moves. */
 function withList(store: Store, list: SavedChats): Store {
@@ -311,10 +318,7 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
         const rows = await readList()
         // Cleared or another profile since: this chat is gone, and its turns are not asked for.
         if (live.current !== key) return false
-        const row = chat.bookingId
-          ? rows.bookings.find((r) => r.bookingId === chat.bookingId)
-          : [rows.today, ...rows.earlierDays].find((r) => r?.day === chat.day)
-        const id = chat.savedId ?? row?.id
+        const id = chat.savedId ?? rowOf(rows, chat)?.id
         const turns = id ? (await reach(saved, () => fetchChat(id))).turns : []
         // The update is by chat id, so one that was cleared or switched away from is not there to change.
         // At midnight Today starts again under the same id, and these are the old day's.
@@ -386,7 +390,7 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
   /** Sign-out: clears, and reads nothing until the page is opened again. */
   const close = useCallback(() => {
     clear()
-    setStore((s) => ({ ...s, closed: true }))
+    setStore((s) => ({ ...s, closed: true, dashboard: undefined }))
   }, [clear])
 
   const reopen = useCallback(() => {
@@ -433,26 +437,38 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
     setStore((s) => ({ ...s, lost: s.lost.filter((id) => id !== bookingId) }))
   }, [])
 
-  /** Takes a thread off the page and stops its request, so nothing late can reach it. */
-  const dropThread = useCallback((chatId: string) => {
-    requests.current.get(chatId)?.controller.abort()
-    requests.current.delete(chatId)
-    // The list is read again if the booking's thread is started again: the server may still hold it.
-    listing.current = undefined
-    setStore((s) => ({
-      ...s,
-      listed: false,
-      chats: s.chats.filter((c) => c.id !== chatId),
-      activeId: s.activeId === chatId ? s.todayId : s.activeId
-    }))
-  }, [])
+  /** Takes a thread off the page and stops its request, so nothing late can reach it. Today starts again, empty. */
+  const dropThread = useCallback(
+    (chatId: string) => {
+      requests.current.get(chatId)?.controller.abort()
+      requests.current.delete(chatId)
+      // The list is read again if the booking's thread is started again: the server may still hold it.
+      listing.current = undefined
+      const fresh = newChatEntry(saved)
+      setStore((s) => {
+        const gone = s.chats.find((c) => c.id === chatId)
+        const rest = s.chats.filter((c) => c.id !== chatId)
+        const todayId = chatId === s.todayId ? fresh.id : s.todayId
+        // Past midnight the new day may have a thread of its own to read.
+        const today: Chat = gone?.day === fresh.day ? { ...fresh, history: 'loaded' } : fresh
+        return {
+          ...s,
+          listed: false,
+          chats: chatId === s.todayId ? [today, ...rest] : rest,
+          todayId,
+          activeId: s.activeId === chatId ? todayId : s.activeId
+        }
+      })
+    },
+    [saved]
+  )
 
-  /** Deletes a booking's thread, on the server first. `false` when that failed and the thread stays. */
+  /** Deletes a thread, on the server first. `false` when that failed and the thread stays. */
   const deleteThread = useCallback(
     async (chat: Chat): Promise<boolean> => {
       try {
         // Looked up now: a thread first asked here was made by the server, and the page was not told its id.
-        const row = (await reach(saved, fetchChats)).bookings.find((r) => r.bookingId === chat.bookingId)
+        const row = rowOf(await reach(saved, fetchChats), chat)
         if (row) await reach(saved, () => deleteChat(row.id))
       } catch (error) {
         // Already gone.
@@ -814,7 +830,10 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
     startThread,
     dropThread,
     deleteThread,
-    dashboard: store.dashboard,
+    /** Where Dashboard goes. */
+    dashboard: store.dashboard ?? '/chase',
+    /** The dashboard address the person was last on. The Guided Tour's pages are not the person's. */
+    visited: saved ? store.dashboard : undefined,
     send,
     askAbout,
     stop,
