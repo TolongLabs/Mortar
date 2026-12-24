@@ -32,7 +32,7 @@ function text(limit: number): string {
 
 const node = (id: string, more: Partial<DiagramNode> = {}): DiagramNode => ({
   id,
-  label: text(48),
+  label: text(80),
   note: maybe(() => text(72)),
   shape: 'step',
   state: maybe(() => pick(['done', 'current', 'blocked', 'to_come'] as const)),

@@ -62,13 +62,17 @@ export const DIAGRAM_LIMITS = {
   /** Levels of a `map`, its root included. */
   depth: 4,
   title: 60,
-  label: 48,
-  note: 72,
+  /** More than the model is asked for (`ASKED`): the drawing wraps, and a few letters over are no reason to refuse. */
+  label: 80,
+  note: 110,
   lane: 24,
   when: 24,
   edge: 24,
   axis: 24
 } as const satisfies { nodes: Record<DiagramForm, readonly [number, number]> } & Record<string, unknown>
+
+/** What the model is asked to keep to, which reads best. */
+const ASKED = { label: 48, note: 72 }
 
 const text = (description: string) => ({ type: 'string', description })
 
@@ -113,8 +117,8 @@ export const DIAGRAM_DECLARATION = {
           type: 'object',
           properties: {
             id: text('A short id of your own, such as a, b, c'),
-            label: text(`At most ${DIAGRAM_LIMITS.label} characters. A decision is a short question`),
-            note: text(`Optional: one short line under it, at most ${DIAGRAM_LIMITS.note} characters`),
+            label: text(`At most ${ASKED.label} characters. A decision is a short question`),
+            note: text(`Optional: one short line under it, at most ${ASKED.note} characters`),
             shape: { type: 'string', enum: ['start', 'step', 'decision', 'end'], description: 'flow and lanes only' },
             state: {
               type: 'string',
@@ -351,7 +355,7 @@ export const composeDiagram: Compose<DiagramBlock> = (args, ledger, mask, mayNam
   try {
     return {
       block: draw(args, ledger, mask, mayName, now),
-      text: 'Shown under your words. Say in a sentence or two what matters in it, without listing its parts.'
+      text: 'The person sees it. Say in a sentence or two what matters in it, without listing its parts or saying where it is.'
     }
   } catch (e) {
     if (!(e instanceof Refused)) throw e

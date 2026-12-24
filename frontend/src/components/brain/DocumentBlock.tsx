@@ -128,7 +128,7 @@ export function DocumentBlock({ block }: { block: DocumentBlockData }) {
           aria-label={`Text Of ${block.title}`}
           value={text}
           onChange={(event) => setEdited(event.target.value)}
-          className="max-h-[420px] min-h-40 rounded-v2-sm border-v2-strong text-[16px] leading-6 text-v2-text focus-visible:border-v2-focus focus-visible:ring-2 focus-visible:ring-v2-focus md:text-[15px]"
+          className="max-h-[420px] min-h-40 text-[16px] leading-6 md:text-[15px]"
         />
       ) : (
         // A fold never hides what the keyboard has reached.

@@ -131,7 +131,7 @@ describe('each form', () => {
         ]
       }) as never
     )
-    expect(text).toContain('Shown')
+    expect(text).toContain('The person sees it')
   })
 
   test('lanes: a lane nobody uses is dropped, and two nodes may share a label', () => {
@@ -250,8 +250,8 @@ describe('words and figures', () => {
     ],
     ['a booking id written otherwise', flow({}, [node('a', 'Send', { bookingId: 'XX-0042' }), STEPS[1]!]), 'bookingId'],
     ['two lines', flow({ title: 'One\nTwo' }), 'one line'],
-    ['a long label', flow({}, [node('a', 'x'.repeat(49)), STEPS[1]!]), 'over 48'],
-    ['a long note', flow({}, [node('a', 'Send', { note: 'x'.repeat(73) }), STEPS[1]!]), 'over 72'],
+    ['a long label', flow({}, [node('a', 'x'.repeat(81)), STEPS[1]!]), 'over 80'],
+    ['a long note', flow({}, [node('a', 'Send', { note: 'x'.repeat(111) }), STEPS[1]!]), 'over 110'],
     ['a long edge label', flow({ edges: [{ from: 'a', to: 'b', label: 'x'.repeat(25) }] }), 'over 24'],
     ['a long lane', lanes({ lanes: ['x'.repeat(25), 'Bank'] }), 'over 24'],
     ['a number in a lane', lanes({ lanes: ['Desk 9', 'Bank'] }), 'no result gave'],

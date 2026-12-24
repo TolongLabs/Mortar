@@ -82,7 +82,7 @@ export function runWhatIf(
     block: { kind: 'what_if', ...projection, change, drawnAt },
     bookingIds,
     text: [
-      'Shown under your words, with a slider for the change.',
+      'The person sees it, with a slider for the change.',
       `at the past pace ${span}: about ${projectionCount(measure, past)}`,
       `at a pace ${Math.abs(change)}% ${change < 0 ? 'slower' : 'faster'} ${span}: about ${projectionCount(measure, changed)}`,
       `difference: ${difference}`,

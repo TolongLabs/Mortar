@@ -415,6 +415,9 @@ export function createAssistant(options: AssistantOptions) {
 
       let proposed = false
       let reminded = false
+      /** A document is a card too, so "it is on the card" is true once one is shown; a waiting approval still is not. */
+      const claims = (text: string) =>
+        claimsCard(blocks.some((b) => b.kind === 'document') ? text.replace(/\bon the card\b/gi, '') : text)
       // The reminder below brings two calls of its own, for the tool and its sentence, even after the last round.
       for (let round = 0; round < (emit ? MAX_WEB_TOOL_ROUNDS : MAX_TOOL_ROUNDS) + (reminded ? 2 : 0); round += 1) {
         const gate = createAnswerGate(mask.restore, known)
@@ -434,7 +437,7 @@ export function createAssistant(options: AssistantOptions) {
           if (round === 0 || (reminded && !proposed)) return
           live = true
           held += gate.push(piece)
-          if (!proposed && claimsCard(shown + space + held)) return
+          if (!proposed && claims(shown + space + held)) return
           release(held)
           held = ''
         }
@@ -476,7 +479,7 @@ export function createAssistant(options: AssistantOptions) {
           const rest = held + (live ? '' : gate.push(parts.map((p) => p.text ?? '').join(' '))) + gate.flush()
           const words = (shown + space + rest).trim()
           // Asked again, a model can copy its last answer's "it is on the card" and call nothing.
-          if (!proposed && claimsCard(words)) {
+          if (!proposed && claims(words)) {
             takeBack()
             if (reminded) break
             reminded = true

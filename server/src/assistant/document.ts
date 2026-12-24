@@ -66,8 +66,7 @@ const BARRED: readonly [RegExp, string][] = [
 /** Control and format characters; a body keeps its new lines. */
 const UNSEEN = /[\p{C}\u2028\u2029]/u
 
-const SHOWN =
-  'The document is on a card under your words. In one sentence, say what it is and what to check, and repeat none of it.'
+const SHOWN = 'The person sees the document. In one sentence, say what it is and what to check, and repeat none of it.'
 
 /** The document, or null with a reason the model can act on. `args` are the model's own, still masked. */
 export const composeDocument: Compose<DocumentBlock> = (args, _ledger, mask, mayName, now) => {

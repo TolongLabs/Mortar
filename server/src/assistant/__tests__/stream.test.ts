@@ -362,6 +362,16 @@ describe('an answer that claims a card nobody made', () => {
     expect(held(events)).toBe(MADE)
   })
 
+  test('may say a document is on the card once one is shown, but not that an approval waits', async () => {
+    const memo: Step[] = [start, ...toolCall('show_document', { form: 'memo', title: 'Handover', body: 'Call Gin.' })]
+    const shown = await run(memo, said('The memo is on the card.'))
+    expect(shown.bodies).toHaveLength(2)
+    expect(answerIn(shown.events)).toBe('The memo is on the card.')
+    const claimed = await run(memo, said(MADE), said('Check the memo first.'))
+    expect(claimed.bodies).toHaveLength(3)
+    expect(answerIn(claimed.events)).toBe('Check the memo first.')
+  })
+
   test('after a proposal the tool refused is not believed either', async () => {
     const refused: Step[] = [start, ...toolCall('propose_add_task', { ...TASK, bookingId: 'BK-7777' })]
     const { events, rows, bodies } = await run(refused, said(CLAIM), said(CLAIM))
