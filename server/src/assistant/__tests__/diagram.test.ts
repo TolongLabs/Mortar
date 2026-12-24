@@ -222,6 +222,9 @@ describe('words and figures', () => {
   )
 
   test.each([
+    ['a count in words', flow({ title: 'Ninety Bookings Stalled' }), 'in words'],
+    ['a share in words', flow({ title: 'Two Percent Wait' }), 'in words'],
+    ['an amount in words', flow({ title: 'Two Million Ringgit At Risk' }), 'in words'],
     ['a number no result gave', flow({ title: '900 Units' }), 'which no result gave'],
     ["a buyer's own number in a message", flow({ title: 'Pay 888' }), 'which no result gave'],
     ['a playbook figure in a general drawing', flow({ title: 'Call After 14 Days' }), 'which no result gave'],

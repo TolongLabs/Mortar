@@ -1021,3 +1021,41 @@ describe('show_analysis web-only block tool', () => {
     expect(answer).toBe('Here is what the records show.')
   })
 })
+
+test('a document shown before reaches the model masked like an earlier answer, and its bookings may be named again', async () => {
+  const id = SNAPSHOT.bookings[0]!.id
+  const body = `Call Puan Zaleha Contoh, the wife, about ${id}.`
+  const earlier = {
+    question: 'Write a memo',
+    answer: 'The memo is ready.',
+    status: 'complete',
+    citations: [],
+    bookingIds: [],
+    actions: [],
+    suggestions: [],
+    createdAt: DRAWN_AT.toISOString(),
+    blocks: [{ kind: 'document', form: 'memo', title: 'Handover', to: null, subject: null, body, drawnAt: '' }]
+  }
+  const chat = { id: 'chat-1', day: '2026-12-22', bookingId: null, createdAt: '', updatedAt: '', usedAt: '' }
+  const db = {
+    ...makeDb(),
+    chats: {
+      ensure: async () => 'chat-1',
+      get: async () => ({ ...chat, questionCount: 1, turns: [earlier] }),
+      saveTurn: async () => true
+    }
+  } as unknown as Database
+  const model = mockGemini([{ text: `Shorter: call about ${id}.` }])
+  const assistant = createAssistant({ db, apiKey: 'test', fetchImpl: model.fetchImpl, now: () => DRAWN_AT })
+  const request = new Request('http://test/api/assistant/stream', {
+    method: 'POST',
+    body: JSON.stringify({ question: 'Shorten it', save: true })
+  })
+  const events = await readStream(await assistant.stream!({ req: request, profile: MANAGER }))
+  const sent = JSON.stringify(model.bodies[0]!.contents)
+  expect(sent).toContain('The last document you showed')
+  expect(sent).toContain('the wife')
+  expect(sent).not.toContain('Zaleha')
+  const [answer] = events.flatMap((e) => (e.type === 'answer' ? [e.answer.answer] : []))
+  expect(answer).toBe(`Shorter: call about ${id}.`)
+})

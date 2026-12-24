@@ -106,6 +106,14 @@ const STREET_NAME = /\b\d{1,4}[A-Z]?,? +(?:\p{Lu}[\p{L}'-]* ){1,3}(?:Road|Rd|Str
 /** The first private-use character: stands in for a kept piece while the text around it is read. */
 const HELD = 0xe000
 
+/** The masker joins spaces, and a nested list is told by the ones its lines begin with. */
+const keepIndents = (clean: (text: string) => string) => (text: string) => {
+  const before = text.split('\n')
+  const after = clean(text).split('\n')
+  if (before.length !== after.length) return after.join('\n')
+  return after.map((line, i) => /^ */.exec(before[i]!)![0] + line.trimStart()).join('\n')
+}
+
 /**
  * What a thread may store: names and amounts come back through mask-turn's `restore`, as on the page, and nothing
  * else does. A saved text outlives its question, so it is also read for numbers and streets the masker cannot tell.
@@ -265,7 +273,7 @@ export function createChatStore(sql: SQL): ChatStore {
           // A full thread makes room by losing its oldest turn.
           await tx`delete from assistant_turns where id in (
             select id from assistant_turns where chat_id = ${chatId} order by id desc offset ${MAX_TURNS - 1})`
-          const scrub = scrubWith(mask)
+          const scrub = keepIndents(scrubWith(mask))
           // Mortar wrote a block's message, so it is kept as drawn: with no name taught, "Hi Test," stays a first name.
           const scrubDrawn = scrubWith(createTurnMask(), true)
           // A bank's, a project's and a unit's name are typed by staff.

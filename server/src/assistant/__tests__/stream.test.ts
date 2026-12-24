@@ -367,9 +367,15 @@ describe('an answer that claims a card nobody made', () => {
     const shown = await run(memo, said('The memo is on the card.'))
     expect(shown.bodies).toHaveLength(2)
     expect(answerIn(shown.events)).toBe('The memo is on the card.')
-    const claimed = await run(memo, said(MADE), said('Check the memo first.'))
-    expect(claimed.bodies).toHaveLength(3)
-    expect(answerIn(claimed.events)).toBe('Check the memo first.')
+    for (const claim of [
+      MADE,
+      'The task is on the card for your approval.',
+      'The memo and the task are on the card.'
+    ]) {
+      const claimed = await run(memo, said(claim), said('Check the memo first.'))
+      expect(claimed.bodies).toHaveLength(3)
+      expect(answerIn(claimed.events)).toBe('Check the memo first.')
+    }
   })
 
   test('after a proposal the tool refused is not believed either', async () => {

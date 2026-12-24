@@ -192,7 +192,7 @@ function draw(
   mayName: ReadonlySet<string>,
   now: Date
 ): DiagramBlock {
-  const check = createWordCheck(ledger, mask, mayName, { anyNumberWords: true })
+  const check = createWordCheck(ledger, mask, mayName, { smallNumberWords: true })
   const form = DIAGRAM_FORMS.find((known) => known === args.form)
   if (!form) return refuse(`form is one of ${DIAGRAM_FORMS.join(', ')}.`)
   let basis = DIAGRAM_BASES.find((known) => known === args.basis)

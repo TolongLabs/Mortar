@@ -63,6 +63,7 @@ import {
 import { composeDiagram } from './diagram'
 import { composeDocument } from './document'
 import { composeFigures, createFigureLedger } from './figures'
+import { shapeAsked } from './shape'
 import { lastShown } from './shown'
 import { generateSuggestions } from './suggestions'
 import {
@@ -297,11 +298,12 @@ export function createAssistant(options: AssistantOptions) {
       }
       // The booking the person is looking at, and any the question or history names, are known before the first call.
       // So are the buyers they name: "Gin" and the search's "Gin Tan Jia Yi" must be one person to the model.
-      const said = [input.question, ...input.history.flatMap((t) => [t.question, t.answer])].join(' ')
+      const said = [input.question, ...shownBefore, ...input.history.flatMap((t) => [t.question, t.answer])].join(' ')
       const asked = buyersNamed(input.question, scoped.bookings)
       for (const id of asked) known.add(id)
       // A follow-up may name what the last answers named, as long as the person may still see it.
       for (const turn of input.history) for (const id of cited(turn.answer, allowedBookingIds)) known.add(id)
+      for (const id of cited(shownBefore, allowedBookingIds)) known.add(id)
       for (const id of reach.from ?? []) used.add(id)
       dependenciesRead = true
       teach([...known, ...used, said, ...buyersNamed(said, scoped.bookings)].join(' '))
@@ -391,6 +393,7 @@ export function createAssistant(options: AssistantOptions) {
         conclude(answer)
         return withExtras(answer)
       }
+      const shape = emit && !drawn ? shapeAsked(input.question) : ''
       const contents: ModelContent[] = [
         ...input.history.flatMap((turn) => [
           { role: 'user' as const, parts: [{ text: mask.maskAsked(turn.question, isOwnQuestion(turn.question)) }] },
@@ -404,11 +407,12 @@ export function createAssistant(options: AssistantOptions) {
         {
           role: 'user' as const,
           parts: [
-            // Mortar's own words apart from the names in it, and those are of bookings taught above.
-            ...(shownBefore ? [{ text: mask.maskAsked(shownBefore, true) }] : []),
+            // The model's own words, like an earlier answer: a name in them may be on no case.
+            ...(shownBefore ? [{ text: mask.mask(shownBefore) }] : []),
             ...userParts(input, asked, Boolean(turn), drawn).map((p) => ({
               text: mask.maskAsked(p.text, isOwnQuestion(input.question))
-            }))
+            })),
+            ...(shape ? [{ text: shape }] : [])
           ]
         }
       ]
@@ -417,7 +421,7 @@ export function createAssistant(options: AssistantOptions) {
       let reminded = false
       /** A document is a card too, so "it is on the card" is true once one is shown; a waiting approval still is not. */
       const claims = (text: string) =>
-        claimsCard(blocks.some((b) => b.kind === 'document') ? text.replace(/\bon the card\b/gi, '') : text)
+        claimsCard(blocks.some((b) => b.kind === 'document') ? text.replace(CARD_CLAUSE, documentClause) : text)
       // The reminder below brings two calls of its own, for the tool and its sentence, even after the last round.
       for (let round = 0; round < (emit ? MAX_WEB_TOOL_ROUNDS : MAX_TOOL_ROUNDS) + (reminded ? 2 : 0); round += 1) {
         const gate = createAnswerGate(mask.restore, known)
@@ -910,6 +914,13 @@ const claimsCard = (text: string) =>
       const at = clause.search(CLAIMS_CARD)
       return at >= 0 && !/\b(?:no|not|nothing|none|never)\b|n['\u2019]t\b/i.test(clause.slice(0, at))
     })
+const CARD_CLAUSE = /[^.!?;\n]*\bon the card\b[^.!?;\n]*/gi
+/** Drops a clause that says a document is on its card, and keeps one that speaks of a change as well. */
+const documentClause = (clause: string) =>
+  /\b(?:memo|document|email|letter|note|report|checklist|agenda|minutes|procedure|message|draft)\b/i.test(clause) &&
+  !/\b(?:tasks?|changes?|updates?|proposals?|approv\w*|propos\w*|confirm\w*)\b/i.test(clause)
+    ? ''
+    : clause
 const NO_CARD =
   'No card exists: no propose tool made one for this question. If you have a propose tool and the person asked for a change, call it now. Otherwise answer again without mentioning a card or a proposal.'
 

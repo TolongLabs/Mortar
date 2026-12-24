@@ -314,13 +314,14 @@ export type Compose<Block> = (
 
 /**
  * Checks the words the model writes on a drawing. `mask` and `mayName` are the ones its answer passes, and `raw` is still
- * masked. `anyNumberWords` is for a drawing that plots no figure, where "two banks" is ordinary speech.
+ * masked. `smallNumberWords` is for a drawing that plots no figure, where "two banks" is ordinary speech: up to four, and
+ * no more, since "ninety bookings" is a figure in any spelling.
  */
 export function createWordCheck(
   ledger: FigureLedger,
   mask: Mask,
   mayName: ReadonlySet<string>,
-  { anyNumberWords = false } = {}
+  { smallNumberWords = false } = {}
 ) {
   /**
    * A title, heading, label or cell of words: checked, then as a person sees it. A number in it must be in `lines` or
@@ -361,8 +362,10 @@ export function createWordCheck(
       return refuse(`${what} has "${found.trim()}", which no result gave you. Leave it out of the words.`)
     })
     if (/\p{N}/u.test(left)) refuse(`${what} has a number no result gave you. Leave it out of the words.`)
-    for (const [word] of anyNumberWords ? [] : left.matchAll(NUMBER_WORD)) {
+    for (const { 0: word, index } of left.matchAll(NUMBER_WORD)) {
       const at = NUMBER_WORDS.indexOf(word.toLowerCase())
+      const share = /^ ?(?:%|per ?cent)/i.test(left.slice(index + word.length))
+      if (smallNumberWords && at >= 0 && at <= 2 && !share) continue
       if (at < 0 || at + 2 !== counts)
         refuse(`${what} has the number "${word}" in words. Write figures as a result does.`)
     }

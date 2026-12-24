@@ -620,6 +620,55 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     expect(turn!.blocks).toEqual([figures('Call [hidden]', 'On [hidden]', 'At [hidden]', 'Or [hidden]')])
   })
 
+  test('every word of a diagram and a document is scrubbed, and a nested list keeps its indent', async () => {
+    const chat = (await chats.ensure(OWNER, { kind: 'day', day: '2026-12-16' }, CLOCK))!
+    const blocks = (phone: string) => [
+      {
+        kind: 'diagram' as const,
+        form: 'lanes' as const,
+        title: `Title ${phone}`,
+        basis: 'general' as const,
+        lanes: [`Lane ${phone}`],
+        axes: { x: [`Left ${phone}`, `Right ${phone}`], y: [`Low ${phone}`, `High ${phone}`] } as {
+          x: [string, string]
+          y: [string, string]
+        },
+        nodes: [
+          {
+            id: 'n1',
+            label: `Label ${phone}`,
+            note: `Note ${phone}`,
+            shape: 'step' as const,
+            state: null,
+            lane: `Lane ${phone}`,
+            when: `When ${phone}`,
+            parent: null,
+            x: null,
+            y: null,
+            bookingId: null
+          }
+        ],
+        edges: [{ from: 'n1', to: 'n1', label: `Edge ${phone}` }],
+        drawnAt: CLOCK.toISOString()
+      },
+      {
+        kind: 'document' as const,
+        form: 'email' as const,
+        title: `Title ${phone}`,
+        to: `To ${phone}`,
+        subject: `Subject ${phone}`,
+        body: `- Call ${phone}\n  - then file it`,
+        drawnAt: CLOCK.toISOString()
+      }
+    ]
+    const turn = { status: 'complete' as const, citations: [], bookingIds: [], actions: [] }
+    const answer = '- First\n  - then this'
+    await chats.saveTurn(OWNER, chat, { ...turn, question: 'Both?', answer, blocks: blocks('012-000 0000') }, CLOCK)
+    const [saved] = await readThread(chat)
+    expect(saved!.blocks).toEqual(blocks('[hidden]'))
+    expect(saved!.answer).toBe(answer)
+  })
+
   test('a drawn block keeps its project and paper, and no number typed into a bank', async () => {
     const id = await booking()
     const chat = (await chats.ensure(OWNER, { kind: 'day', day: '2026-12-16' }, CLOCK))!
