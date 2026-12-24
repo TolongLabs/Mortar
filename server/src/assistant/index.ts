@@ -57,11 +57,19 @@ import {
   type AssistantBlock
 } from './blocks'
 import { generateSuggestions } from './suggestions'
+import {
+  createThreadTools,
+  isThreadTool,
+  THREAD_DECLARATIONS,
+  threadTimes,
+  type ThreadAsk,
+  type ThreadReply
+} from './threads'
 import { WRITE_DECLARATIONS, runTool, TOOL_DECLARATIONS, type ToolInput } from './tools'
 import { body, json } from '../util'
 
 export type { AssistantAbout } from './guardrails'
-export type { AssistantBlock, BankEmailBlock, NextStepBlock, ReadingBlock } from './blocks'
+export type { AssistantBlock, BankEmailBlock, NextStepBlock, ReadingBlock, ThreadAskBlock } from './blocks'
 
 /**
  * Four rounds of tools. In practice one does it, a question that needs two is
@@ -131,14 +139,17 @@ export function createAssistant(options: AssistantOptions) {
     profile?: StaffProfile,
     write?: WriteContext,
     thread?: OpenThread,
-    aboutResult?: AboutBlockResult
+    aboutResult?: AboutBlockResult,
+    /** `threads`: asked in a saved Today thread, which may reach the booking threads. `budgetMs`: a thread Today asks. */
+    reach: { threads?: boolean; budgetMs?: number } = {}
   ): Promise<AssistantAnswer> {
     // One deadline for the whole request, the tool loop included. A fresh timer
     // per turn would let four rounds outlive the browser's own patience, and a
     // caller who has already gone away would keep paying for it.
     const controller = new AbortController()
-    const budget = options.timeoutMs ?? ASSISTANT_TIMEOUT_MS
-    const timer = setTimeout(() => controller.abort(), budget)
+    const budget = reach.budgetMs ?? options.timeoutMs ?? ASSISTANT_TIMEOUT_MS
+    const startedAt = Date.now()
+    let timer = setTimeout(() => controller.abort(), budget)
     if (caller?.aborted) controller.abort()
     caller?.addEventListener('abort', () => controller.abort(), { once: true })
     /** Ends a stopped question before it does anything more. */
@@ -179,7 +190,9 @@ export function createAssistant(options: AssistantOptions) {
       ...(turn?.actions.length ? { actions: turn.actions } : {})
     })
     /** What stands in for an answer the model did not write. A drawing already holds one. */
-    const nothingSaid = () => (blocks.some(isDrawingBlock) ? SEE_DRAWING : noAnswer(input, Boolean(turn)))
+    const nothingSaid = () =>
+      blocks.some(isDrawingBlock) ? SEE_DRAWING : threadAnswered() ? SEE_THREADS : noAnswer(input, Boolean(turn))
+    const threadAnswered = () => blocks.some((b) => b.kind === 'thread_ask' && b.status === 'answered')
     /** The text the page holds: every delta since the last reset. */
     let shown = ''
     const say = (text: string) => {
@@ -293,6 +306,35 @@ export function createAssistant(options: AssistantOptions) {
         if (label) emit?.({ type: 'tool_result', label })
         return text
       }
+      const threads =
+        reach.threads && model
+          ? createThreadTools({
+              db: options.db,
+              profile: profile!,
+              now,
+              async learn(ids) {
+                for (const id of ids) used.add(id)
+                for (const id of await inReach(ids.join(' '))) known.add(id)
+                teach(ids.join(' '))
+              },
+              read: (text) => shortened(mask.mask(text)),
+              show(text) {
+                const gate = createAnswerGate(mask.restore, known)
+                return (gate.push(text) + gate.flush()).trim()
+              },
+              spend: () => limiter.countThread(),
+              send: (block) => emit?.({ type: 'block', block }),
+              ask: (bookingId, question) =>
+                askThread(
+                  bookingId,
+                  question,
+                  model,
+                  profile!,
+                  controller.signal,
+                  threadTimes(budget, Date.now() - startedAt).child
+                )
+            })
+          : undefined
       // A Forecast card's own question or a first-view row always draws its block before the model is called.
       const card =
         emit && !aboutResult && ANALYSIS_NAMES.find((name) => FORECAST_CARD_QUESTIONS[name] === input.question.trim())
@@ -349,9 +391,21 @@ export function createAssistant(options: AssistantOptions) {
         }
         const response = await callModel(model, {
           // Only the stream route has a reader that draws lists and tables: the web page and modal.
-          systemInstruction: systemPrompt(input.persona, page, Boolean(turn), todayInMalaysia(now()), Boolean(emit)),
+          systemInstruction: systemPrompt(
+            input.persona,
+            page,
+            Boolean(turn),
+            todayInMalaysia(now()),
+            Boolean(emit),
+            Boolean(threads)
+          ),
           contents,
-          tools: [...TOOL_DECLARATIONS, ...(emit ? WEB_BLOCK_DECLARATIONS : []), ...(turn ? WRITE_DECLARATIONS : [])],
+          tools: [
+            ...TOOL_DECLARATIONS,
+            ...(emit ? WEB_BLOCK_DECLARATIONS : []),
+            ...(threads ? THREAD_DECLARATIONS : []),
+            ...(turn ? WRITE_DECLARATIONS : [])
+          ],
           signal: controller.signal,
           fetchImpl: options.fetchImpl,
           // Only the stream route has somewhere to send pieces.
@@ -409,6 +463,8 @@ export function createAssistant(options: AssistantOptions) {
         // Words ahead of a tool call are not the answer.
         takeBack()
         const results: { name: string; text: string }[] = []
+        /** The threads this round asks, run together once its other tools are done. */
+        const asks: { ask: ThreadAsk; result: { name: string; text: string } }[] = []
         for (const call of calls) {
           const name = call.name ?? ''
           // A tool can say something about the booking it was asked for without writing its id back.
@@ -443,6 +499,16 @@ export function createAssistant(options: AssistantOptions) {
           }
           const label = toolLabel(name)
           if (label) emit?.({ type: 'tool_call', label })
+          if (threads && isThreadTool(name)) {
+            // The question stays masked here: a person sees it, so it passes the answer's gate.
+            const read = await threads.use(name, { ...call.args, bookingId: about })
+            carryOn()
+            const result = { name, text: typeof read === 'string' ? read : '' }
+            results.push(result)
+            if (typeof read !== 'string') asks.push({ ask: read, result })
+            if (label) emit?.({ type: 'tool_result', label })
+            continue
+          }
           const args = mask.unmaskDeep(call.args ?? {})
           const text = await runTool(name, args as ToolInput, profile!, options.db, Boolean(turn), used)
           carryOn()
@@ -451,6 +517,17 @@ export function createAssistant(options: AssistantOptions) {
           teach(text)
           results.push({ name, text })
           if (label) emit?.({ type: 'tool_result', label })
+        }
+        if (asks.length > 0) {
+          clearTimeout(timer)
+          timer = setTimeout(() => controller.abort(), threadTimes(budget, Date.now() - startedAt).left)
+          const done = await Promise.all(asks.map(({ ask }) => ask.run()))
+          carryOn()
+          done.forEach(({ text, card }, i) => {
+            asks[i]!.result.text = text
+            blocks.push(card)
+            toSave.push(card)
+          })
         }
         contents.push({ role: 'model', parts })
         contents.push({
@@ -469,8 +546,8 @@ export function createAssistant(options: AssistantOptions) {
       conclude(answer)
       return withExtras(answer)
     } catch (e) {
-      // An analysis or first-view block already drawn answers the question without the model.
-      if (!caller?.aborted && (blocks.some((b) => b.kind === 'analysis') || Boolean(aboutResult))) {
+      // An analysis, a first-view block or a thread's answer already shown answers the question without the model.
+      if (!caller?.aborted && (blocks.some((b) => b.kind === 'analysis') || threadAnswered() || Boolean(aboutResult))) {
         console.error('ask mortar:', e instanceof Error ? e.message : String(e))
         takeBack()
         const text = aboutResult?.fallback ?? nothingSaid()
@@ -513,6 +590,37 @@ export function createAssistant(options: AssistantOptions) {
         })
         if (kept) emit?.({ type: 'saved' })
       }
+    }
+  }
+
+  /**
+   * Today's question to a booking's thread: the plain answer flow with that thread's own saved turns, saved there. With
+   * no `emit`, `conversation` or `reach.threads` it is offered only the read-only tools. It never throws, so a thread
+   * that fails costs only its own part.
+   */
+  async function askThread(
+    bookingId: string,
+    question: string,
+    model: ModelTarget,
+    profile: StaffProfile,
+    signal: AbortSignal,
+    budgetMs: number
+  ): Promise<ThreadReply> {
+    let bookingIds: string[] = []
+    try {
+      const thread = await openThread(options.db.chats!, profile.id, bookingId, now)
+      if (!thread.id) return { answer: null, bookingIds }
+      const save: OpenThread['save'] = (turn) => {
+        bookingIds = turn.bookingIds
+        return thread.save(turn)
+      }
+      const input = { question, persona: profile.persona, bookingId, history: [], image: null, page: null }
+      const kept = { ...thread, save }
+      const { answer } = await ask(input, model, signal, undefined, profile, undefined, kept, undefined, { budgetMs })
+      return { answer, bookingIds }
+    } catch (e) {
+      if (!signal.aborted) console.error('ask mortar: thread:', e instanceof Error ? e.message : String(e))
+      return { answer: null, bookingIds }
     }
   }
 
@@ -577,7 +685,8 @@ export function createAssistant(options: AssistantOptions) {
         const onAbort = () => disconnect.abort()
         req.signal.addEventListener('abort', onAbort, { once: true })
         if (req.signal.aborted) onAbort()
-        void ask(parsed, model, disconnect.signal, send, profile, undefined, thread, aboutResult)
+        const threads = Boolean(thread?.id) && !parsed.bookingId && !aboutResult
+        void ask(parsed, model, disconnect.signal, send, profile, undefined, thread, aboutResult, { threads })
           .catch((e) => {
             if (disconnect.signal.aborted) return
             console.error('ask mortar:', e instanceof Error ? e.message : String(e))
@@ -626,7 +735,10 @@ function toolLabel(name: string): string | null {
     show_buyer_message: 'Drafting A Message To The Buyer',
     show_booking_progress: 'Drawing Booking Progress',
     show_forecast_chart: 'Drawing The Forecast',
-    show_analysis: 'Working Out The Figures'
+    show_analysis: 'Working Out The Figures',
+    list_threads: 'Looking Through Your Threads',
+    read_thread: 'Reading A Thread',
+    ask_thread: 'Asking Your Threads'
   }
   return labels[name] ?? null
 }
@@ -697,6 +809,7 @@ function noAnswer(input: AssistantRequest, canPropose: boolean): string {
 }
 
 const SEE_DRAWING = 'Here is what the records show.'
+const SEE_THREADS = 'Here is what your threads answered.'
 const NO_ANSWER = "Mortar's data does not hold the answer to that. Try asking which bookings it is waiting on."
 
 /**

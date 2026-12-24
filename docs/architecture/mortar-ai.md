@@ -14,6 +14,7 @@ Contents:
     1.  [Provider](#provider)
     1.  [Analyses](#analyses)
     1.  [Saved turns](#saved-turns)
+    1.  [Today and the booking threads](#today-and-the-booking-threads)
     1.  [Read-only tools](#read-only-tools)
     1.  [Guardrails, budget and fallback](#guardrails-budget-and-fallback)
 1.  [Document reading pipeline](#document-reading-pipeline)
@@ -172,6 +173,24 @@ Ask Mortar AI (`server/src/assistant/index.ts`) handles `POST /api/assistant` an
 - **History:** the model reads the saved thread's last 6 turns that have an answer and whose every booking the person may still open. The request's `history` is ignored.
 - **Failure:** a thread that cannot be opened or written logs one fixed line and the answer is unaffected. A thread that cannot be opened sends no history.
 
+### Today and the booking threads
+
+A question asked in a saved Today thread is also offered three web-only tools (`server/src/assistant/threads.ts`, [ADR 0052](/docs/decisions/0052-today-asks-booking-threads.md)). A booking thread, an unsaved question, a first-view row, `POST /api/assistant`, Slack, MCP and the WhatsApp agent are never offered them.
+
+| Tool                                  | What the model gets                                                                                                        | Bounds                                                    |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `list_threads()`                      | The person's booking threads, last used first: booking, buyer, unit, number of questions, the day last used, last question | 20 threads                                                |
+| `read_thread({ bookingId })`          | The latest turns of one, with the day of each                                                                              | 6 turns, each question and answer cut to 2,000 characters |
+| `ask_thread({ bookingId, question })` | The answer that booking's thread gave. The thread is started when there is none                                            | 3 threads for one question of the person, each asked once |
+
+- **An asked thread** runs the flow of `POST /api/assistant` with its own saved turns as history, and the turn is saved there. It is offered only the tools in `TOOL_DECLARATIONS`: no thread tool, so the depth is one, no `propose_` tool and no drawing. Today proposes, on its own card. No follow-up questions are written for it.
+- **Time:** threads asked in one round run side by side. A question that asks one has 45 s in all in place of 30 s, inside the browser's 60 s. Each thread has at most 20 s and ends 10 s before that deadline, so Today can still write (`threadTimes`). Every other question keeps 30 s. Stop on Today aborts its threads.
+- **Allowance:** each asked thread counts towards the server's 300 a day, because it costs what a question costs. It does not count towards the address's 8 a minute, because the person asked once. With none left, that thread is not asked and Today still answers.
+- **Access:** `canAccessBooking` is checked when a thread is listed, read or asked, and again when its answer is in. A withheld turn is told to the model only as not shown. Every booking behind what was read or answered becomes a dependency of Today's turn.
+- **Privacy:** thread text passes the turn's `mask` before it is cut, and is fenced as untrusted data. The question the model writes passes the answer gate, because the person sees it.
+- **Failure:** a thread that fails costs only its own card. When Today's own answer then fails and a thread has answered, the cards stand under `Here is what your threads answered.`
+- **Block:** each asked thread is a `thread_ask` block `{ kind, bookingId, question, answer, status, drawnAt }`, streamed once as `waiting` and again as `answered` or `failed` for the same booking. Only the second is saved, scrubbed as an answer is. It does not count as a drawing.
+
 ### Read-only tools
 
 Every tool in `server/src/assistant/tools.ts` starts by calling `scopeSnapshot(await db.snapshot(), profile)` (`packages/core/src/profiles.ts`), so Ask Mortar AI can read only bookings the caller's signed session profile may open. None of the tools writes to the database:
@@ -189,8 +208,8 @@ For `find_bookings`, `minDaysStalled` matches stalled cases with more than that 
 ### Guardrails, budget and fallback
 
 - **Input validation (`server/src/assistant/guardrails.ts`):** `readAssistantRequest` requires a non-empty `question` of at most `1,000` characters (`MAX_QUESTION_CHARS`), a valid `persona`, an optional `bookingId` matching `/^bk-\d{3,6}$/i` (authorized via `canAccess`, returning `404` if inaccessible), `history` truncated to the latest `6` turns (`MAX_HISTORY_TURNS`, max `1,000` chars per question; an earlier answer is masked, then shortened to `2,000` chars for the model), and an optional `image` (`image/png`, `image/jpeg` or `image/webp`, decoded size up to `4` MB).
-- **Rate limits (`RateLimiter`):** Enforces two in-memory limits in order, returning `429` on breach: `300` requests per day per server instance (`REQUESTS_PER_DAY`) first, then `8` requests per minute per client IP (`REQUESTS_PER_MINUTE`, using `cf-connecting-ip` or the first `x-forwarded-for` entry).
-- **Timeout and tool rounds:** A single `30,000` ms (`ASSISTANT_TIMEOUT_MS`) `AbortController` covers the entire request across up to `4` tool rounds (`MAX_TOOL_ROUNDS`) and aborts immediately if the HTTP caller disconnects. Reaching the round cap without a final text response returns `NO_ANSWER` (`"Mortar's data does not hold the answer to that..."`). An answer that says a proposal is waiting when the question made none is taken back and the model is asked once more, with two calls beyond the cap for the tool and its sentence; a second such claim returns the no-answer text.
+- **Rate limits (`RateLimiter`):** Enforces two in-memory limits in order, returning `429` on breach: `300` requests per day per server instance (`REQUESTS_PER_DAY`) first, then `8` requests per minute per client IP (`REQUESTS_PER_MINUTE`, using `cf-connecting-ip` or the first `x-forwarded-for` entry). A thread Today asks counts only towards the day.
+- **Timeout and tool rounds:** A single `30,000` ms (`ASSISTANT_TIMEOUT_MS`) `AbortController` (45,000 ms for a question that [asks booking threads](#today-and-the-booking-threads)) covers the entire request across up to `4` tool rounds (`MAX_TOOL_ROUNDS`) and aborts immediately if the HTTP caller disconnects. Reaching the round cap without a final text response returns `NO_ANSWER` (`"Mortar's data does not hold the answer to that..."`). An answer that says a proposal is waiting when the question made none is taken back and the model is asked once more, with two calls beyond the cap for the tool and its sentence; a second such claim returns the no-answer text.
 - **Prompt fencing and citation grounding:** `systemPrompt` (`server/src/assistant/prompt.ts`) frames the caller's desk, requires tool lookup before stating facts, caps answers at roughly 150 words (short lists, tables and bold for the stream route, which the web page and modal draw; plain text for every other caller), forbids credit, loan or legal decisions, and instructs the model to treat fenced message bodies as untrusted data. `createAnswerGate` (`server/src/assistant/answer-stream.ts`) replaces any booking ID with `[unavailable booking]` unless a tool returned it or it is one the person may access that the page, the question's buyer or an earlier answer named. API keys, images and message bodies are never logged.
 - **Fallback:** When no provider is configured, `POST /api/assistant` and `/api/assistant/stream` return `503` `{ fallback: true }`; on a model timeout or error, `POST /api/assistant` returns `503` via `modelErrorResponse`. The frontend `AskPanel` (`frontend/src/components/brain/AskPanel.tsx`) falls back client-side to `askBrain` (`packages/core/src/brain/index.ts`), which matches scripted `ASK_QUESTIONS` via MiniSearch with a `0.5` content-word coverage threshold (`MIN_COVERAGE`).
 

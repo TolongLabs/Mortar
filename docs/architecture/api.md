@@ -221,22 +221,22 @@ Case-rule checks apply to staff events, applications, proposal confirmation and 
 
 Server, payload, and rate limits enforced in code:
 
-| Limit                                | Value                                      | Where enforced                              |
-| ------------------------------------ | ------------------------------------------ | ------------------------------------------- |
-| Max HTTP request body size           | 16 MiB                                     | `server/src/index.ts` (`Bun.serve`)         |
-| HTTP idle timeout                    | 120 s                                      | `server/src/index.ts` (`Bun.serve`)         |
-| Session cookie lifetime              | 43,200 s (12 hours)                        | `server/src/app.ts`                         |
-| Booking document upload size         | 15 MiB (+ 64 KiB framing)                  | `server/src/documents/routes.ts`            |
-| Document auto-update undo window     | 24 hours                                   | `server/src/documents/routes.ts`            |
-| Unlinked document byte retention     | 72 hours                                   | `server/db/documents.ts`                    |
-| DXF upload size (floor/site plan)    | 10 MiB (+ 64 KiB framing)                  | `server/src/app.ts`                         |
-| Max layout rules / renovation packs  | 200 rules / 50 packs                       | `server/src/app.ts`                         |
-| Max import batch size                | 1,000 rows                                 | `server/src/app.ts` (`MAX_IMPORT_ROWS`)     |
-| Message body / free text / query     | 5,000 / 300 / 200 chars                    | `server/src/app.ts`                         |
-| Assistant question / history / image | 1,000 chars / 6 turns / 4 MiB              | `server/src/assistant/guardrails.ts`        |
-| Assistant timeout and tool rounds    | 30 s total / 4 rounds                      | `server/src/assistant/model.ts`, `index.ts` |
-| Assistant rate limit                 | 8 req/min per IP, 300 req/day per instance | `server/src/assistant/guardrails.ts`        |
-| Agent key tool calls                 | 8 a minute for each agent key              | `server/src/mcp.ts`                         |
+| Limit                                | Value                                             | Where enforced                              |
+| ------------------------------------ | ------------------------------------------------- | ------------------------------------------- |
+| Max HTTP request body size           | 16 MiB                                            | `server/src/index.ts` (`Bun.serve`)         |
+| HTTP idle timeout                    | 120 s                                             | `server/src/index.ts` (`Bun.serve`)         |
+| Session cookie lifetime              | 43,200 s (12 hours)                               | `server/src/app.ts`                         |
+| Booking document upload size         | 15 MiB (+ 64 KiB framing)                         | `server/src/documents/routes.ts`            |
+| Document auto-update undo window     | 24 hours                                          | `server/src/documents/routes.ts`            |
+| Unlinked document byte retention     | 72 hours                                          | `server/db/documents.ts`                    |
+| DXF upload size (floor/site plan)    | 10 MiB (+ 64 KiB framing)                         | `server/src/app.ts`                         |
+| Max layout rules / renovation packs  | 200 rules / 50 packs                              | `server/src/app.ts`                         |
+| Max import batch size                | 1,000 rows                                        | `server/src/app.ts` (`MAX_IMPORT_ROWS`)     |
+| Message body / free text / query     | 5,000 / 300 / 200 chars                           | `server/src/app.ts`                         |
+| Assistant question / history / image | 1,000 chars / 6 turns / 4 MiB                     | `server/src/assistant/guardrails.ts`        |
+| Assistant timeout and tool rounds    | 30 s total (45 s when it asks threads) / 4 rounds | `server/src/assistant/model.ts`, `index.ts` |
+| Assistant rate limit                 | 8 req/min per IP, 300 req/day per instance        | `server/src/assistant/guardrails.ts`        |
+| Agent key tool calls                 | 8 a minute for each agent key                     | `server/src/mcp.ts`                         |
 
 ## Error codes
 

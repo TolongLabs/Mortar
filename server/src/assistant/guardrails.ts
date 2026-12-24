@@ -258,6 +258,16 @@ export class RateLimiter {
     return null
   }
 
+  /**
+   * Counts one thread Today asks. It is a whole answer of its own, so it uses the server's daily allowance; the person
+   * asked once, so it leaves the address's minute alone. False when the day is used up.
+   */
+  countThread(now: number = Date.now()): boolean {
+    if (this.day.filter((at) => now - at < DAY_MS).length >= REQUESTS_PER_DAY) return false
+    this.day.push(now)
+    return true
+  }
+
   /** Drops addresses that have gone quiet, so the map cannot grow forever. */
   private forget(now: number): void {
     for (const [ip, times] of this.hits) {

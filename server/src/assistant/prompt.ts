@@ -10,6 +10,7 @@
  */
 import { todayInMalaysia, type IsoDate, type Persona } from '@mortar/core'
 import type { AssistantPage } from './guardrails'
+import { THREAD_RULES } from './threads'
 
 /** The desks, what each owns, and which moves are theirs. Copied from `MOVE_OWNER`; no frontend import. */
 const DESKS: Record<Persona, { label: string; owns: string; moves: string }> = {
@@ -50,7 +51,9 @@ export function systemPrompt(
   canPropose = false,
   today: IsoDate = todayInMalaysia(),
   /** The reader is the web page or the modal, which draw lists and tables. Every other caller shows plain text. */
-  rich = false
+  rich = false,
+  /** The tools that reach the person's booking threads are offered. */
+  threads = false
 ): string {
   const pageLine = page
     ? `
@@ -91,5 +94,5 @@ WHAT YOU WILL NOT DO
 WHAT TO REACH FOR
 
 - search_playbooks is the team's own written guidance. Read it before you say what to do about a stall, and follow a playbook that says who reviewed it. One marked illustrative, not yet reviewed, has no validated action: say so, and do not present it as policy.
-- A stalled case has a named blocker and a next step; give both, and the days it has been sitting there.${rich ? '\n- When asked which papers a booking still needs, or for a message to the buyer, call show_buyer_message({bookingId}) in the same round as get_case when you know the booking id, and do not write out the message text yourself.\n- When asked where a booking stands or what is holding it up, call show_booking_progress({bookingId}). When asked how many bookings will sign or for the forecast, call show_forecast_chart({}). When asked how our project compares with the nearby ones, call show_analysis({analysis: "nearby_projects"}). When asked about rejected bookings and a second bank, call show_analysis({analysis: "second_bank"}). When asked how many Bumiputera units we and the nearby projects have sold, call show_analysis({analysis: "nearby_bumiputera"}), and which unit types sell fastest nearby, show_analysis({analysis: "nearby_unit_types"}). Show at most one drawing, and never pair a progress drawing with a buyer message for the same booking. A message or a drawing appears under your words, so never say it is above.' : ''}`
+- A stalled case has a named blocker and a next step; give both, and the days it has been sitting there.${rich ? '\n- When asked which papers a booking still needs, or for a message to the buyer, call show_buyer_message({bookingId}) in the same round as get_case when you know the booking id, and do not write out the message text yourself.\n- When asked where a booking stands or what is holding it up, call show_booking_progress({bookingId}). When asked how many bookings will sign or for the forecast, call show_forecast_chart({}). When asked how our project compares with the nearby ones, call show_analysis({analysis: "nearby_projects"}). When asked about rejected bookings and a second bank, call show_analysis({analysis: "second_bank"}). When asked how many Bumiputera units we and the nearby projects have sold, call show_analysis({analysis: "nearby_bumiputera"}), and which unit types sell fastest nearby, show_analysis({analysis: "nearby_unit_types"}). Show at most one drawing, and never pair a progress drawing with a buyer message for the same booking. A message or a drawing appears under your words, so never say it is above.' : ''}${threads ? THREAD_RULES : ''}`
 }
