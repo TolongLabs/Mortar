@@ -18,7 +18,7 @@ import { AnalysisBlock, BookingProgressBlock, ForecastChartBlock } from './Drawi
 import { FiguresBlock, heardFigures } from './FiguresBlock'
 import { NextStepBlock } from './NextStepBlock'
 import { readableAnswer } from './parseAnswer'
-import { CitedBookings } from './CitedBookings'
+import { CitedBookings, NamedBookings } from './CitedBookings'
 import { ProjectionBlock } from './ProjectionBlock'
 import { ProposalCard } from './ProposalCard'
 import { ReadingBlock } from './ReadingBlock'
@@ -180,6 +180,7 @@ export function ChatThread({
   context,
   onAsk,
   onRetry,
+  citedBeside,
   after,
   onThread,
   onNavigate,
@@ -192,6 +193,8 @@ export function ChatThread({
   onAsk: (question: string) => void
   /** Asks a turn's question again, as a new turn. */
   onRetry: (turn: Turn) => void
+  /** The bookings the answers named are listed beside the thread, so an answer only says them to a screen reader. */
+  citedBeside?: boolean
   /** Shown under the newest answer, inside its turn. */
   after?: ReactNode
   /** Opens a booking's thread from the card of a question put to it. */
@@ -384,7 +387,11 @@ export function ChatThread({
                 ))}
                 {!turn.live && (
                   <>
-                    <CitedBookings ids={citations} bookings={bookings} onNavigate={onNavigate} />
+                    {citedBeside ? (
+                      <NamedBookings ids={citations} bookings={bookings} />
+                    ) : (
+                      <CitedBookings ids={citations} bookings={bookings} onNavigate={onNavigate} />
+                    )}
                     {text && turn.reply?.action && !turn.acted && (
                       <div className="flex flex-wrap items-center gap-3">
                         <Button

@@ -1,5 +1,5 @@
 /** A thread's scrolling box: it follows arriving words only while the person is at the bottom. */
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -76,6 +76,24 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
     lastTop.current = box.scrollTop
     setAway(!following.current && gapBelow(box) > 1)
   }, [words, checks, fromTop, chat.turns.length])
+
+  // The side pane, the sidebar and the window change the width, and the words wrap again. The browser keeps the line
+  // being read in its place; an answer being followed is followed on.
+  const follows = chat.pending !== null && !fromTop
+  useEffect(() => {
+    const box = ref.current!
+    let width = box.clientWidth
+    const watch = new ResizeObserver(() => {
+      if (box.clientWidth === width) return
+      width = box.clientWidth
+      if (following.current && follows) box.scrollTop = box.scrollHeight
+      following.current = gapBelow(box) <= NEAR_PX
+      lastTop.current = box.scrollTop
+      setAway(!following.current)
+    })
+    watch.observe(box)
+    return () => watch.disconnect()
+  }, [follows])
 
   const jump = () => {
     const box = ref.current!
