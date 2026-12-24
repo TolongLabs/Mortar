@@ -662,7 +662,7 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
       }
     ]
     const turn = { status: 'complete' as const, citations: [], bookingIds: [], actions: [] }
-    const answer = '- First\n  - then this'
+    const answer = Array(130).fill('- First of the papers\n  - then this').join('\n\n')
     await chats.saveTurn(OWNER, chat, { ...turn, question: 'Both?', answer, blocks: blocks('012-000 0000') }, CLOCK)
     const [saved] = await readThread(chat)
     expect(saved!.blocks).toEqual(blocks('[hidden]'))

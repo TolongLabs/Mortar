@@ -364,7 +364,9 @@ export function createWordCheck(
     if (/\p{N}/u.test(left)) refuse(`${what} has a number no result gave you. Leave it out of the words.`)
     for (const { 0: word, index } of left.matchAll(NUMBER_WORD)) {
       const at = NUMBER_WORDS.indexOf(word.toLowerCase())
-      const share = /^ ?(?:%|per ?cent)/i.test(left.slice(index + word.length))
+      const share =
+        /^ ?(?:%|per ?cent|(?:in|out of) )/i.test(left.slice(index + word.length)) ||
+        /\b(?:in|out of) $/i.test(left.slice(0, index))
       if (smallNumberWords && at >= 0 && at <= 2 && !share) continue
       if (at < 0 || at + 2 !== counts)
         refuse(`${what} has the number "${word}" in words. Write figures as a result does.`)

@@ -298,7 +298,7 @@ export function createAssistant(options: AssistantOptions) {
       }
       // The booking the person is looking at, and any the question or history names, are known before the first call.
       // So are the buyers they name: "Gin" and the search's "Gin Tan Jia Yi" must be one person to the model.
-      const said = [input.question, ...shownBefore, ...input.history.flatMap((t) => [t.question, t.answer])].join(' ')
+      const said = [input.question, shownBefore, ...input.history.flatMap((t) => [t.question, t.answer])].join(' ')
       const asked = buyersNamed(input.question, scoped.bookings)
       for (const id of asked) known.add(id)
       // A follow-up may name what the last answers named, as long as the person may still see it.
@@ -923,10 +923,11 @@ const claimsCard = (text: string) =>
       return at >= 0 && !/\b(?:no|not|nothing|none|never)\b|n['\u2019]t\b/i.test(clause.slice(0, at))
     })
 const CARD_CLAUSE = /[^.!?;\n]*\bon the card\b[^.!?;\n]*/gi
-/** Drops a clause that says a document is on its card, and keeps one that speaks of a change as well. */
+/** Drops a clause that says only that one document is on its card. Any other subject, or one more, keeps it. */
 const documentClause = (clause: string) =>
-  /\b(?:memo|document|email|letter|note|report|checklist|agenda|minutes|procedure|message|draft)\b/i.test(clause) &&
-  !/\b(?:tasks?|changes?|updates?|proposals?|approv\w*|propos\w*|confirm\w*)\b/i.test(clause)
+  /^\W*(?:(?:the|your|this|that|a) )?(?:(?!and |task|change|update|proposal|reminder)[\w'\u2019-]+ ){0,3}(?:memo|document|email|letter|note|report|checklist|agenda|minutes|procedure|message|draft) (?:is|are|sits) (?:now |ready )?on the card\W*$/i.test(
+    clause
+  )
     ? ''
     : clause
 const NO_CARD =

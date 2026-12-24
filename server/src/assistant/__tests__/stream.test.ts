@@ -397,7 +397,9 @@ describe('an answer that claims a card nobody made', () => {
     for (const claim of [
       MADE,
       'The task is on the card for your approval.',
-      'The memo and the task are on the card.'
+      'The memo and the task are on the card.',
+      'The memo and the reminder are on the card.',
+      'The memo follow-up is on the card.'
     ]) {
       const claimed = await run(memo, said(claim), said('Check the memo first.'))
       expect(claimed.bodies).toHaveLength(3)

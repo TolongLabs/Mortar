@@ -223,6 +223,9 @@ describe('words and figures', () => {
       draw(flow({}, [node('a', 'Chase BK-0042 And BK-0051', { note }), STEPS[1]!]), [...ALL, third]).block
     expect(both('6 days and 57 days')).not.toBeNull()
     expect(both('33 days')).toBeNull()
+    expect(both('BK-0042 quiet 6 days, BK-0051 quiet 57 days')).not.toBeNull()
+    expect(both('BK-0042 quiet 57 days, BK-0051 quiet 6 days')).toBeNull()
+    expect(both('BK-0042 quiet, BK-0051 quiet 57 days')).not.toBeNull()
   })
 
   test.each(['28 Dec 2026', '25 Dec', '5 Jan', '25 Dec 2027', 'By 28 Dec'])('a plan may suggest %s', (when) => {
@@ -245,6 +248,7 @@ describe('words and figures', () => {
   test.each([
     ['a count in words', flow({ title: 'Ninety Bookings Stalled' }), 'in words'],
     ['a share in words', flow({ title: 'Two Percent Wait' }), 'in words'],
+    ['a fraction in words', flow({ title: 'Three In Four Loans Rejected' }), 'in words'],
     ['an amount in words', flow({ title: 'Two Million Ringgit At Risk' }), 'in words'],
     ['a number no result gave', flow({ title: '900 Units' }), 'which no result gave'],
     ["a buyer's own number in a message", flow({ title: 'Pay 888' }), 'which no result gave'],

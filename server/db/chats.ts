@@ -106,12 +106,16 @@ const STREET_NAME = /\b\d{1,4}[A-Z]?,? +(?:\p{Lu}[\p{L}'-]* ){1,3}(?:Road|Rd|Str
 /** The first private-use character: stands in for a kept piece while the text around it is read. */
 const HELD = 0xe000
 
-/** The masker joins spaces, and a nested list is told by the ones its lines begin with. */
+/**
+ * The masker joins spaces, and drops a blank line where it splits a long text. Lines with words match one to one, so
+ * each goes back in its place behind the spaces it began with, which tell a nested list.
+ */
 const keepIndents = (clean: (text: string) => string) => (text: string) => {
-  const before = text.split('\n')
-  const after = clean(text).split('\n')
-  if (before.length !== after.length) return after.join('\n')
-  return after.map((line, i) => /^ */.exec(before[i]!)![0] + line.trimStart()).join('\n')
+  const cleaned = clean(text)
+  const lines = text.split('\n')
+  const after = cleaned.split('\n').filter((line) => line.trim())
+  if (lines.filter((line) => line.trim()).length !== after.length) return cleaned
+  return lines.map((line) => (line.trim() ? /^ */.exec(line)![0] + after.shift()!.trimStart() : '')).join('\n')
 }
 
 /**

@@ -214,18 +214,36 @@ function draw(
   /** `subject` is what the words are about, so a figure for one booking is not put beside another. */
   const words = (raw: unknown, what: string, max: number, subject = ''): string => {
     if (typeof raw !== 'string' && !absent(raw)) refuse(`${what} must be words.`)
-    const said = `${subject} ${string(raw)}`.normalize('NFKC')
-    const ids = [...new Set(writtenIds(said))]
-    // A step may name several bookings, "BK-0042 and BK-0051 (6 and 57 days)": each brings the lines that name it.
-    const found =
+    const text = string(raw).normalize('NFKC')
+    const dates = basis === 'plan' ? planDates(text, now) : []
+    /** The lines that name any one of `ids`, and whatever else `said` is about. */
+    const naming = (ids: string[], said: string) =>
       ids.length < 2
         ? check.about(said)
         : ids.flatMap((id) =>
-            check.about(ids.reduce((text, other) => (other === id ? text : text.split(other).join(' ')), said))
+            check.about(ids.reduce((left, other) => (other === id ? left : left.split(other).join(' ')), said))
           )
+
+    // "BK-0042 (6 days), BK-0051 (57 days)": a figure belongs to the bookings named just before it. In "BK-0042 and
+    // BK-0051 (6 and 57 days)" that is both.
+    const ids = writtenIds(text)
+    let from = 0
+    let at = 0
+    let group: string[] = []
+    for (const [i, id] of ids.entries()) {
+      at = text.indexOf(id, at) + id.length
+      group.push(id)
+      const next = i + 1 < ids.length ? text.indexOf(ids[i + 1]!, at) : text.length
+      if (ids.length < 2 || !/\d/.test(text.slice(at, next))) continue
+      const part = text.slice(from, next)
+      check.words(part, what, Infinity, [...naming([...new Set(group)], part), ...dates], -1)
+      from = next
+      group = []
+    }
+    const about = ids.length ? text : `${subject} ${text}`
+    const found = naming([...new Set(writtenIds(about))], about)
     // `about` hands back every line when nothing is named, and only then can a playbook's figure belong.
     const guides = basis === 'playbooks' && found === ledger.lines ? ledger.guides : []
-    const dates = basis === 'plan' ? planDates(string(raw), now) : []
     return check.words(raw, what, max, [...found, ...guides, ...dates], -1)
   }
   const optional = (raw: unknown, what: string, max: number, subject?: string) =>
