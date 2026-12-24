@@ -380,7 +380,7 @@ export interface AssistantImage {
   data: string
 }
 
-export type AssistantPage =
+export type AssistantPage = (
   | { name: 'Case'; bookingId?: string }
   | {
       name:
@@ -390,10 +390,15 @@ export type AssistantPage =
         | 'Team'
         | 'Sales Chart'
         | 'Forecast'
+        | 'What Works'
         | 'Upload Document'
         | 'Add Bookings'
         | 'Settings'
     }
+) & {
+  /** Asked in Mortar AI: the page the person was last on, not one on screen. */
+  from?: 'dashboard'
+}
 
 export type AssistantActionKind = 'propose_add_task' | 'propose_complete_task' | 'propose_review_update'
 

@@ -10,6 +10,7 @@ describe('assistantPage', () => {
     ['/team', { name: 'Team' }],
     ['/sales-chart', { name: 'Sales Chart' }],
     ['/forecast', { name: 'Forecast' }],
+    ['/what-works', { name: 'What Works' }],
     ['/documents/upload', { name: 'Upload Document' }],
     ['/import', { name: 'Add Bookings' }],
     ['/settings', { name: 'Settings' }]
