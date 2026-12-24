@@ -115,7 +115,7 @@ const SOURCES: ReadonlySet<string> = new Set([
 
 type Unit = 'count' | 'rm' | 'percent' | 'days' | 'months' | 'km'
 type Fact = { unit: Unit; value: number }
-interface Line {
+export interface Line {
   /** In lower case and without its punctuation, for finding who or what it is about. */
   words: string
   facts: Fact[]
@@ -190,13 +190,18 @@ function factsIn(line: string): Fact[] {
 /** What the record tools have returned for one question. */
 export function createFigureLedger() {
   const lines: Line[] = []
+  /** The team's playbooks: no record, but a drawing that says it follows them may hold their numbers. */
+  const guides: Line[] = []
   return {
     lines,
+    guides,
     /**
      * `result` as the model was given it, so nothing it could not read is a source. Added once the round is over: a
      * drawing asked for beside its own lookup was made before the figures were seen.
      */
     add(tool: string, result: string) {
+      if (tool === 'search_playbooks')
+        for (const line of plain(result).split('\n')) guides.push({ words: spaced(line), facts: factsIn(line) })
       if (!SOURCES.has(tool)) return
       // A buyer or a banker can write any number, and messages come last in a case.
       const own = plain(result)
@@ -287,25 +292,30 @@ const calculate: Record<Calculation, (of: number[]) => number> = {
 }
 
 /** A refusal: what is wrong and what to do about it, for the model alone. */
-class Refused extends Error {}
-const refuse = (why: string): never => {
+export class Refused extends Error {}
+export const refuse = (why: string): never => {
   throw new Refused(why)
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
-/**
- * The drawing, or null with the reason. `args` are the model's own, still masked; `mask` and `mayName` are the ones its
- * answer passes.
- */
-export function composeFigures(
+type Mask = { restore: (token: string) => string | null }
+
+/** A tool whose words are the model's own: `args` are still masked, and a refusal's `text` says how to put it right. */
+export type Compose<Block> = (
   args: Record<string, unknown>,
   ledger: FigureLedger,
-  mask: { restore: (token: string) => string | null },
+  mask: Mask,
   mayName: ReadonlySet<string>,
   now: Date
-): { block: FiguresBlock | null; text: string } {
+) => { block: Block | null; text: string }
+
+/**
+ * Checks the words the model writes on a drawing. `mask` and `mayName` are the ones its answer passes, and `raw` is still
+ * masked.
+ */
+export function createWordCheck(ledger: FigureLedger, mask: Mask, mayName: ReadonlySet<string>) {
   /**
    * A title, heading, label or cell of words: checked, then as a person sees it. A number in it must be in `lines` or
    * be `counts`, how many rows there are; null is a cell, where a number has to be a figure of its own.
@@ -367,6 +377,22 @@ export function composeFigures(
       ledger.lines
     )
   }
+
+  return { words, about }
+}
+
+/**
+ * The drawing, or null with the reason. `args` are the model's own, still masked; `mask` and `mayName` are the ones its
+ * answer passes.
+ */
+export function composeFigures(
+  args: Record<string, unknown>,
+  ledger: FigureLedger,
+  mask: Mask,
+  mayName: ReadonlySet<string>,
+  now: Date
+): { block: FiguresBlock | null; text: string } {
+  const { words, about } = createWordCheck(ledger, mask, mayName)
 
   const figure = (written: Written, calc: unknown, lines: readonly Line[], row: string): number => {
     const { shown, unit } = written

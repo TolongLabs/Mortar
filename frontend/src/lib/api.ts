@@ -474,6 +474,54 @@ export type FiguresBlock = {
   drawnAt: string
 }
 
+/** The past pace, and the change in it asked about, in percent. `changePace` works out the rest. */
+export type WhatIfBlock = { kind: 'what_if'; change: number; drawnAt: string } & Projection
+
+export type DiagramNode = {
+  id: string
+  label: string
+  note: string | null
+  shape: 'start' | 'step' | 'decision' | 'end'
+  state: 'done' | 'current' | 'blocked' | 'to_come' | null
+  /** One of the block's `lanes`, for `lanes` only. */
+  lane: string | null
+  /** A date or a time in words, for `timeline` only. */
+  when: string | null
+  /** The node it hangs from, for `map` only; null for the one root. */
+  parent: string | null
+  /** The quadrant, for `matrix` only. */
+  x: 'low' | 'high' | null
+  y: 'low' | 'high' | null
+  /** The booking it opens. */
+  bookingId: string | null
+}
+
+/** Parts the model chose and the server checked. The page lays them out and draws them. */
+export type DiagramBlock = {
+  kind: 'diagram'
+  form: 'flow' | 'lanes' | 'timeline' | 'map' | 'matrix'
+  title: string
+  /** What it rests on. */
+  basis: 'records' | 'playbooks' | 'plan' | 'general'
+  lanes: string[]
+  /** For `matrix`: the words at the low and high end of each axis. */
+  axes: { x: [string, string]; y: [string, string] } | null
+  nodes: DiagramNode[]
+  edges: { from: string; to: string; label: string | null }[]
+  drawnAt: string
+}
+
+/** A piece of writing to use elsewhere. `body` takes the shapes an answer may take. */
+export type DocumentBlock = {
+  kind: 'document'
+  form: 'email' | 'message' | 'memo' | 'report' | 'checklist' | 'agenda' | 'minutes' | 'procedure'
+  title: string
+  to: string | null
+  subject: string | null
+  body: string
+  drawnAt: string
+}
+
 export type ReadingBlock = { kind: 'reading'; bookingId: string; messageId: string; eventId: string; drawnAt: string }
 export type BankEmailBlock = { kind: 'bank_email'; bookingId: string; drawnAt: string }
 export type NextStepBlock = {
@@ -508,7 +556,10 @@ export type AssistantBlock =
   | ForecastChartBlock
   | AnalysisBlock
   | ProjectionBlock
+  | WhatIfBlock
   | FiguresBlock
+  | DiagramBlock
+  | DocumentBlock
   | ReadingBlock
   | BankEmailBlock
   | NextStepBlock

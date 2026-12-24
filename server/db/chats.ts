@@ -304,16 +304,43 @@ export function createChatStore(sql: SQL): ChatStore {
                                 values: row.values.map((v) => (v.value === null ? { ...v, text: scrub(v.text) } : v))
                               }))
                             }
-                          : b.kind === 'next_step'
+                          : b.kind === 'diagram'
                             ? {
                                 ...b,
-                                why: scrub(b.why),
-                                sentence: scrub(b.sentence),
-                                say: b.say === null ? null : scrub(b.say)
+                                title: scrub(b.title),
+                                lanes: b.lanes.map(scrub),
+                                axes: b.axes && {
+                                  x: [scrub(b.axes.x[0]), scrub(b.axes.x[1])],
+                                  y: [scrub(b.axes.y[0]), scrub(b.axes.y[1])]
+                                },
+                                nodes: b.nodes.map((n) => ({
+                                  ...n,
+                                  label: scrub(n.label),
+                                  note: n.note && scrub(n.note),
+                                  // The same words as its lane's, so they still match once scrubbed.
+                                  lane: n.lane && scrub(n.lane),
+                                  when: n.when && scrub(n.when)
+                                })),
+                                edges: b.edges.map((e) => ({ ...e, label: e.label && scrub(e.label) }))
                               }
-                            : b.kind === 'thread_ask'
-                              ? { ...b, question: scrub(b.question), answer: scrub(b.answer) }
-                              : b
+                            : b.kind === 'document'
+                              ? {
+                                  ...b,
+                                  title: scrub(b.title),
+                                  to: b.to && scrub(b.to),
+                                  subject: b.subject && scrub(b.subject),
+                                  body: scrub(b.body)
+                                }
+                              : b.kind === 'next_step'
+                                ? {
+                                    ...b,
+                                    why: scrub(b.why),
+                                    sentence: scrub(b.sentence),
+                                    say: b.say === null ? null : scrub(b.say)
+                                  }
+                                : b.kind === 'thread_ask'
+                                  ? { ...b, question: scrub(b.question), answer: scrub(b.answer) }
+                                  : b
                 )
               )}::text::jsonb,
               ${JSON.stringify((turn.suggestions ?? []).map(scrub))}::text::jsonb, ${now})`

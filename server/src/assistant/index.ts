@@ -60,6 +60,8 @@ import {
   type AssistantBlock,
   type WebBlockResult
 } from './blocks'
+import { composeDiagram } from './diagram'
+import { composeDocument } from './document'
 import { composeFigures, createFigureLedger } from './figures'
 import { generateSuggestions } from './suggestions'
 import {
@@ -84,8 +86,15 @@ export type { AssistantBlock, BankEmailBlock, NextStepBlock, ReadingBlock, Threa
 export const MAX_TOOL_ROUNDS = 4
 /** On the web a drawing needs a round after its lookups, and one more when it is refused and put right. */
 export const MAX_WEB_TOOL_ROUNDS = 6
-/** Room for a long answer, or a full table of figures, whatever the provider's own cap. */
-const WEB_MAX_TOKENS = 2_048
+/** Room for a long answer, a full diagram or a document, whatever the provider's own cap. */
+const WEB_MAX_TOKENS = 4_096
+/** The tools whose words are the model's own, so those keep their placeholders until the gate. */
+const COMPOSERS = {
+  show_figures: composeFigures,
+  show_diagram: composeDiagram,
+  show_document: composeDocument
+} as const
+const isComposer = (name: string): name is keyof typeof COMPOSERS => name in COMPOSERS
 /** A booking id, as it appears in an answer and in the citation chips. */
 const BOOKING_ID = /\bBK-\d{3,6}\b/g
 
@@ -308,14 +317,17 @@ export function createAssistant(options: AssistantOptions) {
       const draw = async (name: string, args: Record<string, unknown>): Promise<string> => {
         const label = toolLabel(name)
         if (label) emit?.({ type: 'tool_call', label })
-        const full = drawingsFull(blocks, maxDrawings)
-        const drawing: WebBlockResult =
-          name !== 'show_figures'
-            ? await runWebBlockTool(name, mask.unmaskDeep(args), profile!, options.db, blocks, now(), maxDrawings)
-            : full
-              ? { block: null, text: full }
-              : // Its words are the model's own, so they keep their placeholders until the gate.
-                composeFigures(args, ledger, mask, known, now())
+        const full =
+          name !== 'show_document'
+            ? drawingsFull(blocks, maxDrawings)
+            : blocks.some((b) => b.kind === 'document')
+              ? 'An answer shows one document, and it has it. This one was not shown.'
+              : null
+        const drawing: WebBlockResult = !isComposer(name)
+          ? await runWebBlockTool(name, mask.unmaskDeep(args), profile!, options.db, blocks, now(), maxDrawings)
+          : full
+            ? { block: null, text: full }
+            : COMPOSERS[name](args, ledger, mask, known, now())
         const { block, text, bookingIds = [], redraw } = drawing
         carryOn()
         for (const id of bookingIds) used.add(id)
@@ -774,7 +786,10 @@ function toolLabel(name: string): string | null {
     read_thread: 'Reading A Thread',
     ask_thread: 'Asking Your Threads',
     show_projection: 'Projecting The Past Pace',
-    show_figures: 'Drawing The Figures'
+    show_what_if: 'Working Out The What-If',
+    show_figures: 'Drawing The Figures',
+    show_diagram: 'Drawing A Diagram',
+    show_document: 'Writing The Document'
   }
   return labels[name] ?? null
 }

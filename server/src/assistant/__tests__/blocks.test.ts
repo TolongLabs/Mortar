@@ -613,14 +613,15 @@ describe('show_buyer_message web-only block tool', () => {
     )
   })
 
-  test('refuses a third drawing and never pairs a progress drawing with a buyer message for the same booking', async () => {
+  test('refuses a fourth drawing and never pairs a progress drawing with a buyer message for the same booking', async () => {
     const supportedSnap: Snapshot = { ...SNAPSHOT, forecastModel: FORECAST_MODEL }
-    const threeDrawings = mockGemini([
+    const fourDrawings = mockGemini([
       {
         calls: [
           { name: 'show_booking_progress', args: { bookingId: 'BK-9009' } },
           { name: 'show_forecast_chart', args: {} },
-          { name: 'show_analysis', args: { analysis: 'nearby_projects' } }
+          { name: 'show_analysis', args: { analysis: 'nearby_projects' } },
+          { name: 'show_projection', args: { measure: 'spa_signings', months: 3 } }
         ]
       },
       { text: 'Shown progress.' }
@@ -628,10 +629,10 @@ describe('show_buyer_message web-only block tool', () => {
     const assistant = createAssistant({
       db: makeDb(undefined, supportedSnap),
       apiKey: 'test',
-      fetchImpl: threeDrawings.fetchImpl,
+      fetchImpl: fourDrawings.fetchImpl,
       now: () => DRAWN_AT
     })
-    const threeEvents = await readStream(
+    const fourEvents = await readStream(
       await assistant.stream!({
         req: new Request('http://test/api/assistant/stream', {
           method: 'POST',
@@ -640,12 +641,13 @@ describe('show_buyer_message web-only block tool', () => {
         profile: SALES_A
       })
     )
-    expect(threeEvents.filter((e) => e.type === 'block').map((e) => (e.type === 'block' ? e.block.kind : ''))).toEqual([
+    expect(fourEvents.filter((e) => e.type === 'block').map((e) => (e.type === 'block' ? e.block.kind : ''))).toEqual([
       'booking_progress',
-      'forecast_chart'
+      'forecast_chart',
+      'analysis'
     ])
-    expect(toolResponseText(threeDrawings.bodies[1]!, 'show_analysis')).toBe(
-      'An answer shows at most 2 drawings, and it has them. This one was not shown.'
+    expect(toolResponseText(fourDrawings.bodies[1]!, 'show_projection')).toBe(
+      'An answer shows at most 3 drawings, and it has them. This one was not shown.'
     )
 
     const progressFirst = mockGemini([
@@ -768,7 +770,10 @@ describe('show_buyer_message web-only block tool', () => {
       'show_forecast_chart',
       'show_analysis',
       'show_projection',
-      'show_figures'
+      'show_figures',
+      'show_what_if',
+      'show_diagram',
+      'show_document'
     ]) {
       expect(TOOL_DECLARATIONS.map((d) => d.name)).not.toContain(toolName)
       expect(await runTool(toolName, { bookingId: 'BK-9009' }, SALES_A, makeDb())).toContain(

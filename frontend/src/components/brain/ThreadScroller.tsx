@@ -62,7 +62,10 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
   // so those turns are read from the top rather than followed to their end.
   const last = chat.pending ?? chat.turns[chat.turns.length - 1]
   const fromTop =
-    !!last?.about || !!last?.blocks?.some((b) => ['analysis', 'projection', 'figures', 'thread_ask'].includes(b.kind))
+    !!last?.about ||
+    !!last?.blocks?.some((b) =>
+      ['analysis', 'projection', 'what_if', 'figures', 'diagram', 'document', 'thread_ask'].includes(b.kind)
+    )
 
   /** Such a turn, and whether its drawing is there yet. */
   const topOf = fromTop && `${chat.id} ${last.id} ${!!last.blocks?.length}`
