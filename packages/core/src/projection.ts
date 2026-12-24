@@ -16,6 +16,8 @@ import type { IsoDate, Snapshot } from './types'
 export const PROJECTION_MEASURES = ['spa_signings', 'new_bookings', 'booking_value'] as const
 export type ProjectionMeasure = (typeof PROJECTION_MEASURES)[number]
 export const MAX_PROJECTION_MONTHS = 12
+/** The most a what-if may change the pace, down and up, in percent. The server and the page's slider share them. */
+export const WHAT_IF_LIMITS = { least: -90, most: 200 } as const
 
 /** One stretch of history, long enough to compare with the next. */
 const STRETCH_DAYS = 30
@@ -71,6 +73,12 @@ const DAY_NAME = new Intl.DateTimeFormat('en-GB', {
 /** Some locale data shortens September to "Sept"; the app writes three letters. */
 const short = (text: string) => text.replace('Sept', 'Sep')
 
+/** A count or a value with what it counts: `1 SPA signing`, `86 SPA signings`, `RM 12.3m of new bookings`. */
+export const projectionCount = (measure: ProjectionMeasure, value: number): string =>
+  measure === 'booking_value'
+    ? `${projectionFigure(measure, value)} of ${NOUN[measure].many}`
+    : count(value, NOUN[measure].one, NOUN[measure].many)
+
 /** `Nov 2026` from `2026-11`. */
 export const monthName = (month: string): string => short(MONTH_NAME.format(new Date(`${month}-01`)))
 const dayName = (date: IsoDate) => short(DAY_NAME.format(new Date(date)))
@@ -82,6 +90,37 @@ const daysIn = (month: string) => diffDays(`${month}-01`, `${nextMonth(month)}-0
 /** A month's or a total's figure as it is written: `21`, or `RM 12.3m`. */
 export const projectionFigure = (measure: ProjectionMeasure, value: number): string =>
   measure === 'booking_value' ? `RM ${(value / 1_000_000).toFixed(1)}m` : String(value)
+
+/** To the measure's own step, and never below zero. */
+const roundFigure = (measure: ProjectionMeasure, value: number) => {
+  const step = measure === 'booking_value' ? VALUE_STEP : 1
+  return Math.max(0, Math.round(value / step)) * step
+}
+
+/** The months added up as shown. */
+const totalOf = (months: readonly ProjectedMonth[]): Projection['total'] => {
+  const add = (pick: (m: ProjectedMonth) => number) => months.reduce((n, m) => n + pick(m), 0)
+  return { expected: add((m) => m.expected), low: add((m) => m.low), high: add((m) => m.high) }
+}
+
+/**
+ * The same projection at a pace `percent` faster, or slower below zero. It scales each month as already rounded and
+ * rounds it again, so a month can be one step away from scaling the unrounded pace. That is accepted: the change is
+ * worked out from the figures on screen, and the server and the page can never disagree.
+ */
+export function changePace(
+  { measure, months }: Pick<Projection, 'measure' | 'months'>,
+  percent: number
+): Pick<Projection, 'months' | 'total'> {
+  const scale = (value: number) => roundFigure(measure, (value * (100 + percent)) / 100)
+  const changed = months.map((m) => ({
+    month: m.month,
+    expected: scale(m.expected),
+    low: scale(m.low),
+    high: scale(m.high)
+  }))
+  return { months: changed, total: totalOf(changed) }
+}
 
 /**
  * `reason` instead of a projection when the records cannot carry one. `bookingIds` is every booking the result, or the
@@ -144,16 +183,14 @@ export function projectPace(
   const chance = Math.sqrt((counted.reduce((n, r) => n + r.amount ** 2, 0) / days) * STRETCH_DAYS)
   const spread = Math.max(differed, chance)
 
-  const step = measure === 'booking_value' ? VALUE_STEP : 1
-  const round = (value: number) => Math.max(0, Math.round(value / step)) * step
+  const round = (value: number) => roundFigure(measure, value)
   const months: ProjectedMonth[] = []
   for (let month = nextMonth(monthOf(asOf)); months.length < monthsAhead; month = nextMonth(month)) {
     const expected = pace * daysIn(month)
     const off = spread * (daysIn(month) / STRETCH_DAYS) * Math.sqrt(1 + months.length / stretches)
     months.push({ month, expected: round(expected), low: round(expected - off), high: round(expected + off) })
   }
-  const add = (pick: (m: ProjectedMonth) => number) => months.reduce((n, m) => n + pick(m), 0)
-  const total = { expected: add((m) => m.expected), low: add((m) => m.low), high: add((m) => m.high) }
+  const total = totalOf(months)
 
   const past: PastMonth[] = []
   // A month the count starts partway through is not whole, so it is left out.
@@ -172,7 +209,7 @@ export function projectPace(
   const say = (value: number) => projectionFigure(measure, value)
   const start = monthName(months[0]!.month)
   const end = monthName(months[months.length - 1]!.month)
-  const what = measure === 'booking_value' ? `${say(total.expected)} of new bookings` : `${total.expected} ${many}`
+  const what = projectionCount(measure, total.expected)
   const paceText = say(round(pace * STRETCH_DAYS))
   const counts =
     measure === 'booking_value'
