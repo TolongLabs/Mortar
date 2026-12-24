@@ -1,0 +1,28 @@
+import type { AssistantBlock } from './blocks'
+
+/** What is left of a diagram's part once everything it does not use is dropped, as the model would write it. */
+const used = (part: object) =>
+  Object.fromEntries(Object.entries(part).filter(([, v]) => v !== null && !(Array.isArray(v) && v.length === 0)))
+
+/**
+ * The newest diagram and the newest document of a thread, in words the model can work from. An answer's history holds
+ * only its text, so without this "make that a swimlane" or "shorten it" has nothing to change. Empty when there is none.
+ */
+export function lastShown(turns: readonly { blocks: readonly AssistantBlock[] }[]): string {
+  const blocks = turns.flatMap((turn) => turn.blocks)
+  const diagram = blocks.findLast((b) => b.kind === 'diagram')
+  const document = blocks.findLast((b) => b.kind === 'document')
+  const parts: string[] = []
+  if (diagram) {
+    const { form, title, basis, lanes, axes, nodes, edges } = diagram
+    const drawn = used({ form, title, basis, lanes, axes, nodes: nodes.map(used), edges: edges.map(used) })
+    parts.push(`The last diagram you showed in this chat, as you gave it: ${JSON.stringify(drawn)}`)
+  }
+  if (document) {
+    const { form, title, to, subject, body } = document
+    parts.push(
+      `The last document you showed in this chat: ${JSON.stringify(used({ form, title, to, subject }))}\n${body}`
+    )
+  }
+  return parts.join('\n\n')
+}

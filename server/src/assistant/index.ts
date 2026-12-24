@@ -63,6 +63,7 @@ import {
 import { composeDiagram } from './diagram'
 import { composeDocument } from './document'
 import { composeFigures, createFigureLedger } from './figures'
+import { lastShown } from './shown'
 import { generateSuggestions } from './suggestions'
 import {
   createThreadTools,
@@ -235,6 +236,8 @@ export function createAssistant(options: AssistantOptions) {
       let scoped = scopeSnapshot(await options.db.snapshot(), profile!)
       carryOn()
       allowedBookingIds = new Set(scoped.bookings.map((booking) => booking.id))
+      /** The newest diagram and document of the saved thread, for a question that asks to change one. */
+      let shownBefore = ''
       if (thread) {
         // A saved thread is its own history: the request's is ignored, and so is a turn on a booking now out of reach.
         const sent = thread.earlier
@@ -245,6 +248,7 @@ export function createAssistant(options: AssistantOptions) {
           ...input,
           history: sent.map((t) => ({ question: t.question, answer: t.answer.slice(0, MAX_POSTED_ANSWER_CHARS) }))
         }
+        if (emit) shownBefore = lastShown(sent)
         for (const id of cited(input.question, allowedBookingIds)) used.add(id)
         for (const id of namedAnywhere(input.question, scoped.bookings)) used.add(id)
       }
@@ -399,9 +403,13 @@ export function createAssistant(options: AssistantOptions) {
         ]),
         {
           role: 'user' as const,
-          parts: userParts(input, asked, Boolean(turn), drawn).map((p) => ({
-            text: mask.maskAsked(p.text, isOwnQuestion(input.question))
-          }))
+          parts: [
+            // Mortar's own words apart from the names in it, and those are of bookings taught above.
+            ...(shownBefore ? [{ text: mask.maskAsked(shownBefore, true) }] : []),
+            ...userParts(input, asked, Boolean(turn), drawn).map((p) => ({
+              text: mask.maskAsked(p.text, isOwnQuestion(input.question))
+            }))
+          ]
         }
       ]
 
