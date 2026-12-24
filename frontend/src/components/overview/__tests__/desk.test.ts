@@ -1,16 +1,8 @@
 /** #838: what each desk's Overview draws. Made-up data only. */
 import { describe, expect, it } from 'vitest'
-import type { CaseEvent, CaseSummary } from '@mortar/core'
+import { bankQueues, type CaseEvent, type CaseSummary } from '@mortar/core'
 import { booking, REFERENCE_DATE, snapshot, stalledCase } from '@/pages/__tests__/mockSnapshot'
-import {
-  BANK_LIMIT_DAYS,
-  bankQueues,
-  financingReviews,
-  newBookingDays,
-  papersToChase,
-  quietBuyers,
-  signingBoard
-} from '../desk'
+import { BANK_LIMIT_DAYS, financingReviews, newBookingDays, papersToChase, quietBuyers, signingBoard } from '../desk'
 
 const ids = (rows: { booking: { id: string } }[]) => rows.map((row) => row.booking.id)
 const desk = (cases: CaseSummary[]) =>

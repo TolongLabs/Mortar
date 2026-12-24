@@ -100,7 +100,8 @@ const field = () => screen.getByLabelText('Ask about your bookings') as HTMLText
 /** The rings that left the question box. */
 const rings = () => played.filter((p) => p.on === field().parentElement)
 async function openThread() {
-  await press(screen.getByRole('button', { name: 'New booking thread' }))
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Thread options for Today' }), { key: 'ArrowDown' })
+  await press(screen.getByRole('menuitem', { name: 'Find My Bookings' }))
   await press(within(screen.getByRole('list', { name: 'Bookings' })).getAllByRole('button')[0]!)
 }
 
@@ -118,8 +119,8 @@ describe('one sidebar for both views', () => {
     const before = shared()
     expect(played).toEqual([])
     for (const [to, there, gone] of [
-      ['Dashboard', 'Add', 'New booking thread'],
-      ['Mortar AI', 'New booking thread', 'Add']
+      ['Dashboard', 'Add', 'Thread options for Today'],
+      ['Mortar AI', 'Thread options for Today', 'Add']
     ] as const) {
       link(to).focus()
       await press(link(to))
@@ -160,18 +161,16 @@ describe('a press on Today', () => {
     expect(rings()).toHaveLength(1)
   })
 
-  it('brings the newest turn into view', async () => {
+  it('brings the end of the thread into view', async () => {
     await open('/ai')
     for (const question of ['First?', 'Second?']) {
       fireEvent.change(field(), { target: { value: question } })
       await act(async () => void fireEvent.keyDown(field(), { key: 'Enter' }))
     }
-    // jsdom lays nothing out, so the turns are placed here, the newest 300 px down.
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      return new DOMRect(0, this.textContent!.includes('Second?') && this.matches('[data-turn]') ? 300 : 0, 100, 100)
-    })
+    // jsdom lays nothing out.
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(900)
     await press(link('Today'))
-    expect(scrolled).toEqual([{ top: 300, behavior: 'smooth' }])
+    expect(scrolled).toEqual([{ top: 900, behavior: 'smooth' }])
   })
 
   it('closes the drawer on a phone without focusing the question box, which still answers', async () => {

@@ -1,4 +1,4 @@
-import { MAX_TOOL_ROUNDS } from '../assistant'
+import { MAX_WEB_TOOL_ROUNDS } from '../assistant'
 /**
  * Route tests against an in-memory `Database` and a fake `JevService`. The
  * lane-W1/W3 core functions are still stubs that throw "not built", so this
@@ -2527,14 +2527,14 @@ describe('Ask Mortar AI approvals', () => {
   })
   test('a change that names no booking asks which one instead of saying the data lacks it', async () => {
     const search = { name: 'find_bookings', args: {} }
-    const { app, rounds } = setup(Array.from({ length: MAX_TOOL_ROUNDS }, () => [{ functionCall: search }]))
+    const { app, rounds } = setup(Array.from({ length: MAX_WEB_TOOL_ROUNDS }, () => [{ functionCall: search }]))
     const response = await call(
       app,
       '/api/assistant/stream',
       post({ question: 'Add a task to call the banker', conversation: 'chat' })
     )
     expect(await response?.text()).toContain('Which booking?')
-    expect(rounds).toHaveLength(MAX_TOOL_ROUNDS)
+    expect(rounds).toHaveLength(MAX_WEB_TOOL_ROUNDS)
   })
   test.each(['confirm', 'dismiss'])('only approval can %s an update', async (decision) => {
     const { db, ask, decide } = setup()

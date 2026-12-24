@@ -234,6 +234,23 @@ describe('AskPanel shared saved chats', () => {
     expect(screen.getByTestId('active-booking').textContent).toBe(BK)
   })
 
+  it('opens the thread Today asked from its card, in Mortar AI', async () => {
+    const block = {
+      kind: 'thread_ask' as const,
+      bookingId: BK,
+      question: 'What is missing?',
+      answer: 'A payslip.',
+      status: 'answered' as const,
+      drawnAt: '2026-12-23T01:00:00Z'
+    }
+    mocks.chats.mockResolvedValue(list({ today: row({ id: 'c-today', day: TODAY }) }))
+    mocks.chat.mockResolvedValue({ turns: [{ ...savedTurn('Ask it'), blocks: [block] }] })
+    renderWithStore('/chase')
+    fireEvent.click(await screen.findByRole('button', { name: /^Open Thread/ }))
+    expect(await screen.findByText('Mortar AI Page')).toBeTruthy()
+    expect(screen.getByTestId('active-booking').textContent).toBe(BK)
+  })
+
   it('waits for saved turns to load before sending initialQuestion once', async () => {
     const pending = held<{ turns: SavedTurn[] }>()
     mocks.chats.mockResolvedValue(list({ today: row({ id: 'c-today', day: TODAY }) }))

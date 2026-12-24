@@ -1,13 +1,13 @@
 /** Asking a question: the composer's draft and photo, and the send that both surfaces share. */
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { buildAskContext, suggestedQuestions, type Snapshot } from '@mortar/core'
+import { bookingOpening, buildAskContext, QUEUE_QUESTION, suggestedQuestions, type Snapshot } from '@mortar/core'
 import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import type { AssistantAbout, AssistantBlock, AssistantImage, AssistantPage } from '@/lib/api'
 import type { Chat, ChatSessions, Turn } from './chatSessions'
 
-/** Questions offered before anything is typed, and again after one misses. */
-export const CHIP_LIMIT = 4
+/** Questions offered on Today before anything is asked, and again after one misses: `What Needs Me Today?` first. */
+const QUESTIONS = 3
 
 /** A photographed bank letter. Matched on the declared type and re-checked against the bytes. */
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
@@ -61,7 +61,23 @@ export function useAsk(
 
   // The shared calculated context is built once per snapshot.
   const context = useMemo(() => (snapshot ? askContext(snapshot, chat.bookingId) : null), [snapshot, chat.bookingId])
-  const chips = useMemo(() => suggestedQuestions(persona).slice(0, CHIP_LIMIT), [persona])
+  // A thread offers the same questions on the page and in the Ask window.
+  const opening = useMemo(
+    () => (chat.bookingId && context?.snapshot.bookings.length ? bookingOpening(context, chat.bookingId) : undefined),
+    [context, chat.bookingId]
+  )
+  const questions: { id: string; label?: string; question: string }[] = useMemo(
+    () =>
+      chat.bookingId
+        ? (opening?.questions ?? [])
+        : [QUEUE_QUESTION, ...suggestedQuestions(persona)].slice(0, QUESTIONS),
+    [chat.bookingId, opening, persona]
+  )
+  const last = chat.turns[chat.turns.length - 1]
+  const missed = !chat.pending && !!last && !last.restored && !last.answer && !last.reply
+  /** The person took the page off the question they are writing. */
+  const [pageOff, setPageOff] = useState(false)
+  const shownPage = pageOff ? undefined : page
 
   const attach = useCallback((file: File | null) => {
     // Emptied once read, so the same photo can be chosen again later.
@@ -103,9 +119,10 @@ export function useAsk(
       if (!question.trim() || !context || chat.pending) return false
       // The next question is typed where this one was.
       fieldRef.current?.focus()
-      return send(chat, { question, context, persona, bookingId, page, image: photo, about })
+      setPageOff(false)
+      return send(chat, { question, context, persona, bookingId, page: shownPage, image: photo, about })
     },
-    [send, chat, context, persona, bookingId, page]
+    [send, chat, context, persona, bookingId, shownPage]
   )
 
   const ask = useCallback(
@@ -128,7 +145,25 @@ export function useAsk(
     [submit]
   )
 
-  return { draft, setDraft, image, imageError, attach, dropImage, fileRef, fieldRef, context, chips, ask, pass, retry }
+  return {
+    draft,
+    setDraft,
+    image,
+    imageError,
+    attach,
+    dropImage,
+    page: shownPage,
+    dropPage: () => setPageOff(true),
+    fileRef,
+    fieldRef,
+    context,
+    opening,
+    questions,
+    missed,
+    ask,
+    pass,
+    retry
+  }
 }
 
 export type Ask = ReturnType<typeof useAsk>

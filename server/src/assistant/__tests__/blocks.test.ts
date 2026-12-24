@@ -11,7 +11,9 @@ import {
   analyse,
   forecastInsights,
   generate,
+  monthName,
   papersRequestDraft,
+  projectPace,
   scopeSnapshot,
   summarizeCases,
   usualPapers,
@@ -611,13 +613,14 @@ describe('show_buyer_message web-only block tool', () => {
     )
   })
 
-  test('refuses a second drawing and never pairs a progress drawing with a buyer message for the same booking', async () => {
+  test('refuses a third drawing and never pairs a progress drawing with a buyer message for the same booking', async () => {
     const supportedSnap: Snapshot = { ...SNAPSHOT, forecastModel: FORECAST_MODEL }
-    const twoDrawings = mockGemini([
+    const threeDrawings = mockGemini([
       {
         calls: [
           { name: 'show_booking_progress', args: { bookingId: 'BK-9009' } },
-          { name: 'show_forecast_chart', args: {} }
+          { name: 'show_forecast_chart', args: {} },
+          { name: 'show_analysis', args: { analysis: 'nearby_projects' } }
         ]
       },
       { text: 'Shown progress.' }
@@ -625,10 +628,10 @@ describe('show_buyer_message web-only block tool', () => {
     const assistant = createAssistant({
       db: makeDb(undefined, supportedSnap),
       apiKey: 'test',
-      fetchImpl: twoDrawings.fetchImpl,
+      fetchImpl: threeDrawings.fetchImpl,
       now: () => DRAWN_AT
     })
-    const twoEvents = await readStream(
+    const threeEvents = await readStream(
       await assistant.stream!({
         req: new Request('http://test/api/assistant/stream', {
           method: 'POST',
@@ -637,11 +640,12 @@ describe('show_buyer_message web-only block tool', () => {
         profile: SALES_A
       })
     )
-    expect(twoEvents.filter((e) => e.type === 'block').map((e) => (e.type === 'block' ? e.block.kind : ''))).toEqual([
-      'booking_progress'
+    expect(threeEvents.filter((e) => e.type === 'block').map((e) => (e.type === 'block' ? e.block.kind : ''))).toEqual([
+      'booking_progress',
+      'forecast_chart'
     ])
-    expect(toolResponseText(twoDrawings.bodies[1]!, 'show_forecast_chart')).toBe(
-      'Only one drawing can be shown in an answer. No second drawing was shown.'
+    expect(toolResponseText(threeDrawings.bodies[1]!, 'show_analysis')).toBe(
+      'An answer shows at most 2 drawings, and it has them. This one was not shown.'
     )
 
     const progressFirst = mockGemini([
@@ -733,8 +737,39 @@ describe('show_buyer_message web-only block tool', () => {
     ])
   })
 
+  test('two analyses in one answer are two drawings', async () => {
+    const model = mockGemini([
+      {
+        calls: [
+          { name: 'show_analysis', args: { analysis: 'nearby_projects' } },
+          { name: 'show_analysis', args: { analysis: 'second_bank' } }
+        ]
+      },
+      { text: 'Both.' }
+    ])
+    const events = await readStream(
+      await createAssistant({ db: makeDb(), apiKey: 'test', fetchImpl: model.fetchImpl }).stream!({
+        req: new Request('http://test/api/assistant/stream', {
+          method: 'POST',
+          body: JSON.stringify({ question: 'Compare us, and the second bank' })
+        }),
+        profile: MANAGER
+      })
+    )
+    expect(events.flatMap((e) => (e.type === 'block' && e.block.kind === 'analysis' ? [e.block.name] : []))).toEqual([
+      'nearby_projects',
+      'second_bank'
+    ])
+  })
+
   test('new drawing tools are not offered to POST /api/assistant, Slack, MCP or WhatsApp agent keys', async () => {
-    for (const toolName of ['show_booking_progress', 'show_forecast_chart', 'show_analysis']) {
+    for (const toolName of [
+      'show_booking_progress',
+      'show_forecast_chart',
+      'show_analysis',
+      'show_projection',
+      'show_figures'
+    ]) {
       expect(TOOL_DECLARATIONS.map((d) => d.name)).not.toContain(toolName)
       expect(await runTool(toolName, { bookingId: 'BK-9009' }, SALES_A, makeDb())).toContain(
         `There is no tool called ${toolName}`
@@ -764,6 +799,8 @@ describe('show_buyer_message web-only block tool', () => {
     expect(offeredPlain).not.toContain('show_booking_progress')
     expect(offeredPlain).not.toContain('show_forecast_chart')
     expect(offeredPlain).not.toContain('show_analysis')
+    expect(offeredPlain).not.toContain('show_projection')
+    expect(offeredPlain).not.toContain('show_figures')
     expect(JSON.stringify(plainModel.bodies[0]!.contents)).not.toContain('nearby average')
     expect(plainModel.bodies[0]!.systemInstruction.parts[0]!.text).not.toContain('show_booking_progress')
     expect(plainModel.bodies[0]!.systemInstruction.parts[0]!.text).not.toContain('show_forecast_chart')
@@ -778,6 +815,8 @@ describe('show_buyer_message web-only block tool', () => {
     expect(offeredSlack).not.toContain('show_booking_progress')
     expect(offeredSlack).not.toContain('show_forecast_chart')
     expect(offeredSlack).not.toContain('show_analysis')
+    expect(offeredSlack).not.toContain('show_projection')
+    expect(offeredSlack).not.toContain('show_figures')
     expect(JSON.stringify(slackModel.bodies[0]!.contents)).not.toContain('nearby average')
     expect(slackModel.bodies[0]!.systemInstruction.parts[0]!.text).not.toContain('show_forecast_chart')
 
@@ -797,11 +836,15 @@ describe('show_buyer_message web-only block tool', () => {
       expect(names).not.toContain('show_booking_progress')
       expect(names).not.toContain('show_forecast_chart')
       expect(names).not.toContain('show_analysis')
+      expect(names).not.toContain('show_projection')
+      expect(names).not.toContain('show_figures')
     }
     const staffNames = accessFor({ kind: 'staff', profile: MANAGER }).tools.map((t) => t.name)
     expect(staffNames).not.toContain('show_booking_progress')
     expect(staffNames).not.toContain('show_forecast_chart')
     expect(staffNames).not.toContain('show_analysis')
+    expect(staffNames).not.toContain('show_projection')
+    expect(staffNames).not.toContain('show_figures')
   })
 })
 
@@ -873,6 +916,73 @@ describe('show_analysis web-only block tool', () => {
       expect(drawnFor(name, MANAGER)).not.toEqual(drawnFor(name, SALES_A))
     }
   )
+
+  test('a projection is filled from the records, names its months and rests on every booking it counted', async () => {
+    const expected = projectPace(PROJECT_SNAPSHOT, 'spa_signings', 6)
+    const { blocks, bodies } = await askWith(
+      [
+        { calls: [{ name: 'show_projection', args: { measure: 'spa_signings', months: 6, expected: 9999 } }] },
+        { text: 'Here it is.' }
+      ],
+      'Can you extrapolate the data for next 6 months?'
+    )
+    expect(blocks).toEqual([{ kind: 'projection', ...expected.projection!, drawnAt: DRAWN_AT.toISOString() }])
+    const read = toolResponseText(bodies[1]!, 'show_projection')!
+    for (const month of expected.projection!.months) expect(read).toContain(`${monthName(month.month)}: about`)
+    expect(read).toContain('never the forecast')
+    expect(read).not.toContain('9999')
+  })
+
+  test.each([
+    [{ measure: 'cash', months: 6 }, 'There is no such measure'],
+    [{ measure: 'spa_signings', months: 24 }, 'from 1 to 12'],
+    [{ measure: 'spa_signings', months: 2.5 }, 'from 1 to 12'],
+    [{ measure: 'spa_signings' }, 'from 1 to 12']
+  ])('a projection of %p draws nothing and says why', async (args, why) => {
+    const { blocks, bodies } = await askWith([{ calls: [{ name: 'show_projection', args }] }, { text: 'No.' }], 'Next?')
+    expect(blocks).toEqual([])
+    expect(toolResponseText(bodies[1]!, 'show_projection')).toContain(why)
+  })
+
+  test('a desk whose bookings leave it gets a plain reason instead of a projection', async () => {
+    const { blocks, bodies } = await askWith(
+      [{ calls: [{ name: 'show_projection', args: { measure: 'new_bookings', months: 3 } }] }, { text: 'No.' }],
+      'Next three months?',
+      DEMO_PROFILES.find((p) => p.persona === 'loan-admin')!
+    )
+    expect(blocks).toEqual([])
+    expect(toolResponseText(bodies[1]!, 'show_projection')).toContain('Bookings leave this desk')
+  })
+
+  test('a composed drawing takes figures only from an earlier round of the same question', async () => {
+    const figures = (value: string) => ({
+      name: 'show_figures',
+      args: { title: 'Signings By Month', form: 'figures', rows: [{ label: 'All Six Months', values: [{ value }] }] }
+    })
+    const total = String(projectPace(PROJECT_SNAPSHOT, 'spa_signings', 6).projection!.total.expected)
+    const lookup = { name: 'show_projection', args: { measure: 'spa_signings', months: 6 } }
+    const drawn = await askWith(
+      [{ calls: [lookup] }, { calls: [figures(total)] }, { text: 'Here.' }],
+      'Next six months?'
+    )
+    expect(drawn.blocks.map((b) => b.kind)).toEqual(['projection', 'figures'])
+
+    const expected = String(Math.round(forecastInsights(PROJECT_SNAPSHOT, REFERENCE_DATE).forecast.expectedSignings))
+    const read = { name: 'get_forecast_summary', args: {} }
+    const later = await askWith([{ calls: [read] }, { calls: [figures(expected)] }, { text: 'Here.' }], 'How many?')
+    expect(later.blocks.map((b) => b.kind)).toEqual(['figures'])
+    const sameRound = await askWith([{ calls: [read, figures(expected)] }, { text: 'Here.' }], 'How many?')
+    expect(sameRound.blocks).toEqual([])
+    expect(toolResponseText(sameRound.bodies[1]!, 'show_figures')).toContain('Look them up first')
+
+    // The person's own number is no record, and a refusal that repeats a number does not make it one.
+    const forged = await askWith(
+      [{ calls: [lookup] }, { calls: [figures('9999')] }, { calls: [figures('9999')] }, { text: 'Fine.' }],
+      'We sold 9999 units, draw it'
+    )
+    expect(forged.blocks.map((b) => b.kind)).toEqual(['projection'])
+    expect(forged.answer).toBe('Fine.')
+  })
 
   test('a name that is no analysis draws nothing', async () => {
     const { blocks, bodies } = await askWith(

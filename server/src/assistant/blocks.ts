@@ -14,14 +14,20 @@ import {
   EXTRACTED_EVENT_KIND,
   forecastInsights,
   journeySteps,
+  MAX_PROJECTION_MONTHS,
+  monthName,
   nextAction,
   NO_DATA,
   papersRequestDraft,
+  PROJECTION_MEASURES,
+  projectionFigure,
+  projectPace,
   scopeSnapshot,
   usualPapers,
   weeklySignings,
   type Analysis,
   type JourneyStep,
+  type Projection,
   type ReadTyped,
   type ReadyEmail,
   type Snapshot,
@@ -33,6 +39,7 @@ import {
 import type { Database } from '../../db/index'
 import { factsFor, tellContext } from '../assist/context'
 import type { AssistantAbout } from './guardrails'
+import { FIGURES_DECLARATION, type FiguresBlock } from './figures'
 import { casesFor } from './tools'
 
 export type BuyerMessageBlock = {
@@ -71,6 +78,9 @@ export type ForecastChartBlock =
 /** The takeaway, table, bars and basis as Mortar worked them out when it was asked. */
 export type AnalysisBlock = { kind: 'analysis'; drawnAt: string } & Analysis
 
+/** The past pace carried on, as worked out when it was asked. Never the forecast. */
+export type ProjectionBlock = { kind: 'projection'; drawnAt: string } & Projection
+
 export type ReadingBlock = { kind: 'reading'; bookingId: string; messageId: string; eventId: string; drawnAt: string }
 export type BankEmailBlock = { kind: 'bank_email'; bookingId: string; drawnAt: string }
 export type NextStepBlock = {
@@ -89,19 +99,42 @@ export type NextStepBlock = {
   drawnAt: string
 }
 
+/** A question Today put to a booking's thread. `waiting` is only ever streamed, never saved. */
+export type ThreadAskBlock = {
+  kind: 'thread_ask'
+  bookingId: string
+  question: string
+  answer: string
+  status: 'waiting' | 'answered' | 'failed'
+  drawnAt: string
+}
+
 export type AssistantBlock =
   | BuyerMessageBlock
   | BookingProgressBlock
   | ForecastChartBlock
   | AnalysisBlock
+  | ProjectionBlock
+  | FiguresBlock
   | ReadingBlock
   | BankEmailBlock
   | NextStepBlock
+  | ThreadAskBlock
 
-export const isDrawingBlock = (block: AssistantBlock): boolean => block.kind !== 'buyer_message'
+export const isDrawingBlock = (block: AssistantBlock): boolean =>
+  block.kind !== 'buyer_message' && block.kind !== 'thread_ask'
 
-export const blockKey = (block: AssistantBlock): string =>
-  'bookingId' in block ? `${block.kind}:${block.bookingId}` : block.kind
+/** More than this under one answer is a report, not a reply. */
+export const MAX_DRAWINGS = 2
+
+/** What makes two blocks the same drawing. The page's `blockKey` reads them alike. */
+export const blockKey = (block: AssistantBlock): string => {
+  if ('bookingId' in block) return `${block.kind}:${block.bookingId}`
+  if (block.kind === 'analysis') return `${block.kind}:${block.name}`
+  if (block.kind === 'projection') return `${block.kind}:${block.measure}:${block.months.length}`
+  if (block.kind === 'figures') return `${block.kind}:${block.title}`
+  return block.kind
+}
 
 export const WEB_BLOCK_DECLARATIONS = [
   {
@@ -140,13 +173,30 @@ export const WEB_BLOCK_DECLARATIONS = [
       'price, share sold and time to SPA. second_bank shows the rejected bookings not sent to a second bank yet and how ' +
       'the ones that were ended. nearby_bumiputera compares Bumiputera units sold, ours with the nearby projects. ' +
       'nearby_unit_types shows which unit type sells fastest at each nearby project and at ours. ' +
+      'loans_by_bank shows how many loans each bank has yet to decide, and its longest wait. ' +
       'Mortar fills it from its own records; pass only which analysis.',
     parameters: {
       type: 'object',
       properties: { analysis: { type: 'string', enum: [...ANALYSIS_NAMES] } },
       required: ['analysis']
     }
-  }
+  },
+  {
+    name: 'show_projection',
+    description:
+      'Show the past pace carried on for the next months, beside the months it rests on, with a low to high range: ' +
+      'SPA signings, new bookings or the value of new bookings. Use it for any question about coming months. ' +
+      'It is not the forecast. Mortar works it out from its own records; pass only the measure and how many months.',
+    parameters: {
+      type: 'object',
+      properties: {
+        measure: { type: 'string', enum: [...PROJECTION_MEASURES] },
+        months: { type: 'integer', minimum: 1, maximum: MAX_PROJECTION_MONTHS }
+      },
+      required: ['measure', 'months']
+    }
+  },
+  FIGURES_DECLARATION
 ] as const
 
 const said = (label: string, value: string) => `${label.toLowerCase()} ${value === NO_DATA ? 'not known' : value}`
@@ -154,6 +204,21 @@ const said = (label: string, value: string) => `${label.toLowerCase()} ${value =
 const WEB_BLOCK_NAMES: ReadonlySet<string> = new Set(WEB_BLOCK_DECLARATIONS.map((d) => d.name))
 
 export const isWebBlockTool = (name: string): boolean => WEB_BLOCK_NAMES.has(name)
+
+export interface WebBlockResult {
+  block: AssistantBlock | null
+  text: string
+  bookingIds?: string[]
+  redraw?: (read: ReadTyped) => AnalysisBlock
+}
+
+/** Why no further drawing fits this answer, or null while one does. */
+export function drawingsFull(existing: readonly AssistantBlock[], maxDrawings: number): string | null {
+  if (existing.filter(isDrawingBlock).length < maxDrawings) return null
+  return maxDrawings === 1
+    ? 'Only one drawing can be shown in an answer. No second drawing was shown.'
+    : `An answer shows at most ${maxDrawings} drawings, and it has them. This one was not shown.`
+}
 
 /**
  * Builds one block from current scoped records and returns a short plain line
@@ -163,24 +228,18 @@ export const isWebBlockTool = (name: string): boolean => WEB_BLOCK_NAMES.has(nam
  */
 export async function runWebBlockTool(
   name: string,
-  args: { bookingId?: unknown; analysis?: unknown },
+  args: { bookingId?: unknown; analysis?: unknown; measure?: unknown; months?: unknown },
   profile: StaffProfile,
   db: Database,
   existing: readonly AssistantBlock[] = [],
-  now: Date = new Date()
-): Promise<{
-  block: AssistantBlock | null
-  text: string
-  bookingIds?: string[]
-  redraw?: (read: ReadTyped) => AnalysisBlock
-}> {
+  now: Date = new Date(),
+  maxDrawings = MAX_DRAWINGS
+): Promise<WebBlockResult> {
   if (!isWebBlockTool(name)) {
     return { block: null, text: `There is no block tool called ${name}.` }
   }
-  const hasDrawing = existing.some(isDrawingBlock)
-  if (name !== 'show_buyer_message' && hasDrawing) {
-    return { block: null, text: 'Only one drawing can be shown in an answer. No second drawing was shown.' }
-  }
+  const full = name === 'show_buyer_message' ? null : drawingsFull(existing, maxDrawings)
+  if (full) return { block: null, text: full }
 
   const scoped = scopeSnapshot(await db.snapshot(), profile)
   const drawnAt = now.toISOString()
@@ -228,6 +287,39 @@ export async function runWebBlockTool(
       text:
         `Shown under your words, with this takeaway: ${analysis.takeaway}\n${facts.join('\n')}\n${analysis.basis}\n` +
         'Write one short sentence to go above it. The person reads the takeaway and the figures there, so repeat none of them.'
+    }
+  }
+
+  if (name === 'show_projection') {
+    const measure = PROJECTION_MEASURES.find((known) => known === args.measure)
+    if (!measure) return { block: null, text: 'There is no such measure. Nothing was shown.' }
+    const { months } = args
+    if (typeof months !== 'number' || !Number.isInteger(months) || months < 1 || months > MAX_PROJECTION_MONTHS) {
+      return {
+        block: null,
+        text: `months is a whole number from 1 to ${MAX_PROJECTION_MONTHS}. Nothing was shown. For longer, show ${MAX_PROJECTION_MONTHS} and say so.`
+      }
+    }
+    const worked = projectPace(scoped, measure, months)
+    const { projection, bookingIds } = worked
+    if (!projection) return { block: null, bookingIds, text: `${worked.reason} Nothing was shown.` }
+    const say = (value: number) => projectionFigure(measure, value)
+    const { past, total } = projection
+    return {
+      block: { kind: 'projection', ...projection, drawnAt },
+      bookingIds,
+      // A line a month, so a figure the model takes further is read with its own month.
+      text: [
+        `Shown under your words, with this takeaway: ${projection.takeaway}`,
+        ...past.map((m) => `${monthName(m.month)}${m.soFar ? ' so far' : ''}: ${say(m.value)} recorded`),
+        ...projection.months.map(
+          (m) => `${monthName(m.month)}: about ${say(m.expected)} projected, low ${say(m.low)}, high ${say(m.high)}`
+        ),
+        `all ${months} months: about ${say(total.expected)}, low ${say(total.low)}, high ${say(total.high)}`,
+        projection.basis,
+        'Say in one to three sentences what it means and what it assumes. Call it a projection of the past pace, never the forecast. ' +
+          'The person reads the months there, so do not list them.'
+      ].join('\n')
     }
   }
 

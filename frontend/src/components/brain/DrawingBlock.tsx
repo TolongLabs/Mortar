@@ -62,21 +62,24 @@ export function BlockFooter({
 }: {
   /** Left out by a drawing that always shows the present state. */
   drawnAt?: string
-  to: string
-  linkLabel: string
+  /** Left out by a drawing with no page of its own. */
+  to?: string
+  linkLabel?: string
   onNavigate?: () => void
 }) {
   const stamp = drawnAt && formatDrawnAt(drawnAt)
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-v2-hairline pt-2.5 text-[12px] leading-4 text-v2-text-muted">
       <span className="tabular-nums">{stamp}</span>
-      <Link
-        to={to}
-        onClick={onNavigate}
-        className="font-medium text-v2-link underline-offset-4 outline-hidden hover:underline focus-visible:rounded-v2-xs focus-visible:ring-2 focus-visible:ring-v2-focus"
-      >
-        {linkLabel}
-      </Link>
+      {to && (
+        <Link
+          to={to}
+          onClick={onNavigate}
+          className="font-medium text-v2-link underline-offset-4 outline-hidden hover:underline focus-visible:rounded-v2-xs focus-visible:ring-2 focus-visible:ring-v2-focus"
+        >
+          {linkLabel}
+        </Link>
+      )}
     </div>
   )
 }
@@ -183,7 +186,8 @@ const ANALYSES = {
   nearby_projects: { label: 'Nearby Projects', to: '/forecast' },
   second_bank: { label: 'Second Bank After A Rejection', to: '/forecast?report=lost' },
   nearby_bumiputera: { label: 'Nearby Bumiputera Units', to: '/forecast' },
-  nearby_unit_types: { label: 'Nearby Unit Types', to: '/forecast' }
+  nearby_unit_types: { label: 'Nearby Unit Types', to: '/forecast' },
+  loans_by_bank: { label: 'Loans By Bank', to: '/bookings' }
 } as const
 /** The table's first column and the bars' labels share one width, so the names read down one line. */
 const NAMES = 'w-[38%]'
@@ -272,7 +276,12 @@ export function AnalysisBlock({ block, onNavigate }: { block: AnalysisBlockData;
         </ChartBlock>
       )}
       <p className="text-[13px] leading-[18px] text-v2-text-secondary">{basis}</p>
-      <BlockFooter drawnAt={block.drawnAt} to={to} linkLabel="Open Forecast" onNavigate={onNavigate} />
+      <BlockFooter
+        drawnAt={block.drawnAt}
+        to={to}
+        linkLabel={to === '/bookings' ? 'Open Bookings' : 'Open Forecast'}
+        onNavigate={onNavigate}
+      />
     </BlockFrame>
   )
 }

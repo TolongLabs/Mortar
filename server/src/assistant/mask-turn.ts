@@ -11,6 +11,7 @@
  * second, request-wide numbering and rewrites each call's tokens onto it: the
  * same person is the same token in round one and round three.
  */
+import { BANKS, KNOWN_BANKS } from '@mortar/core'
 import type { Booking, Message, LoanApplication } from '@mortar/core'
 import { maskForAi, type KnownValue } from '../documents/mask'
 
@@ -43,10 +44,32 @@ const PRIVATE_KIND = /\[(?!NAME_|AMOUNT_)[A-Z]+_\d+\]/
 const ALWAYS_HIDDEN = new Set(['IC', 'PHONE', 'EMAIL', 'ACCOUNT'])
 /** The arguments that name a record. They are matched against the scoped snapshot, never shown as written. */
 const RECORD_IDS = new Set(['bookingId', 'taskId', 'eventId'])
+/** "Mark every stalled booking" opens with a request, not with a person called Mark. */
+const MARK = /^\s*(?:please\s+)?mark(?=\s+(?:all|both|each|every|it|that|the|them|these|this|those|my|our|BK-\d+)\b)/i
+/** The words of `ballInCourt`'s own phrases. In Title Case the masker reads them as people. */
+const WAIT_WORDS =
+  /\b(?:a|after|be|booking|closed|collected|concern|decide|decision|documents|financing|for|from|get|has|is|nothing|on|papers|rejection|release|review|schedule|sent|settle|shortfall|submitted|the|their|to)\b/gi
+/**
+ * A booking's `waiting on` line with those words in lower case and no colon, since `buyer:` labels a name to the masker.
+ * A bank's or a paper's name keeps its capitals.
+ */
+export const plainWaits = (text: string) =>
+  text.replace(
+    /(; waiting on \w+): ([^;\n]+)/g,
+    (_, who: string, what: string) => `${who}, ${what.replace(WAIT_WORDS, (word) => word.toLowerCase())}`
+  )
 /** The first private-use character: stands in for a token while the masker reads the text around it. */
 const HELD = 0xe000
 /** A long tool result is masked a few lines at a time, for speed. A line is never cut, so no name or number is. */
 const PIECE = 3000
+
+/** Never a bank as staff typed it: that field can hold a banker's name too. */
+const BANK_NAMES = [...KNOWN_BANKS, ...BANKS].map((bank) => bank.toLowerCase())
+const MONTH = /^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)$/
+/** Whether the word at `at` is written as a month: beside a day or a year, or after a word such as "since". */
+const isDated = (text: string, at: number, token: string) =>
+  /(?:\d(?:st|nd|rd|th)?|\b(?:in|since|until|till|during|last|next|this|early|mid|late)) ?$/i.test(text.slice(0, at)) ||
+  /^,? ?\d/.test(text.slice(at + token.length))
 
 export function createTurnMask(safeTerms: Iterable<string> = []) {
   const known: KnownValue[] = []
@@ -87,6 +110,22 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
   const isPerson = (real: string) =>
     known.some((k) => k.kind === 'name' && k.value.toLowerCase() === real.trim().toLowerCase())
 
+  /** Whether the guess at `at` is only part of a listed bank's name written there in full: "Muda" in "Sri Muda Bank". */
+  const inBankName = (text: string, at: number, token: string, real: string) =>
+    BANK_NAMES.some((name) => {
+      const from = ` ${name} `.indexOf(` ${real.toLowerCase()} `)
+      if (from < 0) return false
+      const [before, after] = [name.slice(0, from), name.slice(from + real.length)]
+      const left = text.slice(0, at).toLowerCase()
+      const right = text.slice(at + token.length).toLowerCase()
+      return (
+        left.endsWith(before) &&
+        right.startsWith(after) &&
+        !/[\p{L}\p{N}\]]$/u.test(left.slice(0, left.length - before.length)) &&
+        !/^[\p{L}\p{N}]/u.test(right.slice(after.length))
+      )
+    })
+
   const unmask = (text: string) => text.replace(TOKEN, (t) => toReal.get(t) ?? t)
 
   /**
@@ -115,12 +154,14 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
         const issued: string[] = []
         const held = piece.replace(TOKEN, (t) => (toReal.has(t) ? String.fromCharCode(HELD + issued.push(t) - 1) : t))
         const { masked, placeholders } = maskForAi(held, known, Infinity)
-        const fresh = masked.replace(TOKEN, (t, kind: string) => {
+        const fresh = masked.replace(TOKEN, (t, kind: string, at: number) => {
           const real = placeholders[t]
           if (real === undefined) return t
           // Amounts are not personal and the model compares them, so they stay readable.
           if (kind === 'AMOUNT') return real
+          if (kind === 'NAME' && MONTH.test(real) && !isCaseName(real) && isDated(masked, at, t)) return real
           if (safe.has(real.toLowerCase()) && !ALWAYS_HIDDEN.has(kind) && !isPerson(real)) return real
+          if (kind === 'NAME' && !isCaseName(real) && inBankName(masked, at, t, real)) return real
           if (caseNamesOnly && kind === 'NAME' && !isCaseName(real)) return real
           const key = `${kind}\0${real}`
           let token = toToken.get(key)
@@ -179,6 +220,12 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
       for (const a of applications) learn('name', a.banker)
     },
     mask,
+    /** `mask` for what a person asked: "Mark every stalled booking" opens with a request, unless a Mark is on the case. */
+    maskAsked: (text: string, caseNamesOnly = false): string => {
+      const word = isCaseName('mark') ? undefined : MARK.exec(text)?.[0].slice(-4)
+      if (!word) return mask(text, caseNamesOnly)
+      return mask(text.replace(word, 'mark'), caseNamesOnly).replace('mark', word)
+    },
     restore,
     /**
      * A proposal's arguments as they may be stored, or null when one holds a token a person may not see, or its

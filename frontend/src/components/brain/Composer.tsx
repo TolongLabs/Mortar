@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { pageLabel } from './assistantPage'
 import { ACCEPT, type Ask } from './useAsk'
 
 /** How long after Stop turns back into Send a click still counts as a Stop. */
@@ -15,7 +16,6 @@ export function Composer({
   composer,
   busy,
   onStop,
-  pageLabel,
   hint,
   multiline = false,
   className
@@ -24,14 +24,15 @@ export function Composer({
   busy: boolean
   /** Ends the answer being written. */
   onStop: () => void
-  pageLabel?: string
   hint?: string
   /** The page's field: a pill that grows with Shift+Enter. */
   multiline?: boolean
   /** Replaces the padding around the field. */
   className?: string
 }) {
-  const { draft, setDraft, image, imageError, attach, dropImage, fileRef, fieldRef, context, ask } = composer
+  const { draft, setDraft, image, imageError, attach, dropImage, page, dropPage, fileRef, fieldRef, context, ask } =
+    composer
+  const label = page && pageLabel(page)
   const reduceMotion = useReducedMotion()
   const sendRef = useRef<HTMLButtonElement>(null)
   const freeSince = useRef(-Infinity)
@@ -74,15 +75,32 @@ export function Composer({
           </div>
         )}
 
-        {pageLabel && (
+        {page && (
           <motion.span
-            key={pageLabel}
+            key={label}
             initial={reduceMotion === false ? { opacity: 0 } : false}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.12 }}
-            className="self-start rounded-full bg-v2-surface-muted px-2.5 py-1 font-v2-sans text-[12px] font-medium leading-4 text-v2-text-secondary"
+            className={cn(
+              'flex items-center self-start rounded-full px-2.5 py-1 font-v2-sans text-[12px] font-medium leading-4 text-v2-text-secondary',
+              multiline ? 'bg-v2-surface' : 'bg-v2-surface-muted'
+            )}
           >
-            {pageLabel}
+            {label}
+            {page.from && (
+              <button
+                type="button"
+                aria-label={`Ask Without ${label}`}
+                onClick={() => {
+                  dropPage()
+                  fieldRef.current?.focus()
+                }}
+                // The mark is small, and the press reaches past it.
+                className="relative -mr-1 ml-1 rounded-full outline-none after:absolute after:-inset-2 hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus"
+              >
+                <X aria-hidden="true" className="size-3.5" />
+              </button>
+            )}
           </motion.span>
         )}
         <div

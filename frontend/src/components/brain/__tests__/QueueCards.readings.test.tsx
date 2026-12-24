@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { profileFor, type Snapshot } from '@mortar/core'
 import type { Brief } from '@/lib/api'
 import { TodayCards } from '../QueueCards'
-import { useTodayPanel } from '../TodayPanel'
+import { usePanePrefs, useSidePane } from '../SidePane'
 import { useToday, type TodayRow } from '../useToday'
 import { practiceProject, practiceSnapshotFor, STORY_BOOKING } from '@/tour/story/practiceCopy'
 
@@ -24,7 +24,8 @@ function Cards({ snapshot, ready }: { snapshot: Snapshot; ready: Brief['ready'] 
     { brief: { ready, first: true, rows: [] }, failed: false, retry: () => {} },
     { actions: [], tasks: [], bookings: new Map(snapshot.bookings.map((b) => [b.id, b])) }
   )
-  return <TodayCards today={today} panel={useTodayPanel()} onRow={onRow} />
+  const pane = useSidePane(usePanePrefs(), { beside: false, preferred: true })
+  return <TodayCards today={today} pane={pane} onRow={onRow} />
 }
 
 function show(snapshot: Snapshot, ready: Brief['ready'] = []) {

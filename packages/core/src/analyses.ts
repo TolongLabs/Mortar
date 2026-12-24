@@ -1,17 +1,26 @@
 /**
  * The analyses Mortar AI draws inside an answer: our project beside the nearby ones, on price and speed, on
- * Bumiputera units and on unit types, and a second bank after a rejection (`secondBankScenario`). A figure these
- * records do not hold reads No Data: never a zero, and never a bar.
+ * Bumiputera units and on unit types, a second bank after a rejection (`secondBankScenario`), and the loans each bank
+ * has yet to decide. A figure these records do not hold reads No Data: never a zero, and never a bar.
  */
+import { ballInCourt } from './ball'
 import { count, days, rm } from './brain/helpers'
 import { NEARBY_PROJECTS } from './fixtures/nearbyProjects'
 import { nearbyTakeaway, ourUnitTypes, projectFigures, soldBookings } from './forecastNearby'
 import { DEFAULT_PROJECT_SETTINGS } from './projectSettings'
+import { DEFAULT_ASSUMPTIONS } from './sim/assumptions'
+import { summarizeCases } from './sim/cases'
 import { forecastInsights } from './sim/insights'
 import { secondBankScenario, type SecondBankScenario } from './sim/planning'
-import type { Snapshot } from './types'
+import type { Booking, CaseSummary, Snapshot } from './types'
 
-export const ANALYSIS_NAMES = ['nearby_projects', 'second_bank', 'nearby_bumiputera', 'nearby_unit_types'] as const
+export const ANALYSIS_NAMES = [
+  'nearby_projects',
+  'second_bank',
+  'nearby_bumiputera',
+  'nearby_unit_types',
+  'loans_by_bank'
+] as const
 export type AnalysisName = (typeof ANALYSIS_NAMES)[number]
 
 export interface Analysis {
@@ -247,6 +256,62 @@ function nearbyUnitTypes(snapshot: Snapshot, read: ReadTyped): { analysis: Analy
   }
 }
 
+/** The loans each bank has yet to decide, on the bookings a bank holds. The bank that has kept one longest comes first. */
+export function bankQueues(cases: readonly CaseSummary[], bookings: ReadonlyMap<string, Booking>) {
+  const banks = new Map<string, { booking: Booking; workDays: number | null }[]>()
+  for (const summary of cases) {
+    const booking = bookings.get(summary.bookingId)
+    if (!booking || ballInCourt(summary).holder !== 'bank') continue
+    for (const { bank, status, pendingWorkDays = null } of summary.applications) {
+      if (status !== 'submitted') continue
+      banks.set(bank, [...(banks.get(bank) ?? []), { booking, workDays: pendingWorkDays }])
+    }
+  }
+  return [...banks]
+    .map(([bank, loans]) => ({ bank, loans, longest: Math.max(...loans.map(({ workDays }) => workDays ?? 0)) }))
+    .sort((a, b) => b.longest - a.longest || b.loans.length - a.loans.length || a.bank.localeCompare(b.bank))
+}
+
+function loansByBank(snapshot: Snapshot, read: ReadTyped): { analysis: Analysis; bookingIds: string[] } {
+  const cases = summarizeCases(snapshot, snapshot.meta.referenceDate, DEFAULT_ASSUMPTIONS)
+  const queues = bankQueues(cases, new Map(snapshot.bookings.map((b) => [b.id, b])))
+  const rows = queues
+    .map(({ bank, loans, longest }) => ({
+      bank: read(bank),
+      loans: loans.length,
+      longest: loans.some(({ workDays }) => workDays !== null) ? longest : null
+    }))
+    .sort((a, b) => b.loans - a.loans)
+  const loans = rows.reduce((n, row) => n + row.loans, 0)
+  const bookingIds = [...new Set(queues.flatMap((q) => q.loans.map(({ booking }) => booking.id)))]
+  const most = rows[0]
+  const level = rows.filter((row) => row.loans === most?.loans).length
+  return {
+    analysis: {
+      name: 'loans_by_bank',
+      takeaway: !most
+        ? 'No loan is waiting on a bank now.'
+        : level > 1
+          ? `${count(loans, 'loan')} ${loans === 1 ? 'waits' : 'wait'} on ${count(rows.length, 'bank')}; ${level} banks have the most, ${most.loans} each.`
+          : `${count(loans, 'loan')} ${loans === 1 ? 'waits' : 'wait'} on ${count(rows.length, 'bank')}; ${most.bank} has the most, ${most.loans}.`,
+      table: {
+        columns: ['Bank', 'Loans', 'Longest Wait'],
+        rows: rows.map(({ bank, loans, longest }) => ({
+          name: bank,
+          values: [String(loans), longest === null ? NO_DATA : count(longest, 'working day')]
+        }))
+      },
+      bars: {
+        title: 'Loans Waiting On Each Bank',
+        of: most?.loans ?? 0,
+        rows: rows.map(({ bank, loans }) => ({ label: bank, value: loans, display: String(loans) }))
+      },
+      basis: `From ${count(bookingIds.length, 'booking')}${snapshot.partial ? ' you can open' : ''} waiting on a bank. A booking sent to two banks counts at both.`
+    },
+    bookingIds
+  }
+}
+
 const ANALYSES: Record<
   AnalysisName,
   (snapshot: Snapshot, read: ReadTyped) => { analysis: Analysis; bookingIds: string[] }
@@ -254,7 +319,8 @@ const ANALYSES: Record<
   nearby_projects: nearbyProjects,
   second_bank: secondBank,
   nearby_bumiputera: nearbyBumiputera,
-  nearby_unit_types: nearbyUnitTypes
+  nearby_unit_types: nearbyUnitTypes,
+  loans_by_bank: loansByBank
 }
 
 /** One analysis, and every booking behind a figure in it. */
