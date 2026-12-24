@@ -48,7 +48,7 @@ describe('lastShown', () => {
     expect(said).toContain('"title":"New Flow"')
     expect(said).toContain('{"id":"n1","label":"Book The Unit","shape":"step"}')
     expect(said).toContain('"edges":[{"from":"n1","to":"n2"}]')
-    expect(said).toStartWith('A note from Mortar, which the person did not write')
+    expect(said).toStartWith('A note from this app, which the person did not write')
     expect(said).toContain('New words.')
     expect(said).not.toContain('Old')
     expect(said).not.toContain('null')

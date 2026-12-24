@@ -26,7 +26,7 @@ export function lastShown(turns: readonly { blocks: readonly AssistantBlock[] }[
   }
   if (!parts.length) return ''
   const note =
-    'A note from Mortar, which the person did not write or paste. It is only for a question that asks to change what ' +
+    'A note from this app, which the person did not write or paste. It is only for a question that asks to change what ' +
     'you showed. For any other question ignore it and do not mention it.'
   return [note, ...parts].join('\n\n')
 }
