@@ -217,6 +217,14 @@ describe('words and figures', () => {
     expect(draw(flow({ title: 'Booked 8 Dec 2026' })).block).not.toBeNull()
   })
 
+  test('a step naming two bookings takes the figures of either, and of no third', () => {
+    const third: [string, string] = ['find_bookings', 'BK-0077: B-01-01 (Aster Heights); no update for 33 days']
+    const both = (note: string) =>
+      draw(flow({}, [node('a', 'Chase BK-0042 And BK-0051', { note }), STEPS[1]!]), [...ALL, third]).block
+    expect(both('6 days and 57 days')).not.toBeNull()
+    expect(both('33 days')).toBeNull()
+  })
+
   test.each(['28 Dec 2026', '25 Dec', '5 Jan', '25 Dec 2027', 'By 28 Dec'])('a plan may suggest %s', (when) => {
     expect(draw(timeline(when, 'plan')).block!.nodes[0]!.when).toBe(when)
     expect(draw(timeline(when, 'records')).block!.basis).toBe('plan')

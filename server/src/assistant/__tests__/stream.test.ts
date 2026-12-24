@@ -335,6 +335,9 @@ test('a question that names a shape is asked once more when nothing was drawn, a
   const never = await run('Write me a memo', said('It is ready.'), said('Who is it for?'))
   expect(never.bodies).toHaveLength(2)
   expect(answerIn(never.events)).toBe('Who is it for?')
+  const bad: Step[] = [start, ...toolCall('show_document', { form: 'memo', title: 'Handover', body: '' })]
+  const refused = await run('Write me a memo', bad, said('In words, then.'), memo, said('Check the date.'))
+  expect(answerIn(refused.events)).toBe('Check the date.')
   expect((await run('Which bank is slowest?', said('Apex Bank.'))).bodies).toHaveLength(1)
 })
 

@@ -214,7 +214,15 @@ function draw(
   /** `subject` is what the words are about, so a figure for one booking is not put beside another. */
   const words = (raw: unknown, what: string, max: number, subject = ''): string => {
     if (typeof raw !== 'string' && !absent(raw)) refuse(`${what} must be words.`)
-    const found = check.about(`${subject} ${string(raw)}`)
+    const said = `${subject} ${string(raw)}`.normalize('NFKC')
+    const ids = [...new Set(writtenIds(said))]
+    // A step may name several bookings, "BK-0042 and BK-0051 (6 and 57 days)": each brings the lines that name it.
+    const found =
+      ids.length < 2
+        ? check.about(said)
+        : ids.flatMap((id) =>
+            check.about(ids.reduce((text, other) => (other === id ? text : text.split(other).join(' ')), said))
+          )
     // `about` hands back every line when nothing is named, and only then can a playbook's figure belong.
     const guides = basis === 'playbooks' && found === ledger.lines ? ledger.guides : []
     const dates = basis === 'plan' ? planDates(string(raw), now) : []
