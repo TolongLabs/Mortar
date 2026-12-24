@@ -7,7 +7,9 @@
  *   `playbooks`. In a suggested plan, `when` may also hold a date from today on;
  * - `basis` says what the drawing rests on, and is never more than what was looked up.
  */
-import type { Compose } from './figures'
+import { todayInMalaysia } from '@mortar/core'
+import { plainId, writtenIds } from './answer-stream'
+import { createWordCheck, isRecord, refuse, Refused, type Compose, type FigureLedger, type Line } from './figures'
 
 export const DIAGRAM_FORMS = ['flow', 'lanes', 'timeline', 'map', 'matrix'] as const
 export type DiagramForm = (typeof DIAGRAM_FORMS)[number]
@@ -120,7 +122,10 @@ export const DIAGRAM_DECLARATION = {
               description: 'Only for a real booking or plan: how far this step has got'
             },
             lane: text('lanes only: one of the lanes, written the same'),
-            when: text('timeline only: a date a result gave, or words such as Today or Next Week'),
+            when: text(
+              'timeline only: a date a result gave, or words such as Today or Next Week. In a plan, also a date from ' +
+                'today on, such as 28 Dec'
+            ),
             parent: text('map only: the id it hangs from. The one node with none is the root'),
             x: { type: 'string', enum: ['low', 'high'], description: 'matrix only' },
             y: { type: 'string', enum: ['low', 'high'], description: 'matrix only' },
@@ -147,5 +152,198 @@ export const DIAGRAM_DECLARATION = {
   }
 } as const
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const PLAN_DATE = new RegExp(String.raw`\b(\d{1,2}) (${MONTHS.join('|')})\b(?: (\d{4})\b)?`, 'g')
+const SHAPES = ['start', 'step', 'decision', 'end'] as const
+const STATES = ['done', 'current', 'blocked', 'to_come'] as const
+const SIDES = ['low', 'high'] as const
+const PER_QUADRANT = 4
+
+/** The dates in `when` a plan may suggest, from today to a year ahead, as lines that vouch for them. */
+function planDates(when: string, now: Date): Line[] {
+  const today = todayInMalaysia(now)
+  const year = Number(today.slice(0, 4))
+  const last = `${year + 1}${today.slice(4)}`
+  return [...when.matchAll(PLAN_DATE)].flatMap(([found, day, month, written]) => {
+    const ahead = (written ? [Number(written)] : [year, year + 1]).some((y) => {
+      const at = new Date(Date.UTC(y, MONTHS.indexOf(month!), Number(day)))
+      const iso = at.toISOString().slice(0, 10)
+      return at.getUTCDate() === Number(day) && iso >= today && iso <= last
+    })
+    return ahead ? [{ words: ` ${found.toLowerCase()} `, facts: [] }] : []
+  })
+}
+
+const absent = (value: unknown) => value === undefined || value === null || (typeof value === 'string' && !value.trim())
+const string = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
+
+function draw(
+  args: Record<string, unknown>,
+  ledger: FigureLedger,
+  mask: Parameters<Compose<DiagramBlock>>[2],
+  mayName: ReadonlySet<string>,
+  now: Date
+): DiagramBlock {
+  const check = createWordCheck(ledger, mask, mayName, { anyNumberWords: true })
+  const form = DIAGRAM_FORMS.find((known) => known === args.form)
+  if (!form) return refuse(`form is one of ${DIAGRAM_FORMS.join(', ')}.`)
+  const basis = DIAGRAM_BASES.find((known) => known === args.basis)
+  if (!basis) return refuse(`basis is one of ${DIAGRAM_BASES.join(', ')}.`)
+  if (basis === 'records' && !ledger.lines.length)
+    refuse('No records have been looked up for this question. Look them up first, or use the basis general.')
+  if (basis === 'playbooks' && !ledger.guides.length)
+    refuse('No playbook has been looked up for this question. Search them first, or use the basis general.')
+
+  /** `subject` is what the words are about, so a figure for one booking is not put beside another. */
+  const words = (raw: unknown, what: string, max: number, subject = '', also: Line[] = []): string => {
+    if (typeof raw !== 'string' && !absent(raw)) refuse(`${what} must be words.`)
+    const found = check.about(`${subject} ${string(raw)}`)
+    // `about` hands back every line when nothing is named, and only then can a playbook's figure belong.
+    const guides = basis === 'playbooks' && found === ledger.lines ? ledger.guides : []
+    return check.words(raw, what, max, [...found, ...guides, ...also], -1)
+  }
+  const optional = (raw: unknown, what: string, max: number, subject?: string) =>
+    absent(raw) ? null : words(raw, what, max, subject)
+
+  const flows = form === 'flow' || form === 'lanes'
+  const title = words(args.title, 'The title', DIAGRAM_LIMITS.title)
+
+  /** Each lane as the model wrote it, in lower case, to the words a person sees. */
+  const lanes = new Map<string, string>()
+  const laneKey = (raw: unknown) => string(raw).normalize('NFKC').toLowerCase()
+  if (form === 'lanes') {
+    const listed = Array.isArray(args.lanes) ? args.lanes : refuse('lanes needs a list of who does the steps.')
+    for (const raw of listed) lanes.set(laneKey(raw), words(raw, 'A lane', DIAGRAM_LIMITS.lane))
+    if (new Set(lanes.values()).size > DIAGRAM_LIMITS.lanes) refuse(`lanes takes 2 to ${DIAGRAM_LIMITS.lanes} lanes.`)
+  }
+
+  let axes: DiagramBlock['axes'] = null
+  if (form === 'matrix') {
+    const given = isRecord(args.axes) ? args.axes : {}
+    const axis = (side: 'x' | 'y'): [string, string] => {
+      const ends = given[side]
+      if (!Array.isArray(ends) || ends.length !== 2) return refuse(`axes needs ${side}: the two ends of the scale.`)
+      return [
+        words(ends[0], `An end of the ${side} axis`, DIAGRAM_LIMITS.axis),
+        words(ends[1], `An end of the ${side} axis`, DIAGRAM_LIMITS.axis)
+      ]
+    }
+    axes = { x: axis('x'), y: axis('y') }
+  }
+
+  const [least, most] = DIAGRAM_LIMITS.nodes[form]
+  const given = args.nodes
+  if (!Array.isArray(given) || given.length < least || given.length > most)
+    return refuse(`${form} takes ${least} to ${most} nodes.`)
+  /** The model's ids to the page's. */
+  const ids = new Map<string, string>()
+  const records = given.map((raw, i) => {
+    if (!isRecord(raw)) return refuse(`Node ${i + 1} needs an id and a label.`)
+    const id = string(raw.id)
+    if (!id) refuse(`Node ${i + 1} needs an id.`)
+    if (ids.has(id)) refuse(`Two nodes have the same id. Give node ${i + 1} its own.`)
+    ids.set(id, `n${i + 1}`)
+    return raw
+  })
+  const known = (raw: unknown, what: string) =>
+    ids.get(string(raw)) ?? refuse(`${what} names a node that is not there.`)
+
+  const nodes = records.map((raw, i): DiagramNode => {
+    const node = `node ${i + 1}`
+    let bookingId: string | null = null
+    if (!absent(raw.bookingId)) {
+      const written = string(raw.bookingId)
+      if (writtenIds(written)[0] !== written || !mayName.has(plainId(written)))
+        refuse(`The bookingId of ${node} is not a booking a result gave you. Look it up first or leave it out.`)
+      bookingId = plainId(written)
+    }
+    const subject = `${bookingId ?? ''} ${string(raw.label)}`
+    let lane: string | null = null
+    if (form === 'lanes') lane = lanes.get(laneKey(raw.lane)) ?? refuse(`The lane of ${node} is not one of lanes.`)
+    let when: string | null = null
+    if (form === 'timeline') {
+      const dates = basis === 'plan' ? planDates(string(raw.when), now) : []
+      when = words(raw.when, `The when of ${node}`, DIAGRAM_LIMITS.when, subject, dates)
+    }
+    let x: DiagramNode['x'] = null
+    let y: DiagramNode['y'] = null
+    if (form === 'matrix') {
+      x = SIDES.find((side) => side === raw.x) ?? refuse(`The x of ${node} is low or high.`)
+      y = SIDES.find((side) => side === raw.y) ?? refuse(`The y of ${node} is low or high.`)
+    }
+    return {
+      id: `n${i + 1}`,
+      label: words(raw.label, `The label of ${node}`, DIAGRAM_LIMITS.label, subject),
+      note: optional(raw.note, `The note of ${node}`, DIAGRAM_LIMITS.note, subject),
+      shape: (flows && SHAPES.find((shape) => shape === raw.shape)) || 'step',
+      state: STATES.find((state) => state === raw.state) ?? null,
+      lane,
+      when,
+      parent: form === 'map' && !absent(raw.parent) ? known(raw.parent, `The parent of ${node}`) : null,
+      x,
+      y,
+      bookingId
+    }
+  })
+
+  if (form !== 'lanes' && form !== 'timeline') {
+    if (new Set(nodes.map((n) => n.label.toLowerCase())).size < nodes.length)
+      refuse('Two nodes have the same label. Say each thing once.')
+  }
+
+  const edges: DiagramBlock['edges'] = []
+  if (flows) {
+    const listed = args.edges
+    if (!Array.isArray(listed) || !listed.length || listed.length > DIAGRAM_LIMITS.edges)
+      return refuse(`${form} takes 1 to ${DIAGRAM_LIMITS.edges} edges.`)
+    for (const [i, raw] of listed.entries()) {
+      const edge = `edge ${i + 1}`
+      if (!isRecord(raw)) return refuse(`${edge} needs from and to.`)
+      const from = known(raw.from, `from of ${edge}`)
+      const to = known(raw.to, `to of ${edge}`)
+      if (from === to) refuse(`${edge} joins a node to itself.`)
+      if (edges.some((e) => e.from === from && e.to === to)) refuse(`${edge} is there twice.`)
+      edges.push({ from, to, label: optional(raw.label, `The label of ${edge}`, DIAGRAM_LIMITS.edge) })
+    }
+    for (const [i, node] of nodes.entries()) {
+      if (!edges.some((e) => e.from === node.id || e.to === node.id)) refuse(`No edge joins node ${i + 1}.`)
+      const out = edges.filter((e) => e.from === node.id)
+      if (node.shape === 'decision' && (out.length < 2 || out.some((e) => !e.label)))
+        refuse(`The decision at node ${i + 1} needs at least 2 edges out of it, each with a label.`)
+    }
+  }
+
+  const used = [...new Set(lanes.values())].filter((lane) => nodes.some((n) => n.lane === lane))
+  if (form === 'lanes' && used.length < 2) refuse('lanes needs nodes in at least 2 lanes. Use flow for one.')
+
+  if (form === 'map') {
+    if (nodes.filter((n) => !n.parent).length !== 1) refuse('A map has exactly one node with no parent.')
+    const parents = new Map(nodes.map((n) => [n.id, n.parent]))
+    for (const node of nodes) {
+      const path = new Set<string>()
+      for (let at: string | null = node.id; at; at = parents.get(at)!) {
+        if (path.has(at)) refuse('The parents of a map run in a circle. Each node leads up to the root.')
+        path.add(at)
+      }
+      if (path.size > DIAGRAM_LIMITS.depth) refuse(`A map is at most ${DIAGRAM_LIMITS.depth} levels deep.`)
+    }
+  }
+
+  if (form === 'matrix' && nodes.some((a) => nodes.filter((b) => a.x === b.x && a.y === b.y).length > PER_QUADRANT))
+    refuse(`A quadrant holds at most ${PER_QUADRANT} nodes. Keep the ones that matter.`)
+
+  return { kind: 'diagram', form, title, basis, lanes: used, axes, nodes, edges, drawnAt: now.toISOString() }
+}
+
 /** The drawing, or null with a reason the model can act on. `args` are the model's own, still masked. */
-export const composeDiagram: Compose<DiagramBlock> = () => ({ block: null, text: 'Not shown.' })
+export const composeDiagram: Compose<DiagramBlock> = (args, ledger, mask, mayName, now) => {
+  try {
+    return {
+      block: draw(args, ledger, mask, mayName, now),
+      text: 'Shown under your words. Say in a sentence or two what matters in it, without listing its parts.'
+    }
+  } catch (e) {
+    if (!(e instanceof Refused)) throw e
+    return { block: null, text: `Not shown. ${e.message}` }
+  }
+}
