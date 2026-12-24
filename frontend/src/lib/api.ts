@@ -472,6 +472,16 @@ export type NextStepBlock = {
   drawnAt: string
 }
 
+/** A question Today put to a booking's thread. Sent again under the same booking when its answer is in. */
+export type ThreadAskBlock = {
+  kind: 'thread_ask'
+  bookingId: string
+  question: string
+  answer: string
+  status: 'waiting' | 'answered' | 'failed'
+  drawnAt: string
+}
+
 export type AssistantBlock =
   | BuyerMessageBlock
   | BookingProgressBlock
@@ -480,6 +490,7 @@ export type AssistantBlock =
   | ReadingBlock
   | BankEmailBlock
   | NextStepBlock
+  | ThreadAskBlock
 
 /** What a row on the first view is about. The server checks it against what the person may open. */
 export type AssistantAbout =
@@ -549,7 +560,8 @@ export type AssistantStreamEvent =
  * Asks Mortar, the assistant. The server answers from its own bookings; with no
  * model key configured it answers 503 with `fallback: true`, and the caller
  * falls back to the scripted answers. Takes longer than a read because the
- * model runs up to four rounds of tools, and the server allows it 30 seconds.
+ * model runs up to four rounds of tools, and the server allows it 30 seconds,
+ * 45 when it asks booking threads.
  */
 export const askAssistant = (input: {
   conversation?: string

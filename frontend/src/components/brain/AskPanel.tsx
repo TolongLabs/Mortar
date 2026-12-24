@@ -53,6 +53,7 @@ function AskPanelBody({
   const [pressed, setPressed] = useState<string[]>([])
   const left = offer?.filter((question) => !pressed.includes(question)) ?? []
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const page = useMemo(() => assistantPage(pathname), [pathname])
   const pageLabel = page?.name === 'Case' && page.bookingId ? `Case ${page.bookingId}` : page?.name
   const composer = useAsk(sessions, chat, { bookingId, page })
@@ -121,6 +122,11 @@ function AskPanelBody({
               context={context}
               onAsk={pass}
               onRetry={retry}
+              onThread={(id) => {
+                sessions.openThread(id)
+                onNavigate()
+                navigate('/ai')
+              }}
               onNavigate={onNavigate}
             />
 

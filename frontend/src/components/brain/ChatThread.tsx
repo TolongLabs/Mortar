@@ -20,6 +20,7 @@ import { CitedBookings } from './CitedBookings'
 import { ProposalCard } from './ProposalCard'
 import { ReadingBlock } from './ReadingBlock'
 import { SuggestionChips } from './SuggestionChips'
+import { ThreadAskBlock } from './ThreadAskBlock'
 import type { Chat, ChatSessions, Turn } from './chatSessions'
 
 /** Tasks Ask raises fall due in two days: soon, without claiming an urgency it cannot judge. */
@@ -108,7 +109,17 @@ function FollowUps({ turn, onAsk }: { turn: Turn; onAsk: (question: string) => v
   )
 }
 
-function Block({ block, live, onNavigate }: { block: AssistantBlock; live?: boolean; onNavigate?: () => void }) {
+function Block({
+  block,
+  live,
+  onThread,
+  onNavigate
+}: {
+  block: AssistantBlock
+  live?: boolean
+  onThread?: (bookingId: string) => void
+  onNavigate?: () => void
+}) {
   switch (block.kind) {
     case 'buyer_message':
       return <BuyerMessageBlock block={block} />
@@ -124,6 +135,8 @@ function Block({ block, live, onNavigate }: { block: AssistantBlock; live?: bool
       return <NextStepBlock block={block} live={live} onNavigate={onNavigate} />
     case 'bank_email':
       return <BankEmailBlock block={block} onNavigate={onNavigate} />
+    case 'thread_ask':
+      return <ThreadAskBlock block={block} onThread={onThread} onNavigate={onNavigate} />
   }
 }
 
@@ -144,6 +157,10 @@ function heard(block: AssistantBlock): string {
       return block.sentence
     case 'bank_email':
       return 'The bank email is shown.'
+    case 'thread_ask':
+      return block.status === 'answered'
+        ? `The thread for ${block.bookingId} answered.`
+        : `The thread for ${block.bookingId} could not answer.`
   }
 }
 
@@ -154,6 +171,7 @@ export function ChatThread({
   onAsk,
   onRetry,
   after,
+  onThread,
   onNavigate,
   readOnly
 }: {
@@ -166,6 +184,8 @@ export function ChatThread({
   onRetry: (turn: Turn) => void
   /** Shown under the newest answer, inside its turn. */
   after?: ReactNode
+  /** Opens a booking's thread from the card of a question put to it. */
+  onThread?: (bookingId: string) => void
   onNavigate?: () => void
   /** An earlier day: nothing is asked again. */
   readOnly?: boolean
@@ -325,6 +345,7 @@ export function ChatThread({
                     key={'bookingId' in block ? `${block.kind}:${block.bookingId}` : block.kind}
                     block={block}
                     live={turn.live}
+                    onThread={onThread}
                     onNavigate={onNavigate}
                   />
                 ))}

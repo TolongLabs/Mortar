@@ -64,6 +64,8 @@ export interface ChatStore {
    */
   saveTurn(profileId: string, chatId: string, turn: TurnInput, now: Date): Promise<boolean>
   list(profileId: string): Promise<ChatRow[]>
+  /** The newest question in each of the profile's threads, by thread id, with the bookings its turn depends on. */
+  lastTurns(profileId: string): Promise<Map<string, { question: string; bookingIds: string[] }>>
   /**
    * The thread and its turns in one transaction, marked as used now when unexpired; `null` unless `profileId`
    * owns it, it is within `CHAT_UNUSED_DAYS`, and (if given) any booking thread is in `allowedBookings`.
@@ -298,7 +300,9 @@ export function createChatStore(sql: SQL): ChatStore {
                               sentence: scrub(b.sentence),
                               say: b.say === null ? null : scrub(b.say)
                             }
-                          : b
+                          : b.kind === 'thread_ask'
+                            ? { ...b, question: scrub(b.question), answer: scrub(b.answer) }
+                            : b
                 )
               )}::text::jsonb,
               ${JSON.stringify((turn.suggestions ?? []).map(scrub))}::text::jsonb, ${now})`
@@ -316,6 +320,19 @@ export function createChatStore(sql: SQL): ChatStore {
           (select count(*)::int from assistant_turns t where t.chat_id = c.id) as question_count
         from assistant_chats c where c.profile_id = ${profileId} order by c.used_at desc, c.id`
       return rows.map(toChat)
+    },
+
+    async lastTurns(profileId) {
+      const rows =
+        await sql`select distinct on (t.chat_id) t.chat_id, t.question, to_jsonb(t.booking_ids) as booking_ids
+        from assistant_turns t join assistant_chats c on c.id = t.chat_id
+        where c.profile_id = ${profileId} order by t.chat_id, t.id desc`
+      return new Map(
+        rows.map((r: Record<string, unknown>) => [
+          String(r.chat_id),
+          { question: String(r.question), bookingIds: jsonb<string[]>(r.booking_ids) }
+        ])
+      )
     },
 
     async get(profileId, id, now, allowedBookings) {

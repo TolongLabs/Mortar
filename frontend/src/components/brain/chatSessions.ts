@@ -221,6 +221,15 @@ function restored(saved: SavedTurn) {
   return { turn, decisions }
 }
 
+/** How long the server is given to save the turn of a thread that was left mid-answer: it says nothing when it has. */
+const LEFT_MS = 1000
+
+/** Without what the server holds, which is about to be read again. */
+const unsaved = (chat: Chat): Chat => ({
+  ...chat,
+  turns: chat.turns.filter((t) => !t.restored).map((t) => ({ ...t, blind: true }))
+})
+
 /** Puts the saved turns ahead of what was asked here. */
 function withTurns(chat: Chat, turns: SavedTurn[]): Chat {
   const read = turns.map(restored)
@@ -278,23 +287,27 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
     setStore((s) => ({ ...s, chats: s.chats.map((c) => (c.id === chatId ? change(c) : c)) }))
   }, [])
 
+  /** The saved list, asked for once and merged in. */
+  const readList = useCallback((): Promise<SavedChats> => {
+    if (listing.current?.key === key) return listing.current.list
+    const list = reach(saved, fetchChats).then((rows) => {
+      setStore((s) => (s.key === key ? withList(s, rows) : s))
+      return rows
+    })
+    listing.current = { key, list }
+    list.catch(() => {
+      if (listing.current?.list === list) listing.current = undefined
+    })
+    return list
+  }, [key, saved])
+
   /** Reads a chat's saved turns. `false` when they could not be read. */
   const load = useCallback(
     (chat: Chat): Promise<boolean> => {
       const had = reading.current.get(chat.id)
       if (had) return had
       const read = async () => {
-        if (listing.current?.key !== key) {
-          const list = reach(saved, fetchChats).then((rows) => {
-            setStore((s) => (s.key === key ? withList(s, rows) : s))
-            return rows
-          })
-          listing.current = { key, list }
-          list.catch(() => {
-            if (listing.current?.list === list) listing.current = undefined
-          })
-        }
-        const rows = await listing.current.list
+        const rows = await readList()
         // Cleared or another profile since: this chat is gone, and its turns are not asked for.
         if (live.current !== key) return false
         const row = chat.bookingId
@@ -322,7 +335,45 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
       reading.current.set(chat.id, result)
       return result
     },
-    [key, saved, update]
+    [key, saved, update, readList]
+  )
+
+  const chats = useRef(store.chats)
+  useLayoutEffect(() => {
+    chats.current = store.chats
+  })
+  /** Today asked this booking's thread, so the server holds a turn that is not here: the thread is listed and read again. */
+  const readAgain = useCallback(
+    async (bookingId: string, after = 0) => {
+      if (after) await new Promise((resolve) => setTimeout(resolve, after))
+      const find = () => chats.current.find((c) => c.bookingId === bookingId)
+      // A read under way may have missed the turn.
+      await reading.current.get(find()?.id ?? '')
+      if (live.current !== key) return
+      listing.current = undefined
+      try {
+        const row = (await readList()).bookings.find((r) => r.bookingId === bookingId)
+        if (!row) return
+        setStore((s) => {
+          const [first, ...others] = s.chats
+          const asked = others
+            .filter((c) => c.bookingId === bookingId)
+            .map((c) => ({ ...opened(c), at: row.updatedAt }))
+          return { ...s, chats: [first!, ...asked, ...others.filter((c) => c.bookingId !== bookingId)] }
+        })
+        const chat = find()
+        // One that is not read yet is read when it is opened.
+        if (chat?.history !== 'loaded') return
+        const { turns } = await reach(saved, () => fetchChat(row.id))
+        update(chat.id, (c) => withTurns(unsaved(c), turns))
+      } catch {
+        const chat = find()
+        if (chat?.history !== 'loaded') return
+        reading.current.delete(chat.id)
+        update(chat.id, (c) => ({ ...unsaved(c), history: 'failed' }))
+      }
+    },
+    [key, saved, update, readList]
   )
 
   /** Forgets every chat and stops every request: sign-out and Delete Demo Data. */
@@ -458,9 +509,20 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
       const keyOf = (block: AssistantBlock) => ('bookingId' in block ? `${block.kind}:${block.bookingId}` : block.kind)
       const pushBlock = (block: AssistantBlock) => {
         const key = keyOf(block)
+        if (block.kind === 'thread_ask') {
+          if (block.status !== 'waiting') void readAgain(block.bookingId)
+          // The answer takes the place of the card that waited for it.
+          const at = blocks.findIndex((b) => keyOf(b) === key)
+          if (at >= 0) blocks[at] = block
+        }
         if (blockKeys.has(key)) return
         blockKeys.add(key)
         blocks.push(block)
+      }
+      /** The question ended before these threads said how they did, and each still keeps its own turn. */
+      const leaveThreads = () => {
+        for (const b of blocks)
+          if (b.kind === 'thread_ask' && b.status === 'waiting') void readAgain(b.bookingId, LEFT_MS)
       }
       const tools: string[] = []
       let kept = false
@@ -489,6 +551,7 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
         if (request.answered) return
         stopped = true
         controller.abort()
+        leaveThreads()
         // No actions or blocks: the server drops them on a stopped question. A row's drawing was whole already.
         add({
           ...asked,
@@ -593,6 +656,7 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
           if (saved) patch({ kept })
           return true
         }
+        leaveThreads()
         const mine = saved ? { kept } : {}
         if (about) {
           // A drawing that arrived answers without words. Refused, the row it came from was settled a moment ago.
@@ -619,13 +683,9 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
         request.ended = run().then(resolve).finally(finish)
       })
     },
-    [saved, load, update, dropThread]
+    [saved, load, update, dropThread, readAgain]
   )
 
-  const chats = useRef(store.chats)
-  useLayoutEffect(() => {
-    chats.current = store.chats
-  })
   /** Opens the booking's thread, and asks there about one of its rows. */
   const askAbout = (bookingId: string, input: Omit<AskInput, 'bookingId'>) => {
     const thread = store.chats.find((c) => c.bookingId === bookingId) ?? newThread(saved, bookingId, store.listed)

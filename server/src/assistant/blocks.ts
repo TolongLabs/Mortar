@@ -89,6 +89,16 @@ export type NextStepBlock = {
   drawnAt: string
 }
 
+/** A question Today put to a booking's thread. `waiting` is only ever streamed, never saved. */
+export type ThreadAskBlock = {
+  kind: 'thread_ask'
+  bookingId: string
+  question: string
+  answer: string
+  status: 'waiting' | 'answered' | 'failed'
+  drawnAt: string
+}
+
 export type AssistantBlock =
   | BuyerMessageBlock
   | BookingProgressBlock
@@ -97,8 +107,10 @@ export type AssistantBlock =
   | ReadingBlock
   | BankEmailBlock
   | NextStepBlock
+  | ThreadAskBlock
 
-export const isDrawingBlock = (block: AssistantBlock): boolean => block.kind !== 'buyer_message'
+export const isDrawingBlock = (block: AssistantBlock): boolean =>
+  block.kind !== 'buyer_message' && block.kind !== 'thread_ask'
 
 export const blockKey = (block: AssistantBlock): string =>
   'bookingId' in block ? `${block.kind}:${block.bookingId}` : block.kind

@@ -192,6 +192,7 @@ function ChatPane({
                 context={context}
                 onAsk={pass}
                 onRetry={retry}
+                onThread={onThread}
                 after={
                   <>
                     {missed && <SuggestionChips questions={questions} onAsk={pass} icons={false} />}
