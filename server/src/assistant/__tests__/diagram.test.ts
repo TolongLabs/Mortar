@@ -165,6 +165,19 @@ describe('each form', () => {
     )
   })
 
+  test('lanes: a name given as its placeholder in one place and in full in another is one lane', () => {
+    const nodes = [
+      node('a', 'Ask', { lane: 'Lim Wei Keat' }),
+      node('b', 'Send', { lane: 'Bank' }),
+      node('c', 'Sign', { lane: '[NAME_1]' })
+    ]
+    const out = draw(
+      args('lanes', nodes, { lanes: ['[NAME_1]', 'Bank'], edges: [...JOIN, { from: 'b', to: 'c' }] })
+    ).block
+    expect(out!.lanes).toEqual(['Lim Wei Keat', 'Bank'])
+    expect(out!.nodes.map((n) => n.lane)).toEqual(['Lim Wei Keat', 'Bank', 'Lim Wei Keat'])
+  })
+
   test('timeline', () => {
     expect(draw({ ...timeline('8 Dec 2026'), edges: JOIN }).block).toEqual(
       block('timeline', {

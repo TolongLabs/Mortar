@@ -226,12 +226,12 @@ function draw(
   const flows = form === 'flow' || form === 'lanes'
   const title = words(args.title, 'The title', DIAGRAM_LIMITS.title)
 
-  /** Each lane as the model wrote it, in lower case, to the words a person sees. */
+  /** Each lane in lower case, to the words a person sees: a name may come as its placeholder in one place only. */
   const lanes = new Map<string, string>()
-  const laneKey = (raw: unknown) => string(raw).normalize('NFKC').toLowerCase()
+  const lane = (raw: unknown) => words(raw, 'A lane', DIAGRAM_LIMITS.lane)
   if (form === 'lanes') {
     const listed = Array.isArray(args.lanes) ? args.lanes : refuse('lanes needs a list of who does the steps.')
-    for (const raw of listed) lanes.set(laneKey(raw), words(raw, 'A lane', DIAGRAM_LIMITS.lane))
+    for (const raw of listed) lanes.set(lane(raw).toLowerCase(), lane(raw))
     if (new Set(lanes.values()).size > DIAGRAM_LIMITS.lanes) refuse(`lanes takes 2 to ${DIAGRAM_LIMITS.lanes} lanes.`)
   }
 
@@ -276,8 +276,8 @@ function draw(
       bookingId = plainId(written)
     }
     const subject = `${bookingId ?? ''} ${string(raw.label)}`
-    let lane: string | null = null
-    if (form === 'lanes') lane = lanes.get(laneKey(raw.lane)) ?? refuse(`The lane of ${node} is not one of lanes.`)
+    const itsLane = form === 'lanes' && !absent(raw.lane) ? lanes.get(lane(raw.lane).toLowerCase()) : null
+    if (form === 'lanes' && !itsLane) refuse(`The lane of ${node} is not one of lanes.`)
     let when: string | null = null
     if (form === 'timeline') when = words(raw.when, `The when of ${node}`, DIAGRAM_LIMITS.when, subject)
     let x: DiagramNode['x'] = null
@@ -292,7 +292,7 @@ function draw(
       note: optional(raw.note, `The note of ${node}`, DIAGRAM_LIMITS.note, subject),
       shape: (flows && SHAPES.find((shape) => shape === raw.shape)) || 'step',
       state: STATES.find((state) => state === raw.state) ?? null,
-      lane,
+      lane: itsLane ?? null,
       when,
       parent: form === 'map' && !absent(raw.parent) ? known(raw.parent, `The parent of ${node}`) : null,
       x,

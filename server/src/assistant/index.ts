@@ -419,6 +419,7 @@ export function createAssistant(options: AssistantOptions) {
 
       let proposed = false
       let reminded = false
+      let shapeTried = false
       /** A document is a card too, so "it is on the card" is true once one is shown; a waiting approval still is not. */
       const claims = (text: string) =>
         claimsCard(blocks.some((b) => b.kind === 'document') ? text.replace(CARD_CLAUSE, documentClause) : text)
@@ -490,6 +491,13 @@ export function createAssistant(options: AssistantOptions) {
             contents.push({ role: 'model', parts }, { role: 'user', parts: [{ text: NO_CARD }] })
             continue
           }
+          // The same for a shape the question names: "the flowchart is ready", with none drawn or even tried.
+          if (shape && !reminded && !shapeTried && !CUT_SHORT.test(candidate.finishReason ?? '')) {
+            takeBack()
+            reminded = true
+            contents.push({ role: 'model', parts }, { role: 'user', parts: [{ text: `${NOT_SHOWN} ${shape}` }] })
+            continue
+          }
           if (live) release(rest)
           const cut = CUT_SHORT.test(candidate.finishReason ?? '')
           const text = cut
@@ -523,6 +531,7 @@ export function createAssistant(options: AssistantOptions) {
         /** The threads this round asks, run together once its other tools are done. */
         const asks: { ask: ThreadAsk; result: { name: string; text: string } }[] = []
         for (const call of calls) {
+          shapeTried ||= call.name === 'show_diagram' || call.name === 'show_document'
           const name = call.name ?? ''
           // A tool can say something about the booking it was asked for without writing its id back.
           const about = mask.unmaskDeep(call.args ?? {}).bookingId
@@ -923,6 +932,7 @@ const documentClause = (clause: string) =>
     : clause
 const NO_CARD =
   'No card exists: no propose tool made one for this question. If you have a propose tool and the person asked for a change, call it now. Otherwise answer again without mentioning a card or a proposal.'
+const NOT_SHOWN = 'Nothing was drawn or written yet. If you must ask the person something first, ask only that.'
 
 /** How each provider says an answer hit the length limit. */
 const CUT_SHORT = /^(?:max_tokens|length)$/i

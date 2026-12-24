@@ -8,7 +8,7 @@ const DIAGRAMS: [RegExp, DiagramForm][] = [
   [/\b(?:2|two)[ -]?(?:x|\u00d7|by)[ -]?(?:2|two)\b|\bmatrix\b/i, 'matrix']
 ]
 const DOCUMENT =
-  /\b(?:write|draft|prepare|make|create|give)\b.{0,40}\b(?:memo|handover note|report|checklist|agenda|minutes|procedure)\b/i
+  /\b(?:write|draft|prepare|make|create|give|shorten|extend|rewrite|redo|change|edit)\b.{0,40}\b(?:memo|handover note|report|checklist|agenda|minutes|procedure)\b/i
 const UNWANTED = /\b(?:no|not|without|instead of)\b|n['\u2019]t\b/i
 
 /**

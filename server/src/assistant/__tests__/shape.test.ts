@@ -11,7 +11,8 @@ describe('shapeAsked', () => {
     ['Put my stalled bookings in a 2x2 by value', 'form matrix'],
     ['Sort them two by two', 'form matrix'],
     ['Write me a handover memo for my open cases', 'show_document'],
-    ['Prepare an agenda for Monday', 'show_document']
+    ['Prepare an agenda for Monday', 'show_document'],
+    ['Shorten the memo to three lines', 'show_document']
   ])('%s', (question, tool) => expect(shapeAsked(question)).toContain(tool))
 
   test.each([

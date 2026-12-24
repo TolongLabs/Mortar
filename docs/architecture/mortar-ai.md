@@ -196,7 +196,7 @@ The model says what is in a drawing or a document, and never writes markup, a po
 - **`basis`:** `records`, `playbooks`, `general` or `plan`, shown under the drawing. It is refused when nothing of that kind was looked up. A timeline that only looks ahead and names a day no result gave becomes a `plan`.
 - **Document:** `composeDocument` (`server/src/assistant/document.ts`) takes an email, message, memo, report, checklist, agenda, minutes or procedure. Its words pass the answer gate. Its figures are not checked against the ledger, as in an answer's own words.
 - **What-if:** `runWhatIf` (`server/src/assistant/what-if.ts`) takes `projectPace` and `changePace` (`packages/core/src/projection.ts`) with a change within `WHAT_IF_LIMITS`. The slider works the same function again in the browser, from the projection in the block.
-- **A named shape:** when the question names one, such as a timeline or a memo, `shapeAsked` (`server/src/assistant/shape.ts`) adds a line that names the tool. Otherwise a model repeats an earlier answer's words.
+- **A named shape:** when the question names one, such as a timeline or a memo, `shapeAsked` (`server/src/assistant/shape.ts`) adds a line that names the tool, and an answer that never tried it is asked once more. Otherwise a model repeats an earlier answer's words.
 - **Changing one:** `lastShown` (`server/src/assistant/shown.ts`) gives the model the newest diagram and document among the turns it reads as history, masked as an earlier answer is, so "make that a swimlane" has something to change.
 - **Saved turns:** the words of a diagram and a document are scrubbed like the answer. Edits a person makes to a document stay on the page and are not saved.
 
