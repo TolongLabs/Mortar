@@ -3,8 +3,9 @@
  * nodes while the rest arrives.
  */
 import { Fragment, memo, type ReactNode } from 'react'
+import { Check } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { boldRuns, parseAnswer, type Span } from './parseAnswer'
+import { boxWord, parseAnswer, runsOf, type List, type Span } from './parseAnswer'
 
 /** Any letter case and any hyphen a model may write, as the server's gate reads an id. */
 const BOOKING_ID = /(BK[-\u2010-\u2013]\d{3,})/i
@@ -44,7 +45,7 @@ export const AnswerText = memo(function AnswerText({
   }
 
   const inline = (span: Span): ReactNode =>
-    boldRuns(span, partial && span.at + span.text.length === text.length).map((run) => {
+    runsOf(span, text, partial).map((run) => {
       let at = run.at
       const parts = run.text.split(BOOKING_ID).map((words, i) => {
         const from = at
@@ -79,9 +80,55 @@ export const AnswerText = memo(function AnswerText({
       </Fragment>
     ))
 
+  const list = (block: List, nested = false) => {
+    const Tag = block.kind
+    const marker = block.kind === 'ol' ? 'list-decimal' : nested ? 'list-[circle]' : 'list-disc'
+    return (
+      <Tag
+        key={block.at}
+        start={block.kind === 'ol' ? block.start : undefined}
+        className={`flex flex-col gap-1 pl-6 ${marker} ${nested ? 'mt-1' : ''}`}
+      >
+        {block.items.map((item) => (
+          <li key={item.at} className={item.done === null ? undefined : 'relative list-none'}>
+            {item.done !== null && (
+              <>
+                <span
+                  aria-hidden="true"
+                  data-box={item.done ? 'done' : 'todo'}
+                  className="absolute top-[5px] -left-[22px] flex size-4 items-center justify-center rounded-[4px] border border-v2-text-muted"
+                >
+                  {item.done && <Check className="size-3" />}
+                </span>
+                <span className="sr-only">{boxWord(item.done)}: </span>
+              </>
+            )}
+            {lines(item.lines)}
+            {item.sub.map((sub) => list(sub, true))}
+          </li>
+        ))}
+      </Tag>
+    )
+  }
+
   return (
     <div className="v2-body flex min-w-0 flex-col gap-3 text-[16px] leading-[26px] tracking-[-0.005em] text-v2-text [overflow-wrap:anywhere]">
       {parseAnswer(text, partial).map((block) => {
+        if (block.kind === 'h')
+          return (
+            <h3 key={block.at} className="mt-2 text-[16px] leading-6 font-medium text-pretty first:mt-0">
+              {inline(block.text)}
+            </h3>
+          )
+        if (block.kind === 'quote')
+          return (
+            <blockquote
+              key={block.at}
+              className="border-l border-v2-strong pl-3 whitespace-pre-line text-v2-text-secondary"
+            >
+              {lines(block.lines)}
+            </blockquote>
+          )
         if (block.kind === 'p')
           return (
             <p key={block.at} className="whitespace-pre-line">
@@ -126,18 +173,7 @@ export const AnswerText = memo(function AnswerText({
               </table>
             </div>
           )
-        const List = block.kind
-        return (
-          <List
-            key={block.at}
-            start={block.kind === 'ol' ? block.start : undefined}
-            className={`flex flex-col gap-1 pl-6 ${block.kind === 'ol' ? 'list-decimal' : 'list-disc'}`}
-          >
-            {block.items.map((item) => (
-              <li key={item[0]!.at}>{lines(item)}</li>
-            ))}
-          </List>
-        )
+        return list(block)
       })}
     </div>
   )

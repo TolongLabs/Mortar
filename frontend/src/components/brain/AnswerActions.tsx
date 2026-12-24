@@ -4,15 +4,27 @@ import { Check, Copy, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { notify } from '@/components/ui/toastConfig'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { answerHtml, copyRich } from './answerHtml'
 
 /** How long the tick stands in for the copy icon. */
 const COPIED_MS = 2000
 
-function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+export function IconButton({
+  label,
+  onClick,
+  children,
+  ref
+}: {
+  label: string
+  onClick: () => void
+  children: React.ReactNode
+  ref?: React.Ref<HTMLButtonElement>
+}) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
+          ref={ref}
           type="button"
           variant="ghost"
           size="icon-sm"
@@ -30,12 +42,18 @@ function IconButton({ label, onClick, children }: { label: string; onClick: () =
 
 export function AnswerActions({
   text,
+  source,
+  partial = false,
   onCopied,
   onRetry,
   notes
 }: {
   /** What Copy takes; empty leaves no Copy button. */
   text: string
+  /** The answer as written. With it, Copy also takes it as rich text. */
+  source?: string
+  /** The answer stopped part way, as `AnswerText` reads it. */
+  partial?: boolean
   /** True when the words are taken, false once the tick has gone. */
   onCopied: (copied: boolean) => void
   /** Given for the last answer only. */
@@ -54,7 +72,7 @@ export function AnswerActions({
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(text)
+      await (source === undefined ? navigator.clipboard.writeText(text) : copyRich(text, answerHtml(source, partial)))
       setCopied(true)
       onCopied(true)
     } catch {
