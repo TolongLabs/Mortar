@@ -291,14 +291,25 @@ export function createChatStore(sql: SQL): ChatStore {
                       ? { ...b, en: scrubDrawn(b.en), ms: scrubDrawn(b.ms) }
                       : b.kind === 'booking_progress'
                         ? { ...b, papers: b.papers.map((p) => ({ ...p, banks: p.banks.map(scrubTyped) })) }
-                        : b.kind === 'next_step'
-                          ? {
+                        : b.kind === 'figures'
+                          ? // Its figures are Mortar's, checked when it was drawn. Its words are the model's, like the answer.
+                            {
                               ...b,
-                              why: scrub(b.why),
-                              sentence: scrub(b.sentence),
-                              say: b.say === null ? null : scrub(b.say)
+                              title: scrub(b.title),
+                              columns: b.columns.map(scrub),
+                              rows: b.rows.map((row) => ({
+                                label: scrub(row.label),
+                                values: row.values.map((v) => (v.value === null ? { ...v, text: scrub(v.text) } : v))
+                              }))
                             }
-                          : b
+                          : b.kind === 'next_step'
+                            ? {
+                                ...b,
+                                why: scrub(b.why),
+                                sentence: scrub(b.sentence),
+                                say: b.say === null ? null : scrub(b.say)
+                              }
+                            : b
                 )
               )}::text::jsonb,
               ${JSON.stringify((turn.suggestions ?? []).map(scrub))}::text::jsonb, ${now})`

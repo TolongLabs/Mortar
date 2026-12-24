@@ -217,6 +217,17 @@ describe('generateSuggestions checks', () => {
     expect(questions[0]!.split(/\s+/).length).toBeLessThanOrEqual(MAX_SUGGESTION_WORDS)
   })
 
+  test('is told the page and its booking, and still names only a booking the answer used', async () => {
+    const page = { name: 'Case' as const, bookingId: 'BK-9002', from: 'dashboard' as const }
+    const { questions, sent } = await run(
+      [JSON.stringify({ questions: ['What does BK-9002 still need?', 'Can you chart the next six months?'] })],
+      { page }
+    )
+    expect(JSON.stringify(sent[0]!.messages)).toContain('Page they were on before this chat: Case for BK-9002')
+    expect(questions).toEqual(['Can you chart the next six months?'])
+    expect(JSON.stringify((await run([], {})).sent[0]!.messages)).not.toContain('Page they')
+  })
+
   test('retries once when all suggestions fail checks, then returns nothing (no fallback list)', async () => {
     const bad = JSON.stringify({ questions: ['No question mark', 'What Is Blocking BK-9002?'] })
     const { questions, sent } = await run([bad, bad])

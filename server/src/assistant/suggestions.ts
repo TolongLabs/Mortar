@@ -8,7 +8,7 @@
  */
 import { type Persona } from '@mortar/core'
 import { createAnswerGate, plainId, writtenIds } from './answer-stream'
-import type { HistoryTurn } from './guardrails'
+import type { AssistantPage, HistoryTurn } from './guardrails'
 import { inAWord, WRITTEN_TOKEN, type createTurnMask } from './mask-turn'
 import { callModel, type ModelTarget } from './model'
 
@@ -19,7 +19,7 @@ export const MAX_SUGGESTION_WORDS = 7
 export const MAX_SUGGESTION_CHARS = 48
 const MAX_HISTORY_FOR_SUGGESTIONS = 3
 const MAX_HISTORY_ANSWER_FOR_SUGGESTIONS = 400
-const MAX_CURRENT_ANSWER_FOR_SUGGESTIONS = 1_200
+const MAX_CURRENT_ANSWER_FOR_SUGGESTIONS = 2_400
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/
 const HIDDEN_WORD = /\bhidden\b/i
 const UNAVAILABLE = '[unavailable booking]'
@@ -67,14 +67,18 @@ const shorten = (text: string, max: number) =>
 function systemPrompt(persona: Persona): string {
   return `You write 1 to 3 short follow-up questions a person on a Malaysian property developer's staff might ask next after reading the latest answer.
 Desk: ${DESK_SUMMARY[persona] ?? DESK_SUMMARY['sales-admin']}.
-Mortar can only look up:
+Mortar can only look up or work out:
 - bookings (search by unit, project, buyer, bank, law firm, stage, or days stalled)
 - one booking's details (owners, missing papers, bank applications, financing risk, confirmed events, open tasks, messages)
 - the desk's queue (stalled bookings, open tasks, readings awaiting review)
 - forecast figures (day-30 SPA outlook, approvals, appointments, waiting groups, turnaround, exits, second-bank outcomes)
 - staff playbooks (written guidance for stalls)
+- a projection of the past pace, up to 12 months ahead (SPA signings, new bookings, booking value)
+- comparisons (with nearby projects, or between bookings, banks, unit types or months), as a chart or a table when asked
+- a draft message, plan or summary for the person to use themselves
 Rules:
-- Each question is about what was just said and asks a different next thing to know.
+- Each question is about what was just said and asks a different next thing to know, see drawn or have drafted.
+- When a page is given, prefer a next thing that fits the work of that page.
 - At most ${MAX_SUGGESTION_WORDS} words and ${MAX_SUGGESTION_CHARS} characters each.
 - End every question with ?.
 - Write it as a plain sentence, with capitals only for the first word, names and terms such as SPA, LO and EPF.
@@ -157,6 +161,8 @@ export interface GenerateSuggestionsInput {
   answer: string
   citations: readonly string[]
   isOwnQuestion: (question: string) => boolean
+  /** The page the person is on, or was on before Mortar AI. Its booking is one they may open. */
+  page?: AssistantPage | null
   timeoutMs?: number
 }
 
@@ -183,6 +189,12 @@ export async function generateSuggestions(input: GenerateSuggestionsInput): Prom
     const asked = new Set([input.question, ...input.history.map((t) => t.question)].map(normQuestion).filter(Boolean))
 
     const lines: string[] = []
+    if (input.page) {
+      const { name, bookingId, from } = input.page
+      lines.push(
+        `${from ? 'Page they were on before this chat' : 'Page they are on'}: ${name}${bookingId ? ` for ${bookingId}` : ''}`
+      )
+    }
     if (recent.length > 0) {
       lines.push('Earlier turns:')
       for (const turn of recent) {

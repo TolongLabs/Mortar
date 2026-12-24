@@ -62,10 +62,10 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
   // Empty is left out, so sending a question is not itself a new word to follow.
   const words = chat.pending?.answer?.text || undefined
   const checks = chat.pending?.tools.length || undefined
-  // An analysis leads with its takeaway, and a row's answer is one drawing, so those turns are read from the top rather
+  // These drawings lead with what they show, and a row's answer is one drawing, so those turns are read from the top rather
   // than followed to their end.
   const last = chat.pending ?? chat.turns[chat.turns.length - 1]
-  const fromTop = !!last?.about || !!last?.blocks?.some((b) => b.kind === 'analysis')
+  const fromTop = !!last?.about || !!last?.blocks?.some((b) => ['analysis', 'projection', 'figures'].includes(b.kind))
   useLayoutEffect(() => {
     const box = ref.current!
     // A move up whose scroll event has not arrived yet still counts.
