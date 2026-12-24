@@ -9,6 +9,7 @@ Contents:
 1.  [Who may run them](#who-may-run-them)
 1.  [The MORTAR_DEMO_RESET switch](#the-mortar_demo_reset-switch)
 1.  [Resetting the live demo before a presentation](#resetting-the-live-demo-before-a-presentation)
+1.  [Practising a booking created on stage](#practising-a-booking-created-on-stage)
 1.  [What never to point at production](#what-never-to-point-at-production)
 
 ## Add Demo Data
@@ -56,6 +57,14 @@ Any server holding real data must set `MORTAR_DEMO_RESET=off` (or `false`, `0`, 
 4. Click **Add Demo Data** and wait for **Demo Data Added.** and the counts to repopulate (149 bookings, plus applications, events, messages, playbooks, and Mortar AI answers).
 
 Because `addDemoData` is idempotent and exits early when `demo_seed` rows already exist, always delete before adding when clearing edits made on demo bookings.
+
+## Practising a booking created on stage
+
+Delete Demo Data keeps a booking someone added, so its unit stays held, and a used `BK-nnnn` number is never given out again. A demo that imports a booking and walks it to signed therefore cannot repeat after the Settings steps alone.
+
+`bun run db:reset --include-added` returns the database to the seed. On top of what `bun run db:reset` does, it deletes every booking with `demo_seed = false` with everything on it, every `imports` row and every `booking_removals` row, so the next import is `BK-0141`. It prints how many added bookings it removed. It cannot be undone, and it removes teammates' added bookings too. `MORTAR_DEMO_RESET=off` refuses it, and an unknown flag stops the command before it connects.
+
+Like every `bun run db:reset`, it clears the saved email senders, so save the demo bank address again afterwards.
 
 ## What never to point at production
 

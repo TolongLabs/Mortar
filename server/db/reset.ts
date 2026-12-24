@@ -346,13 +346,22 @@ export async function addDemoData(sql: SQL, seedDay?: IsoDate, at: Date = new Da
  * added, and every record attached to one, are untouched. Work
  * a visitor did *on* a demo booking goes with the demo case, so Add Demo Data
  * can restore the whole dataset afterwards.
+ *
+ * `includeAdded` is for `bun run db:reset --include-added` only: it also removes the bookings a visitor
+ * added, with everything on them, and the import and removal traces that keep their numbers from being reused.
  */
-export async function deleteDemoData(sql: SQL): Promise<void> {
+export async function deleteDemoData(sql: SQL, { includeAdded = false } = {}): Promise<void> {
   await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(20_260_917)`
     // Bookings before threads, as every other delete takes them. A thread is a working note that may quote demo
     // cases anywhere in its text, so all of them go, in ID order, before a booking's delete can cascade into one.
-    await tx`select id from bookings where demo_seed order by id for update`
+    await tx`select id from bookings where demo_seed or ${includeAdded} order by id for update`
+    if (includeAdded) {
+      // Marked as demo rows first, so every delete below takes them with the records on them.
+      await tx`update bookings set demo_seed = true where not demo_seed`
+      await tx`delete from imports`
+      await tx`delete from booking_removals`
+    }
     const threads = await tx`select id from assistant_chats order by id for update`
     if (threads.length > 0)
       await tx`delete from assistant_chats where id in ${tx(threads.map((r: { id: string }) => r.id))}`
@@ -387,13 +396,18 @@ export async function deleteDemoData(sql: SQL): Promise<void> {
 /**
  * `bun run db:reset`: the schema, then the demo exactly as seeded. Demo data
  * is deleted first, so work a visitor added to a demo booking goes too;
- * Add Demo Data alone does nothing while demo rows exist.
+ * Add Demo Data alone does nothing while demo rows exist. A booking a visitor
+ * added stays unless `includeAdded` is set.
  */
-export async function resetDemoData(sql: SQL, referenceDate?: IsoDate): Promise<SimulationMeta> {
+export async function resetDemoData(
+  sql: SQL,
+  referenceDate?: IsoDate,
+  options?: { includeAdded?: boolean }
+): Promise<SimulationMeta> {
   await applySchema(sql)
   await sql`truncate intake_rejects, intake_deliveries, intake_senders`
   await sql`truncate oauth_clients, oauth_requests, oauth_grants, oauth_codes, oauth_tokens`
   await sql`delete from meta where key = 'mcp_sign_in'`
-  await deleteDemoData(sql)
+  await deleteDemoData(sql, options)
   return addDemoData(sql, referenceDate)
 }
