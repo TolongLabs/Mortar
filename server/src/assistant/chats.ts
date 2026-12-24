@@ -4,7 +4,7 @@
  * on a booking they can no longer open is withheld.
  */
 import { canAccessBooking, createAssignmentAccessContext, todayInMalaysia } from '@mortar/core'
-import type { IsoDate, StaffProfile } from '@mortar/core'
+import type { Booking, IsoDate, StaffProfile } from '@mortar/core'
 import type { ChatRow, ChatStore, TurnInput, TurnRow } from '../../db/chats'
 import type { Database } from '../../db/index'
 import { error, json } from '../util'
@@ -13,6 +13,8 @@ type Handler = (ctx: { req: Request; params: Record<string, string>; profile: St
 
 /** The saved thread of one streamed question. */
 export interface OpenThread {
+  /** Null when it could not be opened: the booking is gone, or the database did not answer. */
+  id: string | null
   /** The turns already saved, oldest first. */
   earlier: TurnRow[]
   /** Whether the turn is in the thread. */
@@ -43,6 +45,7 @@ export async function openThread(
     console.error('chats: could not open the thread')
   }
   return {
+    id,
     earlier,
     async save(turn) {
       // The store logs its own failure.
@@ -51,16 +54,53 @@ export async function openThread(
   }
 }
 
+/** The bookings this person may open now, by id. A deleted one is not among them. */
+export async function openBookings(db: Database, profile: StaffProfile, today: IsoDate): Promise<Map<string, Booking>> {
+  const data = await db.caseData()
+  const context = createAssignmentAccessContext(data, today)
+  return new Map(data.bookings.filter((b) => canAccessBooking(b, profile, context)).map((b) => [b.id, b]))
+}
+
+/** Reads one thread with live booking access, withholding and proposal states. Null when not found or closed. */
+export async function readSavedThread(
+  db: Database,
+  profile: StaffProfile,
+  id: string,
+  at: Date,
+  today: IsoDate = todayInMalaysia(at)
+) {
+  const openable = async () => new Set((await openBookings(db, profile, today)).keys())
+  const allowed = await openable()
+  const chat = await db.chats!.get(profile.id, id, at, allowed)
+  if (!chat) return null
+  // Read after the turns, so a booking removed or reassigned in between is already out of reach.
+  const open = await openable()
+  if (chat.bookingId && !open.has(chat.bookingId)) return null
+  const statuses = await db.chats!.actionStatuses(
+    profile.id,
+    chat.turns.flatMap((t) => t.actions.map((a) => a.id))
+  )
+  const turns = chat.turns.map(({ bookingIds, actions, ...turn }) => {
+    if (!bookingIds.every((b) => open.has(b))) return { id: turn.id, createdAt: turn.createdAt, withheld: true }
+    return {
+      ...turn,
+      // A card whose row is gone is not shown; a pending one past its time has expired.
+      actions: actions.flatMap((action) => {
+        const row = statuses.get(action.id)
+        if (!row) return []
+        const lapsed = row.status === 'pending' && Date.parse(action.expiresAt) <= at.getTime()
+        return [{ ...action, ...row, status: lapsed ? 'expired' : row.status }]
+      })
+    }
+  })
+  return { chat, turns }
+}
+
 export function chatRoutes(db: Database, now: () => Date, today: () => IsoDate): [string, string, Handler][] {
   const notFound = () => error(404, 'chat not found')
   const off = () => error(503, 'saved threads are not configured on this server')
 
-  /** The bookings this person may open now. A deleted one is not among them. */
-  const openableBy = async (profile: StaffProfile) => {
-    const data = await db.caseData()
-    const context = createAssignmentAccessContext(data, today())
-    return new Set(data.bookings.filter((b) => canAccessBooking(b, profile, context)).map((b) => b.id))
-  }
+  const openableBy = async (profile: StaffProfile) => new Set((await openBookings(db, profile, today())).keys())
 
   const summary = ({ id, day, bookingId, createdAt, updatedAt, usedAt, questionCount }: ChatRow) => ({
     id,
@@ -71,34 +111,7 @@ export function chatRoutes(db: Database, now: () => Date, today: () => IsoDate):
     questionCount
   })
 
-  /** Reads one thread with live booking access, withholding and proposal states. Null when not found or closed. */
-  const readThread = async (profile: StaffProfile, id: string) => {
-    const allowed = await openableBy(profile)
-    const chat = await db.chats!.get(profile.id, id, now(), allowed)
-    if (!chat) return null
-    // Read after the turns, so a booking removed or reassigned in between is already out of reach.
-    const openable = await openableBy(profile)
-    if (chat.bookingId && !openable.has(chat.bookingId)) return null
-    const statuses = await db.chats!.actionStatuses(
-      profile.id,
-      chat.turns.flatMap((t) => t.actions.map((a) => a.id))
-    )
-    const at = now().getTime()
-    const turns = chat.turns.map(({ bookingIds, actions, ...turn }) => {
-      if (!bookingIds.every((b) => openable.has(b))) return { id: turn.id, createdAt: turn.createdAt, withheld: true }
-      return {
-        ...turn,
-        // A card whose row is gone is not shown; a pending one past its time has expired.
-        actions: actions.flatMap((action) => {
-          const row = statuses.get(action.id)
-          if (!row) return []
-          const lapsed = row.status === 'pending' && Date.parse(action.expiresAt) <= at
-          return [{ ...action, ...row, status: lapsed ? 'expired' : row.status }]
-        })
-      }
-    })
-    return { chat, turns }
-  }
+  const readThread = (profile: StaffProfile, id: string) => readSavedThread(db, profile, id, now(), today())
 
   return [
     [

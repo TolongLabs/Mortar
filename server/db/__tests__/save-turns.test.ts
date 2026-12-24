@@ -584,6 +584,42 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     expect(turn!.blocks).toEqual([{ kind: 'buyer_message', bookingId: id, en: turn!.answer, ms: turn!.answer }])
   })
 
+  test("a composed drawing's words are scrubbed like the answer, and its checked figures are kept", async () => {
+    const chat = (await chats.ensure(OWNER, { kind: 'day', day: '2026-12-16' }, CLOCK))!
+    const figures = (title: string, column: string, label: string, note: string) => ({
+      kind: 'figures' as const,
+      form: 'table' as const,
+      title,
+      columns: ['Value', column],
+      rows: [
+        {
+          label,
+          values: [
+            { text: 'RM 123,456,789', value: 123_456_789 },
+            { text: note, value: null }
+          ]
+        }
+      ],
+      drawnAt: CLOCK.toISOString()
+    })
+    await chats.saveTurn(
+      OWNER,
+      chat,
+      {
+        question: 'Side by side?',
+        answer: 'See below.',
+        status: 'complete',
+        citations: [],
+        bookingIds: [],
+        actions: [],
+        blocks: [figures('Call 012-000 0000', 'On 012-000 0000', 'At 012-000 0000', 'Or 012-000 0000')]
+      },
+      CLOCK
+    )
+    const [turn] = await readThread(chat)
+    expect(turn!.blocks).toEqual([figures('Call [hidden]', 'On [hidden]', 'At [hidden]', 'Or [hidden]')])
+  })
+
   test('a drawn block keeps its project and paper, and no number typed into a bank', async () => {
     const id = await booking()
     const chat = (await chats.ensure(OWNER, { kind: 'day', day: '2026-12-16' }, CLOCK))!

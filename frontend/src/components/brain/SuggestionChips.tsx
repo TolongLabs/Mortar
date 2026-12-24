@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils'
 
 /** Each suggested question's icon, as the Start frame draws them; any other question takes the question mark. */
 const QUESTION_ICONS: Record<string, LucideIcon> = {
+  'ASK-MINE': ListChecks,
   'ASK-001': Coins,
   'ASK-002': Landmark,
   'ASK-003': TriangleAlert,
@@ -32,7 +33,7 @@ const QUESTION_ICONS: Record<string, LucideIcon> = {
 }
 
 /**
- * Suggested questions. In the modal, Try Asking: the desk's own as a 2 by 2 grid of grey tiles, each with its icon.
+ * Suggested questions. In the modal, Try Asking: the thread's own as grey tiles in one column, each with its icon.
  * Under an unanswered question on the Mortar AI page (`icons={false}`), a centred row of pills with no label. Under an
  * answer (`start`), the same pills in line with its words.
  */
@@ -50,6 +51,7 @@ export function SuggestionChips({
   disabled?: boolean
   start?: boolean
 }) {
+  if (questions.length === 0) return null
   if (!icons)
     return (
       <div className={cn('flex flex-wrap gap-2', !start && 'justify-center')}>
@@ -70,7 +72,7 @@ export function SuggestionChips({
   return (
     <div className="flex flex-col gap-2">
       <p className="text-[12px] font-medium leading-4 text-v2-text-secondary">Try Asking</p>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="flex flex-col gap-2">
         {questions.map((q) => {
           const Icon = QUESTION_ICONS[q.id] ?? MessageCircleQuestion
           return (
@@ -86,7 +88,7 @@ export function SuggestionChips({
               >
                 <Icon className="size-4" />
               </span>
-              <span className="min-w-0 flex-1">{q.question}</span>
+              <span className="min-w-0 flex-1">{q.label ?? q.question}</span>
               <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0 text-v2-text-muted" />
             </button>
           )

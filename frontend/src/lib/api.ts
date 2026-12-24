@@ -36,6 +36,7 @@ import type {
   NextActionSuggestion,
   OwnerRole,
   Persona,
+  Projection,
   PlaybookRanking,
   SenderRole,
   SimulationMeta,
@@ -380,7 +381,7 @@ export interface AssistantImage {
   data: string
 }
 
-export type AssistantPage =
+export type AssistantPage = (
   | { name: 'Case'; bookingId?: string }
   | {
       name:
@@ -390,10 +391,15 @@ export type AssistantPage =
         | 'Team'
         | 'Sales Chart'
         | 'Forecast'
+        | 'What Works'
         | 'Upload Document'
         | 'Add Bookings'
         | 'Settings'
     }
+) & {
+  /** Asked in Mortar AI: the page the person was last on, not one on screen. */
+  from?: 'dashboard'
+}
 
 export type AssistantActionKind = 'propose_add_task' | 'propose_complete_task' | 'propose_review_update'
 
@@ -454,6 +460,20 @@ export type ForecastChartBlock =
 
 export type AnalysisBlock = { kind: 'analysis'; drawnAt: string } & Analysis
 
+/** The past pace carried on, as worked out when it was asked. */
+export type ProjectionBlock = { kind: 'projection'; drawnAt: string } & Projection
+
+/** Figures the model chose and the server checked. `value` is null for words in a table. */
+export type FiguresBlock = {
+  kind: 'figures'
+  form: 'figures' | 'bars' | 'line' | 'table'
+  title: string
+  /** A table's headings after the first; empty for the other forms. */
+  columns: string[]
+  rows: { label: string; values: { text: string; value: number | null }[] }[]
+  drawnAt: string
+}
+
 export type ReadingBlock = { kind: 'reading'; bookingId: string; messageId: string; eventId: string; drawnAt: string }
 export type BankEmailBlock = { kind: 'bank_email'; bookingId: string; drawnAt: string }
 export type NextStepBlock = {
@@ -472,14 +492,27 @@ export type NextStepBlock = {
   drawnAt: string
 }
 
+/** A question Today put to a booking's thread. Sent again under the same booking when its answer is in. */
+export type ThreadAskBlock = {
+  kind: 'thread_ask'
+  bookingId: string
+  question: string
+  answer: string
+  status: 'waiting' | 'answered' | 'failed'
+  drawnAt: string
+}
+
 export type AssistantBlock =
   | BuyerMessageBlock
   | BookingProgressBlock
   | ForecastChartBlock
   | AnalysisBlock
+  | ProjectionBlock
+  | FiguresBlock
   | ReadingBlock
   | BankEmailBlock
   | NextStepBlock
+  | ThreadAskBlock
 
 /** What a row on the first view is about. The server checks it against what the person may open. */
 export type AssistantAbout =
@@ -549,7 +582,8 @@ export type AssistantStreamEvent =
  * Asks Mortar, the assistant. The server answers from its own bookings; with no
  * model key configured it answers 503 with `fallback: true`, and the caller
  * falls back to the scripted answers. Takes longer than a read because the
- * model runs up to four rounds of tools, and the server allows it 30 seconds.
+ * model runs up to four rounds of tools, and the server allows it 30 seconds,
+ * 45 when it asks booking threads.
  */
 export const askAssistant = (input: {
   conversation?: string

@@ -7,7 +7,8 @@ import { NEARBY_PROJECTS } from './fixtures/nearbyProjects'
 import { nearbyTakeaway, ourUnitTypes, projectFigures, soldBookings } from './forecastNearby'
 import { DEFAULT_PROJECT_SETTINGS } from './projectSettings'
 import { DEMO_PROFILES, scopeSnapshot } from './profiles'
-import { DEFAULT_SEED, REFERENCE_DATE, generate } from './sim'
+import { ballInCourt } from './ball'
+import { DEFAULT_ASSUMPTIONS, DEFAULT_SEED, REFERENCE_DATE, demoPaperEvents, generate, summarizeCases } from './sim'
 import { forecastInsights } from './sim/insights'
 import { secondBankScenario } from './sim/planning'
 import type { Snapshot } from './types'
@@ -41,6 +42,64 @@ const narrowed = (snapshot: Snapshot, keep: (id: string) => boolean): Snapshot =
 })
 const insights = (s: Snapshot) => forecastInsights(s, s.meta.referenceDate, { model: s.forecastModel })
 const bar = (a: Analysis, label: string) => a.bars.rows.find((r) => r.label === label)
+
+describe('loans by bank', () => {
+  // As the demo has it: the papers are in, so a booking sent to a bank waits on that bank.
+  const seeded: Snapshot = { ...manager, events: [...manager.events, ...demoPaperEvents(manager, REFERENCE_DATE)] }
+  it('counts the loans each bank has yet to decide, most first, on the bookings a bank holds', () => {
+    const { analysis, bookingIds } = analyse('loans_by_bank', seeded)
+    const cases = summarizeCases(seeded, seeded.meta.referenceDate, DEFAULT_ASSUMPTIONS)
+    const held = cases.filter((c) => ballInCourt(c).holder === 'bank')
+    const waiting = held.flatMap((c) => c.applications.filter((a) => a.status === 'submitted'))
+    const banks = [...new Set(waiting.map((a) => a.bank))]
+    expect(banks.length).toBeGreaterThan(1)
+    expect([...bookingIds].sort()).toEqual(
+      held
+        .filter((c) => c.applications.some((a) => a.status === 'submitted'))
+        .map((c) => c.bookingId)
+        .sort()
+    )
+    expect(analysis.table.rows).toHaveLength(banks.length)
+    for (const bank of banks) {
+      const loans = waiting.filter((a) => a.bank === bank)
+      const longest = Math.max(...loans.map((a) => a.pendingWorkDays ?? 0))
+      expect(analysis.table.rows.find((r) => r.name === bank)!.values).toEqual([
+        String(loans.length),
+        `${longest} working ${longest === 1 ? 'day' : 'days'}`
+      ])
+    }
+    const values = analysis.bars.rows.map((r) => r.value!)
+    expect(values).toEqual([...values].sort((a, b) => b - a))
+    expect(analysis.bars.of).toBe(values[0])
+  })
+
+  it('says so when no loan is waiting, and names no leader when two banks are level', () => {
+    expect(
+      analyse(
+        'loans_by_bank',
+        narrowed(seeded, () => false)
+      ).analysis
+    ).toMatchObject({
+      takeaway: 'No loan is waiting on a bank now.',
+      table: { rows: [] },
+      bars: { of: 0, rows: [] }
+    })
+    const cases = summarizeCases(seeded, seeded.meta.referenceDate, DEFAULT_ASSUMPTIONS)
+    const firstOf = new Map(
+      cases
+        .filter((c) => ballInCourt(c).holder === 'bank')
+        .flatMap((c) => c.applications.filter((a) => a.status === 'submitted').map((a) => [a.bank, c] as const))
+        .filter(([, c]) => c.applications.filter((a) => a.status === 'submitted').length === 1)
+    )
+    const two = [...firstOf.values()].slice(0, 2).map((c) => c.bookingId)
+    expect(
+      analyse(
+        'loans_by_bank',
+        narrowed(seeded, (id) => two.includes(id))
+      ).analysis.takeaway
+    ).toBe('2 loans wait on 2 banks; 2 banks have the most, 1 each.')
+  })
+})
 
 describe('nearby Bumiputera units and unit types', () => {
   const sold = soldBookings(manager.bookings, manager.events)
@@ -244,7 +303,8 @@ describe("the Forecast cards' questions, with no AI", () => {
       'CARD-SECOND-BANK',
       'CARD-NEARBY',
       'CARD-UNIT-TYPES',
-      'CARD-BUMIPUTERA'
+      'CARD-BUMIPUTERA',
+      'CARD-BANKS'
     ])
   })
 

@@ -1,5 +1,5 @@
 /** A thread's scrolling box: it follows arriving words only while the person is at the bottom. */
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -11,7 +11,7 @@ const NEAR_PX = 40
 const gapBelow = (box: HTMLElement) => box.scrollHeight - box.scrollTop - box.clientHeight
 
 /** Where the box scrolls to so its newest turn is at the top. Its scroll padding is the room kept above that turn. */
-export function newestTop(box: HTMLElement): number {
+function newestTop(box: HTMLElement): number {
   const turns = box.querySelectorAll('[data-turn]')
   const newest = turns[turns.length - 1]
   if (!newest) return box.scrollTop
@@ -47,47 +47,92 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
     setAway(!following.current)
   }
 
-  // A question just sent, a chat just opened, or its saved turns just read, comes into view once. An empty chat stays
-  // at its top.
-  const asked = chat.pending?.id
-  const opened = `${chat.id} ${chat.history === 'loaded'}`
-  const placed = useRef<string>(undefined)
-  useLayoutEffect(() => {
-    // The answer ending is neither: nothing moves to the top of its turn then.
-    if (asked === undefined && placed.current === opened) return
-    placed.current = opened
-    place()
-  }, [opened, asked])
-
-  // Empty is left out, so sending a question is not itself a new word to follow.
-  const words = chat.pending?.answer?.text || undefined
-  const checks = chat.pending?.tools.length || undefined
-  // An analysis leads with its takeaway, and a row's answer is one drawing, so those turns are read from the top rather
-  // than followed to their end.
-  const last = chat.pending ?? chat.turns[chat.turns.length - 1]
-  const fromTop = !!last?.about || !!last?.blocks?.some((b) => b.kind === 'analysis')
-  useLayoutEffect(() => {
-    const box = ref.current!
-    // A move up whose scroll event has not arrived yet still counts.
-    if (box.scrollTop < lastTop.current && gapBelow(box) > 1) following.current = false
-    if (following.current && fromTop) return place()
-    if (following.current) box.scrollTop = box.scrollHeight
-    lastTop.current = box.scrollTop
-    setAway(!following.current && gapBelow(box) > 1)
-  }, [words, checks, fromTop, chat.turns.length])
-
-  const jump = () => {
+  const end = () => {
     const box = ref.current!
     following.current = true
     box.scrollTop = box.scrollHeight
     lastTop.current = box.scrollTop
     setAway(false)
-    // The button goes away, so the keyboard lands on the newest turn instead of the top of the page.
-    const turns = box.querySelectorAll<HTMLElement>('[data-turn]')
-    turns[turns.length - 1]?.focus({ preventScroll: true })
   }
 
-  const started = chat.turns.length > 0 || chat.pending !== null
+  // Empty is left out, so sending a question is not itself a new word to follow.
+  const words = chat.pending?.answer?.text || undefined
+  const checks = chat.pending?.tools.length || undefined
+  // These drawings lead with what they show, a row's answer is one drawing, and the threads' cards are under the words,
+  // so those turns are read from the top rather than followed to their end.
+  const last = chat.pending ?? chat.turns[chat.turns.length - 1]
+  const fromTop =
+    !!last?.about || !!last?.blocks?.some((b) => ['analysis', 'projection', 'figures', 'thread_ask'].includes(b.kind))
+
+  /** Such a turn, and whether its drawing is there yet. */
+  const topOf = fromTop && `${chat.id} ${last.id} ${!!last.blocks?.length}`
+
+  // A question just sent goes to the top. A chat just opened, or its saved turns just read, shows its end, where the
+  // suggested questions are, so the page and the Ask window open one thread alike.
+  const asked = chat.pending?.id
+  const opened = `${chat.id} ${chat.history === 'loaded'}`
+  const turns = chat.turns.length
+  const placed = useRef<{ opened: string; asked?: number }>(undefined)
+  /** The number of turns it opened on, until a question is asked: none of them is a new answer to read from its top. */
+  const openedOn = useRef(-1)
+  const topped = useRef<string | false>(false)
+  useLayoutEffect(() => {
+    const was = placed.current
+    placed.current = { opened, asked }
+    const opening = was?.opened !== opened
+    // The answer ending is neither: nothing moves to the top of its turn then.
+    if (!opening && (asked === undefined || asked === was.asked)) return
+    openedOn.current = asked === undefined ? turns : -1
+    // A page opens on its first question, so one with no answer yet was only just sent.
+    if (opening && (asked === undefined || words)) end()
+    else place()
+  }, [opened, asked, words, turns])
+  useLayoutEffect(() => {
+    const box = ref.current!
+    // A move up whose scroll event has not arrived yet still counts.
+    if (box.scrollTop < lastTop.current && gapBelow(box) > 1) following.current = false
+    // Once for its question and once for its drawing: later words do not pull a person who has moved on back up.
+    const seen = topped.current === topOf
+    topped.current = topOf
+    if (following.current && topOf && turns !== openedOn.current) {
+      if (!seen) return place()
+      return void (lastTop.current = box.scrollTop)
+    }
+    if (following.current) box.scrollTop = box.scrollHeight
+    lastTop.current = box.scrollTop
+    setAway(!following.current && gapBelow(box) > 1)
+  }, [words, checks, topOf, turns])
+
+  // The question box grows with its page pill, an image or a long question. The end of the thread stays just above it.
+  // The side pane, the sidebar and the window change the width, and the words wrap again. The browser keeps the line
+  // being read in its place; an answer being followed is followed on.
+  const follows = chat.pending !== null && !fromTop
+  useEffect(() => {
+    const box = ref.current!
+    let { clientWidth: width, clientHeight: height } = box
+    const watch = new ResizeObserver(() => {
+      const shorter = height - box.clientHeight
+      height = box.clientHeight
+      if (following.current && shorter > 0) box.scrollTop += shorter
+      if (box.clientWidth === width) return void (lastTop.current = box.scrollTop)
+      width = box.clientWidth
+      if (following.current && follows) box.scrollTop = box.scrollHeight
+      following.current = gapBelow(box) <= NEAR_PX
+      lastTop.current = box.scrollTop
+      setAway(!following.current)
+    })
+    watch.observe(box)
+    return () => watch.disconnect()
+  }, [follows])
+
+  const jump = () => {
+    end()
+    // The button goes away, so the keyboard lands on the newest turn instead of the top of the page.
+    const drawn = ref.current!.querySelectorAll<HTMLElement>('[data-turn]')
+    drawn[drawn.length - 1]?.focus({ preventScroll: true })
+  }
+
+  const started = turns > 0 || chat.pending !== null
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">

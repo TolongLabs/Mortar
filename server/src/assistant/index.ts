@@ -28,6 +28,7 @@ import { openThread, type OpenThread } from './chats'
 import {
   clientIp,
   MAX_HISTORY_ANSWER_CHARS,
+  MAX_WEB_HISTORY_CHARS,
   MAX_HISTORY_TURNS,
   MAX_POSTED_ANSWER_CHARS,
   readAssistantRequest,
@@ -43,25 +44,37 @@ import {
   type ModelContent,
   type ModelTarget
 } from './model'
-import { createTurnMask } from './mask-turn'
+import { createTurnMask, plainWaits } from './mask-turn'
 import { systemPrompt } from './prompt'
 import type { createActions, WriteContext, ActionTurn, AssistantAction } from './actions'
 import {
   blockKey,
+  drawingsFull,
   isDrawingBlock,
   isWebBlockTool,
   runAboutBlock,
+  MAX_DRAWINGS,
   runWebBlockTool,
   WEB_BLOCK_DECLARATIONS,
   type AboutBlockResult,
-  type AssistantBlock
+  type AssistantBlock,
+  type WebBlockResult
 } from './blocks'
+import { composeFigures, createFigureLedger } from './figures'
 import { generateSuggestions } from './suggestions'
+import {
+  createThreadTools,
+  isThreadTool,
+  THREAD_DECLARATIONS,
+  threadTimes,
+  type ThreadAsk,
+  type ThreadReply
+} from './threads'
 import { WRITE_DECLARATIONS, runTool, TOOL_DECLARATIONS, type ToolInput } from './tools'
 import { body, json } from '../util'
 
 export type { AssistantAbout } from './guardrails'
-export type { AssistantBlock, BankEmailBlock, NextStepBlock, ReadingBlock } from './blocks'
+export type { AssistantBlock, BankEmailBlock, NextStepBlock, ReadingBlock, ThreadAskBlock } from './blocks'
 
 /**
  * Four rounds of tools. In practice one does it, a question that needs two is
@@ -69,6 +82,10 @@ export type { AssistantBlock, BankEmailBlock, NextStepBlock, ReadingBlock } from
  * asking from running the clock out on the caller.
  */
 export const MAX_TOOL_ROUNDS = 4
+/** On the web a drawing needs a round after its lookups, and one more when it is refused and put right. */
+export const MAX_WEB_TOOL_ROUNDS = 6
+/** Room for a long answer, or a full table of figures, whatever the provider's own cap. */
+const WEB_MAX_TOKENS = 2_048
 /** A booking id, as it appears in an answer and in the citation chips. */
 const BOOKING_ID = /\bBK-\d{3,6}\b/g
 
@@ -131,14 +148,18 @@ export function createAssistant(options: AssistantOptions) {
     profile?: StaffProfile,
     write?: WriteContext,
     thread?: OpenThread,
-    aboutResult?: AboutBlockResult
+    aboutResult?: AboutBlockResult,
+    /** `threads`: asked in a saved Today thread, which may reach the booking threads. `budgetMs`: a thread Today asks.
+     * `from`: the bookings Today had read, whose facts its question to the thread may carry. */
+    reach: { threads?: boolean; budgetMs?: number; from?: readonly string[] } = {}
   ): Promise<AssistantAnswer> {
     // One deadline for the whole request, the tool loop included. A fresh timer
     // per turn would let four rounds outlive the browser's own patience, and a
     // caller who has already gone away would keep paying for it.
     const controller = new AbortController()
-    const budget = options.timeoutMs ?? ASSISTANT_TIMEOUT_MS
-    const timer = setTimeout(() => controller.abort(), budget)
+    const budget = reach.budgetMs ?? options.timeoutMs ?? ASSISTANT_TIMEOUT_MS
+    const startedAt = Date.now()
+    let timer = setTimeout(() => controller.abort(), budget)
     if (caller?.aborted) controller.abort()
     caller?.addEventListener('abort', () => controller.abort(), { once: true })
     /** Ends a stopped question before it does anything more. */
@@ -179,7 +200,9 @@ export function createAssistant(options: AssistantOptions) {
       ...(turn?.actions.length ? { actions: turn.actions } : {})
     })
     /** What stands in for an answer the model did not write. A drawing already holds one. */
-    const nothingSaid = () => (blocks.some(isDrawingBlock) ? SEE_DRAWING : noAnswer(input, Boolean(turn)))
+    const nothingSaid = () =>
+      blocks.some(isDrawingBlock) ? SEE_DRAWING : threadAnswered() ? SEE_THREADS : noAnswer(input, Boolean(turn))
+    const threadAnswered = () => blocks.some((b) => b.kind === 'thread_ask' && b.status === 'answered')
     /** The text the page holds: every delta since the last reset. */
     let shown = ''
     const say = (text: string) => {
@@ -266,6 +289,7 @@ export function createAssistant(options: AssistantOptions) {
       for (const id of asked) known.add(id)
       // A follow-up may name what the last answers named, as long as the person may still see it.
       for (const turn of input.history) for (const id of cited(turn.answer, allowedBookingIds)) known.add(id)
+      for (const id of reach.from ?? []) used.add(id)
       dependenciesRead = true
       teach([...known, ...used, said, ...buyersNamed(said, scoped.bookings)].join(' '))
       const recordBlock = (block: AssistantBlock, redraw?: TurnInput['blocks'][number]) => {
@@ -278,14 +302,24 @@ export function createAssistant(options: AssistantOptions) {
           emit?.({ type: 'block', block })
         }
       }
+      const ledger = createFigureLedger()
+      let maxDrawings = MAX_DRAWINGS
       /** Runs one web-only tool, sends what it drew and returns the line the model reads about it. */
       const draw = async (name: string, args: Record<string, unknown>): Promise<string> => {
         const label = toolLabel(name)
         if (label) emit?.({ type: 'tool_call', label })
-        const drawing = await runWebBlockTool(name, args, profile!, options.db, blocks, now())
+        const full = drawingsFull(blocks, maxDrawings)
+        const drawing: WebBlockResult =
+          name !== 'show_figures'
+            ? await runWebBlockTool(name, mask.unmaskDeep(args), profile!, options.db, blocks, now(), maxDrawings)
+            : full
+              ? { block: null, text: full }
+              : // Its words are the model's own, so they keep their placeholders until the gate.
+                composeFigures(args, ledger, mask, known, now())
         const { block, text, bookingIds = [], redraw } = drawing
         carryOn()
         for (const id of bookingIds) used.add(id)
+        teach(bookingIds.join(' '))
         if (block) {
           if ('bookingId' in block) for (const id of await inReach(block.bookingId)) known.add(id)
           recordBlock(block, redraw)
@@ -293,6 +327,36 @@ export function createAssistant(options: AssistantOptions) {
         if (label) emit?.({ type: 'tool_result', label })
         return text
       }
+      const threads =
+        reach.threads && model
+          ? createThreadTools({
+              db: options.db,
+              profile: profile!,
+              now,
+              async learn(ids) {
+                for (const id of ids) used.add(id)
+                for (const id of await inReach(ids.join(' '))) known.add(id)
+                teach(ids.join(' '))
+              },
+              read: (text) => shortened(mask.mask(text), MAX_HISTORY_ANSWER_CHARS),
+              show(text) {
+                const gate = createAnswerGate(mask.restore, known)
+                return (gate.push(text) + gate.flush()).trim()
+              },
+              spend: () => limiter.countThread(),
+              send: (block) => emit?.({ type: 'block', block }),
+              ask: (bookingId, question) =>
+                askThread(
+                  bookingId,
+                  question,
+                  model,
+                  profile!,
+                  controller.signal,
+                  threadTimes(budget, Date.now() - startedAt).child,
+                  [...new Set([...used, ...known])]
+                )
+            })
+          : undefined
       // A Forecast card's own question or a first-view row always draws its block before the model is called.
       const card =
         emit && !aboutResult && ANALYSIS_NAMES.find((name) => FORECAST_CARD_QUESTIONS[name] === input.question.trim())
@@ -303,6 +367,8 @@ export function createAssistant(options: AssistantOptions) {
       } else if (card) {
         drawn = await draw('show_analysis', { analysis: card })
       }
+      // What it draws is the whole answer to a card or a row.
+      if (drawn) maxDrawings = 1
       if (!model) {
         const text = aboutResult?.fallback ?? nothingSaid()
         const answer = { answer: text, citations: cited(text, known) }
@@ -311,13 +377,18 @@ export function createAssistant(options: AssistantOptions) {
       }
       const contents: ModelContent[] = [
         ...input.history.flatMap((turn) => [
-          { role: 'user' as const, parts: [{ text: mask.mask(turn.question, isOwnQuestion(turn.question)) }] },
-          { role: 'model' as const, parts: [{ text: shortened(mask.mask(turn.answer)) }] }
+          { role: 'user' as const, parts: [{ text: mask.maskAsked(turn.question, isOwnQuestion(turn.question)) }] },
+          {
+            role: 'model' as const,
+            parts: [
+              { text: shortened(mask.mask(turn.answer), emit ? MAX_WEB_HISTORY_CHARS : MAX_HISTORY_ANSWER_CHARS) }
+            ]
+          }
         ]),
         {
           role: 'user' as const,
           parts: userParts(input, asked, Boolean(turn), drawn).map((p) => ({
-            text: mask.mask(p.text, isOwnQuestion(input.question))
+            text: mask.maskAsked(p.text, isOwnQuestion(input.question))
           }))
         }
       ]
@@ -325,7 +396,7 @@ export function createAssistant(options: AssistantOptions) {
       let proposed = false
       let reminded = false
       // The reminder below brings two calls of its own, for the tool and its sentence, even after the last round.
-      for (let round = 0; round < MAX_TOOL_ROUNDS + (reminded ? 2 : 0); round += 1) {
+      for (let round = 0; round < (emit ? MAX_WEB_TOOL_ROUNDS : MAX_TOOL_ROUNDS) + (reminded ? 2 : 0); round += 1) {
         const gate = createAnswerGate(mask.restore, known)
         // Text is released as it arrives only once a tool has returned: every round after the first.
         let live = false
@@ -349,13 +420,25 @@ export function createAssistant(options: AssistantOptions) {
         }
         const response = await callModel(model, {
           // Only the stream route has a reader that draws lists and tables: the web page and modal.
-          systemInstruction: systemPrompt(input.persona, page, Boolean(turn), todayInMalaysia(now()), Boolean(emit)),
+          systemInstruction: systemPrompt(
+            input.persona,
+            page,
+            Boolean(turn),
+            todayInMalaysia(now()),
+            Boolean(emit),
+            Boolean(threads)
+          ),
           contents,
-          tools: [...TOOL_DECLARATIONS, ...(emit ? WEB_BLOCK_DECLARATIONS : []), ...(turn ? WRITE_DECLARATIONS : [])],
+          tools: [
+            ...TOOL_DECLARATIONS,
+            ...(emit ? WEB_BLOCK_DECLARATIONS : []),
+            ...(threads ? THREAD_DECLARATIONS : []),
+            ...(turn ? WRITE_DECLARATIONS : [])
+          ],
           signal: controller.signal,
           fetchImpl: options.fetchImpl,
           // Only the stream route has somewhere to send pieces.
-          ...(emit && { onText })
+          ...(emit && { onText, maxTokens: WEB_MAX_TOKENS })
         })
         carryOn()
         const candidate = response.candidates?.[0]
@@ -400,7 +483,8 @@ export function createAssistant(options: AssistantOptions) {
               question: input.question,
               answer: answer.answer,
               citations: answer.citations,
-              isOwnQuestion
+              isOwnQuestion,
+              page
             })
             if (suggestions.length > 0 && !caller?.aborted) emit({ type: 'suggestions', questions: suggestions })
           }
@@ -409,6 +493,8 @@ export function createAssistant(options: AssistantOptions) {
         // Words ahead of a tool call are not the answer.
         takeBack()
         const results: { name: string; text: string }[] = []
+        /** The threads this round asks, run together once its other tools are done. */
+        const asks: { ask: ThreadAsk; result: { name: string; text: string } }[] = []
         for (const call of calls) {
           const name = call.name ?? ''
           // A tool can say something about the booking it was asked for without writing its id back.
@@ -438,13 +524,23 @@ export function createAssistant(options: AssistantOptions) {
             continue
           }
           if (emit && isWebBlockTool(name)) {
-            results.push({ name, text: await draw(name, mask.unmaskDeep(call.args ?? {})) })
+            results.push({ name, text: await draw(name, call.args ?? {}) })
             continue
           }
           const label = toolLabel(name)
           if (label) emit?.({ type: 'tool_call', label })
+          if (threads && isThreadTool(name)) {
+            // The question stays masked here: a person sees it, so it passes the answer's gate.
+            const read = await threads.use(name, { ...call.args, bookingId: about })
+            carryOn()
+            const result = { name, text: typeof read === 'string' ? read : '' }
+            results.push(result)
+            if (typeof read !== 'string') asks.push({ ask: read, result })
+            if (label) emit?.({ type: 'tool_result', label })
+            continue
+          }
           const args = mask.unmaskDeep(call.args ?? {})
-          const text = await runTool(name, args as ToolInput, profile!, options.db, Boolean(turn), used)
+          const text = plainWaits(await runTool(name, args as ToolInput, profile!, options.db, Boolean(turn), used))
           carryOn()
           for (const id of await inReach(text)) known.add(id)
           carryOn()
@@ -452,12 +548,23 @@ export function createAssistant(options: AssistantOptions) {
           results.push({ name, text })
           if (label) emit?.({ type: 'tool_result', label })
         }
+        if (asks.length > 0) {
+          clearTimeout(timer)
+          timer = setTimeout(() => controller.abort(), threadTimes(budget, Date.now() - startedAt).left)
+          const done = await Promise.all(asks.map(({ ask }) => ask.run()))
+          carryOn()
+          done.forEach(({ text, card }, i) => {
+            asks[i]!.result.text = text
+            blocks.push(card)
+            toSave.push(card)
+          })
+        }
+        const read = results.map((r) => ({ name: r.name, result: mask.mask(r.text) }))
+        for (const { name, result } of read) ledger.add(name, result)
         contents.push({ role: 'model', parts })
         contents.push({
           role: 'user',
-          parts: results.map((r) => ({
-            functionResponse: { name: r.name, response: { result: mask.mask(r.text) } }
-          }))
+          parts: read.map(({ name, result }) => ({ functionResponse: { name, response: { result } } }))
         })
       }
       // The model was still asking for facts when the cap closed the loop. Its
@@ -469,8 +576,8 @@ export function createAssistant(options: AssistantOptions) {
       conclude(answer)
       return withExtras(answer)
     } catch (e) {
-      // An analysis or first-view block already drawn answers the question without the model.
-      if (!caller?.aborted && (blocks.some((b) => b.kind === 'analysis') || Boolean(aboutResult))) {
+      // An analysis, a first-view block or a thread's answer already shown answers the question without the model.
+      if (!caller?.aborted && (blocks.some((b) => b.kind === 'analysis') || threadAnswered() || Boolean(aboutResult))) {
         console.error('ask mortar:', e instanceof Error ? e.message : String(e))
         takeBack()
         const text = aboutResult?.fallback ?? nothingSaid()
@@ -513,6 +620,41 @@ export function createAssistant(options: AssistantOptions) {
         })
         if (kept) emit?.({ type: 'saved' })
       }
+    }
+  }
+
+  /**
+   * Today's question to a booking's thread: the plain answer flow with that thread's own saved turns, saved there. With
+   * no `emit`, `conversation` or `reach.threads` it is offered only the read-only tools. It never throws, so a thread
+   * that fails costs only its own part.
+   */
+  async function askThread(
+    bookingId: string,
+    question: string,
+    model: ModelTarget,
+    profile: StaffProfile,
+    signal: AbortSignal,
+    budgetMs: number,
+    from: readonly string[]
+  ): Promise<ThreadReply> {
+    let bookingIds: string[] = []
+    try {
+      const thread = await openThread(options.db.chats!, profile.id, bookingId, now)
+      if (!thread.id) return { answer: null, bookingIds }
+      const save: OpenThread['save'] = (turn) => {
+        bookingIds = turn.bookingIds
+        return thread.save(turn)
+      }
+      const input = { question, persona: profile.persona, bookingId, history: [], image: null, page: null }
+      const kept = { ...thread, save }
+      const { answer } = await ask(input, model, signal, undefined, profile, undefined, kept, undefined, {
+        budgetMs,
+        from
+      })
+      return { answer, bookingIds }
+    } catch (e) {
+      if (!signal.aborted) console.error('ask mortar: thread:', e instanceof Error ? e.message : String(e))
+      return { answer: null, bookingIds }
     }
   }
 
@@ -577,7 +719,8 @@ export function createAssistant(options: AssistantOptions) {
         const onAbort = () => disconnect.abort()
         req.signal.addEventListener('abort', onAbort, { once: true })
         if (req.signal.aborted) onAbort()
-        void ask(parsed, model, disconnect.signal, send, profile, undefined, thread, aboutResult)
+        const threads = Boolean(thread?.id) && !parsed.bookingId && !aboutResult
+        void ask(parsed, model, disconnect.signal, send, profile, undefined, thread, aboutResult, { threads })
           .catch((e) => {
             if (disconnect.signal.aborted) return
             console.error('ask mortar:', e instanceof Error ? e.message : String(e))
@@ -626,7 +769,12 @@ function toolLabel(name: string): string | null {
     show_buyer_message: 'Drafting A Message To The Buyer',
     show_booking_progress: 'Drawing Booking Progress',
     show_forecast_chart: 'Drawing The Forecast',
-    show_analysis: 'Working Out The Figures'
+    show_analysis: 'Working Out The Figures',
+    list_threads: 'Looking Through Your Threads',
+    read_thread: 'Reading A Thread',
+    ask_thread: 'Asking Your Threads',
+    show_projection: 'Projecting The Past Pace',
+    show_figures: 'Drawing The Figures'
   }
   return labels[name] ?? null
 }
@@ -697,6 +845,7 @@ function noAnswer(input: AssistantRequest, canPropose: boolean): string {
 }
 
 const SEE_DRAWING = 'Here is what the records show.'
+const SEE_THREADS = 'Here is what your threads answered.'
 const NO_ANSWER = "Mortar's data does not hold the answer to that. Try asking which bookings it is waiting on."
 
 /**
@@ -757,10 +906,10 @@ function cited(answer: string, known: ReadonlySet<string>): string[] {
  * A long earlier answer, cut before the word the limit falls in, so no amount, id or token is halved. Chinese has
  * no spaces between words and is cut where it stands.
  */
-const shortened = (answer: string) =>
-  answer.length <= MAX_HISTORY_ANSWER_CHARS
+const shortened = (answer: string, max: number) =>
+  answer.length <= max
     ? answer
     : `${answer
-        .slice(0, MAX_HISTORY_ANSWER_CHARS)
+        .slice(0, max)
         .replace(/[^\s\u2e80-\uffff]*$/, '')
         .trimEnd()} ...`

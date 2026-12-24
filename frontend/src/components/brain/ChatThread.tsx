@@ -12,14 +12,18 @@ import { Button } from '@/components/ui/button'
 import { AnswerActions } from './AnswerActions'
 import { AnswerText } from './AnswerText'
 import { BankEmailBlock } from './BankEmailBlock'
+import { blockKey } from './blockKey'
 import { BuyerMessageBlock } from './BuyerMessageBlock'
 import { AnalysisBlock, BookingProgressBlock, ForecastChartBlock } from './DrawingBlock'
+import { FiguresBlock, heardFigures } from './FiguresBlock'
 import { NextStepBlock } from './NextStepBlock'
 import { readableAnswer } from './parseAnswer'
-import { CitedBookings } from './CitedBookings'
+import { CitedBookings, NamedBookings } from './CitedBookings'
+import { ProjectionBlock } from './ProjectionBlock'
 import { ProposalCard } from './ProposalCard'
 import { ReadingBlock } from './ReadingBlock'
 import { SuggestionChips } from './SuggestionChips'
+import { ThreadAskBlock } from './ThreadAskBlock'
 import type { Chat, ChatSessions, Turn } from './chatSessions'
 
 /** Tasks Ask raises fall due in two days: soon, without claiming an urgency it cannot judge. */
@@ -108,7 +112,17 @@ function FollowUps({ turn, onAsk }: { turn: Turn; onAsk: (question: string) => v
   )
 }
 
-function Block({ block, live, onNavigate }: { block: AssistantBlock; live?: boolean; onNavigate?: () => void }) {
+function Block({
+  block,
+  live,
+  onThread,
+  onNavigate
+}: {
+  block: AssistantBlock
+  live?: boolean
+  onThread?: (bookingId: string) => void
+  onNavigate?: () => void
+}) {
   switch (block.kind) {
     case 'buyer_message':
       return <BuyerMessageBlock block={block} />
@@ -116,6 +130,10 @@ function Block({ block, live, onNavigate }: { block: AssistantBlock; live?: bool
       return <BookingProgressBlock block={block} onNavigate={onNavigate} />
     case 'analysis':
       return <AnalysisBlock block={block} onNavigate={onNavigate} />
+    case 'projection':
+      return <ProjectionBlock block={block} onNavigate={onNavigate} />
+    case 'figures':
+      return <FiguresBlock block={block} onNavigate={onNavigate} />
     case 'forecast_chart':
       return <ForecastChartBlock block={block} onNavigate={onNavigate} />
     case 'reading':
@@ -124,6 +142,8 @@ function Block({ block, live, onNavigate }: { block: AssistantBlock; live?: bool
       return <NextStepBlock block={block} live={live} onNavigate={onNavigate} />
     case 'bank_email':
       return <BankEmailBlock block={block} onNavigate={onNavigate} />
+    case 'thread_ask':
+      return <ThreadAskBlock block={block} onThread={onThread} onNavigate={onNavigate} />
   }
 }
 
@@ -135,7 +155,10 @@ function heard(block: AssistantBlock): string {
     case 'booking_progress':
       return `Booking progress shown for ${block.bookingId}.`
     case 'analysis':
+    case 'projection':
       return block.takeaway
+    case 'figures':
+      return heardFigures(block)
     case 'forecast_chart':
       return block.supported ? 'Forecast chart shown.' : 'Forecast note shown.'
     case 'reading':
@@ -144,6 +167,10 @@ function heard(block: AssistantBlock): string {
       return block.sentence
     case 'bank_email':
       return 'The bank email is shown.'
+    case 'thread_ask':
+      return block.status === 'answered'
+        ? `The thread for ${block.bookingId} answered.`
+        : `The thread for ${block.bookingId} could not answer.`
   }
 }
 
@@ -153,7 +180,9 @@ export function ChatThread({
   context,
   onAsk,
   onRetry,
+  citedBeside,
   after,
+  onThread,
   onNavigate,
   readOnly
 }: {
@@ -164,8 +193,12 @@ export function ChatThread({
   onAsk: (question: string) => void
   /** Asks a turn's question again, as a new turn. */
   onRetry: (turn: Turn) => void
+  /** The bookings the answers named are listed beside the thread, so an answer only says them to a screen reader. */
+  citedBeside?: boolean
   /** Shown under the newest answer, inside its turn. */
   after?: ReactNode
+  /** Opens a booking's thread from the card of a question put to it. */
+  onThread?: (bookingId: string) => void
   onNavigate?: () => void
   /** An earlier day: nothing is asked again. */
   readOnly?: boolean
@@ -322,9 +355,10 @@ export function ChatThread({
                 )}
                 {turn.blocks?.map((block) => (
                   <Block
-                    key={'bookingId' in block ? `${block.kind}:${block.bookingId}` : block.kind}
+                    key={blockKey(block)}
                     block={block}
                     live={turn.live}
+                    onThread={onThread}
                     onNavigate={onNavigate}
                   />
                 ))}
@@ -353,7 +387,11 @@ export function ChatThread({
                 ))}
                 {!turn.live && (
                   <>
-                    <CitedBookings ids={citations} bookings={bookings} onNavigate={onNavigate} />
+                    {citedBeside ? (
+                      <NamedBookings ids={citations} bookings={bookings} />
+                    ) : (
+                      <CitedBookings ids={citations} bookings={bookings} onNavigate={onNavigate} />
+                    )}
                     {text && turn.reply?.action && !turn.acted && (
                       <div className="flex flex-wrap items-center gap-3">
                         <Button

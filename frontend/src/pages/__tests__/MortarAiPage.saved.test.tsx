@@ -195,6 +195,8 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
+const pane = () => screen.getByRole('complementary', { name: 'Side Panel' })
+
 describe('saved threads come back', () => {
   it('restores Today, and reads a booking thread only when it is opened', async () => {
     mocks.chats.mockResolvedValue(list({ today: todayRow(), bookings: [bookingRow(first.id, 0)] }))
@@ -203,12 +205,12 @@ describe('saved threads come back', () => {
     }))
     await open()
     expect(within(log()).getByText('About Today one')).toBeTruthy()
-    // A refresh does not bring back what the first question put away.
-    expect(screen.queryByRole('region', { name: 'Needs You Today' })).toBeNull()
-    expect(screen.getByRole('button', { name: /^Needs You Today/ })).toBeTruthy()
+    // A refresh does not bring back what the first question put away: its lists are in the side pane.
+    expect(within(screen.getByRole('main')).queryByRole('heading', { name: /^What do you need/ })).toBeNull()
+    expect(within(pane()).getByText('Nothing to act on today.')).toBeTruthy()
     expect(mocks.chat.mock.calls).toEqual([['c-today']])
     expect(links(todaysThreads()!)).toEqual([name(first)])
-    expect(screen.getByRole('list', { name: 'Threads' }).textContent).toContain('1 Question')
+    expect(within(pane()).getByRole('region', { name: 'Threads' }).textContent).toContain('1 Question')
     await click(within(todaysThreads()!).getByRole('link'))
     expect(within(log()).getByText('About Booking one')).toBeTruthy()
     expect(mocks.chat).toHaveBeenCalledTimes(2)
@@ -265,7 +267,8 @@ describe('saved threads come back', () => {
     const lists = held<ReturnType<typeof list>>()
     mocks.chats.mockImplementation(lists.call)
     await open()
-    await click(screen.getByRole('button', { name: 'New booking thread' }))
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Thread options for Today' }), { key: 'ArrowDown' })
+    await click(screen.getByRole('menuitem', { name: 'Find My Bookings' }))
     fireEvent.change(screen.getByLabelText('Find a booking'), { target: { value: first.id } })
     await act(async () => void fireEvent.keyDown(screen.getByLabelText('Find a booking'), { key: 'Enter' }))
     await send('About this booking')
@@ -301,7 +304,8 @@ describe('saved threads come back', () => {
     mocks.chat.mockImplementation(turns.call)
     await open()
     if (what === 'the list') {
-      await click(screen.getByRole('button', { name: 'New booking thread' }))
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Thread options for Today' }), { key: 'ArrowDown' })
+      await click(screen.getByRole('menuitem', { name: 'Find My Bookings' }))
       fireEvent.change(screen.getByLabelText('Find a booking'), { target: { value: first.id } })
       await act(async () => void fireEvent.keyDown(screen.getByLabelText('Find a booking'), { key: 'Enter' }))
     } else await click(within(todaysThreads()!).getByRole('link'))
@@ -635,5 +639,107 @@ describe('midnight in Malaysia', () => {
     expect(links(earlier()!)).toEqual(['22 Dec'])
     await click(within(earlier()!).getByRole('link'))
     expect(within(log()).getByText('Yesterday one')).toBeTruthy()
+  })
+})
+
+describe('threads that Today asks', () => {
+  const asked = (bookingId: string, status: 'waiting' | 'answered' | 'failed', answer = '') => ({
+    kind: 'thread_ask' as const,
+    bookingId,
+    question: 'What is missing?',
+    answer,
+    status,
+    drawnAt: new Date().toISOString()
+  })
+  const cards = () => screen.queryAllByRole('region', { name: /^Thread For/ })
+  /** Sends a question on Today whose events the test gives one by one. */
+  const asking = async () => {
+    let emit!: (event: unknown) => void
+    let end!: () => void
+    mocks.ask.mockImplementationOnce((_input, onEvent, signal: AbortSignal) => {
+      emit = onEvent
+      return new Promise<void>((resolve, reject) => {
+        end = resolve
+        signal.addEventListener('abort', () => reject(new DOMException('Stopped', 'AbortError')))
+      })
+    })
+    await send('Ask the threads')
+    return { emit: (event: unknown) => act(async () => emit(event)), end: () => act(async () => end()) }
+  }
+
+  it('a card waits with its question, takes its answer, and the thread it asked holds the new turn', async () => {
+    mocks.chats.mockResolvedValue(list({ bookings: [bookingRow(first.id, 0)] }))
+    mocks.chat.mockResolvedValue({ turns: [turn('Old one')] })
+    await open()
+    // The first booking's thread is here already. The second has none.
+    await click(within(todaysThreads()!).getByRole('link'))
+    expect(within(log()).getByText('About Old one')).toBeTruthy()
+    await click(within(screen.getByRole('main')).getByRole('button', { name: 'Today' }))
+
+    const { emit, end } = await asking()
+    await emit({ type: 'block', block: asked(first.id, 'waiting') })
+    await emit({ type: 'block', block: asked(second.id, 'waiting') })
+    expect(cards().map((c) => c.textContent)).toEqual([
+      `${name(first)}Open ThreadWhat is missing?Answering`,
+      `${name(second)}Open ThreadWhat is missing?Answering`
+    ])
+
+    mocks.chats.mockResolvedValue(
+      list({ bookings: [{ ...bookingRow(first.id, 0), questionCount: 2 }, bookingRow(second.id, 0)] })
+    )
+    mocks.chat.mockResolvedValue({ turns: [turn('Old one'), turn('What is missing?', { answer: 'A payslip.' })] })
+    await emit({ type: 'block', block: asked(first.id, 'answered', `**A payslip** on ${first.id}.`) })
+    await emit({ type: 'block', block: asked(second.id, 'failed') })
+    expect(cards()).toHaveLength(2)
+    expect(within(cards()[0]!).getByText('A payslip').tagName).toBe('STRONG')
+    expect(within(cards()[0]!).getByRole('link').getAttribute('href')).toBe(`/bookings/${first.id}`)
+    expect(cards()[1]!.textContent).toContain('Could Not Answer')
+    await emit({ type: 'answer', answer: { answer: 'One is short.', citations: [] } })
+    await end()
+    expect(said()).toContain(`The thread for ${first.id} answered.`)
+    // The thread nobody opened here is listed now too.
+    expect(links(todaysThreads()!).sort()).toEqual([name(first), name(second)].sort())
+
+    await click(within(cards()[0]!).getByRole('button', { name: `Open Thread, ${first.buyer.name}` }))
+    expect(within(log()).getByText('A payslip.')).toBeTruthy()
+    expect(within(log()).getAllByText('About Old one')).toHaveLength(1)
+  })
+
+  it('Stop takes the waiting card away, and the thread is read again for the turn it kept', async () => {
+    await open()
+    const { emit } = await asking()
+    await emit({ type: 'block', block: asked(first.id, 'waiting') })
+    mocks.chats.mockResolvedValue(list({ bookings: [bookingRow(first.id, 0)] }))
+    await click(screen.getByRole('button', { name: 'Stop' }))
+    expect(cards()).toEqual([])
+    await waitFor(() => expect(links(todaysThreads()!)).toEqual([name(first)]), { timeout: 3000 })
+  })
+
+  it('a thread that cannot be read again offers Try Again and doubles nothing', async () => {
+    mocks.chats.mockResolvedValue(list({ bookings: [bookingRow(first.id, 0)] }))
+    mocks.chat.mockResolvedValue({ turns: [turn('Old one')] })
+    await open()
+    await click(within(todaysThreads()!).getByRole('link'))
+    await click(within(screen.getByRole('main')).getByRole('button', { name: 'Today' }))
+    const { emit, end } = await asking()
+    mocks.chat.mockRejectedValueOnce(new Error('offline'))
+    await emit({ type: 'block', block: asked(first.id, 'answered', 'A payslip.') })
+    await emit({ type: 'answer', answer: { answer: 'Done.', citations: [] } })
+    await end()
+    await click(within(todaysThreads()!).getByRole('link'))
+    expect(screen.getByText('Could not load this thread.')).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Try Again' }))
+    expect(within(log()).getAllByText('About Old one')).toHaveLength(1)
+  })
+
+  it('the card comes back after a refresh and opens the thread', async () => {
+    mocks.chats.mockResolvedValue(list({ today: todayRow() }))
+    mocks.chat.mockResolvedValue({ turns: [turn('Ask', { blocks: [asked(first.id, 'answered', 'A payslip.')] })] })
+    await open()
+    expect(cards()[0]!.textContent).toContain('A payslip.')
+    await click(within(cards()[0]!).getByRole('button', { name: /^Open Thread/ }))
+    expect(within(screen.getByRole('main')).getByRole('navigation', { name: 'Breadcrumb' }).textContent).toContain(
+      first.buyer.name
+    )
   })
 })

@@ -28,6 +28,7 @@ import {
   type SavedChats,
   type SavedTurn
 } from '@/lib/api'
+import { blockKey } from './blockKey'
 
 /** One exchange, frozen at the moment it was asked. */
 export type Turn = {
@@ -161,12 +162,19 @@ function freshStore(owner: string, saved: boolean) {
     listed: false,
     /** Signed out: nothing is read, which would open a session again. */
     closed: false,
-    dashboard: '/chase',
+    /** The last dashboard address of this visit. Unset until there is one. */
+    dashboard: undefined as string | undefined,
     lost: [] as string[]
   }
 }
 
 type Store = ReturnType<typeof freshStore>
+
+/** The saved list's row for a chat. */
+const rowOf = (rows: SavedChats, chat: Chat) =>
+  chat.bookingId
+    ? rows.bookings.find((r) => r.bookingId === chat.bookingId)
+    : [rows.today, ...rows.earlierDays].find((r) => r?.day === chat.day)
 
 /** Adds the server's threads to the chats. A chat already here keeps its id, so nothing typed or asked moves. */
 function withList(store: Store, list: SavedChats): Store {
@@ -220,6 +228,15 @@ function restored(saved: SavedTurn) {
   }
   return { turn, decisions }
 }
+
+/** How long the server is given to save the turn of a thread that was left mid-answer: it says nothing when it has. */
+const LEFT_MS = 1000
+
+/** Without what the server holds, which is about to be read again. */
+const unsaved = (chat: Chat): Chat => ({
+  ...chat,
+  turns: chat.turns.filter((t) => !t.restored).map((t) => ({ ...t, blind: true }))
+})
 
 /** Puts the saved turns ahead of what was asked here. */
 function withTurns(chat: Chat, turns: SavedTurn[]): Chat {
@@ -278,29 +295,30 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
     setStore((s) => ({ ...s, chats: s.chats.map((c) => (c.id === chatId ? change(c) : c)) }))
   }, [])
 
+  /** The saved list, asked for once and merged in. */
+  const readList = useCallback((): Promise<SavedChats> => {
+    if (listing.current?.key === key) return listing.current.list
+    const list = reach(saved, fetchChats).then((rows) => {
+      setStore((s) => (s.key === key ? withList(s, rows) : s))
+      return rows
+    })
+    listing.current = { key, list }
+    list.catch(() => {
+      if (listing.current?.list === list) listing.current = undefined
+    })
+    return list
+  }, [key, saved])
+
   /** Reads a chat's saved turns. `false` when they could not be read. */
   const load = useCallback(
     (chat: Chat): Promise<boolean> => {
       const had = reading.current.get(chat.id)
       if (had) return had
       const read = async () => {
-        if (listing.current?.key !== key) {
-          const list = reach(saved, fetchChats).then((rows) => {
-            setStore((s) => (s.key === key ? withList(s, rows) : s))
-            return rows
-          })
-          listing.current = { key, list }
-          list.catch(() => {
-            if (listing.current?.list === list) listing.current = undefined
-          })
-        }
-        const rows = await listing.current.list
+        const rows = await readList()
         // Cleared or another profile since: this chat is gone, and its turns are not asked for.
         if (live.current !== key) return false
-        const row = chat.bookingId
-          ? rows.bookings.find((r) => r.bookingId === chat.bookingId)
-          : [rows.today, ...rows.earlierDays].find((r) => r?.day === chat.day)
-        const id = chat.savedId ?? row?.id
+        const id = chat.savedId ?? rowOf(rows, chat)?.id
         const turns = id ? (await reach(saved, () => fetchChat(id))).turns : []
         // The update is by chat id, so one that was cleared or switched away from is not there to change.
         // At midnight Today starts again under the same id, and these are the old day's.
@@ -322,7 +340,45 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
       reading.current.set(chat.id, result)
       return result
     },
-    [key, saved, update]
+    [key, saved, update, readList]
+  )
+
+  const chats = useRef(store.chats)
+  useLayoutEffect(() => {
+    chats.current = store.chats
+  })
+  /** Today asked this booking's thread, so the server holds a turn that is not here: the thread is listed and read again. */
+  const readAgain = useCallback(
+    async (bookingId: string, after = 0) => {
+      if (after) await new Promise((resolve) => setTimeout(resolve, after))
+      const find = () => chats.current.find((c) => c.bookingId === bookingId)
+      // A read under way may have missed the turn.
+      await reading.current.get(find()?.id ?? '')
+      if (live.current !== key) return
+      listing.current = undefined
+      try {
+        const row = (await readList()).bookings.find((r) => r.bookingId === bookingId)
+        if (!row) return
+        setStore((s) => {
+          const [first, ...others] = s.chats
+          const asked = others
+            .filter((c) => c.bookingId === bookingId)
+            .map((c) => ({ ...opened(c), at: row.updatedAt }))
+          return { ...s, chats: [first!, ...asked, ...others.filter((c) => c.bookingId !== bookingId)] }
+        })
+        const chat = find()
+        // One that is not read yet is read when it is opened.
+        if (chat?.history !== 'loaded') return
+        const { turns } = await reach(saved, () => fetchChat(row.id))
+        update(chat.id, (c) => withTurns(unsaved(c), turns))
+      } catch {
+        const chat = find()
+        if (chat?.history !== 'loaded') return
+        reading.current.delete(chat.id)
+        update(chat.id, (c) => ({ ...unsaved(c), history: 'failed' }))
+      }
+    },
+    [key, saved, update, readList]
   )
 
   /** Forgets every chat and stops every request: sign-out and Delete Demo Data. */
@@ -334,7 +390,7 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
   /** Sign-out: clears, and reads nothing until the page is opened again. */
   const close = useCallback(() => {
     clear()
-    setStore((s) => ({ ...s, closed: true }))
+    setStore((s) => ({ ...s, closed: true, dashboard: undefined }))
   }, [clear])
 
   const reopen = useCallback(() => {
@@ -381,26 +437,39 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
     setStore((s) => ({ ...s, lost: s.lost.filter((id) => id !== bookingId) }))
   }, [])
 
-  /** Takes a thread off the page and stops its request, so nothing late can reach it. */
-  const dropThread = useCallback((chatId: string) => {
-    requests.current.get(chatId)?.controller.abort()
-    requests.current.delete(chatId)
-    // The list is read again if the booking's thread is started again: the server may still hold it.
-    listing.current = undefined
-    setStore((s) => ({
-      ...s,
-      listed: false,
-      chats: s.chats.filter((c) => c.id !== chatId),
-      activeId: s.activeId === chatId ? s.todayId : s.activeId
-    }))
-  }, [])
+  /** Takes a thread off the page and stops its request, so nothing late can reach it. Today starts again, empty. */
+  const dropThread = useCallback(
+    (chatId: string) => {
+      requests.current.get(chatId)?.controller.abort()
+      requests.current.delete(chatId)
+      queued.current.delete(chatId)
+      // The list is read again if the booking's thread is started again: the server may still hold it.
+      listing.current = undefined
+      const fresh = newChatEntry(saved)
+      setStore((s) => {
+        const gone = s.chats.find((c) => c.id === chatId)
+        const rest = s.chats.filter((c) => c.id !== chatId)
+        const todayId = chatId === s.todayId ? fresh.id : s.todayId
+        // Past midnight the new day may have a thread of its own to read.
+        const today: Chat = gone?.day === fresh.day ? { ...fresh, history: 'loaded' } : fresh
+        return {
+          ...s,
+          listed: false,
+          chats: chatId === s.todayId ? [today, ...rest] : rest,
+          todayId,
+          activeId: s.activeId === chatId ? todayId : s.activeId
+        }
+      })
+    },
+    [saved]
+  )
 
-  /** Deletes a booking's thread, on the server first. `false` when that failed and the thread stays. */
+  /** Deletes a thread, on the server first. `false` when that failed and the thread stays. */
   const deleteThread = useCallback(
     async (chat: Chat): Promise<boolean> => {
       try {
         // Looked up now: a thread first asked here was made by the server, and the page was not told its id.
-        const row = (await reach(saved, fetchChats)).bookings.find((r) => r.bookingId === chat.bookingId)
+        const row = rowOf(await reach(saved, fetchChats), chat)
         if (row) await reach(saved, () => deleteChat(row.id))
       } catch (error) {
         // Already gone.
@@ -455,12 +524,22 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
       const actions: AssistantAction[] = []
       const blocks: AssistantBlock[] = []
       const blockKeys = new Set<string>()
-      const keyOf = (block: AssistantBlock) => ('bookingId' in block ? `${block.kind}:${block.bookingId}` : block.kind)
       const pushBlock = (block: AssistantBlock) => {
-        const key = keyOf(block)
+        const key = blockKey(block)
+        if (block.kind === 'thread_ask') {
+          if (block.status !== 'waiting') void readAgain(block.bookingId)
+          // The answer takes the place of the card that waited for it.
+          const at = blocks.findIndex((b) => blockKey(b) === key)
+          if (at >= 0) blocks[at] = block
+        }
         if (blockKeys.has(key)) return
         blockKeys.add(key)
         blocks.push(block)
+      }
+      /** The question ended before these threads said how they did, and each still keeps its own turn. */
+      const leaveThreads = () => {
+        for (const b of blocks)
+          if (b.kind === 'thread_ask' && b.status === 'waiting') void readAgain(b.bookingId, LEFT_MS)
       }
       const tools: string[] = []
       let kept = false
@@ -489,6 +568,7 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
         if (request.answered) return
         stopped = true
         controller.abort()
+        leaveThreads()
         // No actions or blocks: the server drops them on a stopped question. A row's drawing was whole already.
         add({
           ...asked,
@@ -588,11 +668,16 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
           refused = error.status === 404
         })
         // Stopped, signed out or gone elsewhere: nothing more is added here.
-        if (controller.signal.aborted) return stopped
+        if (controller.signal.aborted) {
+          // Deleted while it was asking threads: the server still saved what they answered.
+          if (!stopped) leaveThreads()
+          return stopped
+        }
         if (request.answered) {
           if (saved) patch({ kept })
           return true
         }
+        leaveThreads()
         const mine = saved ? { kept } : {}
         if (about) {
           // A drawing that arrived answers without words. Refused, the row it came from was settled a moment ago.
@@ -619,13 +704,9 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
         request.ended = run().then(resolve).finally(finish)
       })
     },
-    [saved, load, update, dropThread]
+    [saved, load, update, dropThread, readAgain]
   )
 
-  const chats = useRef(store.chats)
-  useLayoutEffect(() => {
-    chats.current = store.chats
-  })
   /** Opens the booking's thread, and asks there about one of its rows. */
   const askAbout = (bookingId: string, input: Omit<AskInput, 'bookingId'>) => {
     const thread = store.chats.find((c) => c.bookingId === bookingId) ?? newThread(saved, bookingId, store.listed)
@@ -754,7 +835,10 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
     startThread,
     dropThread,
     deleteThread,
-    dashboard: store.dashboard,
+    /** Where Dashboard goes. */
+    dashboard: store.dashboard ?? '/chase',
+    /** The dashboard address the person was last on. The Guided Tour's pages are not the person's. */
+    visited: saved ? store.dashboard : undefined,
     send,
     askAbout,
     stop,

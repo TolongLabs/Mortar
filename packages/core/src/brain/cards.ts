@@ -13,7 +13,8 @@ export const FORECAST_CARD_QUESTIONS = {
   second_bank: 'Which rejected bookings have not gone to a second bank, and how did the others do?',
   nearby_projects: 'How do we compare with the nearby projects on price, units sold and time to SPA?',
   nearby_unit_types: 'Which unit types sell fastest nearby?',
-  nearby_bumiputera: 'How many Bumiputera units have we sold compared with competitors within 5 km?'
+  nearby_bumiputera: 'How many Bumiputera units have we sold compared with competitors within 5 km?',
+  loans_by_bank: 'Which banks are our loans waiting on, and for how long?'
 } as const satisfies Record<AnalysisName | 'rate' | 'expected', string>
 
 function rateAnswer({ snapshot }: AskContext): AskReply {
@@ -101,5 +102,13 @@ export const CARD_ASK_QUESTIONS: AskQuestion[] = [
     desk: 'all',
     predicate: null,
     answer: (context) => analysisAnswer('nearby_bumiputera', context)
+  },
+  {
+    id: 'CARD-BANKS',
+    question: FORECAST_CARD_QUESTIONS.loans_by_bank,
+    tags: ['loans waiting on each bank', 'which banks hold our loans', 'loans by bank'],
+    desk: 'all',
+    predicate: null,
+    answer: (context) => analysisAnswer('loans_by_bank', context)
   }
 ]

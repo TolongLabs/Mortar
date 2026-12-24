@@ -15,6 +15,8 @@ export const MAX_QUESTION_CHARS = 1_000
 export const MAX_HISTORY_TURNS = 6
 /** The most of an earlier answer the model reads; a longer one is shortened, after it is masked. */
 export const MAX_HISTORY_ANSWER_CHARS = 2_000
+/** The same on the web, whose answers may be longer. */
+export const MAX_WEB_HISTORY_CHARS = 3_000
 /** The most of one that is masked at all: masking slows with the square of the length. Well past the cut above. */
 export const MAX_POSTED_ANSWER_CHARS = 6_000
 /** One turn of history is a question and its answer. */
@@ -56,6 +58,7 @@ const PAGE_NAMES = [
   'Team',
   'Sales Chart',
   'Forecast',
+  'What Works',
   'Upload Document',
   'Add Bookings',
   'Settings'
@@ -64,6 +67,8 @@ const PAGE_NAMES = [
 export interface AssistantPage {
   name: (typeof PAGE_NAMES)[number]
   bookingId: string | null
+  /** The person is in Mortar AI and this is the dashboard page they were last on, so it is not on their screen. */
+  from?: 'dashboard'
 }
 
 /** What a row on the first view is about. The server checks it against what the person may open. */
@@ -119,6 +124,7 @@ function readAbout(raw: unknown): AssistantAbout | Response {
  */
 export function readAssistantRequest(
   body: Record<string, unknown> | null,
+  /** The web stream alone takes `about` and `page.from`. */
   options: { allowAbout?: boolean } = {}
 ): AssistantRequest | Response {
   if (!body) return error(400, 'expected a JSON object body')
@@ -195,7 +201,7 @@ export function readAssistantRequest(
     if (body.page === null || typeof body.page !== 'object' || Array.isArray(body.page)) {
       return error(400, 'page must be { name, bookingId? }')
     }
-    const { name, bookingId: pageBookingId } = body.page as Record<string, unknown>
+    const { name, bookingId: pageBookingId, from } = body.page as Record<string, unknown>
     if (!PAGE_NAMES.includes(name as AssistantPage['name'])) {
       return error(400, `page.name must be one of: ${PAGE_NAMES.join(', ')}`)
     }
@@ -206,6 +212,10 @@ export function readAssistantRequest(
         return error(400, 'page.bookingId must be a booking id, e.g. BK-0042')
       }
       page.bookingId = pageBookingId.trim().toUpperCase()
+    }
+    if (options.allowAbout && from !== undefined) {
+      if (from !== 'dashboard') return error(400, 'page.from must be dashboard')
+      page.from = from
     }
   }
 
@@ -219,6 +229,9 @@ export function readAssistantRequest(
     }
     about = parsedAbout
   }
+
+  // A chat about one booking is about that one, whatever page came before it.
+  if (page?.from && (bookingId || about)) page = null
 
   return {
     conversation: body.conversation,
@@ -256,6 +269,16 @@ export class RateLimiter {
     this.day.push(now)
     this.forget(now)
     return null
+  }
+
+  /**
+   * Counts one thread Today asks. It is a whole answer of its own, so it uses the server's daily allowance; the person
+   * asked once, so it leaves the address's minute alone. False when the day is used up.
+   */
+  countThread(now: number = Date.now()): boolean {
+    if (this.day.filter((at) => now - at < DAY_MS).length >= REQUESTS_PER_DAY) return false
+    this.day.push(now)
+    return true
   }
 
   /** Drops addresses that have gone quiet, so the map cannot grow forever. */

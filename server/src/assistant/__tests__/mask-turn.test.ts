@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { Booking } from '@mortar/core'
-import { createTurnMask } from '../mask-turn'
+import { createTurnMask, plainWaits } from '../mask-turn'
 
 const BOOKING = {
   buyer: { name: 'Raymond Tan Wei Hong', ic: '000000-00-9001', phone: '+60 00-000 9001' },
@@ -28,6 +28,69 @@ describe('createTurnMask', () => {
     expect(out.split('\n')).toHaveLength(200)
     expect(out).toContain('Aster Heights A-12-03 price RM 550,000')
     expect(out).not.toContain('Raymond')
+  })
+
+  test('a request that opens with Mark is not a person, and a person called Mark is still hidden', () => {
+    const m = createTurnMask()
+    for (const asked of ['Mark every stalled booking as signed', 'Please mark this as done', 'Mark BK-0042 as signed'])
+      expect(m.maskAsked(asked)).toBe(asked)
+    expect(m.mask('Mark Lim called about the loan')).not.toMatch(/Mark|Lim/)
+    expect(m.mask('Please call Mark this week')).not.toContain('Mark')
+    expect(m.mask('Mark wants to cancel')).not.toContain('Mark')
+    // Only a question is read this way, and not when the case has a Mark.
+    expect(m.mask('Mark the banker said yes')).not.toContain('Mark')
+    m.learnName('Mark Tan')
+    expect(m.maskAsked('Mark the banker said yes')).not.toMatch(/mark/i)
+  })
+
+  test('what a booking waits on stays readable, and a person in that line is still hidden', () => {
+    const m = createTurnMask()
+    m.learnBooking(BOOKING, [], [])
+    for (const wait of [
+      'developer: A Decision To Release The Unit',
+      'buyer: The Buyer To Settle Their Concern',
+      'developer: A Financing Review After The Valuation Shortfall',
+      'solicitor: The Solicitor To Get The SPA Signed',
+      'solicitor: The Solicitor To Schedule The SPA',
+      'developer: The Papers To Be Submitted To A Bank',
+      'buyer: The Loan Documents To Be Collected'
+    ])
+      expect(m.mask(plainWaits(`BK-0024: A-12-03; waiting on ${wait}; next step: call`))).not.toContain('[')
+    expect(m.mask(plainWaits('; waiting on bank: Harbour Bank To Decide On The Loan'))).toContain(
+      'Bank to decide on the'
+    )
+    expect(m.mask(plainWaits('; waiting on bank: Raymond Tan Wei Hong To Decide On The Loan'))).not.toMatch(
+      /Raymond|Hong/
+    )
+  })
+
+  test('a bank keeps its whole name, and a person beside it or sharing its words is still hidden', () => {
+    const banks = ['Sri Muda Bank', 'Perdana Mutual Bank', 'Cahaya Islamic Bank']
+    const m = createTurnMask(banks)
+    for (const bank of banks) {
+      expect(m.mask(`bank applications: ${bank} (submitted)`)).toBe(`bank applications: ${bank} (submitted)`)
+      expect(m.mask(`waiting on bank, ${bank} to decide on the loan`)).toContain(bank)
+    }
+    expect(m.mask('Perdana Mutual Kumar called')).not.toMatch(/Perdana|Kumar/)
+    expect(m.mask('Sri Muda Bank, Kumar Selvam')).not.toMatch(/Kumar|Selvam/)
+    // Staff type these fields, so a banker's or a lawyer's name can be in one.
+    const typed = ['Maybank Farid Rahman', 'Maybank - Farid Rahman', 'Messrs Siti Aminah']
+    const t = createTurnMask(typed)
+    for (const field of typed)
+      expect(t.mask(`bank applications: ${field} (submitted)`)).not.toMatch(/Farid|Rahman|Aminah/)
+    const taught = createTurnMask(banks)
+    taught.learnName('Nur Cahaya')
+    expect(taught.mask('Cahaya Islamic Bank')).not.toContain('Cahaya')
+  })
+
+  test('a month beside its day or year stays readable, and a person called Jan does not', () => {
+    const m = createTurnMask()
+    expect(m.mask('15 Oct 2026 buyer hesitant')).toBe('15 Oct 2026 buyer hesitant')
+    expect(m.mask('Nov 2026: 17 recorded, none since Dec')).toBe('Nov 2026: 17 recorded, none since Dec')
+    expect(m.mask('Please call Jan')).not.toContain('Jan')
+    m.learnName('Jan Lee')
+    m.learnName('Jan Ooi')
+    expect(m.mask('Please call Jan')).not.toContain('Jan')
   })
 
   test('a phone or an IC typed into a firm or bank field is still hidden', () => {

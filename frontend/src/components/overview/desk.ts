@@ -45,22 +45,6 @@ export function newBookingDays(snapshot: Snapshot) {
   }))
 }
 
-/** The loans each bank has yet to decide, on the bookings a bank holds. The bank that has kept one longest comes first. */
-export function bankQueues(cases: readonly CaseSummary[], bookings: Bookings) {
-  const banks = new Map<string, { booking: Booking; workDays: number | null }[]>()
-  for (const summary of cases) {
-    const booking = bookings.get(summary.bookingId)
-    if (!booking || ballInCourt(summary).holder !== 'bank') continue
-    for (const { bank, status, pendingWorkDays = null } of summary.applications) {
-      if (status !== 'submitted') continue
-      banks.set(bank, [...(banks.get(bank) ?? []), { booking, workDays: pendingWorkDays }])
-    }
-  }
-  return [...banks]
-    .map(([bank, loans]) => ({ bank, loans, longest: Math.max(...loans.map(({ workDays }) => workDays ?? 0)) }))
-    .sort((a, b) => b.longest - a.longest || b.loans.length - a.loans.length || a.bank.localeCompare(b.bank))
-}
-
 /** For each usual paper, the bookings still missing it and the ones where a bank waits for us to send it. */
 export function papersToChase(cases: readonly CaseSummary[], bookings: Bookings, events: readonly CaseEvent[]) {
   const eventsOf = new Map<string, CaseEvent[]>()
