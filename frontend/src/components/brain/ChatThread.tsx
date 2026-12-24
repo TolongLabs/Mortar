@@ -12,11 +12,14 @@ import { Button } from '@/components/ui/button'
 import { AnswerActions } from './AnswerActions'
 import { AnswerText } from './AnswerText'
 import { BankEmailBlock } from './BankEmailBlock'
+import { blockKey } from './blockKey'
 import { BuyerMessageBlock } from './BuyerMessageBlock'
 import { AnalysisBlock, BookingProgressBlock, ForecastChartBlock } from './DrawingBlock'
+import { FiguresBlock, heardFigures } from './FiguresBlock'
 import { NextStepBlock } from './NextStepBlock'
 import { readableAnswer } from './parseAnswer'
 import { CitedBookings } from './CitedBookings'
+import { ProjectionBlock } from './ProjectionBlock'
 import { ProposalCard } from './ProposalCard'
 import { ReadingBlock } from './ReadingBlock'
 import { SuggestionChips } from './SuggestionChips'
@@ -127,6 +130,10 @@ function Block({
       return <BookingProgressBlock block={block} onNavigate={onNavigate} />
     case 'analysis':
       return <AnalysisBlock block={block} onNavigate={onNavigate} />
+    case 'projection':
+      return <ProjectionBlock block={block} onNavigate={onNavigate} />
+    case 'figures':
+      return <FiguresBlock block={block} onNavigate={onNavigate} />
     case 'forecast_chart':
       return <ForecastChartBlock block={block} onNavigate={onNavigate} />
     case 'reading':
@@ -148,7 +155,10 @@ function heard(block: AssistantBlock): string {
     case 'booking_progress':
       return `Booking progress shown for ${block.bookingId}.`
     case 'analysis':
+    case 'projection':
       return block.takeaway
+    case 'figures':
+      return heardFigures(block)
     case 'forecast_chart':
       return block.supported ? 'Forecast chart shown.' : 'Forecast note shown.'
     case 'reading':
@@ -342,7 +352,7 @@ export function ChatThread({
                 )}
                 {turn.blocks?.map((block) => (
                   <Block
-                    key={'bookingId' in block ? `${block.kind}:${block.bookingId}` : block.kind}
+                    key={blockKey(block)}
                     block={block}
                     live={turn.live}
                     onThread={onThread}

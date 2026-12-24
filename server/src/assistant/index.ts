@@ -28,6 +28,7 @@ import { openThread, type OpenThread } from './chats'
 import {
   clientIp,
   MAX_HISTORY_ANSWER_CHARS,
+  MAX_WEB_HISTORY_CHARS,
   MAX_HISTORY_TURNS,
   MAX_POSTED_ANSWER_CHARS,
   readAssistantRequest,
@@ -48,14 +49,18 @@ import { systemPrompt } from './prompt'
 import type { createActions, WriteContext, ActionTurn, AssistantAction } from './actions'
 import {
   blockKey,
+  drawingsFull,
   isDrawingBlock,
   isWebBlockTool,
   runAboutBlock,
+  MAX_DRAWINGS,
   runWebBlockTool,
   WEB_BLOCK_DECLARATIONS,
   type AboutBlockResult,
-  type AssistantBlock
+  type AssistantBlock,
+  type WebBlockResult
 } from './blocks'
+import { composeFigures, createFigureLedger } from './figures'
 import { generateSuggestions } from './suggestions'
 import {
   createThreadTools,
@@ -77,6 +82,11 @@ export type { AssistantBlock, BankEmailBlock, NextStepBlock, ReadingBlock, Threa
  * asking from running the clock out on the caller.
  */
 export const MAX_TOOL_ROUNDS = 4
+/** On the web a drawing needs a round after its lookups, and one more when it is refused and put right. */
+export const MAX_WEB_TOOL_ROUNDS = 6
+/** Room for a long answer, or a full table of figures, whatever the provider's own cap. */
+const WEB_MAX_TOKENS = 2_048
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Sept', 'Oct', 'Nov', 'Dec']
 /** A booking id, as it appears in an answer and in the citation chips. */
 const BOOKING_ID = /\bBK-\d{3,6}\b/g
 
@@ -240,6 +250,8 @@ export function createAssistant(options: AssistantOptions) {
       }
       // Nothing the model reads or writes is real: see mask-turn.ts. Only bookings this person may see are ever taught.
       const mask = createTurnMask([
+        // A projection and a drawing name months, which read as names when shortened.
+        ...(emit ? MONTHS : []),
         ...NEARBY_PROJECTS.map((p) => p.name),
         // Words of the nearby comparisons that read as names: unit types, ours and theirs.
         'Bed',
@@ -291,11 +303,20 @@ export function createAssistant(options: AssistantOptions) {
           emit?.({ type: 'block', block })
         }
       }
+      const ledger = createFigureLedger()
+      let maxDrawings = MAX_DRAWINGS
       /** Runs one web-only tool, sends what it drew and returns the line the model reads about it. */
       const draw = async (name: string, args: Record<string, unknown>): Promise<string> => {
         const label = toolLabel(name)
         if (label) emit?.({ type: 'tool_call', label })
-        const drawing = await runWebBlockTool(name, args, profile!, options.db, blocks, now())
+        const full = drawingsFull(blocks, maxDrawings)
+        const drawing: WebBlockResult =
+          name !== 'show_figures'
+            ? await runWebBlockTool(name, mask.unmaskDeep(args), profile!, options.db, blocks, now(), maxDrawings)
+            : full
+              ? { block: null, text: full }
+              : // Its words are the model's own, so they keep their placeholders until the gate.
+                composeFigures(args, ledger, mask, known, now())
         const { block, text, bookingIds = [], redraw } = drawing
         carryOn()
         for (const id of bookingIds) used.add(id)
@@ -345,6 +366,8 @@ export function createAssistant(options: AssistantOptions) {
       } else if (card) {
         drawn = await draw('show_analysis', { analysis: card })
       }
+      // What it draws is the whole answer to a card or a row.
+      if (drawn) maxDrawings = 1
       if (!model) {
         const text = aboutResult?.fallback ?? nothingSaid()
         const answer = { answer: text, citations: cited(text, known) }
@@ -354,7 +377,12 @@ export function createAssistant(options: AssistantOptions) {
       const contents: ModelContent[] = [
         ...input.history.flatMap((turn) => [
           { role: 'user' as const, parts: [{ text: mask.mask(turn.question, isOwnQuestion(turn.question)) }] },
-          { role: 'model' as const, parts: [{ text: shortened(mask.mask(turn.answer)) }] }
+          {
+            role: 'model' as const,
+            parts: [
+              { text: shortened(mask.mask(turn.answer), emit ? MAX_WEB_HISTORY_CHARS : MAX_HISTORY_ANSWER_CHARS) }
+            ]
+          }
         ]),
         {
           role: 'user' as const,
@@ -367,7 +395,7 @@ export function createAssistant(options: AssistantOptions) {
       let proposed = false
       let reminded = false
       // The reminder below brings two calls of its own, for the tool and its sentence, even after the last round.
-      for (let round = 0; round < MAX_TOOL_ROUNDS + (reminded ? 2 : 0); round += 1) {
+      for (let round = 0; round < (emit ? MAX_WEB_TOOL_ROUNDS : MAX_TOOL_ROUNDS) + (reminded ? 2 : 0); round += 1) {
         const gate = createAnswerGate(mask.restore, known)
         // Text is released as it arrives only once a tool has returned: every round after the first.
         let live = false
@@ -409,7 +437,7 @@ export function createAssistant(options: AssistantOptions) {
           signal: controller.signal,
           fetchImpl: options.fetchImpl,
           // Only the stream route has somewhere to send pieces.
-          ...(emit && { onText })
+          ...(emit && { onText, maxTokens: WEB_MAX_TOKENS })
         })
         carryOn()
         const candidate = response.candidates?.[0]
@@ -454,7 +482,8 @@ export function createAssistant(options: AssistantOptions) {
               question: input.question,
               answer: answer.answer,
               citations: answer.citations,
-              isOwnQuestion
+              isOwnQuestion,
+              page
             })
             if (suggestions.length > 0 && !caller?.aborted) emit({ type: 'suggestions', questions: suggestions })
           }
@@ -494,7 +523,7 @@ export function createAssistant(options: AssistantOptions) {
             continue
           }
           if (emit && isWebBlockTool(name)) {
-            results.push({ name, text: await draw(name, mask.unmaskDeep(call.args ?? {})) })
+            results.push({ name, text: await draw(name, call.args ?? {}) })
             continue
           }
           const label = toolLabel(name)
@@ -529,12 +558,12 @@ export function createAssistant(options: AssistantOptions) {
             toSave.push(card)
           })
         }
+        const read = results.map((r) => ({ name: r.name, result: mask.mask(r.text) }))
+        for (const { name, result } of read) ledger.add(name, result)
         contents.push({ role: 'model', parts })
         contents.push({
           role: 'user',
-          parts: results.map((r) => ({
-            functionResponse: { name: r.name, response: { result: mask.mask(r.text) } }
-          }))
+          parts: read.map(({ name, result }) => ({ functionResponse: { name, response: { result } } }))
         })
       }
       // The model was still asking for facts when the cap closed the loop. Its
@@ -738,7 +767,9 @@ function toolLabel(name: string): string | null {
     show_analysis: 'Working Out The Figures',
     list_threads: 'Looking Through Your Threads',
     read_thread: 'Reading A Thread',
-    ask_thread: 'Asking Your Threads'
+    ask_thread: 'Asking Your Threads',
+    show_projection: 'Projecting The Past Pace',
+    show_figures: 'Drawing The Figures'
   }
   return labels[name] ?? null
 }
@@ -870,10 +901,10 @@ function cited(answer: string, known: ReadonlySet<string>): string[] {
  * A long earlier answer, cut before the word the limit falls in, so no amount, id or token is halved. Chinese has
  * no spaces between words and is cut where it stands.
  */
-const shortened = (answer: string) =>
-  answer.length <= MAX_HISTORY_ANSWER_CHARS
+const shortened = (answer: string, max: number) =>
+  answer.length <= max
     ? answer
     : `${answer
-        .slice(0, MAX_HISTORY_ANSWER_CHARS)
+        .slice(0, max)
         .replace(/[^\s\u2e80-\uffff]*$/, '')
         .trimEnd()} ...`

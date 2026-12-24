@@ -36,6 +36,7 @@ import type {
   NextActionSuggestion,
   OwnerRole,
   Persona,
+  Projection,
   PlaybookRanking,
   SenderRole,
   SimulationMeta,
@@ -454,6 +455,20 @@ export type ForecastChartBlock =
 
 export type AnalysisBlock = { kind: 'analysis'; drawnAt: string } & Analysis
 
+/** The past pace carried on, as worked out when it was asked. */
+export type ProjectionBlock = { kind: 'projection'; drawnAt: string } & Projection
+
+/** Figures the model chose and the server checked. `value` is null for words in a table. */
+export type FiguresBlock = {
+  kind: 'figures'
+  form: 'figures' | 'bars' | 'line' | 'table'
+  title: string
+  /** A table's headings after the first; empty for the other forms. */
+  columns: string[]
+  rows: { label: string; values: { text: string; value: number | null }[] }[]
+  drawnAt: string
+}
+
 export type ReadingBlock = { kind: 'reading'; bookingId: string; messageId: string; eventId: string; drawnAt: string }
 export type BankEmailBlock = { kind: 'bank_email'; bookingId: string; drawnAt: string }
 export type NextStepBlock = {
@@ -487,6 +502,8 @@ export type AssistantBlock =
   | BookingProgressBlock
   | ForecastChartBlock
   | AnalysisBlock
+  | ProjectionBlock
+  | FiguresBlock
   | ReadingBlock
   | BankEmailBlock
   | NextStepBlock

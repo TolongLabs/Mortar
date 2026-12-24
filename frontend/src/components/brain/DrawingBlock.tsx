@@ -62,21 +62,24 @@ export function BlockFooter({
 }: {
   /** Left out by a drawing that always shows the present state. */
   drawnAt?: string
-  to: string
-  linkLabel: string
+  /** Left out by a drawing with no page of its own. */
+  to?: string
+  linkLabel?: string
   onNavigate?: () => void
 }) {
   const stamp = drawnAt && formatDrawnAt(drawnAt)
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-v2-hairline pt-2.5 text-[12px] leading-4 text-v2-text-muted">
       <span className="tabular-nums">{stamp}</span>
-      <Link
-        to={to}
-        onClick={onNavigate}
-        className="font-medium text-v2-link underline-offset-4 outline-hidden hover:underline focus-visible:rounded-v2-xs focus-visible:ring-2 focus-visible:ring-v2-focus"
-      >
-        {linkLabel}
-      </Link>
+      {to && (
+        <Link
+          to={to}
+          onClick={onNavigate}
+          className="font-medium text-v2-link underline-offset-4 outline-hidden hover:underline focus-visible:rounded-v2-xs focus-visible:ring-2 focus-visible:ring-v2-focus"
+        >
+          {linkLabel}
+        </Link>
+      )}
     </div>
   )
 }

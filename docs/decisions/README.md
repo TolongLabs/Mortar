@@ -95,3 +95,4 @@ Every record follows [`template.md`](template.md).
 | [0050](0050-agent-in-this-repository.md)           | The WhatsApp agent lives in this repository as its own package, and its host pulls what passed                                                     | Architecture |
 | [0051](0051-saved-mortar-ai-chats.md)              | A saved Mortar AI thread is a private working note, not a record of the sale                                                                       | Security     |
 | [0052](0052-today-asks-booking-threads.md)         | Today reads and asks the booking threads Mortar saves, one level deep and read-only                                                                | AI           |
+| [0053](0053-projections-and-composed-drawings.md)  | Mortar AI may project and compose drawings, with every figure in them checked by code                                                              | AI           |

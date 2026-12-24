@@ -28,6 +28,7 @@ import {
   type SavedChats,
   type SavedTurn
 } from '@/lib/api'
+import { blockKey } from './blockKey'
 
 /** One exchange, frozen at the moment it was asked. */
 export type Turn = {
@@ -506,13 +507,12 @@ export function useChatSessions({ saved = false }: { saved?: boolean } = {}) {
       const actions: AssistantAction[] = []
       const blocks: AssistantBlock[] = []
       const blockKeys = new Set<string>()
-      const keyOf = (block: AssistantBlock) => ('bookingId' in block ? `${block.kind}:${block.bookingId}` : block.kind)
       const pushBlock = (block: AssistantBlock) => {
-        const key = keyOf(block)
+        const key = blockKey(block)
         if (block.kind === 'thread_ask') {
           if (block.status !== 'waiting') void readAgain(block.bookingId)
           // The answer takes the place of the card that waited for it.
-          const at = blocks.findIndex((b) => keyOf(b) === key)
+          const at = blocks.findIndex((b) => blockKey(b) === key)
           if (at >= 0) blocks[at] = block
         }
         if (blockKeys.has(key)) return
