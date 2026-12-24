@@ -101,6 +101,22 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
   const isPerson = (real: string) =>
     known.some((k) => k.kind === 'name' && k.value.toLowerCase() === real.trim().toLowerCase())
 
+  /** Whether the guess at `at` is only part of a whole project, bank or law firm name written there: "Muda" in "Sri Muda Bank". */
+  const inSafeName = (text: string, at: number, token: string, real: string) =>
+    [...safe].some((name) => {
+      const from = ` ${name} `.indexOf(` ${real.toLowerCase()} `)
+      if (from < 0) return false
+      const [before, after] = [name.slice(0, from), name.slice(from + real.length)]
+      const left = text.slice(0, at).toLowerCase()
+      const right = text.slice(at + token.length).toLowerCase()
+      return (
+        left.endsWith(before) &&
+        right.startsWith(after) &&
+        !/[\p{L}\p{N}\]]$/u.test(left.slice(0, left.length - before.length)) &&
+        !/^[\p{L}\p{N}]/u.test(right.slice(after.length))
+      )
+    })
+
   const unmask = (text: string) => text.replace(TOKEN, (t) => toReal.get(t) ?? t)
 
   /**
@@ -129,12 +145,13 @@ export function createTurnMask(safeTerms: Iterable<string> = []) {
         const issued: string[] = []
         const held = piece.replace(TOKEN, (t) => (toReal.has(t) ? String.fromCharCode(HELD + issued.push(t) - 1) : t))
         const { masked, placeholders } = maskForAi(held, known, Infinity)
-        const fresh = masked.replace(TOKEN, (t, kind: string) => {
+        const fresh = masked.replace(TOKEN, (t, kind: string, at: number) => {
           const real = placeholders[t]
           if (real === undefined) return t
           // Amounts are not personal and the model compares them, so they stay readable.
           if (kind === 'AMOUNT') return real
           if (safe.has(real.toLowerCase()) && !ALWAYS_HIDDEN.has(kind) && !isPerson(real)) return real
+          if (kind === 'NAME' && !isCaseName(real) && inSafeName(masked, at, t, real)) return real
           if (caseNamesOnly && kind === 'NAME' && !isCaseName(real)) return real
           const key = `${kind}\0${real}`
           let token = toToken.get(key)

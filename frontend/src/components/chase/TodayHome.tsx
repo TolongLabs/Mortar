@@ -12,6 +12,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  bankQueues,
   callName,
   type Booking,
   type CaseSummary,
@@ -38,14 +39,7 @@ import {
   Signings,
   WithTheBanks
 } from '@/components/overview/DeskCards'
-import {
-  bankQueues,
-  financingReviews,
-  newBookingDays,
-  papersToChase,
-  quietBuyers,
-  signingBoard
-} from '@/components/overview/desk'
+import { financingReviews, newBookingDays, papersToChase, quietBuyers, signingBoard } from '@/components/overview/desk'
 import {
   ALL_ACTIONS,
   LoadFailure,

@@ -186,7 +186,8 @@ const ANALYSES = {
   nearby_projects: { label: 'Nearby Projects', to: '/forecast' },
   second_bank: { label: 'Second Bank After A Rejection', to: '/forecast?report=lost' },
   nearby_bumiputera: { label: 'Nearby Bumiputera Units', to: '/forecast' },
-  nearby_unit_types: { label: 'Nearby Unit Types', to: '/forecast' }
+  nearby_unit_types: { label: 'Nearby Unit Types', to: '/forecast' },
+  loans_by_bank: { label: 'Loans By Bank', to: '/bookings' }
 } as const
 /** The table's first column and the bars' labels share one width, so the names read down one line. */
 const NAMES = 'w-[38%]'
@@ -275,7 +276,12 @@ export function AnalysisBlock({ block, onNavigate }: { block: AnalysisBlockData;
         </ChartBlock>
       )}
       <p className="text-[13px] leading-[18px] text-v2-text-secondary">{basis}</p>
-      <BlockFooter drawnAt={block.drawnAt} to={to} linkLabel="Open Forecast" onNavigate={onNavigate} />
+      <BlockFooter
+        drawnAt={block.drawnAt}
+        to={to}
+        linkLabel={to === '/bookings' ? 'Open Bookings' : 'Open Forecast'}
+        onNavigate={onNavigate}
+      />
     </BlockFrame>
   )
 }

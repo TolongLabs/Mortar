@@ -704,6 +704,19 @@ describe.each(PROVIDERS)('POST /api/assistant on $name', (fixture) => {
     expect(JSON.stringify(events)).not.toContain('bookingId')
   })
 
+  test.each(['', '/stream'])('the model can read the month of every date on a case (%s)', async (path) => {
+    const gemini = scriptedFetch([
+      { call: { name: 'get_case', args: { bookingId: 'BK-9001' } } },
+      { text: 'BK-9001 is waiting on a payslip.' }
+    ])
+    const app = makeApp(new FakeDb(), gemini.impl)
+    const request = new Request(`http://test/api/assistant${path}`, { method: 'POST', body: JSON.stringify(QUESTION) })
+    await (await app.fetch(await withSession(app, request)))!.text()
+    const read = JSON.stringify(gemini.seen[1]!.body)
+    expect(read).toMatch(/\d{1,2} (?:Aug|Sept) 2026/)
+    expect(read).not.toMatch(/\d{1,2} \[NAME_\d+\] 2026/)
+  })
+
   test('stops the model request when the reader cancels the stream', async () => {
     let aborted = false
     const waitingFetch = ((_input: Parameters<typeof fetch>[0], init?: RequestInit) =>

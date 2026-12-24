@@ -93,14 +93,18 @@ export function ThreadScroller({ chat, className, children }: { chat: Chat; clas
     setAway(!following.current && gapBelow(box) > 1)
   }, [words, checks, fromTop, turns])
 
+  // The question box grows with its page pill, an image or a long question. The end of the thread stays just above it.
   // The side pane, the sidebar and the window change the width, and the words wrap again. The browser keeps the line
   // being read in its place; an answer being followed is followed on.
   const follows = chat.pending !== null && !fromTop
   useEffect(() => {
     const box = ref.current!
-    let width = box.clientWidth
+    let { clientWidth: width, clientHeight: height } = box
     const watch = new ResizeObserver(() => {
-      if (box.clientWidth === width) return
+      const shorter = height - box.clientHeight
+      height = box.clientHeight
+      if (following.current && shorter > 0) box.scrollTop += shorter
+      if (box.clientWidth === width) return void (lastTop.current = box.scrollTop)
       width = box.clientWidth
       if (following.current && follows) box.scrollTop = box.scrollHeight
       following.current = gapBelow(box) <= NEAR_PX

@@ -250,8 +250,8 @@ export function createAssistant(options: AssistantOptions) {
       }
       // Nothing the model reads or writes is real: see mask-turn.ts. Only bookings this person may see are ever taught.
       const mask = createTurnMask([
-        // A projection and a drawing name months, which read as names when shortened.
-        ...(emit ? MONTHS : []),
+        // A shortened month reads as a name, and a model that cannot see it guesses the date.
+        ...MONTHS,
         ...NEARBY_PROJECTS.map((p) => p.name),
         // Words of the nearby comparisons that read as names: unit types, ours and theirs.
         'Bed',

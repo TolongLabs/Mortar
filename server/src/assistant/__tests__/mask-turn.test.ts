@@ -60,6 +60,20 @@ describe('createTurnMask', () => {
     )
   })
 
+  test('a bank keeps its whole name, and a person beside it or sharing its words is still hidden', () => {
+    const banks = ['Sri Muda Bank', 'Perdana Mutual Bank', 'Cahaya Islamic Bank']
+    const m = createTurnMask(banks)
+    for (const bank of banks) {
+      expect(m.mask(`bank applications: ${bank} (submitted)`)).toBe(`bank applications: ${bank} (submitted)`)
+      expect(m.mask(`waiting on bank, ${bank} to decide on the loan`)).toContain(bank)
+    }
+    expect(m.mask('Perdana Mutual Kumar called')).not.toMatch(/Perdana|Kumar/)
+    expect(m.mask('Sri Muda Bank, Kumar Selvam')).not.toMatch(/Kumar|Selvam/)
+    const taught = createTurnMask(banks)
+    taught.learnName('Nur Cahaya')
+    expect(taught.mask('Cahaya Islamic Bank')).not.toContain('Cahaya')
+  })
+
   test('a phone or an IC typed into a firm or bank field is still hidden', () => {
     const m = createTurnMask(['+60 00-000 9001', '000000-00-9001'])
     m.learnBooking(BOOKING, [], [])

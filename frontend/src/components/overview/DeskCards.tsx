@@ -4,7 +4,7 @@
  */
 import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { callName, type Booking } from '@mortar/core'
+import { callName, type bankQueues, type Booking } from '@mortar/core'
 import { DOCUMENT_LABELS } from '@/components/bookings/labels'
 import { formatDate, formatDays, formatRmCompact } from '@/components/case'
 import { PersonInitials } from '@/components/case-v2/AssignedTeam'
@@ -18,7 +18,6 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/utils'
 import {
   BANK_LIMIT_DAYS,
-  type bankQueues,
   type financingReviews,
   type newBookingDays,
   type papersToChase,

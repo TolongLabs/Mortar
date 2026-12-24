@@ -153,4 +153,47 @@ describe('ThreadScroller', () => {
     expect(top).toBe(300)
     vi.unstubAllGlobals()
   })
+
+  it('keeps the end in view when the question box grows over it, and leaves a line being read alone', () => {
+    let top = 0
+    let shown = 200
+    vi.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockImplementation(() => top)
+    vi.spyOn(HTMLElement.prototype, 'scrollTop', 'set').mockImplementation(
+      (value) => void (top = Math.max(0, Math.min(value, 1000 - shown)))
+    )
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(1000)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => shown)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: 0 } as DOMRect)
+    let resized = () => {}
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(run: () => void) {
+          resized = run
+        }
+        observe() {}
+        disconnect() {}
+      }
+    )
+    const turn = { id: 0, question: 'Q', answer: null, reply: null, source: 'assistant', tools: [] }
+    const chat = { id: 'c', history: 'loaded', at: '', turns: [turn], pending: null, decisions: {}, due: {} }
+    const { container } = render(
+      <ThreadScroller chat={chat as unknown as Chat} className="">
+        <p data-turn="" />
+      </ThreadScroller>
+    )
+    const grow = (to: number) => {
+      shown = to
+      act(() => resized())
+    }
+    expect(top).toBe(800)
+    grow(180)
+    grow(164)
+    expect(top).toBe(836)
+    top = 300
+    fireEvent.scroll(container.querySelector('[data-thread]')!)
+    grow(150)
+    expect(top).toBe(300)
+    vi.unstubAllGlobals()
+  })
 })

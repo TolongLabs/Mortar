@@ -173,6 +173,7 @@ export const WEB_BLOCK_DECLARATIONS = [
       'price, share sold and time to SPA. second_bank shows the rejected bookings not sent to a second bank yet and how ' +
       'the ones that were ended. nearby_bumiputera compares Bumiputera units sold, ours with the nearby projects. ' +
       'nearby_unit_types shows which unit type sells fastest at each nearby project and at ours. ' +
+      'loans_by_bank shows how many loans each bank has yet to decide, and its longest wait. ' +
       'Mortar fills it from its own records; pass only which analysis.',
     parameters: {
       type: 'object',
