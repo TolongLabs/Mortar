@@ -8,7 +8,8 @@
 import {
   ballInCourt,
   currentCaseAssignee,
-  managerSuggestions,
+  overdueCases,
+  standingFollowUp,
   type Booking,
   type CaseSummary,
   type OwnerRole,
@@ -48,38 +49,6 @@ export function recipientRole(recipient: StaffProfile | null): OwnerRole {
       : 'sales_admin'
 }
 
-/**
- * A follow-up stands while its task is open, or done with no confirmed update
- * recorded since the Manager sent it: finishing the task without new evidence
- * does not take the case back off the Manager's hands. An update recorded just
- * before the close-out (Recorded An Update) answers it as well as one after.
- * A flag can reuse an older open task, so it counts from `managerFlaggedAt`;
- * tasks flagged before that column existed fall back to `createdAt`. With no
- * `match`, any flag on the case counts (a case not yet overdue).
- */
-function standingFollowUp(
-  snapshot: Snapshot,
-  booking: Booking,
-  match: { recipient: StaffProfile | null; step: NextStep } | null
-) {
-  const standing = snapshot.tasks.filter(
-    (t) =>
-      t.bookingId === booking.id &&
-      !!t.managerFlaggedBy &&
-      (!match || (t.ownerName === match.recipient?.name && t.action === match.step.action)) &&
-      (t.status === 'open' ||
-        (t.status === 'done' &&
-          !snapshot.events.some(
-            (e) =>
-              e.bookingId === booking.id &&
-              e.status === 'confirmed' &&
-              e.recordedAt > (t.managerFlaggedAt ?? t.createdAt)
-          )))
-  )
-  // Rows run oldest first: an open flag beats a closed one, then the newest wins.
-  return standing.reverse().find((t) => t.status === 'open') ?? standing[0] ?? null
-}
-
 /** The desk's open task for this step, which a close-out's next date raises unflagged. */
 function scheduledNext(snapshot: Snapshot, booking: Booking, recipient: StaffProfile | null, step: NextStep) {
   return (
@@ -100,16 +69,10 @@ export function managerQueue(
   cases: readonly CaseSummary[]
 ): { decisions: OverdueCase[]; sent: ManagerCase[] } {
   const summaries = new Map(cases.map((c) => [c.bookingId, c]))
-  const bookings = new Map(snapshot.bookings.map((b) => [b.id, b]))
   const decisions: OverdueCase[] = []
   const sent: ManagerCase[] = []
-  for (const wait of managerSuggestions(snapshot)) {
-    const booking = bookings.get(wait.bookingId)
-    const summary = summaries.get(wait.bookingId)
-    if (!booking || !summary) continue
-    const recipient = currentCaseAssignee(booking, summary)
+  for (const { wait, booking, summary, recipient, followUp } of overdueCases(snapshot, cases)) {
     const step = nextStepFor(booking, summary, NEXT_ACTION_LABELS).defaultStep
-    const followUp = standingFollowUp(snapshot, booking, { recipient, step })
     const nextDueOn = followUp?.status === 'done' ? scheduledNext(snapshot, booking, recipient, step) : null
     const item = { booking, summary, wait, recipient, ownerRole: recipientRole(recipient), step, followUp, nextDueOn }
     if (followUp) sent.push(item)

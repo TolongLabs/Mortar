@@ -583,6 +583,56 @@ describe('get_my_queue', () => {
     expect(queue.match(/^BK-\d+/gm)).toEqual(['BK-9102', 'BK-9101'])
   })
 
+  test("the Manager's queue has the cards' order, and leaves out a case already followed up", async () => {
+    const db = new FakeDb()
+    db.applications = []
+    const concern = (id: string, on: string) =>
+      event(id, 'buyer_hesitant', `${on}T10:00:00+08:00`, { id: `EV-${id}`, track: 'sales' })
+    // The oldest booking has the newest concern, so its age and its overdue clock disagree.
+    db.bookings = [
+      { ...BOOKING, id: 'BK-9101', bookingDate: '2026-07-01' },
+      { ...BOOKING, id: 'BK-9102', bookingDate: '2026-08-20' },
+      { ...BOOKING, id: 'BK-9103', bookingDate: '2026-08-10' },
+      // Stalled, but not late enough for the Manager.
+      { ...BOOKING, id: 'BK-9104', bookingDate: '2026-06-01' }
+    ]
+    db.events = [
+      concern('BK-9101', '2026-09-11'),
+      concern('BK-9102', '2026-09-03'),
+      concern('BK-9103', '2026-09-01'),
+      concern('BK-9104', '2026-09-17')
+    ]
+    const flagged: Task = {
+      id: 'TSK-FLAGGED',
+      bookingId: 'BK-9103',
+      action: 'call_buyer',
+      title: 'Call the buyer',
+      ownerRole: 'sales_admin',
+      ownerName: 'Nurul Aina',
+      dueOn: TODAY,
+      status: 'open',
+      origin: 'staff',
+      createdAt: '2026-09-17T09:00:00+08:00',
+      completedAt: null,
+      managerFlaggedBy: 'Robert Khoo',
+      managerFlaggedAt: '2026-09-17T09:00:00+08:00'
+    }
+    const listed = async () =>
+      (await runTool('get_my_queue', {}, manager, db as never)).split('Open tasks')[0]!.match(/^BK-\d+/gm)
+    expect(await listed()).toEqual(['BK-9103', 'BK-9102', 'BK-9101'])
+    db.tasks = [flagged]
+    expect(await listed()).toEqual(['BK-9102', 'BK-9101'])
+    // The desk's own task is not the Manager's follow-up, nor is a follow-up on another step or person.
+    for (const other of [
+      { managerFlaggedBy: null, managerFlaggedAt: null },
+      { action: 'review_financing' as const },
+      { ownerName: 'Tan Mei Ling' }
+    ]) {
+      db.tasks = [{ ...flagged, ...other }]
+      expect(await listed()).toEqual(['BK-9103', 'BK-9102', 'BK-9101'])
+    }
+  })
+
   test('reports none when there are no provisional events', async () => {
     const result = await runTool('get_my_queue', {}, manager, new FakeDb() as never)
     expect(result.split('\n').pop()).toBe('Proposals waiting for a person to confirm: none.')
