@@ -15,6 +15,24 @@ vi.mock('@/lib/api', async () => {
   const snapshot = fixture.buildSnapshot()
   return {
     fetchSnapshot: vi.fn(async () => snapshot),
+    fetchFlowView: vi.fn(async () => ({
+      card: {
+        id: 'waiting_for_banks',
+        step: 'banks',
+        sentence: 'Nothing to do. The bank is deciding.',
+        button: null,
+        missing: [],
+        askWho: null,
+        offerIds: [],
+        waitingFor: null
+      },
+      actions: [],
+      progressStep: 'banks',
+      didThis: [],
+      offers: [],
+      banks: [],
+      papers: []
+    })),
     fetchSignals: vi.fn(async () => fixture.SIGNALS_9001),
     fetchRenovationPackages: vi.fn(async () => []),
     setBookingRenovation: vi.fn(),
@@ -96,8 +114,9 @@ describe('BookingDetailPage Close Case', () => {
     expect(closed).toBeTruthy()
 
     renderDetail(closed!.bookingId)
-    expect(await screen.findByRole('heading', { name: 'Timeline' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'What Happened' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Close Case' })).toBeNull()
   })
 
   it('records the close event through postEvent and refreshes the snapshot on confirm', async () => {

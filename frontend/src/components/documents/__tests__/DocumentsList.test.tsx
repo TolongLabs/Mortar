@@ -92,8 +92,8 @@ describe('DocumentsList', () => {
 })
 
 describe('the booking page shows the list', () => {
-  it('the case page renders DocumentsList, in its Case Facts', () => {
-    const source = readFileSync(join(__dirname, '../../case-v2/CaseFacts.tsx'), 'utf8')
-    expect(source).toMatch(/DocumentsList/)
+  it('the case page renders DocumentsList, in its Details', () => {
+    const source = readFileSync(join(__dirname, '../../case-v2/CaseDetails.tsx'), 'utf8')
+    expect(source).toMatch(/<DocumentsList/)
   })
 })

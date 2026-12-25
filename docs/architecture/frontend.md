@@ -31,12 +31,12 @@ Contents:
 
 `frontend/src/App.tsx` defines three route groups:
 
-| Route group         | Layout wrapper              | Routes                                                                                                                                               |
-| ------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public site         | `SiteShell`                 | `/faq` (`FaqPage`)                                                                                                                                   |
-| Standalone          | None                        | `/` (`LandingPage`), `/app` (`HomeRedirect` to `usePersona().home`), `/sign-in` (`SignInPage`), `*` (`NotFoundPage`)                                 |
-| App shell (open)    | `AppShell`                  | `/ai` (`MortarAiPage`, open to every persona), `/bookings/:id` (`BookingDetailPage`, open to every persona), `/bookings/:id/flow` (`SimpleFlowPage`) |
-| App shell (guarded) | `AppShell` + `PersonaRoute` | `/chase`, `/team` (`/manager` redirects to `/team`), `/sales-chart`, `/bookings`, `/documents/upload`, `/legal`, `/forecast`, `/import`, `/settings` |
+| Route group         | Layout wrapper              | Routes                                                                                                                                                           |
+| ------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public site         | `SiteShell`                 | `/faq` (`FaqPage`)                                                                                                                                               |
+| Standalone          | None                        | `/` (`LandingPage`), `/app` (`HomeRedirect` to `usePersona().home`), `/sign-in` (`SignInPage`), `*` (`NotFoundPage`)                                             |
+| App shell (open)    | `AppShell`                  | `/ai` (`MortarAiPage`, open to every persona), `/bookings/:id` (`BookingDetailPage`, open to every persona), `/bookings/:id/flow` (redirects to `/bookings/:id`) |
+| App shell (guarded) | `AppShell` + `PersonaRoute` | `/chase`, `/team` (`/manager` redirects to `/team`), `/sales-chart`, `/bookings`, `/documents/upload`, `/legal`, `/forecast`, `/import`, `/settings`             |
 
 `SiteShell` (`frontend/src/components/layout/SiteShell.tsx`) renders the fixed 76 px bar, which gains the glass surface once a scroll listener finds the page more than 24 px down. `AppFooter` sits directly after the page column in document flow.
 

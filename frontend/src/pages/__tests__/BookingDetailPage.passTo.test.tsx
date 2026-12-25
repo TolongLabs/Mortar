@@ -5,6 +5,7 @@ import { summarizeCases } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
 import { SnapshotProvider } from '@/lib/data'
+import { pickFromCaseMenu } from './openCaseMenu'
 import { BookingDetailPage } from '@/pages/BookingDetailPage'
 import { buildSnapshot } from '@/components/bookings/__tests__/snapshotFixture'
 import { fetchSnapshot, postEvent } from '@/lib/api'
@@ -14,6 +15,24 @@ vi.mock('@/lib/api', async () => {
   const snapshot = fixture.buildSnapshot()
   return {
     fetchSnapshot: vi.fn(async () => snapshot),
+    fetchFlowView: vi.fn(async () => ({
+      card: {
+        id: 'waiting_for_banks',
+        step: 'banks',
+        sentence: 'Nothing to do. The bank is deciding.',
+        button: null,
+        missing: [],
+        askWho: null,
+        offerIds: [],
+        waitingFor: null
+      },
+      actions: [],
+      progressStep: 'banks',
+      didThis: [],
+      offers: [],
+      banks: [],
+      papers: []
+    })),
     fetchSignals: vi.fn(async () => fixture.SIGNALS_9001),
     fetchRenovationPackages: vi.fn(async () => []),
     setBookingRenovation: vi.fn(),
@@ -74,17 +93,16 @@ describe('BookingDetailPage Pass To', () => {
     cleanup()
   })
 
-  it('offers Pass To beside More on an open case, not inside it, and opens the dialog', async () => {
+  it('offers Pass To inside More on an open case, and opens the dialog', async () => {
     renderDetail('BK-9001')
 
     const more = await screen.findByRole('button', { name: 'More' })
     expect(more.getAttribute('aria-haspopup')).toBe('menu')
     fireEvent.keyDown(more, { key: 'Enter' })
     expect(await screen.findByRole('menuitem', { name: 'Close Case' })).toBeTruthy()
-    expect(screen.queryByRole('menuitem', { name: 'Pass To' })).toBeNull()
-    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    expect(screen.queryByRole('button', { name: 'Pass To' })).toBeNull()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Pass To' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Pass To' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('radio', { name: 'Loan Admin' })).toBeTruthy()
     expect(within(dialog).getByText(/lose access/i)).toBeTruthy()
@@ -98,7 +116,7 @@ describe('BookingDetailPage Pass To', () => {
     expect(closed).toBeTruthy()
 
     renderDetail(closed!.bookingId)
-    expect(await screen.findByRole('heading', { name: 'Timeline' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'What Happened' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Pass To' })).toBeNull()
   })
@@ -106,7 +124,7 @@ describe('BookingDetailPage Pass To', () => {
   it('records the passed_to event through postEvent and refreshes the snapshot on confirm', async () => {
     renderDetail('BK-9001')
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Pass To' }))
+    await pickFromCaseMenu('More', 'Pass To')
     const dialog = await screen.findByRole('dialog')
 
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Loan Admin' }))
@@ -130,7 +148,7 @@ describe('BookingDetailPage Pass To', () => {
     await waitFor(() => expect(vi.mocked(fetchSnapshot).mock.calls.length).toBeGreaterThanOrEqual(2))
   })
 
-  it('keeps a passed_to hand-off out of Key Events: it is not a step that moved the case', async () => {
+  it('keeps a passed_to hand-off out of What Happened: it is not a step that moved the case', async () => {
     const base = buildSnapshot()
     const withPass = {
       ...base,
@@ -157,7 +175,7 @@ describe('BookingDetailPage Pass To', () => {
     vi.mocked(fetchSnapshot).mockResolvedValue(withPass)
 
     renderDetail('BK-9001')
-    await screen.findByRole('list', { name: 'Key Events' })
+    await screen.findByRole('list', { name: 'What Happened' })
     expect(screen.queryByText('Sales Admin passed this to Loan Admin: Please review DSR')).toBeNull()
   })
 })

@@ -18,6 +18,24 @@ vi.mock('@/lib/api', async () => {
   }
   return {
     fetchSnapshot: vi.fn(async () => snapshot),
+    fetchFlowView: vi.fn(async () => ({
+      card: {
+        id: 'waiting_for_banks',
+        step: 'banks',
+        sentence: 'Nothing to do. The bank is deciding.',
+        button: null,
+        missing: [],
+        askWho: null,
+        offerIds: [],
+        waitingFor: null
+      },
+      actions: [],
+      progressStep: 'banks',
+      didThis: [],
+      offers: [],
+      banks: [],
+      papers: []
+    })),
     fetchSignals: vi.fn(async () => fixture.SIGNALS_9001),
     fetchRenovationPackages: vi.fn(async () => []),
     setBookingRenovation: vi.fn(),
@@ -73,6 +91,7 @@ describe('BookingDetailPage Loan Readiness display', () => {
   it('renders recorded financing, bankApplied, and preApproval on the booking page', async () => {
     renderDetail('BK-9001')
 
+    fireEvent.click(await screen.findByRole('button', { name: /^Booking Facts/ }))
     const heading = await screen.findByText(/Loan Readiness/)
     expect(heading).toBeTruthy()
     const toggle = screen.queryByRole('button', { name: /Loan Readiness/ })

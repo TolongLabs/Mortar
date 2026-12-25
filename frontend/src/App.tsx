@@ -9,14 +9,13 @@
  * `PersonaRoute`, which checks the URL against the same page map the sidebar
  * reads.
  */
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { AppShell } from './components/layout/AppShell'
 import { PersonaRoute } from './components/layout/PersonaRoute'
 import { SiteShell } from './components/layout/SiteShell'
 import { usePersona } from './lib/persona'
 import { BookingsPage } from './pages/BookingsPage'
 import { BookingDetailPage } from './pages/BookingDetailPage'
-import { SimpleFlowPage } from './pages/SimpleFlowPage'
 import { MortarAiPage } from './pages/MortarAiPage'
 import { UploadDocumentPage } from './pages/UploadDocumentPage'
 import { ChasePage } from './pages/ChasePage'
@@ -39,6 +38,13 @@ function HomeRedirect() {
   return <Navigate to={home} replace />
 }
 
+/** The old Simple View address: one page shows every booking now. The query stays, for Today's Check And Send. */
+function BookingFlowRedirect() {
+  const { id = '' } = useParams()
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: `/bookings/${encodeURIComponent(id)}`, search }} replace />
+}
+
 /**
  * Sets up the app router. The router is mounted under AppErrorBoundary in
  * frontend/src/main.tsx so route crashes show the recovery UI.
@@ -56,7 +62,7 @@ export function App() {
         <Route path="/ai" element={<MortarAiPage />} />
         {/* Open to every role: a case can be handed to any of them. */}
         <Route path="/bookings/:id" element={<BookingDetailPage />} />
-        <Route path="/bookings/:id/flow" element={<SimpleFlowPage />} />
+        <Route path="/bookings/:id/flow" element={<BookingFlowRedirect />} />
         {/* Persona-scoped: the sidebar and the guard read one map. */}
         <Route
           path="*"

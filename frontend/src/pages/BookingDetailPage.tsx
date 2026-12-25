@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Copy, MoreHorizontal, Plus, Send, XCircle } from 'lucide-react'
+import { Copy, ListPlus, Plus, Send, XCircle } from 'lucide-react'
 import {
   bookingJourney,
+  callName,
+  DEMO_PROFILES,
   PERSONA_STAFF,
   usualPapers,
   followUpDraft,
@@ -10,54 +12,50 @@ import {
   nextAction,
   pickOffer,
   type CaseSummary,
+  type FlowCardId,
   type IsoDate,
-  type LoanApplication,
-  type Snapshot
+  type Snapshot,
+  type UsualPaper
 } from '@mortar/core'
 import { useCases, useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { instructionFor } from '@/components/case-v2/chooseInstruction'
-import { fetchSignals, fetchTellContext, type TellContext } from '@/lib/api'
+import { fetchSignals, fetchTellContext, uploadDocument, type TellContext } from '@/lib/api'
 import { AddMenu } from '@/components/layout/AddMenu'
 import { AddMessageForm } from '@/components/bookings/AddMessageForm'
 import { CaseActionSheet, type CaseAction } from '@/components/bookings/CaseActionSheet'
 import { CaseHistory, type HistoryTrack } from '@/components/bookings/CaseHistory'
-import { readingsToReview } from '@/components/bookings/MessagesPanel'
 import { RecordUpdateForm } from '@/components/bookings/RecordUpdateForm'
 import { useWaitingOnTask } from '@/components/bookings/WaitingOn'
-import { BALL_HOLDER_LABELS } from '@/components/case/ball'
 import { formatDate, formatRm } from '@/components/case/format'
-import { AssignedTeam } from '@/components/case-v2/AssignedTeam'
 import { CloseCaseDialog } from '@/components/case-v2/CloseCaseDialog'
 import { CopyMessageDialog } from '@/components/case-v2/CopyMessageDialog'
 import { PassToDialog } from '@/components/case-v2/PassToDialog'
-import { CaseFacts } from '@/components/case-v2/CaseFacts'
-import { LoanReadinessCard } from '@/components/case-v2/LoanReadinessCard'
-import { CasePager, caseNeighbors } from '@/components/case-v2/CasePager'
+import { CaseDetails, type DetailId } from '@/components/case-v2/CaseDetails'
 import { CaseMessages } from '@/components/case-v2/CaseMessages'
-import { CaseTimeline } from '@/components/case-v2/CaseTimeline'
-import { NextStepCard, type CaseHolder } from '@/components/case-v2/NextStepCard'
-import { UsualPapersCard } from '@/components/case-v2/UsualPapersCard'
-import { StageTracker } from '@/components/case-v2/StageTracker'
+import { CaseHero } from '@/components/case-v2/CaseHero'
+import { caseNeighbors } from '@/components/case-v2/CasePager'
+import { hasLooked, lastLook, markLooked } from '@/components/case-v2/caseVisits'
+import { CheckStep, type ToCheck } from '@/components/case-v2/CheckStep'
+import { happened } from '@/components/case-v2/happened'
+import { JourneyLine } from '@/components/case-v2/JourneyLine'
+import { pickStep } from '@/components/case-v2/pickStep'
+import { StepCard, type StepOwner } from '@/components/case-v2/StepCard'
+import { TellStep } from '@/components/case-v2/TellStep'
+import { isOwn, itemsToCheck, kindOf, stripWords } from '@/components/case-v2/toCheck'
+import { useCompact, type CaseTab } from '@/components/case-v2/useCompact'
+import { usePageDrop } from '@/components/case-v2/usePageDrop'
+import { WhatHappened } from '@/components/case-v2/WhatHappened'
+import { FlowCardView } from '@/components/flow/FlowCardView'
+import { useFlowView } from '@/components/flow/useFlowView'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/DropdownMenu'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { Skeleton } from '@/components/ui/skeleton'
-import { StatusPill, WidgetCard } from '@/components/v2/Card'
-import { HeroCard } from '@/components/v2/HeroCard'
-
-const ROW = 'grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2.07fr)_minmax(0,1fr)]'
-// Cards sit 32 px in from the content shell, as on every other page (the hero sits 8 px in).
-const BODY = 'space-y-4 px-4 pb-10 sm:px-8'
-const HERO =
-  'h-auto min-h-[200px] flex flex-col justify-between gap-6 px-7 py-6 ' +
-  // The two text rows sit in the flow, above the photo and its scrim, so the card grows with a long name.
-  '[&>div:nth-child(n+3)]:relative [&>div:nth-child(n+3)]:inset-auto [&>div:nth-child(n+3)]:z-10 [&>div:nth-child(3)]:h-auto ' +
-  'max-lg:[&_h1]:text-[42px] max-lg:[&_h1]:leading-[1.05] [&_h1]:flex-1 [&_h1]:overflow-visible [&_h1]:whitespace-normal [&_h1]:wrap-anywhere ' +
-  'max-sm:justify-end max-sm:gap-2 max-sm:px-4 max-sm:py-5 max-sm:[&>div:nth-child(3)]:order-2 max-sm:[&>div:nth-child(4)]:order-1 ' +
-  'max-sm:[&>div:last-child]:flex-col max-sm:[&>div:last-child]:items-start max-sm:[&>div:last-child]:gap-3 max-sm:[&_h1]:w-full max-sm:[&_h1]:text-[32px] ' +
-  'max-sm:[&>div:last-child>div]:flex-wrap max-sm:[&>div:last-child>div]:gap-2 max-sm:[&_dl]:gap-3 max-sm:[&_p]:whitespace-normal'
+import { CARD } from '@/components/v2/Card'
+import { cn } from '@/lib/utils'
+import '@/components/case-v2/case.css'
 
 export function BookingDetailPage() {
   const { id } = useParams()
@@ -95,7 +93,7 @@ export function BookingDetailPage() {
     heading.focus({ preventScroll: true })
   }, [shownId])
   return (
-    <div ref={page} className="flex min-h-full flex-col text-v2-text">
+    <div ref={page} className="h-full overflow-hidden text-v2-text">
       {snapshot && booking && summary ? (
         <CaseContent
           key={booking.id}
@@ -151,25 +149,24 @@ function CaseContent({
   const [passing, setPassing] = useState(false)
   const [copying, setCopying] = useState(false)
   const [asking, setAsking] = useState(false)
-  const passTo = useRef<HTMLButtonElement>(null)
+  const shell = useRef<HTMLDivElement>(null)
+  const flow = useFlowView(id)
   const askOpener = useRef<HTMLElement | null>(null)
   const [tell, setTell] = useState<TellContext | null>(null)
   // The key whose offers and bankers have been read (or could not be); a new case or refresh is not ready until it settles.
   const [tellSettled, setTellSettled] = useState('')
+  const settledOnce = tellSettled !== ''
   const [recordKind, setRecordKind] = useState<'buyer_contacted'>()
   const [panel, setPanel] = useState<CaseAction | null>(null)
   // While Record An Update is saving or Mortar AI is reading its note, the panel refuses to close.
   const [formSaving, setFormSaving] = useState(false)
   /** The message Record An Update was opened from, if any. */
   const [recordedFrom, setRecordedFrom] = useState<string>()
-  const [reviewRequest, setReviewRequest] = useState(() => Number(params.get('view') === 'messages'))
   const opener = useRef<HTMLElement | null>(null)
   const addUpdate = useRef<HTMLButtonElement>(null)
   const more = useRef<HTMLButtonElement>(null)
   const nextStep = useRef<HTMLElement>(null)
   const [confirmed, setConfirmed] = useState<string | null>(null)
-  /** A reading is open for review, so its Confirm is the coral button. */
-  const [reviewing, setReviewing] = useState(false)
   const handled = useRef<string | null>(null)
   const historyOpener = useRef<HTMLElement | null>(null)
   const applications = snapshot.applications.filter((entry) => entry.bookingId === id)
@@ -180,9 +177,13 @@ function CaseContent({
   const hasBuyerMessages = messages.some((message) => message.senderRole === 'buyer')
   const signals = fetchedSignals ?? snapshot.signals.find((entry) => entry.bookingId === id) ?? null
   const suggestion = snapshot.nextActions.find((entry) => entry.bookingId === id)
-  const hasReading = readingsToReview(messages, extractions, events) > 0
   const model = bookingJourney({ booking, summary, events, applications, referenceDate })
-  const papers = usualPapers(booking, summary, events)
+  // A cash buyer with no bank needs only the IC copy, which the usual papers leave out, so the flow's own list stands.
+  const cashOnly = booking.financing === 'cash' && applications.length === 0
+  const papers: UsualPaper[] =
+    cashOnly && flow.view
+      ? flow.view.papers.map(({ document, onFile }) => ({ document, state: onFile ? 'on_file' : 'needed', banks: [] }))
+      : usualPapers(booking, summary, events)
   const canRecord = summary.stage !== 'cancelled' && summary.stage !== 'lapsed'
   // A disbursed sale is finished: its unit is sold, so there is no case left to close.
   const canClose = canRecord && summary.stage !== 'disbursed'
@@ -201,12 +202,8 @@ function CaseContent({
     handled.current = confirmed
     if (!confirmedShows) return
     nextStep.current?.focus({ preventScroll: true })
-    nextStep.current?.scrollIntoView?.({ block: 'center' })
   }, [confirmed, confirmedShows])
   const task = useWaitingOnTask(booking, summary, referenceDate, onChanged, suggestion)
-  const liveBanks = summary.applications.filter(
-    (entry) => entry.status === 'submitted' || entry.status === 'documents_pending'
-  )
   // The loan offer on the table and the bankers: what the summary does not hold. A failed read leaves them out.
   useEffect(() => {
     let current = true
@@ -222,13 +219,13 @@ function CaseContent({
   const offer = pickOffer(tell?.offers[id] ?? [], referenceDate as IsoDate)
   const facts = { offerAcceptBy: offer?.acceptBy ?? null, offerBank: offer?.bank ?? null, bankers: tell?.bankers?.[id] }
   // What the person is told to do now, the same choice the card shows; the update panel's "Now" line reads it.
-  const nowInstruction = instructionFor(
+  const { todo: nowInstruction, aiWins } = instructionFor(
     task.next.waitingOnNobody ? null : nextAction(summary, booking, referenceDate as IsoDate, facts),
     task.next.alternativeStep,
     suggestion?.action.confidence,
     booking,
     summary
-  ).todo
+  )
   // What the buyer actually said: the confirmed concern's note, else the message it came from.
   const concernEvent = events
     .filter((e) => e.status === 'confirmed' && e.kind === 'buyer_hesitant')
@@ -240,7 +237,6 @@ function CaseContent({
     ''
   ).trim()
   const said = saidFull.length > 200 ? `${saidFull.slice(0, 197).trimEnd()}...` : saidFull
-  const holder = describeHolder(task.ball.holder, booking.legalFirm, liveBanks, applications)
 
   useEffect(() => {
     if (!hasBuyerMessages) return
@@ -313,155 +309,302 @@ function CaseContent({
   }
   const record = canRecord ? () => recordFrom() : undefined
 
+  const toCheck = itemsToCheck({ messages, events, extractions })
+  // What came in after the page opened waits behind a strip, so the card never changes under the person's hand.
+  const [opened] = useState(() => new Set(toCheck.map((item) => item.id)))
+  const [asked, setAsked] = useState<ReadonlySet<string>>(new Set())
+  const held = toCheck.filter((item) => !opened.has(item.id) && !asked.has(item.id) && !isOwn(item, reviewer))
+  const ready = toCheck.filter((item) => !held.includes(item))
+  const { view, loaded, error: flowError, emails, setEmails, run, load, fail } = flow
+  // The offer card settles an approval from one of its own banks. An approval from any other bank needs its own check.
+  const offered = new Set(view?.offers.filter((offer) => view.card.offerIds.includes(offer.id)).map((o) => o.bank))
+  const isOffered = (item: ToCheck) => {
+    const { applicationId } = item.kind === 'reading' ? item.proposal : item.event
+    const bank = applications.find((entry) => entry.id === applicationId)?.bank
+    return kindOf(item) === 'loan_approved' && (!bank || offered.has(bank))
+  }
+  const sourceWith = (item: ToCheck | undefined) =>
+    view
+      ? pickStep({
+          waiting: item ? (isOffered(item) ? 'approval' : 'other') : null,
+          card: view.card.id,
+          concern: summary.buyerConcern,
+          todo: nowInstruction
+        })
+      : item
+        ? ('check' as const)
+        : ('tell' as const)
+  const waits = (item: ToCheck) => sourceWith(item) === 'check'
+  const checks = ready.filter(waits)
+  const [first] = checks
+  // The bank emails stay open until the person closes them, whatever the booking does meanwhile.
+  const source = emails && view ? 'flow' : sourceWith(first)
+  const strip = source !== 'check' ? held.find(waits) : undefined
+
+  // The visit starts from this person's last look and stays fixed while the page is open.
+  const [since] = useState(() => lastLook(profile.id, id, new Date().toISOString()))
+  const [firstLook] = useState(() => !hasLooked(profile.id, id))
+  const story = happened({
+    events,
+    messages,
+    applications,
+    waiting: new Set(toCheck.filter((item) => item.kind === 'reading').map((item) => item.id)),
+    since,
+    firstLook,
+    viewer: reviewer
+  })
+  const newest = story.reduce(
+    (last, item) => (Date.parse(item.arrivedAt) > Date.parse(last) ? item.arrivedAt : last),
+    since
+  )
+  useEffect(() => {
+    const now = new Date().toISOString()
+    markLooked(profile.id, id, Date.parse(newest) > Date.parse(now) ? now : newest)
+  }, [profile.id, id, newest])
+
+  const [reading, setReading] = useState(false)
+  const takesFiles =
+    view?.actions.some((a) => ['drop_papers', 'send_more_papers', 'drop_signed_spa'].includes(a.id)) ?? false
+  const addFiles = async (files: FileList) => {
+    setReading(true)
+    await run(async () => {
+      for (const file of Array.from(files)) await uploadDocument(file)
+    })
+    setReading(false)
+  }
+  const dropping = usePageDrop(shell, takesFiles && !reading, (files) => void addFiles(files))
+  const [detail, setDetail] = useState<DetailId | null>(params.get('view') === 'tasks' ? 'tasks' : null)
+  const compact = useCompact(shell)
+  const [picked, setPicked] = useState<CaseTab>('step')
+  // With room for the step above the tabs, only the two lists take turns.
+  const tab = !compact && picked === 'step' ? 'happened' : picked
+
+  // Adds the step the card shows, so when Mortar AI's move won, the task is that move and not the rule's.
+  const followUp = aiWins
+    ? { label: task.alternativeLabel, onClick: task.addAlternative, done: task.alternativeAdded }
+    : task.addDefault || task.added
+      ? { label: task.primaryLabel, onClick: task.addDefault, done: task.added }
+      : null
+  const cannotFollowUp = task.adding !== null || followUp?.done === true || !followUp?.onClick
+  const menu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button ref={more} type="button" data-tour="case-more" variant="secondary" size="sm">
+          More
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={8} aria-label="More">
+        {canClose && (
+          <DropdownMenuItem onSelect={() => setPassing(true)}>
+            <Send aria-hidden="true" /> Pass To
+          </DropdownMenuItem>
+        )}
+        {canCopy && (
+          <DropdownMenuItem onSelect={() => setCopying(true)}>
+            <Copy aria-hidden="true" /> Copy Message
+          </DropdownMenuItem>
+        )}
+        {followUp && (
+          <DropdownMenuItem disabled={cannotFollowUp} onSelect={() => followUp.onClick?.()}>
+            <ListPlus aria-hidden="true" />
+            <span className="grid max-w-64">
+              {followUp.label}
+              {/* The card shows another step, so the menu says which one the task is for, and whose idea it is. */}
+              {source !== 'tell' && nowInstruction && (
+                <span className="text-[12px] leading-4 text-v2-text-secondary">
+                  {nowInstruction.sentence} {aiWins && `${nowInstruction.why}.`}
+                </span>
+              )}
+            </span>
+          </DropdownMenuItem>
+        )}
+        {canClose && (
+          <DropdownMenuItem data-variant="destructive" onSelect={() => setClosing(true)}>
+            <XCircle aria-hidden="true" /> Close Case
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+  const hasMenu = canClose || canCopy || followUp !== null
+  const frame = { more: hasMenu ? menu : undefined, ref: nextStep }
+  const owner = task.next.waitingOnNobody
+    ? null
+    : { name: task.owner, role: task.ownerRole, mine: persona !== 'manager' && task.owner === reviewer }
+  const step = (): ReactNode => {
+    // The skeleton stays until every fact the card is chosen from is in, so the card never changes after it shows.
+    if (!loaded || !settledOnce) return <StepSkeleton />
+    if (source === 'check' && first)
+      return (
+        <CheckStep
+          key={first.id}
+          item={first}
+          others={checks.length - 1}
+          applications={applications}
+          reviewer={reviewer}
+          bookingDate={booking.bookingDate}
+          referenceDate={referenceDate}
+          onChanged={onChanged}
+          onConfirmed={setConfirmed}
+          frame={frame}
+        />
+      )
+    if (source === 'flow' && view)
+      return (
+        <FlowCardView
+          booking={booking}
+          view={view}
+          today={referenceDate}
+          reviewer={reviewer}
+          senderName={reviewer}
+          signedProposalId={events.find((e) => e.kind === 'spa_signed' && e.status === 'provisional')?.id}
+          summary={summary}
+          emails={emails}
+          setEmails={setEmails}
+          run={run}
+          onError={fail}
+          error={flowError}
+          stepRef={nextStep}
+          owner={flowOwner(view.card.id, booking, reviewer)}
+          more={frame.more}
+          reading={reading}
+          onFiles={(files) => void addFiles(files)}
+          onRecord={record}
+          onFinancing={() => setDetail('risk')}
+        />
+      )
+    if (nowInstruction && nowInstruction.kind !== 'none')
+      return (
+        <TellStep
+          bookingId={id}
+          action={nowInstruction}
+          owner={owner}
+          firstName={callName(booking.buyer.name) || 'Buyer'}
+          said={nowInstruction.whyKind === 'buyer_doubt' ? said || undefined : undefined}
+          saidBy={booking.buyer.name}
+          ready={tellSettled === `${id}:${refreshKey}`}
+          hint={takesFiles ? 'Got the offer letter? Drop it anywhere on this page.' : undefined}
+          onRecordCall={canRecord ? () => recordFrom(undefined, 'buyer_contacted') : undefined}
+          onRecordUpdate={record}
+          task={persona === 'manager' && followUp ? { ...followUp, busy: cannotFollowUp } : null}
+          frame={frame}
+        />
+      )
+    return (
+      <StepCard
+        {...frame}
+        headline="Could Not Load The Next Step"
+        sub="The rest of the booking is here. You can try again."
+        actions={
+          <Button type="button" variant="secondary" onClick={() => void load()}>
+            Try Again
+          </Button>
+        }
+      />
+    )
+  }
+
   return (
     <>
-      {/* `contents`: the hero's sticky bar must stick within the page, not this header. */}
-      <header className="contents">
-        <HeroCard
-          image="case"
-          numeral="00"
-          className={`${HERO} mx-2 mt-2`}
-          title={booking.buyer.name}
-          meta={
-            <>
-              <span>{booking.unit}</span> · {booking.project} · {formatRm(booking.priceRm)} · Booked{' '}
-              {formatDate(booking.bookingDate)}
-            </>
-          }
-          stats={[
-            { value: model.ageDays, label: model.ageDays === 1 ? 'day since booking' : 'days since booking' },
-            {
-              value:
-                holder && task.ball.holder === 'bank'
-                  ? liveBanks.length === 1
-                    ? liveBanks[0]?.bank
-                    : `${liveBanks.length} Banks`
-                  : task.ball.holder
-                    ? BALL_HOLDER_LABELS[task.ball.holder]
-                    : 'Nobody',
-              label: 'waiting on'
-            }
-          ]}
-          action={
-            reviewing
-              ? undefined
-              : hasReading
-                ? { label: 'Review Reading', onClick: () => setReviewRequest((request) => request + 1) }
-                : undefined
-          }
-        />
-        <div className="flex flex-wrap justify-end gap-2 px-4 pb-4 pt-2 sm:px-8">
-          {/* First, so More and Pass To stay side by side. */}
-          <Button asChild variant="secondary" size="sm">
-            <Link to={`/bookings/${id}/flow`}>Open Simple View</Link>
-          </Button>
-          {(canClose || canCopy) && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
+      <div ref={shell} className="case-page h-full min-h-0">
+        <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden p-2 pb-3 sm:gap-4 sm:pb-5">
+          <CaseHero
+            id={id}
+            title={booking.buyer.name}
+            meta={`${booking.unit} · ${booking.project} · ${formatRm(booking.priceRm)} · Booked ${formatDate(booking.bookingDate)}`}
+            {...neighbors}
+          />
+          <div className="flex min-h-0 flex-1 flex-col gap-3 px-1 sm:gap-4 sm:px-6">
+            <JourneyLine model={model} onLoanHistory={() => openHistory('loan')} />
+            {error && <RefreshErrorBanner onRetry={() => void onRefresh()} />}
+            {flowError && !error && <RefreshErrorBanner message={flowError} onRetry={() => void run(async () => {})} />}
+            {strip && (
+              <div
+                role="status"
+                className="flex shrink-0 items-center gap-3 rounded-v2-lg bg-v2-tint-lavender py-2 pr-2 pl-4 text-[14px] leading-5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1"
+              >
+                <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-v2-data-purple" />
+                <span className="min-w-0 flex-1 truncate font-medium">{stripWords(strip)}</span>
                 <Button
-                  ref={more}
                   type="button"
-                  data-tour={canCopy ? 'case-more' : undefined}
                   variant="secondary"
                   size="sm"
+                  onClick={() => {
+                    setAsked(new Set([...asked, ...held.map((item) => item.id)]))
+                    // The strip is gone with the press, so the keyboard carries on from the card it brought up.
+                    requestAnimationFrame(() => nextStep.current?.focus())
+                  }}
                 >
-                  <MoreHorizontal aria-hidden="true" className="size-4" /> More
+                  Check It
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" sideOffset={8} aria-label="More">
-                {canCopy && (
-                  <DropdownMenuItem onSelect={() => setCopying(true)}>
-                    <Copy aria-hidden="true" /> Copy Message
-                  </DropdownMenuItem>
+              </div>
+            )}
+            <div className="case-grid" data-tab={tab} data-compact={compact || undefined}>
+              <div data-area="step" className="flex min-h-0 min-w-0 flex-col *:min-h-0">
+                {step()}
+              </div>
+              <div data-area="tabs" role="group" aria-label="Show" className="flex gap-1 rounded-full bg-v2-hover p-1">
+                {(compact ? (['step', 'happened', 'details'] as const) : (['happened', 'details'] as const)).map(
+                  (name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      aria-pressed={tab === name}
+                      onClick={() => setPicked(name)}
+                      className={cn(
+                        'h-8 flex-auto rounded-full px-1 text-[13px] whitespace-nowrap leading-4 font-medium outline-none focus-visible:ring-2 focus-visible:ring-v2-focus',
+                        tab === name ? 'bg-v2-surface shadow-v2-card' : 'text-v2-text-secondary'
+                      )}
+                    >
+                      {TAB_LABELS[name]}
+                    </button>
+                  )
                 )}
-                {canClose && (
-                  <DropdownMenuItem data-variant="destructive" onSelect={() => setClosing(true)}>
-                    <XCircle aria-hidden="true" /> Close Case
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-          {canClose && (
-            <Button ref={passTo} type="button" variant="secondary" size="sm" onClick={() => setPassing(true)}>
-              <Send aria-hidden="true" className="size-4" /> Pass To
-            </Button>
-          )}
-          <AddMenu bookingId={id} persona={persona} onRecord={record} align="end">
-            <Button ref={addUpdate} type="button" data-tour="case-message" variant="secondary" size="sm">
-              <Plus aria-hidden="true" className="size-4" /> Add Update
-            </Button>
-          </AddMenu>
-        </div>
-      </header>
-      <div className={BODY}>
-        {error && <RefreshErrorBanner onRetry={() => void onRefresh()} />}
-        <div className={ROW}>
-          <NextStepCard
-            ref={nextStep}
-            readings={readingsToReview(messages, extractions, events)}
-            reviewing={reviewing}
-            said={said || undefined}
-            factsReady={tellSettled === `${id}:${refreshKey}`}
-            suggestionConfidence={suggestion?.action.confidence}
-            signals={signals}
-            booking={booking}
-            summary={summary}
-            task={task}
-            holder={holder}
-            referenceDate={referenceDate}
-            facts={facts}
-            onRecordCall={canRecord ? () => recordFrom(undefined, 'buyer_contacted') : undefined}
-            onRecordUpdate={canRecord ? () => recordFrom() : undefined}
-          />
-          <AssignedTeam booking={booking} />
-        </div>
-        <StageTracker model={model} onLoanHistory={() => openHistory('loan')} />
-        <div className={ROW}>
-          <CaseTimeline
-            bookingId={booking.id}
-            messages={messages}
-            events={events}
-            extractions={extractions}
-            review={{
-              reviewer,
-              bookingDate: booking.bookingDate,
-              referenceDate,
-              applications,
-              summary,
-              onChanged,
-              onConfirmed: setConfirmed
-            }}
-            reviewRequest={reviewRequest}
-            onReviewing={setReviewing}
-            onHistory={() => openHistory('all')}
-            onRecord={canRecord ? recordFrom : undefined}
-            onPaste={() => openPanel('message')}
-            unavailable={Boolean(error)}
-            onRetry={() => void onRefresh()}
-          />
-          {/* The facts column: Loan Readiness above Case Facts, both beside the taller timeline. */}
-          <div className="grid min-w-0 content-start gap-4 self-start">
-            <UsualPapersCard
-              papers={papers}
-              onAsk={persona === 'sales-admin' || persona === 'loan-admin' ? askPapers : undefined}
-            />
-            <LoanReadinessCard booking={booking} />
-            <CaseFacts
-              booking={booking}
-              summary={summary}
-              applications={applications}
-              signals={signals}
-              hasBuyerMessages={hasBuyerMessages}
-              signalsLoading={signalsLoading}
-              tasks={tasks}
-              referenceDate={referenceDate}
-              documentRefreshKey={`${refreshKey}-${events.length}`}
-              showTasks={params.get('view') === 'tasks'}
-              onChanged={onChanged}
-            />
+              </div>
+              <div data-area="happened" className="flex min-h-0 min-w-0 flex-col">
+                <WhatHappened
+                  bookingId={id}
+                  items={story}
+                  applications={applications}
+                  today={referenceDate}
+                  onAll={events.length > 0 || messages.length > 0 ? () => openHistory('all') : undefined}
+                  add={
+                    <AddMenu bookingId={id} persona={persona} onRecord={record} align="end">
+                      <Button ref={addUpdate} type="button" data-tour="case-message" variant="secondary" size="sm">
+                        <Plus aria-hidden="true" className="size-4" /> Add Update
+                      </Button>
+                    </AddMenu>
+                  }
+                />
+              </div>
+              <div data-area="details" className="flex min-h-0 min-w-0 flex-col">
+                <CaseDetails
+                  booking={booking}
+                  summary={summary}
+                  applications={applications}
+                  papers={papers}
+                  signals={signals}
+                  hasBuyerMessages={hasBuyerMessages}
+                  signalsLoading={signalsLoading}
+                  tasks={tasks}
+                  referenceDate={referenceDate}
+                  documentRefreshKey={`${refreshKey}-${events.length}`}
+                  open={detail}
+                  onOpen={setDetail}
+                  onAskPapers={persona === 'sales-admin' || persona === 'loan-admin' ? askPapers : undefined}
+                  onChanged={onChanged}
+                />
+              </div>
+            </div>
           </div>
         </div>
+        {dropping && (
+          <div className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-v2-overlay-modal backdrop-blur-[6px]">
+            <p className="rounded-v2-lg bg-v2-surface px-6 py-4 text-[17px] leading-6 font-medium shadow-v2-overlay">
+              Drop The Files To Add Them
+            </p>
+          </div>
+        )}
       </div>
       {canClose && (
         <CloseCaseDialog
@@ -479,7 +622,7 @@ function CaseContent({
         <PassToDialog
           open={passing}
           onOpenChange={setPassing}
-          returnFocusTo={() => passTo.current}
+          returnFocusTo={menuOpener}
           booking={booking}
           referenceDate={referenceDate}
           reportedBy={reviewer}
@@ -508,7 +651,6 @@ function CaseContent({
         summary={summary}
         applications={applications}
       />
-      <CasePager id={id} {...neighbors} />
       <Dialog
         open={params.get('view') === 'history'}
         onOpenChange={(open) => {
@@ -590,22 +732,41 @@ function CaseContent({
   )
 }
 
-function describeHolder(
-  holder: ReturnType<typeof useWaitingOnTask>['ball']['holder'],
-  firm: string,
-  live: CaseSummary['applications'],
-  applications: LoanApplication[]
-): CaseHolder | undefined {
-  if (holder === 'solicitor' && firm) return { title: firm, name: firm, detail: 'Solicitor' }
-  if (holder !== 'bank') return undefined
-  const bank = live[0]
-  if (live.length === 1 && bank) {
-    const banker = applications.find((entry) => entry.id === bank.id)?.banker
-    return { title: `${bank.bank}’s Decision`, detail: banker ? `${banker} · Banker` : bank.bank, name: banker }
+/** The desk whose step a flow card is. A card with no one to act, or the Manager's own, has no owner to name. */
+function flowOwner(card: FlowCardId, booking: Snapshot['bookings'][number], reviewer: string): StepOwner | null {
+  const own = (name: string | undefined, role: StepOwner['role']) =>
+    name ? { name, role, mine: name === reviewer } : null
+  switch (card) {
+    case 'waiting_for_banks':
+    case 'waiting_for_all_offers':
+    case 'says_no_manager':
+    case 'says_no_waiting':
+    case 'signed':
+    case 'closed':
+      return null
+    case 'spa_review':
+    case 'spa_with_legal':
+      return own(DEMO_PROFILES.find((p) => p.persona === 'legal-admin')?.name, 'legal')
+    case 'sent_back':
+    case 'pick_signing_date':
+    case 'awaiting_signed_spa':
+    case 'confirm_signed':
+      return own(booking.salesOwner, 'sales_admin')
+    default:
+      return own(booking.loanOwner, 'loan_admin')
   }
-  if (live.length > 1)
-    return { title: `${live.length} Banks’ Decisions`, detail: live.map((entry) => entry.bank).join(' · ') }
-  return undefined
+}
+
+const TAB_LABELS = { step: 'Next Step', happened: 'What Happened', details: 'Details' }
+
+function StepSkeleton() {
+  return (
+    <section aria-busy="true" aria-label="Loading The Next Step" className={cn(CARD, 'space-y-4 px-4 py-4 sm:px-6')}>
+      {['h-5 w-28', 'h-8 w-2/3', 'h-4 w-1/2', 'h-9 w-52 rounded-full'].map((size) => (
+        <Skeleton key={size} className={`bg-v2-hover motion-reduce:animate-none ${size}`} />
+      ))}
+    </section>
+  )
 }
 
 function CasePageState({
@@ -619,69 +780,55 @@ function CasePageState({
   error: string | null
   onRetry: () => Promise<void>
 }) {
-  const placeholders = (widths: string[]) => (
-    <div aria-hidden="true" className="space-y-3">
-      {widths.map((width) => (
-        <Skeleton key={width} className={`h-3 bg-v2-hover motion-reduce:animate-none ${width}`} />
-      ))}
-    </div>
-  )
+  const bars = (widths: string[]) =>
+    widths.map((width) => <Skeleton key={width} className={`h-4 bg-v2-hover motion-reduce:animate-none ${width}`} />)
   return (
-    <div aria-busy={loading} className="flex min-h-full flex-1 flex-col gap-6 p-2">
-      <HeroCard
-        image="case"
-        numeral="00"
-        title={loading ? 'Loading Booking' : error ? 'Booking Could Not Load' : 'Booking Not Found'}
-        meta={id}
-        className={HERO}
-      />
-      <div className={BODY}>
-        {loading ? (
-          <>
-            <div className={ROW}>
-              <WidgetCard title="Next Step">{placeholders(['w-20', 'w-2/5', 'w-1/3', 'w-1/2'])}</WidgetCard>
-              <WidgetCard title="Assigned Team">{placeholders(['w-1/2', 'w-2/3', 'w-3/5'])}</WidgetCard>
-            </div>
-            <WidgetCard title="Booking Journey">
-              <div className="grid grid-cols-5 gap-2">
+    <div aria-busy={loading} className="case-page h-full min-h-0">
+      <div className="flex h-full min-h-0 flex-col gap-3 overflow-hidden p-2 pb-3 sm:gap-4 sm:pb-5">
+        <CaseHero
+          id={id}
+          title={loading ? 'Loading Booking' : error ? 'Booking Could Not Load' : 'Booking Not Found'}
+        />
+        <div className="flex min-h-0 flex-1 flex-col gap-3 px-1 sm:gap-4 sm:px-6">
+          {loading ? (
+            <>
+              <div aria-hidden="true" className="grid shrink-0 grid-cols-5 gap-2 pb-6">
                 {Array.from({ length: 5 }, (_, index) => (
                   <Skeleton key={index} className="h-1.5 bg-v2-hover motion-reduce:animate-none" />
                 ))}
               </div>
-            </WidgetCard>
-            <div className={ROW}>
-              <WidgetCard title="Timeline">{placeholders(['w-1/3', 'w-full', 'w-3/4'])}</WidgetCard>
-              <WidgetCard title="Case Facts">{placeholders(['w-1/2', 'w-2/3', 'w-3/5', 'w-3/4'])}</WidgetCard>
-            </div>
-          </>
-        ) : (
-          <WidgetCard
-            title={error ? 'Timeline' : 'Bookings'}
-            bodyClassName="flex flex-col items-center gap-3 pb-6 text-center"
-          >
-            {error ? (
-              <>
-                <StatusPill tone="danger">Could Not Load</StatusPill>
-                <p>Could Not Load The Timeline</p>
-                <p className="text-sm text-v2-text-secondary">
-                  Messages and updates did not arrive. You can try again.
-                </p>
+              <div aria-hidden="true" className="case-grid" data-tab="happened">
+                <div data-area="step">
+                  <StepSkeleton />
+                </div>
+                <div data-area="happened" className={cn(CARD, 'flex-col gap-4 p-6')}>
+                  {bars(['w-1/3', 'w-full', 'w-3/4', 'w-5/6'])}
+                </div>
+                <div data-area="details" className={cn(CARD, 'flex-col gap-4 p-6')}>
+                  {bars(['w-1/2', 'w-full', 'w-11/12', 'w-4/5'])}
+                </div>
+              </div>
+            </>
+          ) : (
+            <section className={cn(CARD, 'flex flex-col items-start gap-3 p-6 text-[15px] leading-[22px]')}>
+              <p>
+                {error
+                  ? 'The booking did not arrive. You can try again.'
+                  : `No Booking Matches ${id ?? 'This Reference'}.`}
+              </p>
+              {error ? (
                 <Button type="button" variant="secondary" size="sm" onClick={() => void onRetry()}>
                   Try Again
                 </Button>
-              </>
-            ) : (
-              <>
-                <p>No Booking Matches {id ?? 'This Reference'}.</p>
+              ) : (
                 <Button asChild variant="secondary" size="sm">
                   <Link to="/bookings">Back To Bookings</Link>
                 </Button>
-              </>
-            )}
-          </WidgetCard>
-        )}
+              )}
+            </section>
+          )}
+        </div>
       </div>
-      {id && (loading || error) && <CasePager id={id} />}
     </div>
   )
 }

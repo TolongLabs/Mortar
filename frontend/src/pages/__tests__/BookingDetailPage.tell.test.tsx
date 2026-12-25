@@ -7,6 +7,7 @@ import { PersonaProvider } from '@/lib/persona'
 import { SnapshotProvider } from '@/lib/data'
 import { BookingDetailPage } from '@/pages/BookingDetailPage'
 import { fetchSay, fetchSignals, postUpdateAssist } from '@/lib/api'
+import { pickFromCaseMenu } from './openCaseMenu'
 import { BOOKING_ID, PROFILES, ev, mixedEvents, scenarioSnapshot, signalsWith, type ProfileKey } from './pageScenario'
 
 const state = vi.hoisted(() => ({ snapshot: null as unknown, signals: null as unknown }))
@@ -15,6 +16,24 @@ vi.mock('@/lib/api', async () => {
   const fixture = await import('@/components/bookings/__tests__/snapshotFixture')
   return {
     fetchSnapshot: vi.fn(async () => state.snapshot),
+    fetchFlowView: vi.fn(async () => ({
+      card: {
+        id: 'waiting_for_banks',
+        step: 'banks',
+        sentence: 'Nothing to do. The bank is deciding.',
+        button: null,
+        missing: [],
+        askWho: null,
+        offerIds: [],
+        waitingFor: null
+      },
+      actions: [],
+      progressStep: 'banks',
+      didThis: [],
+      offers: [],
+      banks: [],
+      papers: []
+    })),
     fetchSignals: vi.fn(async () => state.signals),
     fetchPlaybooks: vi.fn(async () => fixture.RANKING_9001),
     fetchBookingDocuments: vi.fn(async () => ({ documents: [] })),
@@ -100,7 +119,7 @@ async function open(
       </ThemeProvider>
     </MemoryRouter>
   )
-  await screen.findByRole('region', { name: 'Case Next Step' })
+  await screen.findByRole('region', { name: 'Do This Now' })
   // The buyer signals load after the page: wait for the read and let its result land before anything is judged.
   await waitFor(() => expect(fetchSignals).toHaveBeenCalled())
   await act(async () => {
@@ -115,9 +134,9 @@ const callCase = () => [
   ev('buyer_hesitant', '2026-09-10', { track: 'sales', note: 'Not sure about the loan.' })
 ]
 
-const card = () => screen.getByRole('region', { name: 'Case Next Step' })
+const card = () => screen.getByRole('region', { name: 'Do This Now' })
 
-describe('the case page tells me what to do inside Next Step (#653)', () => {
+describe('the case page tells me what to do in Do This Now (#653)', () => {
   it.each(['sales', 'loan', 'manager', 'legal'] as const)(
     'AC1: %s sees no What To Do dropdown and no Compare Nearby Projects',
     async (who) => {
@@ -129,21 +148,20 @@ describe('the case page tells me what to do inside Next Step (#653)', () => {
     }
   )
 
-  it('AC2: the plain action with what to say, Record The Call and Record An Update sit inside Next Step', async () => {
+  it('AC2: the plain action, what to say and Record The Call sit in one card, with whose step it is', async () => {
     await open('loan', callCase())
     const c = within(card())
-    expect(c.getByText('What to say')).toBeTruthy()
+    expect(c.getByRole('button', { name: 'What To Say' })).toBeTruthy()
     expect(c.getByRole('button', { name: 'Record The Call' })).toBeTruthy()
-    expect(c.getByRole('button', { name: 'Record An Update' })).toBeTruthy()
-    // Next Step keeps what it had: who the case waits on and the owner.
-    expect(c.getByText(/Waiting/)).toBeTruthy()
-    expect(c.getByText('Owner')).toBeTruthy()
+    expect(c.getByText(/^Call Raymond/, { selector: 'p' })).toBeTruthy()
+    expect(c.getByText(/A concern is waiting/)).toBeTruthy()
+    expect(c.getByText(state.snapshot!.bookings.find((b) => b.id === BOOKING_ID)!.salesOwner)).toBeTruthy()
   })
 
-  it('has one coral button in Next Step: Record The Call', async () => {
-    await open('loan', callCase())
+  it('has one coral button, for the person whose step it is: the call', async () => {
+    await open('sales', callCase())
     const coral = [...card().querySelectorAll('a, button')].filter((el) => el.classList.contains('bg-v2-accent'))
-    expect(coral.map((el) => el.textContent)).toEqual(['Record The Call'])
+    expect(coral.map((el) => el.textContent)).toEqual(['Call Raymond Tan Wei Hong'])
   })
 
   it('Record An Update opens the update form', async () => {
@@ -162,6 +180,7 @@ describe('the case page tells me what to do inside Next Step (#653)', () => {
   it('shows the AI mark on the say line only when the source is ai', async () => {
     vi.mocked(fetchSay).mockResolvedValue({ say: 'Hi, a reworded line for you.', source: 'ai' })
     await open('loan', mixedEvents())
+    fireEvent.click(within(card()).getByRole('button', { name: 'What To Say' }))
     expect(await within(card()).findByText('Hi, a reworded line for you.')).toBeTruthy()
     expect(within(card()).getByText('Mortar AI wrote this')).toBeTruthy()
   })
@@ -169,7 +188,10 @@ describe('the case page tells me what to do inside Next Step (#653)', () => {
   it('shows the rule line and no AI mark when the AI is unavailable', async () => {
     vi.mocked(fetchSay).mockRejectedValue(new Error('AI is down'))
     await open('loan', mixedEvents())
-    expect(within(card()).getByText('What to say')).toBeTruthy()
+    fireEvent.click(within(card()).getByRole('button', { name: 'What To Say' }))
+    await waitFor(() =>
+      expect(within(card()).getByRole('button', { name: 'Copy' }).hasAttribute('disabled')).toBe(false)
+    )
     expect(within(card()).queryByText('Mortar AI wrote this')).toBeNull()
     expect(screen.queryByText(/AI is down/)).toBeNull()
   })
@@ -178,7 +200,7 @@ describe('the case page tells me what to do inside Next Step (#653)', () => {
     const concern = () =>
       ev('buyer_hesitant', '2026-09-10', { track: 'sales', note: 'I am worried the loan terms are too tight.' })
 
-    it('offers Call and WhatsApp as quiet links to the server routes, named with callName', async () => {
+    it('offers Call and WhatsApp as links to the server routes, named with callName', async () => {
       await open('loan', callCase())
       const c = within(card())
       const who = callName(state.snapshot!.bookings.find((b) => b.id === BOOKING_ID)!.buyer.name)
@@ -190,9 +212,9 @@ describe('the case page tells me what to do inside Next Step (#653)', () => {
         expect(link.getAttribute('target')).toBe('_blank')
         expect(link.getAttribute('rel')).toBe('noopener noreferrer')
       }
-      // Quiet: neither is the coral button, which is still only Record The Call.
+      // It is the sales desk's step, so for anyone else nothing is coral.
       const coral = [...card().querySelectorAll('a, button')].filter((el) => el.classList.contains('bg-v2-accent'))
-      expect(coral.map((el) => el.textContent)).toEqual(['Record The Call'])
+      expect(coral.map((el) => el.textContent)).toEqual([])
       expect(call.classList.contains('bg-v2-accent')).toBe(false)
       expect(whatsapp.classList.contains('bg-v2-accent')).toBe(false)
     })
@@ -239,7 +261,7 @@ describe('the case page tells me what to do inside Next Step (#653)', () => {
         })
         await open('loan', callCase(), { suggestion: { action: 'chase_banker', confidence } })
         const cardText = card().textContent!
-        fireEvent.click(within(card()).getByRole('button', { name: 'Record An Update' }))
+        await pickFromCaseMenu('Add Update', 'Record An Update')
         fireEvent.click(await screen.findByRole('combobox', { name: 'What Happened' }))
         fireEvent.click(await screen.findByRole('option', { name: 'Buyer Contacted' }))
         fireEvent.change(screen.getByRole('textbox', { name: /Note/ }), { target: { value: 'Spoke to the buyer.' } })
@@ -248,8 +270,8 @@ describe('the case page tells me what to do inside Next Step (#653)', () => {
         const now = within(panel).getByText(/^Now: /)
         expect(now.textContent).toMatch(expected)
         // The card and the panel agree.
-        const sentence = now.textContent!.replace(/^Now: /, '')
-        expect(cardText).toContain(sentence)
+        const parts = now.textContent!.replace(/^Now: |\.$/g, '').split(': ')
+        for (const part of parts) expect(cardText.toLowerCase()).toContain(part.toLowerCase())
       })
     })
 
@@ -273,7 +295,7 @@ describe('the case page tells me what to do inside Next Step (#653)', () => {
           </ThemeProvider>
         </MemoryRouter>
       )
-      await screen.findByRole('region', { name: 'Case Next Step' })
+      await screen.findByRole('region', { name: 'Do This Now' })
       expect(within(card()).queryByRole('link', { name: /^Call / })).toBeNull()
       expect(within(card()).queryByRole('link', { name: /^WhatsApp / })).toBeNull()
       expect(within(card()).getByRole('button', { name: 'Record An Update' })).toBeTruthy()
@@ -281,13 +303,14 @@ describe('the case page tells me what to do inside Next Step (#653)', () => {
 
     it('shows What they said for a buyer in doubt, and not otherwise', async () => {
       await open('loan', [...mixedEvents(), concern()])
-      expect(within(card()).getByText(/^What they said:/)).toBeTruthy()
-      expect(card().textContent).toContain('I am worried the loan terms are too tight.')
+      const said = within(card()).getByRole('figure')
+      expect(within(said).getByText('I am worried the loan terms are too tight.')).toBeTruthy()
+      expect(within(said).getByText('Raymond Tan Wei Hong')).toBeTruthy()
     })
 
     it('shows no What they said when the buyer is not in doubt', async () => {
       await open('loan', mixedEvents())
-      expect(within(card()).queryByText(/^What they said:/)).toBeNull()
+      expect(within(card()).queryByRole('figure')).toBeNull()
     })
 
     it('shortens a long concern note', async () => {
@@ -295,7 +318,7 @@ describe('the case page tells me what to do inside Next Step (#653)', () => {
         ...mixedEvents(),
         ev('buyer_hesitant', '2026-09-10', { track: 'sales', note: 'x'.repeat(400) })
       ])
-      const said = within(card()).getByText(/^What they said:/).parentElement!.textContent!
+      const said = within(card()).getByRole('figure').textContent!
       expect(said.length).toBeLessThan(260)
     })
   })
