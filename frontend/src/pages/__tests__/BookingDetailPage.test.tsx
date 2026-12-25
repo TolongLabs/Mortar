@@ -16,6 +16,7 @@ import {
   postEvent,
   postMessage,
   reviewEvent,
+  postTask,
   updateTask
 } from '@/lib/api'
 
@@ -56,6 +57,7 @@ vi.mock('@/lib/api', async () => {
     })),
     postEvent: vi.fn(async () => ({})),
     postApplication: vi.fn(async () => ({})),
+    postTask: vi.fn(async () => ({})),
     updateTask: vi.fn(async () => ({})),
     fetchSay: vi.fn(() => new Promise(() => {})),
     postUpdateAssist: vi.fn(async () => ({ rewrite: null, followUp: null, nextSentence: null, source: 'rules' }))
@@ -373,6 +375,9 @@ describe('BookingDetailPage', () => {
       expect(within(card).queryByRole('button', { name: 'Use This Action' })).toBeNull()
       expect(within(card).queryByRole('group', { name: 'Secondary Actions' })).toBeNull()
       await pickFromCaseMenu('More', 'Add Task')
+      await waitFor(() =>
+        expect(vi.mocked(postTask)).toHaveBeenCalledWith(expect.objectContaining({ action: 'call_buyer' }))
+      )
     })
 
     it('keeps the rule when the AI is less sure, and says nothing about the AI', async () => {
