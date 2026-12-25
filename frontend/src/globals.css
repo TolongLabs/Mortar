@@ -366,9 +366,6 @@
 
   /* Canvas: the faint dot grid behind the cards on every signed-in page */
   --canvas-dot: color-mix(in oklab, var(--color-ink-950) 12%, transparent);
-  /* The pointer bloom: brighter dots and a faint wash, under the pointer only. */
-  --canvas-dot-lit: color-mix(in oklab, var(--color-ink-950) 42%, transparent);
-  --canvas-glow: color-mix(in oklab, var(--color-ink-950) 5%, transparent);
 
   /* Charts: status solids as series colours (signed, info, positive, warning, danger) */
 
@@ -569,8 +566,6 @@
 
   /* Canvas */
   --canvas-dot: color-mix(in oklab, #fafafa 8%, transparent);
-  --canvas-dot-lit: color-mix(in oklab, #fafafa 34%, transparent);
-  --canvas-glow: color-mix(in oklab, #fafafa 5%, transparent);
 
   /* Scrim */
   --scrim: color-mix(in oklab, black 45%, transparent);
@@ -795,68 +790,6 @@ h3 {
   background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1.25px);
   background-size: 20px 20px;
   background-position: 10px 10px;
-}
-
-/* The pointer bloom, as on the landing hero: a stronger copy of the dot field
-   and a soft wash, masked to a circle that trails the pointer. useCanvasGlow
-   moves a fixed 560px spot box by transform alone and sets data-spot on the
-   canvas while the pointer is over it, so following the pointer restyles and
-   repaints nothing else on the page. Fine pointers with motion allowed only.
-   Cards stay solid over it, so it lights only the ground between them. */
-.app-canvas-glow {
-  display: none;
-}
-
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  /* Clips the spot to the canvas. */
-  .app-canvas-glow {
-    display: block;
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    overflow: clip;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 280ms var(--ease-out);
-  }
-
-  .app-canvas[data-spot='on'] > .app-canvas-glow {
-    opacity: 1;
-  }
-
-  /* A fixed 560px box moved by transform alone. */
-  .app-canvas-spot {
-    position: absolute;
-    top: -280px;
-    left: -280px;
-    width: 560px;
-    height: 560px;
-    overflow: clip;
-    will-change: transform;
-    -webkit-mask-image: radial-gradient(280px circle at center, #000 0%, transparent 100%);
-    mask-image: radial-gradient(280px circle at center, #000 0%, transparent 100%);
-  }
-
-  /* The lit dots, shifted back by the box's offset inside a 20px cell so they
-     stay on the canvas grid while the box moves. */
-  .app-canvas-spot::before {
-    content: '';
-    position: absolute;
-    inset: 0 -20px -20px 0;
-    will-change: transform;
-    transform: translate(var(--canvas-dot-x, 0), var(--canvas-dot-y, 0));
-    background-image: radial-gradient(var(--canvas-dot-lit) 1.1px, transparent 1.5px);
-    background-size: 20px 20px;
-    background-position: 10px 10px;
-  }
-
-  /* The soft wash, above the lit dots. */
-  .app-canvas-spot::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background-image: radial-gradient(340px circle at center, var(--canvas-glow), transparent 70%);
-  }
 }
 
 /* An expanded view makes the app inert; the guided-tour button and the tour's

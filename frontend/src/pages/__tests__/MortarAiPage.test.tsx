@@ -21,7 +21,7 @@ import { ChatProvider } from '@/components/brain/ChatProvider'
 import { AskPanel } from '@/components/brain/AskPanel'
 import type { ChatSessions } from '@/components/brain/chatSessions'
 import { useChatStore } from '@/components/brain/chatStore'
-import { StageTracker } from '@/components/case-v2/StageTracker'
+import { JourneyLine } from '@/components/case-v2/JourneyLine'
 import { DemoDataCard } from '@/components/settings/DemoDataCard'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { ThemeProvider } from '@/hooks/useTheme'
@@ -1050,11 +1050,13 @@ describe('Mortar AI booking threads', () => {
     for (const booking of bookings) {
       const summary = context.cases.find((c) => c.bookingId === booking.id)!
       const model = bookingJourney({ booking, summary, events, applications, referenceDate: REFERENCE_DATE })
-      const page = render(<StageTracker model={model} onLoanHistory={() => {}} />)
+      const page = render(<JourneyLine model={model} onLoanHistory={() => {}} />)
       // A stage reached today has no day to count yet.
-      const onPage = /([1-9]\d* Days?) In Stage/.exec(page.container.textContent!)?.[1]
+      const onPage = /([1-9]\d*) days?$/.exec(
+        page.container.querySelector('[aria-current=step]')?.textContent ?? ''
+      )?.[1]
       const { stands } = bookingOpening(context, booking.id)
-      const here = /, (\d+ Days?)$/.exec(stands)?.[1]
+      const here = /, (\d+) Days?$/.exec(stands)?.[1]
       // Days since it was sent are not days with a bank that has said no.
       if (stands !== 'No Bank Deciding') expect(here, booking.id).toBe(onPage)
       counted += Number(!!here)

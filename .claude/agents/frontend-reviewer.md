@@ -28,7 +28,7 @@ Do not invent `services/` or global Redux stores. State flows from `SnapshotProv
 | Directory | Contents |
 | --- | --- |
 | `frontend/src/pages/` | One component per route (`LandingPage`, `FaqPage`, `SignInPage`, `ChasePage`, `BookingsPage`, `BookingDetailPage`, `UploadDocumentPage`, `TeamPage`, `SalesChartPage`, `LegalPage`, `ForecastPage`, `ImportPage`, `SettingsPage`, `NotFoundPage`) |
-| `frontend/src/components/` | Feature folders (`bookings/`, `brain/`, `brand/`, `case/`, `charts/`, `chase/`, `documents/`, `forecast/`, `import/`, `landing/`, `layout/` including `useCanvasGlow.ts`, `legal/`, `manager/`, `people/`, `sales-chart/`, `settings/`) plus `StatCard.tsx` |
+| `frontend/src/components/` | Feature folders (`bookings/`, `brain/`, `brand/`, `case/`, `charts/`, `chase/`, `documents/`, `forecast/`, `import/`, `landing/`, `layout/`, `legal/`, `manager/`, `people/`, `sales-chart/`, `settings/`) plus `StatCard.tsx` |
 | `frontend/src/components/ui/` | Restyled shadcn/Radix primitives (`button`, `dialog`, `popover`, `select`, `DropdownMenu`, `table`, etc.) plus `status-pill.tsx`, `EmptyState`, `RefreshErrorBanner`, `NotificationPopover`, `SortHeader` |
 | `frontend/src/lib/` | `api.ts`, `data.tsx`, `persona.tsx`, `session.ts`, `notificationStore.ts`, `formatters.ts`, `utils.ts` |
 | `frontend/src/hooks/` | `useTheme.tsx`, `useMediaQuery.ts` |
