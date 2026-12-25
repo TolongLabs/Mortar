@@ -516,14 +516,11 @@ export function FlowCardView({
                 <p className="text-[13px] text-v2-text-secondary">
                   Name and unit not checked against the offer letter.{' '}
                   {uncheckedOnly.documentId ? (
-                    <a
-                      className="text-v2-link underline-offset-4 hover:underline"
-                      href={documentFileUrl(uncheckedOnly.documentId)}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Open the letter to check.
-                    </a>
+                    <Button asChild variant="secondary" size="sm">
+                      <a href={documentFileUrl(uncheckedOnly.documentId)} target="_blank" rel="noreferrer">
+                        Open The Letter To Check
+                      </a>
+                    </Button>
                   ) : (
                     'Open the letter to check.'
                   )}

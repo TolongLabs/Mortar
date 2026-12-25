@@ -48,7 +48,9 @@ export function Retry({ children, onRetry }: { children: ReactNode; onRetry: () 
   return (
     <button type="button" onClick={onRetry} className={cn(ROW, 'min-h-9 items-center justify-between gap-4 py-2')}>
       <span className="text-pretty text-[14px] leading-5 text-v2-danger-fg">{children}</span>
-      <span className="shrink-0 text-[13px] font-medium leading-[18px] text-v2-link">Try Again</span>
+      <span className="shrink-0 rounded-full bg-v2-text/6 px-3 py-1.5 text-[12px] font-medium leading-4 text-v2-text">
+        Try Again
+      </span>
     </button>
   )
 }

@@ -26,8 +26,9 @@ const buttonStyles = cva(
         secondary,
         outline: secondary,
         ghost: 'text-v2-text hover:bg-v2-hover',
+        // For controls that are not actions: sort headers, page numbers, whole rows and fold titles.
+        bare: 'text-v2-text hover:bg-v2-hover',
         destructive: 'border border-v2-strong bg-v2-surface text-v2-danger-fg hover:bg-v2-hover',
-        link: 'h-auto rounded-none px-0 text-v2-link underline-offset-4 hover:underline disabled:no-underline',
         raised: 'bg-v2-surface text-v2-text shadow-v2-raised hover:bg-v2-hover',
         chip: [
           'border border-v2-hairline bg-v2-surface text-v2-text hover:bg-v2-hover',
@@ -48,6 +49,8 @@ const buttonStyles = cva(
         'icon-sm': '[&_svg]:size-4'
       }
     },
+    // A ghost button with words rests on a tint of the text colour, so it reads as a button on any surface.
+    compoundVariants: [{ variant: 'ghost', size: ['default', 'sm', 'lg'], class: 'bg-v2-text/6 hover:bg-v2-text/10' }],
     defaultVariants: {
       variant: 'default'
     }
@@ -67,7 +70,7 @@ function buttonVariants({
   size = variant === 'chip' || variant === 'segment' ? 'sm' : 'default',
   ...props
 }: NonNullable<Parameters<typeof buttonStyles>[0]> = {}) {
-  return cn(variant !== 'link' && size && buttonLayout[size], buttonStyles({ variant, size, ...props }))
+  return cn(size && buttonLayout[size], buttonStyles({ variant, size, ...props }))
 }
 
 export interface ButtonProps

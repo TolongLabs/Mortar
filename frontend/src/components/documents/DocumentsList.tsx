@@ -119,14 +119,11 @@ export function DocumentsList({
                 ) : null}
                 <span className="w-14 text-right">
                   {doc.canOpen && doc.outcome !== 'removed' ? (
-                    <a
-                      href={documentFileUrl(doc.id)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-sm font-medium text-v2-link hover:underline"
-                    >
-                      Open
-                    </a>
+                    <Button asChild variant="secondary" size="sm">
+                      <a href={documentFileUrl(doc.id)} target="_blank" rel="noreferrer">
+                        Open
+                      </a>
+                    </Button>
                   ) : null}
                 </span>
               </li>

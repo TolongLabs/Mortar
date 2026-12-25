@@ -1,5 +1,6 @@
 /** A question Today put to a booking's thread: whose thread, what was asked, what it answered, and the way in. */
 import { ChevronRight } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { useSnapshot } from '@/lib/data'
 import type { ThreadAskBlock as ThreadAskBlockData } from '@/lib/api'
 import { AnswerText } from './AnswerText'
@@ -29,15 +30,17 @@ export function ThreadAskBlock({
             {booking ? <ThreadName booking={booking} /> : bookingId}
           </h3>
           {booking && onThread && (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               aria-label={`Open Thread, ${booking.buyer.name}`}
               onClick={() => onThread(bookingId)}
-              className="-my-1.5 -mr-2 flex h-8 shrink-0 items-center gap-1 rounded-v2-sm pl-2 pr-1 text-[13px] leading-[18px] text-v2-text-secondary outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus"
+              className="shrink-0 gap-1"
             >
               Open Thread
               <ChevronRight aria-hidden="true" className="size-4" />
-            </button>
+            </Button>
           )}
         </div>
         <p className="text-[14px] leading-5 text-v2-text-secondary [overflow-wrap:anywhere]">{question}</p>

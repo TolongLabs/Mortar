@@ -119,14 +119,11 @@ function detailOf(
         {note && <Line label="Note">{note}</Line>}
       </dl>
       {file ? (
-        <a
-          href={documentFileUrl(file.id)}
-          target="_blank"
-          rel="noreferrer"
-          className="justify-self-start font-medium text-v2-link hover:underline"
-        >
-          View Document
-        </a>
+        <Button asChild variant="secondary" size="sm" className="justify-self-start">
+          <a href={documentFileUrl(file.id)} target="_blank" rel="noreferrer">
+            View Document
+          </a>
+        </Button>
       ) : document && files.failed ? (
         <div className="flex flex-wrap items-center gap-x-3">
           <p className="text-v2-text-secondary">Could Not Load The Document.</p>

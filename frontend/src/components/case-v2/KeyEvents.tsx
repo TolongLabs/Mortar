@@ -237,14 +237,11 @@ function Row({
                   </dl>
                 )}
                 {letter ? (
-                  <a
-                    href={documentFileUrl(letter.id)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="justify-self-start text-sm font-medium text-v2-link hover:underline"
-                  >
-                    View Document
-                  </a>
+                  <Button asChild variant="secondary" size="sm" className="justify-self-start">
+                    <a href={documentFileUrl(letter.id)} target="_blank" rel="noreferrer">
+                      View Document
+                    </a>
+                  </Button>
                 ) : item.kind === 'loan_approved' && documentsFailed ? (
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <p className="text-sm text-v2-text-secondary">Could Not Load The Document.</p>

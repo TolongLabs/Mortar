@@ -309,7 +309,7 @@ describe('ChaseCard', () => {
 
     expect(screen.queryByRole('button', { name: /^Ask Mortar AI Again/ })).toBeNull()
     const useButton = screen.getByRole('button', { name: /^Use This Action/ })
-    expect(useButton.className).toContain('underline')
+    expect(useButton.className).toContain('border-v2-strong')
     fireEvent.click(useButton)
     expect(onCreateTask).toHaveBeenCalledWith(expect.objectContaining({ action: 'call_buyer' }))
   })

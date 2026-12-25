@@ -22,7 +22,7 @@ export function UsualPapersCard({ papers, onAsk }: { papers: UsualPaper[]; onAsk
       papers={paperItems(papers)}
       action={
         onAsk && (
-          <button type="button" className={cn(SMALL_GHOST, '-mr-3 shrink-0')} onClick={onAsk}>
+          <button type="button" className={cn(SMALL_GHOST, 'shrink-0')} onClick={onAsk}>
             Ask For All Missing
           </button>
         )

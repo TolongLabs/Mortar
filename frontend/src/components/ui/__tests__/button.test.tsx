@@ -14,7 +14,7 @@ const variants = [
   ['outline', 'border-v2-strong'],
   ['ghost', 'text-v2-text'],
   ['destructive', 'text-v2-danger-fg'],
-  ['link', 'text-v2-link'],
+  ['bare', 'text-v2-text'],
   ['raised', 'shadow-v2-raised'],
   ['chip', 'border-v2-hairline'],
   ['segment', 'text-v2-text-secondary']
@@ -32,7 +32,7 @@ describe('Button', () => {
     expect(classes).toContain('focus-visible:outline-offset-2')
     expect(classes).toContain('focus-visible:outline-v2-focus')
 
-    if (variant === 'ghost') {
+    if (variant === 'bare') {
       expect(classes.some((className) => className.startsWith('bg-'))).toBe(false)
     }
   })
@@ -46,12 +46,13 @@ describe('Button', () => {
   })
 
   it.each(['default', 'sm', 'lg', 'icon', 'icon-sm'] as const)(
-    'keeps a link free of box sizing for size %s',
+    'fills a ghost button with words, and only then, for size %s',
     (size) => {
-      const classes = buttonVariants({ variant: 'link', size }).split(' ')
+      const classes = buttonVariants({ variant: 'ghost', size }).split(' ')
+      const words = !size.startsWith('icon')
 
-      expect(classes.filter((className) => /^(h|size|p|px)-/.test(className))).toEqual(['h-auto', 'px-0'])
-      expect(classes.filter((className) => className.startsWith('rounded-'))).toEqual(['rounded-none'])
+      expect(classes.filter((className) => className.startsWith('bg-'))).toEqual(words ? ['bg-v2-text/6'] : [])
+      expect(classes).toContain(words ? 'hover:bg-v2-text/10' : 'hover:bg-v2-hover')
     }
   )
 

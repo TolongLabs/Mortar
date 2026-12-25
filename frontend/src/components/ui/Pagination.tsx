@@ -102,7 +102,7 @@ export function Pagination({
               <Button
                 key={slot}
                 type="button"
-                variant={slot === page ? 'secondary' : 'ghost'}
+                variant={slot === page ? 'secondary' : 'bare'}
                 size="sm"
                 className="px-2"
                 aria-current={slot === page ? 'page' : undefined}

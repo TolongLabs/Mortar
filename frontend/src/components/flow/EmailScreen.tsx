@@ -107,7 +107,7 @@ export function EmailScreen({
               >
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="bare"
                   aria-pressed={index === selected}
                   onClick={() => {
                     setSelected(index)

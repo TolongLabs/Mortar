@@ -17,7 +17,7 @@ export const ALL_ACTIONS = '/chase?view=all'
 
 export function WidgetLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Button asChild variant="link" size="sm" className="h-8 shrink-0 gap-1 px-1 [&_svg]:size-3.5">
+    <Button asChild variant="ghost" size="sm" className="shrink-0 gap-1 [&_svg]:size-3.5">
       <Link to={to} data-tour={to === ALL_ACTIONS ? 'overview-view-all' : undefined}>
         {/* A narrow card keeps only the chevron; the words stay for screen readers. */}
         <span className="@max-[240px]/head:sr-only">{children}</span>
@@ -249,10 +249,10 @@ export function OverviewErrorToast({
           {onRetry && (
             <Button
               type="button"
-              variant="link"
-              size="default"
+              variant="ghost"
+              size="sm"
               onClick={onRetry}
-              className="px-2 py-1 text-v2-on-primary underline focus-visible:outline-v2-on-primary"
+              className="-mr-2 bg-v2-on-primary/15 text-v2-on-primary hover:bg-v2-on-primary/25 focus-visible:outline-v2-on-primary"
             >
               Try Again
             </Button>

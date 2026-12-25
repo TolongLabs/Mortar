@@ -147,12 +147,7 @@ export function TasksShortcut({ count, onOpen }: { count: number; onOpen: () => 
         <ListChecks aria-hidden="true" className="size-4 shrink-0 text-v2-text-muted" />
         <span className="text-[13px] leading-[18px] text-v2-text-muted">Your Tasks</span>
       </span>
-      <Button
-        type="button"
-        variant="link"
-        onClick={onOpen}
-        className="-mx-1 flex max-w-full items-center gap-1 px-1 text-sm font-medium leading-6"
-      >
+      <Button type="button" variant="secondary" size="sm" onClick={onOpen} className="max-w-full gap-1">
         <span className="truncate">{dueOrOverduePhrase(count)}</span>
         <ChevronRight aria-hidden="true" className="size-4" />
       </Button>
@@ -186,13 +181,12 @@ export function BusiestDesk({ row }: { row: TeamRow | undefined }) {
           <InfoTooltip text={`Stalled booking value. ${STALLED_VALUE_DEFINITION}`} />
         </span>
       </div>
-      <Link
-        to="/team"
-        className="group flex items-center gap-1 rounded-v2-xs text-[13px] font-medium outline-none hover:text-v2-link focus-visible:ring-2 focus-visible:ring-v2-focus"
-      >
-        Open Team
-        <ArrowRight aria-hidden="true" className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-      </Link>
+      <Button asChild variant="secondary" size="sm">
+        <Link to="/team">
+          Open Team
+          <ArrowRight aria-hidden="true" />
+        </Link>
+      </Button>
     </div>
   )
 }
@@ -239,8 +233,6 @@ function DuePill({ dueOn, referenceDate }: { dueOn: string; referenceDate: strin
 
 const TEXT_LINK =
   'relative rounded-v2-xs font-medium text-v2-text underline underline-offset-4 outline-none after:absolute after:-inset-y-[3px] after:inset-x-0 hover:text-v2-link focus-visible:ring-2 focus-visible:ring-v2-focus'
-
-const LINK_AFTER = 'relative after:absolute after:-inset-y-[3px] after:inset-x-0'
 
 /**
  * Your Tasks: every open task in scope, Manager follow-ups first, then by due
@@ -741,7 +733,7 @@ function RecentBookingRow({
                     </span>
                   ) : null}
                   {canOpen ? (
-                    <Button type="button" variant="link" onClick={onOpen} className={LINK_AFTER}>
+                    <Button type="button" variant="secondary" size="sm" onClick={onOpen}>
                       Open Case
                     </Button>
                   ) : null}
@@ -1001,7 +993,7 @@ function FollowUpRow({
                 {followUp?.status === 'done' && nextDueOn ? (
                   <span className="text-v2-text-muted">Next Follow-Up {formatDate(nextDueOn)}</span>
                 ) : null}
-                <Button type="button" variant="link" onClick={() => onOpen(booking.id)} className={LINK_AFTER}>
+                <Button type="button" variant="secondary" size="sm" onClick={() => onOpen(booking.id)}>
                   Open Case
                 </Button>
               </div>

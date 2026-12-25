@@ -120,7 +120,7 @@ export function ForecastReports({
                 }}
                 key={id}
                 type="button"
-                variant="ghost"
+                variant="bare"
                 aria-current={selected === id || undefined}
                 onClick={() => select(id)}
                 onKeyDown={(event) => {

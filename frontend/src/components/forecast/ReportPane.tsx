@@ -41,7 +41,7 @@ export function ReportPane({
               type="button"
               size="sm"
               variant="ghost"
-              className="-mr-2 rounded-v2-sm text-v2-text-secondary outline-hidden hover:bg-v2-hover focus-visible:ring-2 focus-visible:ring-v2-focus"
+              className="outline-hidden focus-visible:ring-2 focus-visible:ring-v2-focus"
             >
               <Info aria-hidden="true" />
               How This Is Counted

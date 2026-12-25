@@ -68,7 +68,7 @@ export function CasePager({ id, previous, next }: { id: string; previous?: strin
   ]
   const arrow = ({ label, id, icon: Icon }: (typeof controls)[number]) =>
     id ? (
-      <Button asChild variant="ghost" size="sm" className="w-8 px-0">
+      <Button asChild variant="ghost" size="icon-sm">
         <Link to={`/bookings/${encodeURIComponent(id)}`} aria-label={label}>
           <Icon aria-hidden="true" className="size-4" />
         </Link>

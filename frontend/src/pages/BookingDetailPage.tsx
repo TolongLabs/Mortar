@@ -50,7 +50,13 @@ import { FlowCardView } from '@/components/flow/FlowCardView'
 import { useFlowView } from '@/components/flow/useFlowView'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/DropdownMenu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/DropdownMenu'
 import { RefreshErrorBanner } from '@/components/ui/RefreshErrorBanner'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CARD } from '@/components/v2/Card'
@@ -393,7 +399,7 @@ function CaseContent({
           More
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={8} aria-label="More">
+      <DropdownMenuContent align="end" sideOffset={8} aria-label="More" className="w-[300px] max-w-[calc(100vw-2rem)]">
         {canClose && (
           <DropdownMenuItem onSelect={() => setPassing(true)}>
             <Send aria-hidden="true" /> Pass To
@@ -405,13 +411,13 @@ function CaseContent({
           </DropdownMenuItem>
         )}
         {followUp && (
-          <DropdownMenuItem disabled={cannotFollowUp} onSelect={() => followUp.onClick?.()}>
+          <DropdownMenuItem className="items-start" disabled={cannotFollowUp} onSelect={() => followUp.onClick?.()}>
             <ListPlus aria-hidden="true" />
-            <span className="grid max-w-64">
+            <span className="grid min-w-0 flex-1 gap-0.5 wrap-anywhere">
               {followUp.label}
               {/* The card shows another step, so the menu says which one the task is for, and whose idea it is. */}
               {source !== 'tell' && nowInstruction && (
-                <span className="text-[12px] leading-4 text-v2-text-secondary">
+                <span className="text-[12px] leading-4 font-normal text-v2-text-secondary">
                   {nowInstruction.sentence} {aiWins && `${nowInstruction.why}.`}
                 </span>
               )}
@@ -419,9 +425,12 @@ function CaseContent({
           </DropdownMenuItem>
         )}
         {canClose && (
-          <DropdownMenuItem data-variant="destructive" onSelect={() => setClosing(true)}>
-            <XCircle aria-hidden="true" /> Close Case
-          </DropdownMenuItem>
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem data-variant="destructive" onSelect={() => setClosing(true)}>
+              <XCircle aria-hidden="true" /> Close Case
+            </DropdownMenuItem>
+          </>
         )}
       </DropdownMenuContent>
     </DropdownMenu>

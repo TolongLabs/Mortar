@@ -134,13 +134,7 @@ export function SnoozePanel({
         <Button type="button" variant="primary" disabled={busy || !dueOn} onClick={() => onSnooze(reason, dueOn)}>
           {busy ? 'Snoozing…' : `Snooze Until ${formatDate(dueOn)}`}
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          disabled={busy}
-          className="px-2 text-v2-text-secondary underline underline-offset-4 hover:bg-transparent hover:text-v2-text"
-          onClick={onCancel}
-        >
+        <Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>
           Cancel
         </Button>
       </div>

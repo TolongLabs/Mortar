@@ -504,7 +504,7 @@ function AttachPicker({
           <li key={b.id}>
             <Button
               type="button"
-              variant="ghost"
+              variant="bare"
               aria-pressed={bookingId === b.id}
               onClick={() => {
                 setBookingId(b.id)

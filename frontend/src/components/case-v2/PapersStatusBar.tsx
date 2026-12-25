@@ -114,7 +114,7 @@ export function PapersStatusBar({
             type="button"
             aria-expanded={open}
             aria-controls={id}
-            className={cn(SMALL_GHOST, '-mr-3 shrink-0')}
+            className={cn(SMALL_GHOST, 'shrink-0')}
             onClick={() => setOpen(!open)}
           >
             {open ? 'Hide' : 'Show'}

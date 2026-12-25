@@ -131,11 +131,11 @@ export function useRowSelection(): {
 
 /**
  * The one action style inside the island (Figma Selection Island 153:2228):
- * a small ghost button on the inverse surface. Every table's island actions
+ * a small button tinted for the inverse surface. Every table's island actions
  * take it, so no call site styles its own.
  */
 export const islandActionClassName =
-  'text-v2-on-primary hover:bg-v2-primary-hover hover:text-v2-on-primary focus-visible:outline-v2-on-primary disabled:bg-v2-inverse disabled:text-v2-on-primary/60 disabled:hover:bg-v2-inverse'
+  'bg-v2-on-primary/12 text-v2-on-primary hover:bg-v2-on-primary/20 hover:text-v2-on-primary focus-visible:outline-v2-on-primary disabled:bg-v2-inverse disabled:text-v2-on-primary/60 disabled:hover:bg-v2-inverse'
 
 /** An island action button that explains why it is disabled when selected rows do not all fit it. */
 export function IslandAction({

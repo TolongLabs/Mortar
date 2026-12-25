@@ -400,7 +400,7 @@ function DoThisNow({
       action={
         <Popover open={snoozing} onOpenChange={(open) => !snooze.busy && setSnoozing(open)}>
           <PopoverTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" className="-mr-3">
+            <Button type="button" variant="ghost" size="sm">
               Snooze
             </Button>
           </PopoverTrigger>
