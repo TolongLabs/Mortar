@@ -520,12 +520,7 @@ function CaseContent({
               <div data-area="step" className="flex min-h-0 min-w-0 flex-col *:min-h-0">
                 {step()}
               </div>
-              <div
-                data-area="tabs"
-                role="group"
-                aria-label="Show"
-                className="grid auto-cols-fr grid-flow-col gap-1 rounded-full bg-v2-hover p-1"
-              >
+              <div data-area="tabs" role="group" aria-label="Show" className="flex gap-1 rounded-full bg-v2-hover p-1">
                 {(compact ? (['step', 'happened', 'details'] as const) : (['happened', 'details'] as const)).map(
                   (name) => (
                     <button
@@ -534,7 +529,7 @@ function CaseContent({
                       aria-pressed={tab === name}
                       onClick={() => setPicked(name)}
                       className={cn(
-                        'h-8 rounded-full text-[13px] leading-4 font-medium outline-none focus-visible:ring-2 focus-visible:ring-v2-focus',
+                        'h-8 flex-auto rounded-full px-1 text-[13px] whitespace-nowrap leading-4 font-medium outline-none focus-visible:ring-2 focus-visible:ring-v2-focus',
                         tab === name ? 'bg-v2-surface shadow-v2-card' : 'text-v2-text-secondary'
                       )}
                     >

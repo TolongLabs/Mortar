@@ -124,7 +124,7 @@
 }
 .case-hero-row {
   display: grid;
-  grid-template: 'nav title meta' minmax(0, 1fr) / auto minmax(0, 1fr) auto;
+  grid-template: 'nav title meta' minmax(0, 1fr) / auto fit-content(65%) minmax(0, 1fr);
   align-items: center;
   column-gap: 16px;
 }
@@ -137,6 +137,7 @@
 }
 .case-hero-meta {
   grid-area: meta;
+  text-align: right;
 }
 .case-hero-nav,
 .case-hero-meta {
@@ -157,7 +158,6 @@
   }
   .case-hero-meta {
     align-self: center;
-    text-align: right;
   }
   .case-hero-title {
     font-size: clamp(26px, 4.2cqw, 46px);
