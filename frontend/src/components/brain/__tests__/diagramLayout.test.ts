@@ -154,21 +154,26 @@ function crossings(scene: Scene): string[] {
 const FORMS = ['flow', 'lanes', 'timeline', 'map', 'matrix'] as const
 
 describe('Diagram Layout', () => {
-  it.each(FORMS)('keeps every part of a %s apart, inside and joined, at any width', (form) => {
-    seed = 7
-    for (let n = 0; n < 80; n++) {
-      const data = block(form)
-      for (const width of [296, 640, 960])
-        for (const wide of [false, true]) {
-          const scene = layoutDiagram(data, width, measureText, wide)
-          expect(problems(data, scene), `${form} ${n} at ${width} ${wide}`).toEqual([])
-          if (!wide) expect(scene.width, `${form} ${n} at ${width}`).toBeLessThanOrEqual(width)
-          // Right angled layouts only: flows side by side and a tree's curves are checked by eye.
-          if (form === 'lanes' || (form === 'flow' && scene.narrow))
-            expect(crossings(scene), `${form} ${n} at ${width} ${wide}`).toEqual([])
-        }
-    }
-  })
+  it.each(FORMS)(
+    'keeps every part of a %s apart, inside and joined, at any width',
+    (form) => {
+      seed = 7
+      for (let n = 0; n < 80; n++) {
+        const data = block(form)
+        for (const width of [296, 640, 960])
+          for (const wide of [false, true]) {
+            const scene = layoutDiagram(data, width, measureText, wide)
+            expect(problems(data, scene), `${form} ${n} at ${width} ${wide}`).toEqual([])
+            if (!wide) expect(scene.width, `${form} ${n} at ${width}`).toBeLessThanOrEqual(width)
+            // Right angled layouts only: flows side by side and a tree's curves are checked by eye.
+            if (form === 'lanes' || (form === 'flow' && scene.narrow))
+              expect(crossings(scene), `${form} ${n} at ${width} ${wide}`).toEqual([])
+          }
+      }
+      // 480 layouts: under 2 s on a laptop, over the 5 s default on a slow CI runner.
+    },
+    30_000
+  )
 
   it('draws lanes as rows with room, and as one column naming each lane without it', () => {
     seed = 3
