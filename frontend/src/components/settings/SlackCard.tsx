@@ -119,9 +119,11 @@ export function SlackCard({
                 <li>Choose Copy Manifest below.</li>
                 <li>
                   Open{' '}
-                  <a className="text-v2-link underline" href={SLACK_APPS_URL} target="_blank" rel="noopener noreferrer">
-                    api.slack.com/apps
-                  </a>
+                  <Button asChild variant="secondary" size="sm" className="h-7">
+                    <a href={SLACK_APPS_URL} target="_blank" rel="noopener noreferrer">
+                      api.slack.com/apps
+                    </a>
+                  </Button>
                   , choose Create New App, then From a manifest. Pick your workspace and paste.
                 </li>
                 <li>Choose Install to Workspace and allow it.</li>

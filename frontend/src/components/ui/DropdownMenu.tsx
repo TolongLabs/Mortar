@@ -25,7 +25,7 @@ const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup
 const MENU_SURFACE =
   'z-[80] overflow-hidden rounded-v2-lg border border-v2-hairline bg-v2-surface p-2 font-v2-sans text-v2-text shadow-v2-overlay origin-(--radix-dropdown-menu-content-transform-origin)'
 const MENU_ITEM =
-  'relative flex h-10 cursor-default select-none items-center gap-3 rounded-v2-sm px-3 py-2 text-sm font-medium leading-5 tracking-[-0.005em] text-v2-text outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus:bg-v2-hover data-[highlighted]:bg-v2-hover data-[disabled]:pointer-events-none data-[disabled]:text-v2-text-muted data-[variant=destructive]:text-v2-danger-fg [&>svg]:size-5 [&>svg]:shrink-0'
+  'relative flex min-h-10 cursor-default select-none items-center gap-3 rounded-v2-sm px-3 py-2 text-sm font-medium leading-5 tracking-[-0.005em] text-v2-text outline-none transition-colors duration-[var(--motion-fast)] hover:bg-v2-hover focus:bg-v2-hover data-[highlighted]:bg-v2-hover data-[disabled]:pointer-events-none data-[disabled]:text-v2-text-muted data-[variant=destructive]:text-v2-danger-fg [&>svg]:size-5 [&>svg]:shrink-0'
 
 function menuMinWidth(className?: string, style?: React.CSSProperties) {
   const hasWidth = style?.width != null || /(?:^|\s)!?(?:w|size)-/.test(className ?? '')

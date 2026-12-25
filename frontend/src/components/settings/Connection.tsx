@@ -117,9 +117,11 @@ export function Connection({
         <>
           <Steps folded={!off}>
             <li>
-              <a className="text-v2-link underline" href={SLACK_WEBHOOK_HELP_URL} target="_blank" rel="noreferrer">
-                Open Slack’s Incoming Webhooks Page
-              </a>{' '}
+              <Button asChild variant="secondary" size="sm" className="h-7">
+                <a href={SLACK_WEBHOOK_HELP_URL} target="_blank" rel="noreferrer">
+                  Open Slack’s Incoming Webhooks Page
+                </a>
+              </Button>{' '}
               to get a delivery address.
             </li>
             <li>Pick a channel for the summary.</li>

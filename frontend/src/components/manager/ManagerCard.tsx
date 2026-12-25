@@ -18,8 +18,6 @@ import { DESK_OF_PERSONA, RoleLabel } from '@/components/people/RoleLabel'
 import { Button } from '@/components/ui/button'
 import { overdueBy, type OverdueCase } from './managerQueue'
 
-const LINK_AFTER = 'relative after:absolute after:-inset-y-[3px] after:inset-x-0'
-
 export function ManagerCard({
   item,
   selected,
@@ -101,7 +99,7 @@ export function ManagerCard({
                   {recipient ? `Waiting On ${recipient.name}` : 'No One On The Team'}
                 </span>
                 <span className="text-v2-text-muted">{`${late} ${unit} Beyond The Expected Wait`}</span>
-                <Button type="button" variant="link" onClick={onInspect} className={LINK_AFTER}>
+                <Button type="button" variant="secondary" size="sm" onClick={onInspect}>
                   Open Case
                 </Button>
               </div>

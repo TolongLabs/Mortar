@@ -221,14 +221,7 @@ export function ReadingBlock({
                     onReview(...review)
                   }}
                 />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="-ml-3 mt-1"
-                  disabled={pending}
-                  onClick={askAgain}
-                >
+                <Button type="button" variant="ghost" size="sm" className="mt-1" disabled={pending} onClick={askAgain}>
                   {asking ? 'Asking Mortar AI…' : 'Ask Mortar AI Again'}
                 </Button>
               </>

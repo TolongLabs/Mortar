@@ -103,7 +103,7 @@ function CardMoney({ value, exact }: { value: number; exact: string }) {
       <TooltipTrigger asChild>
         <Button
           type="button"
-          variant="ghost"
+          variant="bare"
           className="h-auto rounded-v2-xs p-0 text-[length:inherit] font-normal text-inherit leading-[inherit] tracking-[inherit] hover:bg-transparent focus-visible:ring-2 focus-visible:ring-v2-focus"
         >
           {formatRmCompact(value)}
@@ -193,7 +193,7 @@ export function HowThisIsCounted({ method, action }: { method: ReactNode; action
           aria-expanded={open}
           aria-controls={contentId}
           onClick={() => setOpen(!open)}
-          className="-ml-2 flex h-6 w-fit px-2"
+          className="flex h-7 w-fit px-3"
         >
           How This Is Counted
           <FoldChevron open={open} />

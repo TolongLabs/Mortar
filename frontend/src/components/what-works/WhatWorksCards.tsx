@@ -310,12 +310,9 @@ function NowFirst() {
     <p className={TEXT}>
       It now comes first on <Phrase>{count(changed)} of your open bookings</Phrase>, in place of{' '}
       {NEXT_ACTION_LABELS.call_buyer}.{' '}
-      <Link
-        to={ALL_ACTIONS}
-        className="rounded-v2-xs font-medium text-v2-link underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-v2-focus"
-      >
-        See All Actions
-      </Link>
+      <Button asChild variant="secondary" size="sm">
+        <Link to={ALL_ACTIONS}>See All Actions</Link>
+      </Button>
     </p>
   )
 }

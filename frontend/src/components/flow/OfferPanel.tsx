@@ -119,14 +119,11 @@ export function OfferPanel({
     )
   const letter = (offer: FlowOffer) =>
     offer.documentId && (
-      <a
-        className="text-[13px] text-v2-link underline-offset-4 hover:underline"
-        href={documentFileUrl(offer.documentId)}
-        target="_blank"
-        rel="noreferrer"
-      >
-        Open the offer letter
-      </a>
+      <Button asChild variant="secondary" size="sm">
+        <a href={documentFileUrl(offer.documentId)} target="_blank" rel="noreferrer">
+          Open The Offer Letter
+        </a>
+      </Button>
     )
   const checkNote = (offer: FlowOffer) =>
     offer.nameUnit !== 'match' && (

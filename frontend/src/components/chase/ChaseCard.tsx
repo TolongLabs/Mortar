@@ -27,8 +27,6 @@ import { OVERDUE_DAYS } from '@/components/overview/queue'
 import { headlineBlocker } from './today'
 import { ClockPill, RowBlocker, RowDetails, RowIdentity, WorklistRow, daysTitle } from './worklist'
 
-const LINK_AFTER = 'relative after:absolute after:-inset-y-[3px] after:inset-x-0'
-
 export function ChaseCard({
   tourTarget,
   actionsTarget,
@@ -157,17 +155,17 @@ export function ChaseCard({
                     {DESK_LABELS[DESK_OF_ROLE[alternativeStep.ownerRole]]} ·{' '}
                     <Button
                       type="button"
-                      variant="link"
+                      variant="secondary"
+                      size="sm"
                       aria-label={`Use This Action For ${booking.unit}`}
                       disabled={creating}
                       onClick={() => onCreateTask(alternativeStep)}
-                      className={LINK_AFTER}
                     >
                       {creating ? 'Creating…' : 'Use This Action'}
                     </Button>
                   </p>
                 ) : null}
-                <Button type="button" variant="link" onClick={onInspect} className={LINK_AFTER}>
+                <Button type="button" variant="secondary" size="sm" onClick={onInspect}>
                   Open Case
                 </Button>
               </div>

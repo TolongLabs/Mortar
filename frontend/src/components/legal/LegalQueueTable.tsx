@@ -49,7 +49,7 @@ function SortButton({
   return (
     <Button
       type="button"
-      variant="ghost"
+      variant="bare"
       size="sm"
       className={cn(
         'group/sort gap-0.5 px-0 text-v2-text-muted hover:bg-transparent [&_svg]:size-3',

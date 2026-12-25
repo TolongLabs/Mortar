@@ -245,7 +245,7 @@ export function AskPanel({
               onNavigate()
               navigate('/ai')
             }}
-            className="h-9 shrink-0 rounded-full px-3 text-[14px] font-medium leading-5 text-v2-text hover:bg-v2-hover"
+            className="h-9 shrink-0 rounded-full px-3 text-[14px] font-medium leading-5"
           >
             <ArrowUpRight aria-hidden="true" className="size-4" />
             <span className="max-sm:sr-only">Open In Mortar AI</span>

@@ -1,5 +1,6 @@
 /** Where the booking is, as one line under the hero. A step opens its dates in a popover, so the page never grows. */
 import { journeyCurrent, type BookingJourneyModel } from '@mortar/core'
+import { Button } from '@/components/ui/button'
 import { journeyDetails } from '@/components/bookings/journey/details'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { cn } from '@/lib/utils'
@@ -65,14 +66,16 @@ export function JourneyLine({
                 ))}
                 {detail.rule && <p>{detail.rule.replace(/\u2014/g, ',')}</p>}
                 {model.detour && stop.id.startsWith('loan') && (
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     aria-label={`${model.detour.flag}. View Loan History`}
-                    className="justify-self-start rounded-v2-xs font-medium text-v2-link outline-none hover:underline focus-visible:ring-2 focus-visible:ring-v2-focus"
+                    className="mt-1 justify-self-start"
                     onClick={onLoanHistory}
                   >
                     {model.detour.flag}
-                  </button>
+                  </Button>
                 )}
               </PopoverContent>
             </Popover>

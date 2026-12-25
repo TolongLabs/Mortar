@@ -121,7 +121,7 @@ export function TourStepBar({
               <li key={chapter}>
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="bare"
                   size="sm"
                   className="px-2 aria-[current=step]:bg-v2-hover"
                   aria-current={chapter === current.chapter ? 'step' : undefined}

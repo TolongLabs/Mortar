@@ -131,7 +131,7 @@ export function UnitAutocompleteInput({
               <TooltipTrigger asChild>
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="bare"
                   size="sm"
                   tabIndex={-1}
                   disabled={disabled}
@@ -188,7 +188,7 @@ export function UnitAutocompleteInput({
                 <Button
                   key={unit}
                   type="button"
-                  variant="ghost"
+                  variant="bare"
                   size="sm"
                   tabIndex={-1}
                   onMouseDown={(e) => e.preventDefault()}

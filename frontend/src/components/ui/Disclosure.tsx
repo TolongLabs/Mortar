@@ -8,7 +8,7 @@ export function Disclosure({ title, children }: { title: string; children: React
   return (
     <div className="rounded-v2-md border border-v2-hairline bg-v2-surface p-4 text-v2-text">
       <Button
-        variant="ghost"
+        variant="bare"
         className="h-auto w-full justify-start whitespace-normal text-left"
         aria-expanded={open}
         aria-controls={id}

@@ -38,7 +38,7 @@ export function SortHeader<K extends string>({
     <TableHead className={className} aria-sort={!active ? 'none' : sort.dir === 'asc' ? 'ascending' : 'descending'}>
       <Button
         type="button"
-        variant="ghost"
+        variant="bare"
         size="sm"
         onClick={() => onSort(columnKey)}
         className={cn(

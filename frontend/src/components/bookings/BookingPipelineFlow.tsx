@@ -75,7 +75,7 @@ export function BookingPipelineFlow({ counts, selection, onSelect, onClear, clas
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <Button
           type="button"
-          variant="ghost"
+          variant="bare"
           size="sm"
           className="h-8 -ml-2 gap-1 text-left"
           aria-expanded={expanded}

@@ -112,7 +112,7 @@ export function NotificationPopover() {
             <button
               type="button"
               onClick={() => notificationStore.clearAll()}
-              className={cn(SMALL_GHOST, '-mr-2 shrink-0 motion-reduce:transition-none')}
+              className={cn(SMALL_GHOST, 'shrink-0 motion-reduce:transition-none')}
             >
               Clear All
             </button>

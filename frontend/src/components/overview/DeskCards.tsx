@@ -4,6 +4,7 @@
  * only, as many as fit.
  */
 import { useId, type ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
 import { Link } from 'react-router-dom'
 import { callName, type Booking } from '@mortar/core'
 import { formatDate } from '@/components/case'
@@ -368,9 +369,9 @@ function SigningDay({ date, today, bookings }: { date: string; today: boolean; b
         </ul>
       </div>
       {shown < bookings.length && (
-        <Link to="/legal" className={cn(ROW_LINK, 'text-[12px] leading-4 font-medium text-v2-link')}>
-          {bookings.length - shown} More
-        </Link>
+        <Button asChild variant="ghost" size="sm" className="h-6 px-2">
+          <Link to="/legal">{bookings.length - shown} More</Link>
+        </Button>
       )}
     </li>
   )

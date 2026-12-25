@@ -122,7 +122,7 @@ export function CheckStep({
           ]
             .filter(Boolean)
             .join(' · ')}
-          <Button type="button" variant="ghost" size="sm" className="-mr-3" disabled={pending} onClick={askAgain}>
+          <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={askAgain}>
             {asking ? 'Asking Mortar AI…' : 'Ask Mortar AI Again'}
           </Button>
         </figcaption>

@@ -1,13 +1,11 @@
 import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
 
 /** The quiet line under a step What Works kept, linking to how Mortar learned it. */
 export function LearnedByMortar() {
   return (
-    <Link
-      to="/what-works"
-      className="inline-block self-start rounded-v2-xs text-[12px] font-normal leading-4 text-v2-link underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-v2-focus"
-    >
-      Learned By Mortar
-    </Link>
+    <Button asChild variant="ghost" size="sm" className="self-start">
+      <Link to="/what-works">Learned By Mortar</Link>
+    </Button>
   )
 }

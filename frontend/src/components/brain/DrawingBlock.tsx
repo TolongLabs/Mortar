@@ -1,5 +1,6 @@
 /** Shared frame and drawn-from-record blocks inside a streamed Mortar AI answer. */
 import type { ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
 import { Link } from 'react-router-dom'
 import type { JourneyStep } from '@mortar/core'
 import { PapersStatusBar } from '@/components/case-v2/PapersStatusBar'
@@ -72,13 +73,11 @@ export function BlockFooter({
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-v2-hairline pt-2.5 text-[12px] leading-4 text-v2-text-muted">
       <span className="tabular-nums">{stamp}</span>
       {to && (
-        <Link
-          to={to}
-          onClick={onNavigate}
-          className="font-medium text-v2-link underline-offset-4 outline-hidden hover:underline focus-visible:rounded-v2-xs focus-visible:ring-2 focus-visible:ring-v2-focus"
-        >
-          {linkLabel}
-        </Link>
+        <Button asChild variant="secondary" size="sm">
+          <Link to={to} onClick={onNavigate}>
+            {linkLabel}
+          </Link>
+        </Button>
       )}
     </div>
   )
