@@ -7,7 +7,7 @@ import type { Snapshot } from '@mortar/core'
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
 import { SnapshotProvider, useSnapshot } from '@/lib/data'
-import { SimpleFlowPage } from '@/pages/SimpleFlowPage'
+import { BookingDetailPage } from '@/pages/BookingDetailPage'
 import type { FlowView } from '@/lib/api'
 
 const h = vi.hoisted(() => ({
@@ -18,7 +18,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@/lib/api', async (importOriginal) => {
   const fixture = await import('@/components/bookings/__tests__/snapshotFixture')
-  h.snapshot = fixture.buildSnapshot()
+  h.snapshot = calm(fixture)
   return {
     ...(await importOriginal<typeof import('@/lib/api')>()),
     fetchSnapshot: vi.fn(async () => structuredClone(h.snapshot)),
@@ -37,10 +37,18 @@ for (const observer of ['ResizeObserver', 'IntersectionObserver'] as const) {
 }
 Element.prototype.scrollIntoView = () => {}
 
+/** No reading waits for a check, so the flow's own card shows. */
+function calm(fixture: typeof import('@/components/bookings/__tests__/snapshotFixture')): Snapshot {
+  const snapshot = structuredClone(fixture.buildSnapshot())
+  snapshot.events = snapshot.events.filter((e) => e.id !== fixture.PROPOSAL_9001.id)
+  snapshot.extractions = []
+  return snapshot
+}
+
 function view(sentence: string, over: Partial<FlowView> = {}): FlowView {
   return {
     card: {
-      id: 'ready_to_submit',
+      id: 'drafts_saved',
       step: 'papers',
       sentence,
       button: { label: 'Submit To Banks', action: 'review_drafts' },
@@ -58,6 +66,11 @@ function view(sentence: string, over: Partial<FlowView> = {}): FlowView {
     ...over
   }
 }
+const toSubmit = (...banks: string[]) =>
+  view('', {
+    card: { ...view('').card, id: 'ready_to_submit' },
+    banks: banks.map((bank) => ({ bank, banker: 'Kelvin Teo', status: 'candidate' }))
+  })
 const waiting = view('Nothing to do. The bank is deciding.', {
   card: { ...view('').card, id: 'waiting_for_banks', sentence: 'Nothing to do. The bank is deciding.', button: null },
   actions: [],
@@ -88,7 +101,7 @@ async function filePaper(bookingId: string) {
   await act(() => h.refresh())
 }
 
-async function mount() {
+async function mount(first = 'First answer.') {
   window.localStorage.clear()
   window.localStorage.setItem('mortar.profile', 'loan-tan-mei-ling')
   render(
@@ -98,22 +111,22 @@ async function mount() {
           <SnapshotProvider>
             <Shell />
             <Routes>
-              <Route path="/bookings/:id/flow" element={<SimpleFlowPage />} />
+              <Route path="/bookings/:id/flow" element={<BookingDetailPage />} />
             </Routes>
           </SnapshotProvider>
         </PersonaProvider>
       </ThemeProvider>
     </MemoryRouter>
   )
-  await screen.findByText('First answer.')
-  // Its own load, then one more when the first snapshot lands; the tests count from here.
-  await waitFor(() => expect(h.fetchFlowView).toHaveBeenCalledTimes(2))
+  await screen.findByText(first)
+  // The card mounts once the snapshot is in, so one load is enough; the tests count from here.
+  await waitFor(() => expect(h.fetchFlowView).toHaveBeenCalledTimes(1))
   h.fetchFlowView.mockClear()
 }
 
 beforeEach(async () => {
   const fixture = await import('@/components/bookings/__tests__/snapshotFixture')
-  h.snapshot = structuredClone(fixture.buildSnapshot())
+  h.snapshot = calm(fixture)
   h.fetchFlowView.mockReset().mockResolvedValue(view('First answer.'))
 })
 
@@ -135,20 +148,22 @@ describe('the flow page updates by itself', () => {
   })
 
   it('keeps a half-typed field and its focus', async () => {
-    await mount()
+    h.fetchFlowView.mockResolvedValue(toSubmit('Crestline Bank'))
+    await mount('Send The Papers To The Banks')
     const email = screen.getByLabelText<HTMLInputElement>('Banker email for Crestline Bank')
     email.focus()
     fireEvent.change(email, { target: { value: 'kel' } })
-    h.fetchFlowView.mockResolvedValue(view('Second answer.'))
+    h.fetchFlowView.mockResolvedValue(toSubmit('Crestline Bank', 'Nusantara Bank'))
     await filePaper('BK-9001')
-    await screen.findByText('Second answer.')
+    await screen.findByLabelText('Banker email for Nusantara Bank')
     expect(screen.getByLabelText('Banker email for Crestline Bank')).toBe(email)
     expect(email.value).toBe('kel')
     expect(document.activeElement).toBe(email)
   })
 
   it('keeps the open email screen and its banks, even when the card has moved on', async () => {
-    await mount()
+    h.fetchFlowView.mockResolvedValue(toSubmit('Crestline Bank'))
+    await mount('Send The Papers To The Banks')
     fireEvent.click(screen.getByRole('button', { name: 'Submit To 1 Bank' }))
     const preview = screen.getByRole('group', { name: 'Email preview for Crestline Bank' })
     h.fetchFlowView.mockResolvedValue(waiting)
@@ -182,7 +197,7 @@ describe('the flow page updates by itself', () => {
         offers: list
       })
     h.fetchFlowView.mockResolvedValue(offers(offer('A1', 'Crestline Bank'), offer('B1', 'Nusantara Bank')))
-    await mount()
+    await mount('Which Offer Does Raymond Choose?')
     fireEvent.click(screen.getByRole('radio', { name: 'Choose Nusantara Bank' }))
     h.fetchFlowView.mockResolvedValue(offers(offer('A1', 'Crestline Bank'), offer('B2', 'Nusantara Bank')))
     await filePaper('BK-9001')

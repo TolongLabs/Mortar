@@ -10,6 +10,7 @@ import {
   bookingJourney,
   briefRows,
   journeySteps,
+  nextCard,
   papersRequestDraft,
   shiftDates,
   startOfYesterday,
@@ -24,6 +25,7 @@ import {
   type AssistantAbout,
   type AssistantStreamEvent,
   type BookingDocument,
+  type FlowView,
   type Health,
   type UploadResult
 } from '@/lib/api'
@@ -237,6 +239,26 @@ function answerStream(snapshot: Snapshot, body: unknown): AssistantStreamEvent[]
   return null
 }
 
+/** The booking's flow card by the real rule. The tour's own buttons move the story, so no action is offered here. */
+function flow(snap: Snapshot): FlowView {
+  const booking = snap.bookings.find((entry) => entry.id === STORY_BOOKING)!
+  const summary = summarizeCases(snap, snap.meta.referenceDate).find((entry) => entry.bookingId === STORY_BOOKING)!
+  const events = snap.events.filter((entry) => entry.bookingId === STORY_BOOKING)
+  const onFile = events.flatMap((e) =>
+    e.kind === 'documents_received' && e.status === 'confirmed' && e.document ? [e.document] : []
+  )
+  const card = nextCard({
+    booking,
+    summary,
+    events,
+    tasks: snap.tasks.filter((entry) => entry.bookingId === STORY_BOOKING),
+    records: [],
+    papersOnFile: onFile,
+    today: snap.meta.referenceDate
+  })
+  return { card, actions: [], progressStep: card.step, didThis: [], offers: [], banks: [], papers: [] }
+}
+
 export function createPracticeServer(snapshot: () => Snapshot, onApproveTask?: (task: Task) => void): PracticeServer {
   return async (path, init) => {
     const call = `${init?.method ?? 'GET'} ${path}`
@@ -261,6 +283,8 @@ export function createPracticeServer(snapshot: () => Snapshot, onApproveTask?: (
         return { packages: [] }
       case `GET /api/bookings/${STORY_BOOKING}/signals`:
         return signals(snapshot())
+      case `GET /api/bookings/${STORY_BOOKING}/flow`:
+        return flow(snapshot())
       case `GET /api/bookings/${STORY_BOOKING}/documents`:
         return { documents: papers(snapshot()) }
       case 'POST /api/assistant/stream': {

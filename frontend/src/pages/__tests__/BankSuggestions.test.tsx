@@ -35,6 +35,24 @@ vi.mock('@/lib/api', async () => {
   return {
     fetchSnapshot: vi.fn(async () => (state.apexRejected ? rejected : base)),
     fetchRenovationPackages: vi.fn(async () => []),
+    fetchFlowView: vi.fn(async () => ({
+      card: {
+        id: 'waiting_for_banks',
+        step: 'banks',
+        sentence: 'Nothing to do. The bank is deciding.',
+        button: null,
+        missing: [],
+        askWho: null,
+        offerIds: [],
+        waitingFor: null
+      },
+      actions: [],
+      progressStep: 'banks',
+      didThis: [],
+      offers: [],
+      banks: [],
+      papers: []
+    })),
     fetchSignals: vi.fn(async () => fixture.SIGNALS_9001),
     fetchPlaybooks: vi.fn(async () => fixture.RANKING_9001),
     reviewEvent: vi.fn(async () => ({})),

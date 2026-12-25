@@ -8,7 +8,7 @@ import { PersonaProvider } from '@/lib/persona'
 import { SnapshotProvider } from '@/lib/data'
 import { BookingDetailPage } from '@/pages/BookingDetailPage'
 import { fetchSignals, postEvent, postUpdateAssist, type UpdateAssist } from '@/lib/api'
-import { BOOKING_ID, PROFILES, ev, mixedEvents, scenarioSnapshot, signalsWith } from './pageScenario'
+import { BOOKING_ID, PROFILES, ev, mixedEvents, scenarioSnapshot, signalsWith, type ProfileKey } from './pageScenario'
 
 const state = vi.hoisted(() => ({ snapshot: null as unknown, signals: null as unknown }))
 
@@ -16,6 +16,24 @@ vi.mock('@/lib/api', async () => {
   const fixture = await import('@/components/bookings/__tests__/snapshotFixture')
   return {
     fetchSnapshot: vi.fn(async () => state.snapshot),
+    fetchFlowView: vi.fn(async () => ({
+      card: {
+        id: 'waiting_for_banks',
+        step: 'banks',
+        sentence: 'Nothing to do. The bank is deciding.',
+        button: null,
+        missing: [],
+        askWho: null,
+        offerIds: [],
+        waitingFor: null
+      },
+      actions: [],
+      progressStep: 'banks',
+      didThis: [],
+      offers: [],
+      banks: [],
+      papers: []
+    })),
     fetchSignals: vi.fn(async () => state.signals),
     fetchPlaybooks: vi.fn(async () => fixture.RANKING_9001),
     fetchBookingDocuments: vi.fn(async () => ({ documents: [] })),
@@ -50,9 +68,9 @@ Element.prototype.scrollIntoView = () => {}
 vi.setConfig({ testTimeout: 40_000 })
 configure({ asyncUtilTimeout: 10_000 })
 
-async function open(events: CaseEvent[]) {
+async function open(events: CaseEvent[], profile: ProfileKey = 'loan') {
   window.localStorage.clear()
-  window.localStorage.setItem('mortar.profile', PROFILES.loan)
+  window.localStorage.setItem('mortar.profile', PROFILES[profile])
   state.snapshot = scenarioSnapshot(events) satisfies Snapshot
   state.signals = signalsWith(0)
   render(
@@ -68,12 +86,12 @@ async function open(events: CaseEvent[]) {
       </ThemeProvider>
     </MemoryRouter>
   )
-  await screen.findByRole('region', { name: 'Case Next Step' })
+  await screen.findByRole('region', { name: 'Do This Now' })
   await waitFor(() => expect(fetchSignals).toHaveBeenCalled())
   await act(async () => {
     await Promise.resolve()
   })
-  return screen.getByRole('region', { name: 'Case Next Step' })
+  return screen.getByRole('region', { name: 'Do This Now' })
 }
 const coral = (card: HTMLElement) =>
   [...card.querySelectorAll('a, button')]
@@ -81,20 +99,22 @@ const coral = (card: HTMLElement) =>
     .map((el) => el.textContent)
 
 describe('claim 10: the main button follows the channel', () => {
-  it('a WhatsApp case does not offer Record The Call; Record An Update is the coral button', async () => {
+  it('a WhatsApp case does not offer Record The Call; WhatsApp is the main button and Record An Update quiet', async () => {
     const card = await open(mixedEvents())
-    expect(within(card).getByText('WhatsApp', { selector: 'span' })).toBeTruthy()
     expect(within(card).queryByRole('button', { name: 'Record The Call' })).toBeNull()
-    expect(coral(card)).toEqual(['Record An Update'])
+    expect(within(card).getByRole('button', { name: 'Record An Update' })).toBeTruthy()
+    const [first] = within(card).getAllByRole('link')
+    expect(first!.textContent).toBe('WhatsApp Raymond Tan Wei Hong')
+    expect(first!.classList.contains('bg-v2-inverse') || first!.classList.contains('bg-v2-accent')).toBe(true)
   })
 
-  it('a call case has Record The Call as the coral button and Record An Update quiet', async () => {
-    const card = await open([
-      ...mixedEvents(),
-      ev('buyer_hesitant', '2026-09-10', { track: 'sales', note: 'Not sure.' })
-    ])
+  it('a call case has the call as the coral button and Record The Call quiet', async () => {
+    const card = await open(
+      [...mixedEvents(), ev('buyer_hesitant', '2026-09-10', { track: 'sales', note: 'Not sure.' })],
+      'sales'
+    )
     expect(within(card).getByRole('button', { name: 'Record The Call' })).toBeTruthy()
-    expect(coral(card)).toEqual(['Record The Call'])
+    expect(coral(card)).toEqual(['Call Raymond Tan Wei Hong'])
   })
 })
 

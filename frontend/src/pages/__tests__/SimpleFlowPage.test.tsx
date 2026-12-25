@@ -1,4 +1,4 @@
-/** #632: the simple booking flow page. The server decides card and actions (contracts/FROZEN.md); the page draws them. */
+/** The booking page's flow cards, reached from the old Simple View address. The server decides card and actions (contracts/FROZEN.md); the page draws them. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -6,7 +6,7 @@ import { bankDraft, REFERENCE_DATE, type FlowCard, type FlowOffer } from '@morta
 import { ThemeProvider } from '@/hooks/useTheme'
 import { PersonaProvider } from '@/lib/persona'
 import { SnapshotProvider } from '@/lib/data'
-import { SimpleFlowPage } from '@/pages/SimpleFlowPage'
+import { BookingDetailPage } from '@/pages/BookingDetailPage'
 import type { FlowView } from '@/lib/api'
 
 const h = vi.hoisted(() => ({
@@ -30,6 +30,9 @@ vi.mock('@/lib/api', async (importOriginal) => {
   const snapshot = fixture.buildSnapshot()
   const booking = snapshot.bookings.find((b) => b.id === 'BK-9001')!
   booking.buyer = { ...booking.buyer, name: 'SAMPLE BUYER', ic: '000000-00-XXXX', phone: '+60 00-000 XXXX' }
+  // A reading that waits for a check comes before the flow's card (BookingDetailPage.inlineReview), so none waits here.
+  snapshot.events = snapshot.events.filter((e) => e.id !== fixture.PROPOSAL_9001.id)
+  snapshot.extractions = []
   // The waiting proposal the signed-SPA confirmation must go through (decision 0042).
   snapshot.events.push({
     ...fixture.PROPOSAL_9001,
@@ -277,7 +280,7 @@ function mount(view: FlowView, profile = 'loan-tan-mei-ling', search = '') {
                 path="/bookings/:id/flow"
                 element={
                   <>
-                    <SimpleFlowPage />
+                    <BookingDetailPage />
                     <Search />
                   </>
                 }
@@ -319,25 +322,62 @@ const user = {
   }
 }
 const card = async () => within(await screen.findByTestId('flow-card'))
+/** The emails open over the page. */
+const emailScreen = async () => within(await screen.findByRole('dialog'))
 const mains = () => document.querySelectorAll('[data-flow-main]')
 
+/** The plain headline of each state. The four that only wait give way to the plain instruction when there is one. */
+const HEADLINES = {
+  papers_missing: 'Ask SAMPLE For 2 Papers',
+  ready_to_submit: 'Send The Papers To The Banks',
+  drafts_saved: 'Send The Drafts, Then Mark Them Sent',
+  bank_wants_more: 'Send What The Bank Asked For',
+  offer_unclear: 'Which Bank Sent This Offer?',
+  offer_ready: 'Does SAMPLE Want This Offer?',
+  wait_ask_again: 'Ask SAMPLE About The Offer',
+  pick_wait_date: 'Pick A Day To Ask Again',
+  all_answered: 'Which Offer Does SAMPLE Choose?',
+  better_rate_waiting: 'Waiting For A Better Rate',
+  waiting_for_all_offers: 'Nothing To Do Today',
+  says_no_manager: 'Release The Unit Or Keep Trying?',
+  says_no_waiting: 'Waiting For The Manager',
+  spa_review: 'Check The eSPA Details',
+  spa_with_legal: 'Legal Is Checking The eSPA Details',
+  sent_back: 'Fix The eSPA Details',
+  pick_signing_date: 'Pick The Signing Date',
+  awaiting_signed_spa: 'Waiting For The Signed SPA',
+  confirm_signed: 'Check The Signed SPA',
+  signed: 'The SPA Is Signed',
+  closed: 'This Booking Is Closed'
+}
+const WAITING: Id[] = ['waiting_for_banks', 'bank_slow', 'all_rejected', 'check_case']
+
 describe('AC1: one card, at most one main button, at every state', () => {
-  it.each(Object.keys(STATES) as Id[])('%s shows one card and at most one coral button', async (id) => {
-    const view = STATES[id]
-    mount(view)
-    await screen.findByTestId('flow-card')
-    expect(screen.getAllByTestId('flow-card')).toHaveLength(1)
-    expect(document.querySelectorAll('[data-flow-main]').length).toBe(view.actions.some((a) => a.main) ? 1 : 0)
-    // The coral Accent variant itself, with or without the test hook: never more than one on the page.
-    const coral = [...document.querySelectorAll('button, a')].filter((el) =>
-      /(^|\s)bg-v2-accent(\s|$)/.test(el.className)
-    )
-    expect(coral.length).toBeLessThanOrEqual(1)
-    expect(screen.getByText(view.card.sentence)).toBeTruthy()
-    // A closed booking has no next step, so it shows no progress line.
-    const current = document.querySelectorAll('[aria-current="step"]')
-    expect(current).toHaveLength(id === 'closed' ? 0 : 1)
+  it.each(WAITING)('%s gives way to the plain instruction, with one coral button at most', async (id) => {
+    mount(STATES[id])
+    const step = within(await screen.findByRole('region', { name: 'Do This Now' }))
+    expect(await step.findByRole('button', { name: 'Record The Answer' })).toBeTruthy()
+    expect(screen.queryByTestId('flow-card')).toBeNull()
+    expect(document.querySelectorAll('.bg-v2-accent').length).toBeLessThanOrEqual(1)
   })
+
+  it.each(Object.keys(HEADLINES) as (keyof typeof HEADLINES)[])(
+    '%s shows one card and at most one coral button',
+    async (id) => {
+      const view = STATES[id]
+      mount(view)
+      await screen.findByTestId('flow-card')
+      expect(screen.getAllByTestId('flow-card')).toHaveLength(1)
+      expect(document.querySelectorAll('[data-flow-main]').length).toBe(view.actions.some((a) => a.main) ? 1 : 0)
+      // The coral Accent variant itself, with or without the test hook: never more than one on the page.
+      const coral = [...document.querySelectorAll('button, a')].filter((el) =>
+        /(^|\s)bg-v2-accent(\s|$)/.test(el.className)
+      )
+      expect(coral.length).toBeLessThanOrEqual(1)
+      expect(screen.getByText(HEADLINES[id])).toBeTruthy()
+      expect(document.querySelectorAll('[aria-current="step"]')).toHaveLength(1)
+    }
+  )
 
   it('draws only one coral button even if the server marks two as main', async () => {
     const view = build('offer_ready', {
@@ -352,51 +392,44 @@ describe('AC1: one card, at most one main button, at every state', () => {
     expect(mains().length).toBe(1)
   })
 
-  it('marks the current progress step from the server and names all seven steps', async () => {
+  it('marks the current step and names all five', async () => {
     mount(STATES.confirm_signed)
     await screen.findByTestId('flow-card')
-    const steps = within(screen.getByRole('list', { name: 'Progress' })).getAllByRole('listitem')
-    expect(steps.map((s) => s.textContent?.replace(/^(Done|Now|Later): /, ''))).toEqual([
-      'Papers',
-      'Banks',
-      'Offer',
-      'Buyer Says Yes',
-      'eSPA Check',
-      'Signing Date',
-      'Signed'
-    ])
-    expect(document.querySelector('[aria-current="step"]')?.textContent).toContain('Signed')
+    const steps = within(screen.getByRole('list', { name: 'Booking Journey' })).getAllByRole('listitem')
+    expect(
+      steps.map((s) =>
+        within(s)
+          .getAllByRole('button')[0]!
+          .textContent?.replace(/\d+ days?$|Today$/, '')
+      )
+    ).toEqual(['Booked', 'Documents', 'Loan Submitted', 'Loan Approved', 'SPA Signed'])
+    expect(document.querySelector('[aria-current="step"]')?.textContent).toContain('Loan Submitted')
   })
 
   it('never writes the name of the interview sample anywhere on the page', async () => {
     for (const id of Object.keys(STATES) as Id[]) {
       const { unmount } = mount(STATES[id])
-      await screen.findByTestId('flow-card')
+      await screen.findByRole('region', { name: 'Do This Now' })
       expect(document.body.textContent).not.toMatch(/\bGin\b/)
       unmount()
     }
   })
 
-  it('shows the buyer, unit, a link to the full page, the papers and banks cards and the last things Mortar did', async () => {
-    mount(
-      build('waiting_for_banks', {
-        step: 'banks',
-        banks: BANKS,
-        didThis: [{ at: '2026-12-10T10:00:00+08:00', text: 'Marked the 3 applications as sent' }]
-      })
-    )
+  it('shows the buyer, the unit, what happened and the papers and banks lines, with no second page to open', async () => {
+    mount(build('waiting_for_all_offers', { step: 'offer', banks: BANKS }))
     expect(await screen.findByRole('heading', { name: 'SAMPLE BUYER' })).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Open Full Booking Page' }).getAttribute('href')).toBe('/bookings/BK-9001')
-    for (const t of ['Papers', 'Banks', 'Mortar Did This'])
-      expect(screen.getByRole('heading', { name: t })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'History' })).toBeNull()
-    expect(screen.getByText('Marked the 3 applications as sent')).toBeTruthy()
+    expect(screen.getByText(/A-12-03/)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /Open (Full Booking Page|Simple View)/ })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'What Happened' })).toBeTruthy()
+    const details = within(screen.getByRole('region', { name: 'Details' }))
+    for (const line of [/^Papers/, /^Banks/]) expect(details.getByRole('button', { name: line })).toBeTruthy()
+    expect(screen.getByText('Sent To Apex Bank')).toBeTruthy()
   })
 
   it('shows the server sentence, without a status code, when the booking is not found', async () => {
     h.fetchFlowView.mockRejectedValue(new Error('This Booking Is Not Here.'))
     mount(STATES.signed)
-    expect(await screen.findByText('This Booking Is Not Here')).toBeTruthy()
+    expect(await screen.findByText(/This Booking Is Not Here/)).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/\b40[34]\b/)
   })
 })
@@ -445,26 +478,27 @@ describe('AC3, AC4: submit and the email screen', () => {
     expect(c.getByRole('button', { name: 'Submit To 2 Banks' })).toBeTruthy()
   })
 
-  it('opens banks left and an email right with To, Subject, body and attachments, and shows the Banks step', async () => {
+  it('opens banks left and an email right with To, Subject, body and attachments', async () => {
     mount(STATES.ready_to_submit)
     const c = await card()
     await user.click(c.getByRole('checkbox', { name: 'Apex Bank' }))
     await user.click(c.getByRole('button', { name: 'Submit To 2 Banks' }))
-    expect(await c.findByText(/Check the 2 emails/)).toBeTruthy()
-    expect(c.getByRole('list', { name: 'Banks' }).textContent).toContain('Crestline Bank')
-    expect(c.getByRole('list', { name: 'Banks' }).textContent).not.toContain('Apex Bank')
-    const mail = c.getByRole('group', { name: /Email preview for Crestline Bank/ })
+    const box = await emailScreen()
+    expect(box.getByRole('heading', { name: 'Check The 2 Emails' })).toBeTruthy()
+    expect(box.getByRole('list', { name: 'Banks' }).textContent).toContain('Crestline Bank')
+    expect(box.getByRole('list', { name: 'Banks' }).textContent).not.toContain('Apex Bank')
+    const mail = box.getByRole('group', { name: /Email preview for Crestline Bank/ })
     expect(mail.textContent).toMatch(/To/)
     expect(mail.textContent).toMatch(/Subject/)
     expect(mail.textContent).toContain('SAMPLE BUYER')
     expect(mail.textContent).not.toContain('000000-00-XXXX')
     expect(within(mail).getByRole('list', { name: 'Attachments' })).toBeTruthy()
-    expect(document.querySelector('[aria-current="step"]')?.textContent).toContain('Banks')
-    expect(c.getByRole('button', { name: /Copy Email/ })).toBeTruthy()
-    const zip = c.getByRole('link', { name: /Download Papers/ })
+    expect(mains()).toHaveLength(1)
+    expect(box.getByRole('button', { name: /Copy Email/ })).toBeTruthy()
+    const zip = box.getByRole('link', { name: /Download Papers/ })
     expect(zip.getAttribute('href')).toBe('/api/bookings/BK-9001/flow/papers.zip')
-    expect((c.getByRole('button', { name: /Download Draft/ }) as HTMLButtonElement).disabled).toBe(true)
-    expect(c.getByText(/Mortar saves drafts only/)).toBeTruthy()
+    expect((box.getByRole('button', { name: /Download Draft/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect(box.getByText(/Mortar saves drafts only/)).toBeTruthy()
   })
 
   it('saves only the ticked banks, one coral button, and sends nothing by mail', async () => {
@@ -473,7 +507,7 @@ describe('AC3, AC4: submit and the email screen', () => {
     await user.click(c.getByRole('checkbox', { name: 'Apex Bank' }))
     await user.click(c.getByRole('button', { name: 'Submit To 2 Banks' }))
     expect(mains().length).toBe(1)
-    await user.click(await c.findByRole('button', { name: 'Save All 2 As Drafts' }))
+    await user.click(await (await emailScreen()).findByRole('button', { name: 'Save All 2 As Drafts' }))
     await waitFor(() => expect(h.saveFlowDrafts).toHaveBeenCalledTimes(1))
     const [id, banks] = h.saveFlowDrafts.mock.calls[0] as [string, { bank: string }[]]
     expect(id).toBe('BK-9001')
@@ -493,7 +527,7 @@ describe('AC3, AC4: submit and the email screen', () => {
       'Nusantara Bank',
       'Apex Bank'
     ])
-    expect(document.querySelector('[aria-current="step"]')?.textContent).toContain('Banks')
+    expect(h.saveFlowDrafts).not.toHaveBeenCalled()
   })
 })
 
@@ -563,7 +597,7 @@ describe('AC4, AC6, AC7: the offer card', () => {
   it('shows no button on the waiting card for the other desks', async () => {
     mount(STATES.says_no_waiting)
     const c = await card()
-    expect(c.queryAllByRole('button')).toHaveLength(0)
+    expect(c.getAllByRole('button').map((b) => b.textContent)).toEqual(['More'])
     expect(mains().length).toBe(0)
   })
 })
@@ -642,8 +676,8 @@ describe('AC9, AC10, role rule: the SPA draft, signing and signed', () => {
   it('ends with Done and no button once signed', async () => {
     mount(STATES.signed)
     const c = await card()
-    expect(c.getByText('Done. The SPA is signed.')).toBeTruthy()
-    expect(c.queryAllByRole('button')).toHaveLength(0)
+    expect(c.getByRole('heading', { name: 'Done' })).toBeTruthy()
+    expect(c.getAllByRole('button').map((b) => b.textContent)).toEqual(['More'])
   })
 })
 
@@ -655,15 +689,16 @@ describe('final review: drafts, notes, drop zone, dates, checks, failed saves, b
     await user.click(c.getByRole('button', { name: 'Submit To 3 Banks' }))
     // Once the drafts are saved the server reports them as saved.
     h.view = { ...STATES.drafts_saved, banks: BANKS.map((b) => ({ ...b, status: 'draft_saved' })) }
-    await user.click(await c.findByRole('button', { name: 'Save All 3 As Drafts' }))
+    await user.click(await (await emailScreen()).findByRole('button', { name: 'Save All 3 As Drafts' }))
     await waitFor(() => expect(h.saveFlowDrafts).toHaveBeenCalledTimes(1))
     await user.click(await c.findByRole('button', { name: 'Open Drafts Again' }))
+    const box = await emailScreen()
     for (const bank of BANKS) {
-      await user.click(await c.findByRole('button', { name: new RegExp(`^${bank.bank}`) }))
-      const link = await c.findByRole('link', { name: /Download Draft/ })
+      await user.click(await box.findByRole('button', { name: new RegExp(`^${bank.bank}`) }))
+      const link = await box.findByRole('link', { name: /Download Draft/ })
       expect(link.getAttribute('href')).toBe(`/api/bookings/BK-9001/flow/drafts/${encodeURIComponent(bank.bank)}/eml`)
     }
-    expect(c.queryByRole('button', { name: /Download Draft/ })).toBeNull()
+    expect(box.queryByRole('button', { name: /Download Draft/ })).toBeNull()
   })
 
   it('enables Download Draft only for the bank the server marks draft_saved', async () => {
@@ -674,12 +709,13 @@ describe('final review: drafts, notes, drop zone, dates, checks, failed saves, b
     mount(view)
     const c = await card()
     await user.click(await c.findByRole('button', { name: 'Open Drafts Again' }))
-    await user.click(await c.findByRole('button', { name: /^Crestline Bank/ }))
-    expect(await c.findByRole('link', { name: /Download Draft/ })).toBeTruthy()
+    const box = await emailScreen()
+    await user.click(await box.findByRole('button', { name: /^Crestline Bank/ }))
+    expect(await box.findByRole('link', { name: /Download Draft/ })).toBeTruthy()
     for (const other of ['Nusantara Bank', 'Apex Bank']) {
-      await user.click(c.getByRole('button', { name: new RegExp(`^${other}`) }))
-      expect(c.queryByRole('link', { name: /Download Draft/ })).toBeNull()
-      expect((c.getByRole('button', { name: /Download Draft/ }) as HTMLButtonElement).disabled).toBe(true)
+      await user.click(box.getByRole('button', { name: new RegExp(`^${other}`) }))
+      expect(box.queryByRole('link', { name: /Download Draft/ })).toBeNull()
+      expect((box.getByRole('button', { name: /Download Draft/ }) as HTMLButtonElement).disabled).toBe(true)
     }
   })
 
@@ -687,10 +723,11 @@ describe('final review: drafts, notes, drop zone, dates, checks, failed saves, b
     mount(STATES.ready_to_submit)
     const c = await card()
     await user.click(c.getByRole('button', { name: 'Submit To 3 Banks' }))
-    await user.click(await c.findByRole('button', { name: 'Save draft for Crestline Bank' }))
-    expect(await c.findByRole('link', { name: /Download Draft/ })).toBeTruthy()
-    await user.click(c.getByRole('button', { name: /^Nusantara Bank/ }))
-    expect((c.getByRole('button', { name: /Download Draft/ }) as HTMLButtonElement).disabled).toBe(true)
+    const box = await emailScreen()
+    await user.click(await box.findByRole('button', { name: 'Save draft for Crestline Bank' }))
+    expect(await box.findByRole('link', { name: /Download Draft/ })).toBeTruthy()
+    await user.click(box.getByRole('button', { name: /^Nusantara Bank/ }))
+    expect((box.getByRole('button', { name: /Download Draft/ }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it("shows Legal's note on the sent back card", async () => {
@@ -701,7 +738,7 @@ describe('final review: drafts, notes, drop zone, dates, checks, failed saves, b
     expect(c.getByText(/The unit number is wrong\./)).toBeTruthy()
   })
 
-  it('shows the drop zone on a waiting card whose server actions include drop_papers', async () => {
+  it('says an offer letter can be dropped on the page while a bank decides', async () => {
     mount(
       build('waiting_for_banks', {
         step: 'banks',
@@ -710,11 +747,10 @@ describe('final review: drafts, notes, drop zone, dates, checks, failed saves, b
         others: [Q('drop_papers', 'Drop Papers')]
       })
     )
-    const c = await card()
-    expect(c.getByText(/including the bank's offer letter/)).toBeTruthy()
+    expect(await screen.findByText('Got the offer letter? Drop it anywhere on this page.')).toBeTruthy()
   })
 
-  it('speaks only of papers, with 15 MB kept on one line, while a bank asks for more papers', async () => {
+  it('speaks only of papers while a bank asks for more papers', async () => {
     mount(
       build('bank_wants_more', {
         step: 'banks',
@@ -724,9 +760,9 @@ describe('final review: drafts, notes, drop zone, dates, checks, failed saves, b
       })
     )
     const c = await card()
-    const zone = c.getByText(/^Drop the files here\./)
-    expect(zone.textContent).not.toContain('offer letter')
-    expect(zone.textContent).toContain('Up to 15\u00a0MB each.')
+    expect(c.getByText('Or drop the files anywhere on this page.')).toBeTruthy()
+    expect(c.getByText('Send What The Bank Asked For')).toBeTruthy()
+    expect(c.queryByText(/offer letter/)).toBeNull()
   })
 
   it('sends the picked date when the wait date is set', async () => {
@@ -805,16 +841,16 @@ describe('final review: drafts, notes, drop zone, dates, checks, failed saves, b
             <SnapshotProvider>
               <Link to="/bookings/BK-9002/flow">Other booking</Link>
               <Routes>
-                <Route path="/bookings/:id/flow" element={<SimpleFlowPage />} />
+                <Route path="/bookings/:id/flow" element={<BookingDetailPage />} />
               </Routes>
             </SnapshotProvider>
           </PersonaProvider>
         </ThemeProvider>
       </MemoryRouter>
     )
-    expect(await screen.findByText(STATES.papers_missing.card.sentence)).toBeTruthy()
+    expect(await screen.findByText(HEADLINES.papers_missing)).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: 'Other booking' }))
-    await waitFor(() => expect(screen.queryByText(STATES.papers_missing.card.sentence)).toBeNull())
+    await waitFor(() => expect(screen.queryByText(HEADLINES.papers_missing)).toBeNull())
     expect(screen.queryByTestId('flow-card')).toBeNull()
   })
 })
@@ -855,7 +891,7 @@ describe('#634 page findings', () => {
     await user.type(c.getByLabelText('Banker for Added Bank'), 'Aida Rahman')
     await waitFor(() => expect(submit.disabled).toBe(false))
     await user.click(submit)
-    await user.click(await c.findByRole('button', { name: 'Save All 4 As Drafts' }))
+    await user.click(await (await emailScreen()).findByRole('button', { name: 'Save All 4 As Drafts' }))
     await waitFor(() => expect(h.saveFlowDrafts).toHaveBeenCalledTimes(1))
     const posted = (h.saveFlowDrafts.mock.calls[0] as [string, { bank: string; banker: string }[]])[1]
     expect(posted.find((b) => b.bank === 'Added Bank')?.banker).toBe('Aida Rahman')
@@ -876,13 +912,14 @@ describe('#634 page findings', () => {
     )
     const c = await card()
     await user.click(c.getByRole('button', { name: 'Submit To 3 Banks' }))
-    expect(await c.findByText('Email Preview')).toBeTruthy()
-    expect(c.getByText(/Not Attached: Tax Form\. Attach them yourself\./)).toBeTruthy()
+    const box = await emailScreen()
+    expect(await box.findByText('Email Preview')).toBeTruthy()
+    expect(box.getByText(/Not Attached: Tax Form\. Attach them yourself\./)).toBeTruthy()
     const built = (bankDraft as unknown as { mock: { calls: [{ papers: string[] }] } }).mock.calls.map(
       (call) => call[0].papers
     )
     expect(built[0]).toEqual(['Payslip'])
-    const attachments = within(c.getByRole('group', { name: /Email preview for/ })).getByRole('list', {
+    const attachments = within(box.getByRole('group', { name: /Email preview for/ })).getByRole('list', {
       name: 'Attachments'
     })
     expect(attachments.textContent).toContain('Payslip')
@@ -1020,23 +1057,24 @@ describe('#634 page findings', () => {
     expect(c.getByText(/not checked/i)).toBeTruthy()
   })
 
-  it('23: the instruction line uses the v2-lead token', async () => {
-    mount(STATES.waiting_for_banks)
+  it('23: the headline is the largest line of the card', async () => {
+    mount(STATES.confirm_signed)
     const c = await card()
-    expect(c.getByText(STATES.waiting_for_banks.card.sentence).className).toContain('v2-lead')
+    expect(c.getByText(HEADLINES.confirm_signed).className).toContain('clamp(21px,2.1vw,30px)')
   })
 })
 
 describe('the flow page opened from Check And Send', () => {
   it('opens the email screen, sends nothing, and reads the parameter once', async () => {
     mount(STATES.ready_to_submit, 'loan-tan-mei-ling', '?email=1')
-    const c = await card()
-    expect(await c.findByText(/Check the 3 emails/)).toBeTruthy()
+    const box = await emailScreen()
+    expect(box.getByRole('heading', { name: 'Check The 3 Emails' })).toBeTruthy()
     await waitFor(() => expect(screen.getByTestId('search').textContent).toBe(''))
     expect(h.saveFlowDrafts).not.toHaveBeenCalled()
     expect(h.markFlowSent).not.toHaveBeenCalled()
-    fireEvent.click(c.getByRole('button', { name: 'Back' }))
-    expect(c.getByRole('button', { name: 'Submit To 3 Banks' })).toBeTruthy()
+    fireEvent.click(box.getByRole('button', { name: 'Back' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect((await card()).getByRole('button', { name: 'Submit To 3 Banks' })).toBeTruthy()
   })
 
   it('stays on the card while a bank still needs its banker', async () => {
@@ -1050,7 +1088,7 @@ describe('the flow page opened from Check And Send', () => {
     )
     const c = await card()
     expect(c.getByLabelText('Banker for Apex Bank')).toBeTruthy()
-    expect(c.queryByText(/Check the 1 email/)).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
     await waitFor(() => expect(screen.getByTestId('search').textContent).toBe(''))
   })
 })

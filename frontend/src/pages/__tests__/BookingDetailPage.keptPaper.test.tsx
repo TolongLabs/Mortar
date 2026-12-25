@@ -1,4 +1,4 @@
-/** AC7 at page level: a kept paper waiting for review shows in the header, the Next Step card and the timeline. */
+/** AC7 at page level: a kept paper waiting for review is the one thing to do now, with its file named. */
 import { describe, expect, it, vi } from 'vitest'
 import { configure, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -25,6 +25,24 @@ vi.mock('@/lib/api', async () => {
   })
   return {
     fetchSnapshot: vi.fn(async () => snapshot),
+    fetchFlowView: vi.fn(async () => ({
+      card: {
+        id: 'waiting_for_banks',
+        step: 'banks',
+        sentence: 'Nothing to do. The bank is deciding.',
+        button: null,
+        missing: [],
+        askWho: null,
+        offerIds: [],
+        waitingFor: null
+      },
+      actions: [],
+      progressStep: 'banks',
+      didThis: [],
+      offers: [],
+      banks: [],
+      papers: []
+    })),
     fetchSignals: vi.fn(async () => fixture.SIGNALS_9001),
     fetchPlaybooks: vi.fn(async () => fixture.RANKING_9001),
     fetchBookingDocuments: vi.fn(async () => ({ documents: [] })),
@@ -56,7 +74,7 @@ vi.setConfig({ testTimeout: 40_000 })
 configure({ asyncUtilTimeout: 10_000 })
 
 describe('a kept paper on the booking page', () => {
-  it('shows in the header, the Next Step card and the timeline', async () => {
+  it('is the one thing to do now, with its file named', async () => {
     window.localStorage.clear()
     window.localStorage.setItem('mortar.profile', 'loan-tan-mei-ling')
     render(
@@ -72,8 +90,8 @@ describe('a kept paper on the booking page', () => {
         </ThemeProvider>
       </MemoryRouter>
     )
-    expect(await screen.findByRole('button', { name: 'Review Reading' })).toBeTruthy()
-    expect(await screen.findByText(/1 Reading To Review/)).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'Do This Now' })).toBeTruthy()
+    expect(screen.getByText(/Approve The Loan\?$/)).toBeTruthy()
     expect(screen.getByText(/approval-letter\.pdf/)).toBeTruthy()
     expect(screen.getByRole('button', { name: /^Confirm/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /^Dismiss/ })).toBeTruthy()

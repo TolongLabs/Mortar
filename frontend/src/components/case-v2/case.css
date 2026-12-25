@@ -1,0 +1,200 @@
+/*
+ * The booking page never scrolls. It answers to the content shell's own width and height, not the window's, so a
+ * collapsed sidebar, a phone or a very wide window each get the arrangement that fits. What does not fit scrolls
+ * inside its own card.
+ */
+.case-page {
+  container: case / size;
+}
+.case-grid {
+  --case-gap: 12px;
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  gap: var(--case-gap);
+  grid-template: 'step' minmax(0, auto) 'tabs' auto 'panel' minmax(128px, 1fr) / minmax(0, 1fr);
+}
+.case-grid > [data-area='step'] {
+  grid-area: step;
+}
+.case-grid > [data-area='tabs'] {
+  grid-area: tabs;
+}
+.case-grid > [data-area='happened'],
+.case-grid > [data-area='details'] {
+  grid-area: panel;
+}
+.case-grid[data-tab='happened'] > [data-area='details'],
+.case-grid[data-tab='details'] > [data-area='happened'] {
+  display: none;
+}
+/* Short and not narrow, such as a phone on its side: the step beside the panel. */
+@container case (min-width: 600px) and (max-height: 519px) {
+  .case-grid {
+    grid-template: 'step tabs' auto 'step panel' minmax(0, 1fr) / minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+}
+/* Room for all three: a tablet stacks the step over the two lists, and a desktop puts Details at the side. */
+@container case (min-width: 600px) and (min-height: 520px) {
+  .case-grid {
+    --case-gap: 16px;
+    grid-template: 'step step' minmax(0, auto) 'happened details' minmax(180px, 1fr) / minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+  .case-grid > [data-area='tabs'] {
+    display: none;
+  }
+  .case-grid > [data-area='happened'],
+  .case-grid[data-tab='details'] > [data-area='happened'] {
+    display: flex;
+    grid-area: happened;
+  }
+  .case-grid > [data-area='details'],
+  .case-grid[data-tab='happened'] > [data-area='details'] {
+    display: flex;
+    grid-area: details;
+    align-self: start;
+    max-height: 100%;
+  }
+}
+@container case (min-width: 860px) and (min-height: 520px) {
+  .case-grid {
+    grid-template: 'step details' minmax(0, auto) 'happened details' minmax(132px, 1fr) / minmax(0, 2.07fr) minmax(
+        0,
+        1fr
+      );
+  }
+}
+/* Too small for the step above a list (`useCompact`): the three share one place, the step first. */
+.case-grid[data-compact] {
+  grid-template: 'tabs' auto 'panel' minmax(0, 1fr) / minmax(0, 1fr);
+}
+.case-grid[data-compact] > [data-area='step'] {
+  grid-area: panel;
+}
+.case-grid[data-compact]:not([data-tab='step']) > [data-area='step'],
+.case-grid[data-tab='step'] > [data-area='happened'],
+.case-grid[data-tab='step'] > [data-area='details'] {
+  display: none;
+}
+/* What the step rests on stays readable: its own height up to 88px, or 72px where `calc-size` is not known. */
+.case-middle {
+  min-height: 72px;
+  min-height: calc-size(max-content, min(size, 88px));
+}
+/* More below the edge shows as a fade, which goes once the end is reached. */
+@property --case-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes case-fade {
+  from {
+    --case-fade: 28px;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .case-middle,
+  .case-rows {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--case-fade)), transparent);
+    animation: case-fade linear;
+    animation-timeline: scroll(self);
+  }
+}
+/* The tab above already names the list. */
+.case-grid:has(> [data-area='tabs']) .case-list-title {
+  display: none;
+}
+@container case (min-width: 600px) and (min-height: 520px) {
+  .case-grid .case-list-title.case-list-title {
+    display: block;
+  }
+}
+/* The list is as tall as its rows, up to the room there is, so a short story leaves no empty card. */
+@container case (min-width: 600px) and (min-height: 520px) {
+  .case-grid > [data-area='happened'] {
+    align-self: start;
+    max-height: 100%;
+  }
+}
+/*
+ * The hero gives its height back first: a full image on a tall window, one row of words on a short one.
+ */
+.case-hero {
+  height: clamp(64px, calc(100cqh - 640px), 200px);
+}
+.case-hero-row {
+  display: grid;
+  grid-template: 'nav title meta' minmax(0, 1fr) / auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+}
+.case-hero-nav {
+  grid-area: nav;
+}
+.case-hero-title {
+  grid-area: title;
+  font-size: 26px;
+}
+.case-hero-meta {
+  grid-area: meta;
+}
+.case-hero-nav,
+.case-hero-meta {
+  text-shadow: 0 1px 3px rgb(13 15 23 / 0.7);
+}
+@container case (max-width: 859px) and (max-height: 749px) {
+  .case-hero-meta {
+    display: none;
+  }
+}
+@container case (min-height: 750px) {
+  .case-hero-row {
+    grid-template: 'nav meta' auto 'title title' minmax(0, 1fr) / auto minmax(0, 1fr);
+    align-items: end;
+  }
+  .case-hero-nav {
+    align-self: center;
+  }
+  .case-hero-meta {
+    align-self: center;
+    text-align: right;
+  }
+  .case-hero-title {
+    font-size: clamp(26px, 4.2cqw, 46px);
+  }
+}
+@container case (min-height: 840px) {
+  .case-hero-row {
+    padding-block: 20px;
+  }
+  .case-hero-title {
+    font-size: clamp(26px, 5.4cqw, 64px);
+  }
+}
+@container case (max-width: 599px) {
+  .case-hero {
+    height: 64px;
+  }
+}
+@container case (max-width: 599px) and (min-height: 680px) {
+  .case-hero {
+    height: 92px;
+  }
+  .case-hero-title {
+    font-size: 24px;
+  }
+}
+@container case (max-height: 519px) {
+  .case-hero {
+    height: 48px;
+  }
+  .case-hero-title {
+    font-size: 20px;
+  }
+}
+/* The tour button sits in the window's corner, over the page: narrow arrangements end above it. */
+@container case (max-width: 859px) and (min-height: 440px) {
+  .case-grid {
+    padding-bottom: 36px;
+  }
+}

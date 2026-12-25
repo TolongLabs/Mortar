@@ -26,6 +26,25 @@ vi.mock('@/lib/api', async () => {
   const fixture = await import('@/components/bookings/__tests__/snapshotFixture')
   return {
     fetchSnapshot: vi.fn(async () => state.snapshot),
+    fetchFlowView: vi.fn(async () => ({
+      card: {
+        id: 'waiting_for_banks',
+        step: 'banks',
+        sentence: 'Nothing to do. The bank is deciding.',
+        button: null,
+        missing: [],
+        askWho: null,
+        offerIds: [],
+        waitingFor: null
+      },
+      actions: [],
+      progressStep: 'banks',
+      didThis: [],
+      offers: [],
+      banks: [],
+      papers: []
+    })),
+    fetchSay: vi.fn(() => new Promise(() => {})),
     fetchSignals: vi.fn(async () => state.signals),
     fetchPlaybooks: vi.fn(async () => fixture.RANKING_9001),
     fetchBookingDocuments: vi.fn(async () => ({ documents: [] })),
@@ -80,7 +99,7 @@ async function open(
       </ThemeProvider>
     </MemoryRouter>
   )
-  await screen.findByRole('region', { name: 'Case Next Step' })
+  await screen.findByRole('region', { name: 'Do This Now' })
   // The buyer signals load after the page: wait for the read and let its result land before anything is judged.
   await waitFor(() => expect(fetchSignals).toHaveBeenCalled())
   await act(async () => {
@@ -90,18 +109,18 @@ async function open(
 }
 
 const ROLES = ['sales', 'loan', 'manager', 'legal'] as const
-/** The Usual Papers card, unfolded: it folds only once every paper is in. */
+const detail = (name: string) =>
+  within(screen.getByRole('region', { name: 'Details' })).getByRole('button', { name: new RegExp(`^${name}`) })
+/** The Papers panel of Details, opened if it is not. */
 const papers = () => {
-  const region = screen.getByRole('region', { name: 'Usual Papers' })
-  const toggle = within(region).queryByRole('button', { name: /^Show/ })
-  if (toggle) fireEvent.click(toggle)
-  return region
+  if (!screen.queryByRole('dialog', { name: 'Papers' })) fireEvent.click(detail('Papers'))
+  return screen.getByRole('dialog', { name: 'Papers' })
 }
 const rows = () =>
-  within(papers())
+  within(within(papers()).getByRole('list', { name: 'Papers on file' }))
     .getAllByRole('listitem')
     .map((row) => row.textContent)
-const card = () => screen.getByRole('region', { name: 'Case Next Step' })
+const card = () => screen.getByRole('region', { name: 'Do This Now' })
 const link = () => screen.queryByRole('link', { name: 'Open WhatsApp' })
 const ask = () => fireEvent.click(within(papers()).getByRole('button', { name: 'Ask For All Missing' }))
 
@@ -120,21 +139,19 @@ describe('Usual Papers on the booking page', () => {
     expect(button !== null).toBe(who === 'sales' || who === 'loan')
   })
 
-  it('stays open with the count while a paper is needed, and folds once every paper is in', async () => {
+  it('counts the papers on the line, and warns only while one is needed', async () => {
+    const dot = () => detail('Papers').querySelector('.bg-v2-warning-fg')
     await open('sales', mixedEvents())
-    let region = screen.getByRole('region', { name: 'Usual Papers' })
-    expect(region.textContent).toContain('2 of 6')
-    expect(within(region).getAllByRole('listitem')).toHaveLength(6)
-    expect(within(region).queryByRole('button', { name: /^Show/ })).toBeNull()
+    expect(detail('Papers').textContent).toContain('2 of 6')
+    expect(dot()).toBeTruthy()
+    expect(papers().textContent).toContain('2 of 6')
+    expect(rows()).toHaveLength(6)
     cleanup()
     await open('sales', calmEvents())
-    region = screen.getByRole('region', { name: 'Usual Papers' })
-    expect(region.textContent).toContain('6 of 6')
-    const toggle = within(region).getByRole('button', { name: /^Show/ })
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(within(region).queryAllByRole('listitem')).toHaveLength(0)
-    fireEvent.click(toggle)
-    expect(within(region).getAllByRole('listitem')).toHaveLength(6)
+    expect(detail('Papers').textContent).toContain('6 of 6')
+    expect(dot()).toBeNull()
+    expect(papers().textContent).toContain('6 of 6')
+    expect(rows()).toHaveLength(6)
   })
 
   it('drops the papers on file once a bank has approved', async () => {
@@ -165,18 +182,19 @@ describe('Usual Papers on the booking page', () => {
 })
 
 describe('what a person should notice first', () => {
-  it.each(ROLES)('shows %s a waiting reading and a doubt as chips on the next-step card', async (who) => {
+  it.each(ROLES)('shows %s a waiting reading as the step, and a doubt on the Buyer line', async (who) => {
     await open(who, [...mixedEvents(), readingEvent()], { signals: signalsWith(2) })
-    expect(within(card()).getByText('1 Reading To Review')).toBeTruthy()
-    expect(await within(card()).findByText('Strong Doubts')).toBeTruthy()
+    expect(within(card()).getByRole('button', { name: 'Confirm' })).toBeTruthy()
+    await waitFor(() => expect(detail('Buyer').textContent).toContain('Strong Doubts'))
   })
 
   it('names a smaller doubt, and says nothing about a calm buyer', async () => {
     const view = await open('sales', mixedEvents(), { signals: signalsWith(1) })
-    expect(await within(card()).findByText('Some Doubts')).toBeTruthy()
+    await waitFor(() => expect(detail('Buyer').textContent).toContain('Some Doubts'))
     view.unmount()
     await open('sales', mixedEvents())
-    expect(card().textContent).not.toMatch(/Doubts|Committed|Reading To Review/)
+    expect(detail('Buyer').textContent).toContain('No Doubts')
+    expect(card().textContent).not.toMatch(/Doubts|Committed|Confirm/)
   })
 })
 
