@@ -231,9 +231,6 @@ function DuePill({ dueOn, referenceDate }: { dueOn: string; referenceDate: strin
   return <StatusPill tone="neutral">Due {formatDate(dueOn)}</StatusPill>
 }
 
-const TEXT_LINK =
-  'relative rounded-v2-xs font-medium text-v2-text underline underline-offset-4 outline-none after:absolute after:-inset-y-[3px] after:inset-x-0 hover:text-v2-link focus-visible:ring-2 focus-visible:ring-v2-focus'
-
 /**
  * Your Tasks: every open task in scope, Manager follow-ups first, then by due
  * date, with a Mine/Everyone switch. Rows expand for task and case details;
@@ -614,9 +611,9 @@ function TaskRow({
             step={
               <div className="flex flex-col items-start gap-1.5">
                 <span className="font-medium text-v2-text">{task.title}</span>
-                <Link to={`/bookings/${task.bookingId}`} className={TEXT_LINK}>
-                  Open Case
-                </Link>
+                <Button asChild variant="secondary" size="sm">
+                  <Link to={`/bookings/${task.bookingId}`}>Open Case</Link>
+                </Button>
               </div>
             }
           />

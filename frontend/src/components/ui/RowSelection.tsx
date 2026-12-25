@@ -135,7 +135,7 @@ export function useRowSelection(): {
  * take it, so no call site styles its own.
  */
 export const islandActionClassName =
-  'bg-v2-on-primary/12 text-v2-on-primary hover:bg-v2-on-primary/20 hover:text-v2-on-primary focus-visible:outline-v2-on-primary disabled:bg-v2-inverse disabled:text-v2-on-primary/60 disabled:hover:bg-v2-inverse'
+  'bg-v2-on-primary/12 text-v2-on-primary hover:bg-v2-on-primary/20 hover:text-v2-on-primary focus-visible:outline-v2-on-primary disabled:bg-v2-on-primary/6 disabled:text-v2-on-primary/60 disabled:hover:bg-v2-on-primary/6'
 
 /** An island action button that explains why it is disabled when selected rows do not all fit it. */
 export function IslandAction({

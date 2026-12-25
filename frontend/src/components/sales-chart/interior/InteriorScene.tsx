@@ -1214,7 +1214,7 @@ export function InteriorChrome({
       <Button
         ref={backRef}
         type="button"
-        variant={g ? 'ghost' : 'secondary'}
+        variant={g ? 'bare' : 'secondary'}
         size={g ? 'sm' : 'lg'}
         onClick={onBack}
         className={cn('gap-1.5 whitespace-nowrap', g ? `absolute left-3 top-3 z-[2] h-9 ${GLASS}` : 'w-full')}

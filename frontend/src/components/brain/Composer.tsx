@@ -67,7 +67,7 @@ export function Composer({
               size="sm"
               onClick={dropImage}
               aria-label={`Remove ${image.name}`}
-              className="shrink-0 rounded-full text-v2-text hover:bg-v2-hover"
+              className="shrink-0"
             >
               <X aria-hidden="true" />
               Remove
