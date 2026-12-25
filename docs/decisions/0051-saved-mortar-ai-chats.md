@@ -22,7 +22,8 @@ Mortar keeps one Today thread per profile and Malaysian day and one thread per p
 - There are no titles and no rename; each thread is identified by its Malaysian day or its booking.
 - Deleting a thread removes no confirmed event, proposal or booking record.
 - Losing access to a booking closes its booking thread (404 and omitted from the list) and withholds any turn that depends on it; regaining access opens them again.
-- An analysis, and an answer from the forecast totals, depends on every booking behind its figures, named in it or not, so losing any one of them withholds it and the later turns the model wrote with it in view. The project-wide signing history is not one of those figures: every desk already sees it on Forecast, whichever bookings it may open.
+- An analysis, and an answer from `get_forecast_summary`, depends on every booking behind its figures, named in it or not, so losing any one of them withholds it and the later turns the model wrote with it in view. The project-wide signing history is not one of those figures: every desk already sees it on Forecast, whichever bookings it may open.
+- A total that names no booking stays after the person loses a booking counted in it: the matches past the limit of `find_bookings`, the counts and the rows left out of `get_my_queue`, every sale in `count_sales` and every booking in `show_forecast_chart`. A total holds no buyer detail, and recording every counted booking would withhold most answers from Loan and Legal, whose bookings leave their list as they move on. A booking that `find_bookings` or `get_my_queue` lists is named, so the turn depends on it. `get_forecast_summary` stays under the stricter rule above, because its result names bookings beside its totals.
 - A thread holds no IC, phone, email, account number, address or long unlabelled number, reusing `mask-turn.ts`'s `restore` rule and then reading the text again for long numbers and streets. Names and amounts stay. Both passes match patterns, so a detail written in a shape neither knows can still be stored. `reading` and `bank_email` blocks store ids only and never hold message or email text; `next_step` blocks and `suggestions` are scrubbed with the same rules and withheld with the turn when access to a dependent booking is lost.
 - A thread holds 100 turns, the oldest making room, and a profile holds 100 threads, the least recently used one making room.
 - Delete Demo Data clears every saved thread, a thread about a visitor-created booking included, and leaves visitor bookings untouched unless `includeAdded` is exactly `true`.
@@ -33,15 +34,16 @@ Mortar keeps one Today thread per profile and Malaysian day and one thread per p
 
 ## Alternatives
 
-| Option                                 | Why not                                                                                                     |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Free-form chats with titles            | Titles can repeat booking names outside a turn's guard and add rename state that day and booking keys omit. |
-| Keep threads in the browser            | Everyone on that browser shares them, and no booking deletion or access change reaches them.                |
-| Treat a thread as a 7-year record      | It records no money and no decision, and it would keep personal data longer than its purpose needs.         |
-| Redact a lost booking's words in place | Free text has no reliable boundary between one booking and another, so the whole turn goes or is withheld.  |
-| Delete old threads on a timer          | A timer keeps the database awake.                                                                           |
+| Option                                 | Why not                                                                                                        |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Free-form chats with titles            | Titles can repeat booking names outside a turn's guard and add rename state that day and booking keys omit.    |
+| Keep threads in the browser            | Everyone on that browser shares them, and no booking deletion or access change reaches them.                   |
+| Treat a thread as a 7-year record      | It records no money and no decision, and it would keep personal data longer than its purpose needs.            |
+| Redact a lost booking's words in place | Free text has no reliable boundary between one booking and another, so the whole turn goes or is withheld.     |
+| Tie every total to each booking in it  | Loan and Legal would lose most saved answers as their bookings move on, to protect a number that names nobody. |
+| Delete old threads on a timer          | A timer keeps the database awake.                                                                              |
 
 ## References
 
-- #751: the chat page. #757: the store and routes.
+- #751: the chat page. #757: the store and routes. #831: totals that name no booking.
 - [`docs/architecture/security-privacy.md`](/docs/architecture/security-privacy.md#data-retention): retention.

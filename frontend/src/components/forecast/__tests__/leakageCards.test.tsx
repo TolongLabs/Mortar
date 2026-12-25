@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SEED, REFERENCE_DATE, STORIES, forecastInsights, generate, type ForecastInsights } from '@mortar/core'
-import { ForecastReports } from '../ForecastReports'
+import { ForecastReports, type HistoryReach } from '../ForecastReports'
 
 vi.mock('@/components/ui/popover', () => import('@/components/bookings/__tests__/inlinePopover'))
 
@@ -16,10 +16,10 @@ const INSIGHTS = forecastInsights(
   REFERENCE_DATE
 )
 
-function renderLost(insights: ForecastInsights = INSIGHTS) {
+function renderLost(insights: ForecastInsights = INSIGHTS, reach?: HistoryReach) {
   render(
     <MemoryRouter initialEntries={['/forecast?report=lost']}>
-      <ForecastReports insights={insights} />
+      <ForecastReports insights={insights} reach={reach} />
     </MemoryRouter>
   )
   return within(screen.getByRole('region', { name: 'Lost Bookings' }))
@@ -72,6 +72,16 @@ describe('Lost Bookings financing outcomes', () => {
       )
       expect(ranges.map((element) => element.textContent)).toEqual([])
     }
+  })
+
+  it('gives no signed count to a desk that loses a booking as it signs', () => {
+    const pane = renderLost(INSIGHTS, 'assigned')
+    expect(
+      pane.getByRole('img', { name: 'Unsigned After A Second Bank, 7: Cancelled Or Lapsed 3, Still Open 4' })
+    ).toBeTruthy()
+    const method = openMethod(pane)
+    expect(method.getByText(/How many signed is not shown here/)).toBeTruthy()
+    expect(method.queryByText(/\d+ signed|bookings? signed\./)).toBeNull()
   })
 
   it('shows the completed sample and warns that it may be too few', () => {

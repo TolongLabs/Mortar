@@ -95,7 +95,7 @@ export function ForecastReports({
     approved: <ApprovedReport {...props} />,
     waiting: <WaitingReport {...props} />,
     conversion: <ConversionReport {...props} reach={reach} from={from} to={to} setDates={setIntake} result={cohort} />,
-    lost: <LostReport {...props} />
+    lost: <LostReport {...props} reach={reach} />
   }
 
   function select(id: ReportId) {
