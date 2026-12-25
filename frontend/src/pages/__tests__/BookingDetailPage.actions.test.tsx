@@ -159,7 +159,8 @@ describe('case page actions', () => {
     expect(await entriesOf('More')).toEqual([
       'Pass To',
       'Copy Message',
-      profile === 'manager' ? 'Request Follow-Up' : 'Add Task',
+      // Another step is on the card, so the entry names its own.
+      expect.stringMatching(profile === 'manager' ? /^Request Follow-Up.+Lim Wei Keat/ : /^Add Task.+Lim Wei Keat/),
       'Close Case'
     ])
     expect(buttonsIn(screen.getByRole('region', { name: 'What Happened' })).slice(0, 2)).toEqual([
@@ -288,6 +289,21 @@ describe('case page actions', () => {
     const card = await open('BK-9004', 'loan-tan-mei-ling')
     expect(within(card).getByText('Did The Bank Approve The Loan?')).toBeTruthy()
     expect(within(card).getByRole('button', { name: 'Confirm' })).toBeTruthy()
+  })
+
+  it('lets Legal check a signed SPA against its file, and confirm or dismiss it', async () => {
+    caseOf('BK-9004', {
+      source: 'document',
+      messageId: null,
+      kind: 'spa_signed',
+      track: 'legal',
+      note: 'Read from signed-spa.pdf.'
+    })
+    const card = await open('BK-9004', 'legal-admin')
+    expect(within(card).getByText('Is The SPA Signed?')).toBeTruthy()
+    expect(within(card).getByText('signed-spa.pdf')).toBeTruthy()
+    expect(within(card).getByRole('button', { name: 'Confirm' })).toBeTruthy()
+    expect(within(card).getByRole('button', { name: 'Dismiss' })).toBeTruthy()
   })
 
   it('makes Confirm the one coral button while a reading waits', async () => {

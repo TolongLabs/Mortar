@@ -9,7 +9,14 @@ import { StepCard } from './StepCard'
 import type { ComponentProps } from 'react'
 
 export type ToCheck =
-  | { kind: 'reading'; id: string; at: string; message: Message; proposal: CaseEvent }
+  | {
+      kind: 'reading'
+      /** Mortar AI is not sure of it. */ unsure: boolean
+      id: string
+      at: string
+      message: Message
+      proposal: CaseEvent
+    }
   | { kind: 'paper'; id: string; at: string; event: CaseEvent }
 
 const CHANNEL: Record<string, string> = { email: 'Email', whatsapp: 'WhatsApp' }
@@ -88,7 +95,7 @@ export function CheckStep({
       {...frame}
       title="Do This Now"
       headline={checkQuestion(proposal.kind, proposal.document, bank ?? message.senderName)}
-      sub={`Mortar AI read this ${message.channel === 'email' ? 'email' : 'message'}. Check it before it is recorded.${more}`}
+      sub={`Mortar AI read this ${message.channel === 'email' ? 'email' : 'message'}${item.unsure ? ', and is not sure' : ''}. Check it before it is recorded.${more}`}
       actions={
         <div id={`case-reading-${message.id}`} data-tour="case-review-reading" className="min-w-0">
           <ProposalDecision

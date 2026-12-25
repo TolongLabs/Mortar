@@ -1,10 +1,10 @@
 import type { FlowCardId } from '@mortar/core'
 
-/** Cards that end the case, or that hold their own Confirm. Nothing else may take their place. */
-const FINAL: ReadonlySet<FlowCardId> = new Set(['signed', 'closed', 'confirm_signed'])
-
 /** Cards with nothing to do in them: the plain instruction, when there is one, says more. */
 const PASSIVE: ReadonlySet<FlowCardId> = new Set(['waiting_for_banks', 'bank_slow', 'check_case', 'all_rejected'])
+
+/** Cards a buyer's concern may take the place of. Any other card holds a decision that must stay within reach. */
+const YIELDS: ReadonlySet<FlowCardId> = new Set([...PASSIVE, 'papers_missing'])
 
 /** Cards where the buyer's answer to an offer is recorded. Says Yes also settles a reading of that same approval. */
 const OFFERS: ReadonlySet<FlowCardId> = new Set([
@@ -42,8 +42,7 @@ export function pickStep({
   concern: boolean
   todo: { kind: string } | null
 }): StepSource {
-  if (FINAL.has(card)) return 'flow'
   if (waiting === 'other' || (waiting === 'approval' && !OFFERS.has(card))) return 'check'
   const acts = todo !== null && todo.kind !== 'none'
-  return acts && (concern || PASSIVE.has(card)) ? 'tell' : 'flow'
+  return acts && (PASSIVE.has(card) || (concern && YIELDS.has(card))) ? 'tell' : 'flow'
 }

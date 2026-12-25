@@ -35,6 +35,7 @@ const LOOK: Record<HappenedKind, { Icon: typeof Bookmark; tone: string }> = {
   sent: { Icon: Send, tone: 'bg-v2-info-bg text-v2-info-fg' },
   approved: { Icon: CheckCircle2, tone: 'bg-v2-positive-bg text-v2-positive-fg' },
   rejected: { Icon: XCircle, tone: 'bg-v2-danger-bg text-v2-danger-fg' },
+  shortfall: { Icon: XCircle, tone: 'bg-v2-warning-bg text-v2-warning-fg' },
   appointment: { Icon: CalendarDays, tone: 'bg-v2-info-bg text-v2-info-fg' },
   signed: { Icon: PenLine, tone: 'bg-v2-signed-bg text-v2-signed-fg' },
   closed: { Icon: Lock, tone: 'bg-v2-neutral-bg text-v2-neutral-fg' },

@@ -5,6 +5,7 @@
 import { useState, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
 import {
+  JEV_REVIEW_THRESHOLD,
   DEMO_PROFILES,
   type Booking,
   type BuyerSignals,
@@ -80,26 +81,36 @@ export function CaseDetails({
   const slow = live.find((a) => (a.pendingWorkDays ?? 0) >= 9)
   const openTasks = tasks.filter((task) => task.status === 'open').length
   const doubt = doubtChip(signals)
-  const banks = approved
-    ? `${approved.bank}, Approved`
-    : slow
-      ? `${slow.bank}, ${slow.pendingWorkDays} days`
-      : live.length === 1
-        ? live[0]!.bank
-        : live.length > 1
-          ? `${live.length} Deciding`
-          : summary.applications.length > 0
-            ? 'None Deciding'
-            : 'None Yet'
+  const unsure =
+    signals !== null &&
+    Math.min(signals.responsiveness.confidence, signals.hesitation.confidence) < JEV_REVIEW_THRESHOLD
+  const banks = summary.valuationShortfall
+    ? 'Valued Too Low'
+    : approved
+      ? `${approved.bank}, Approved`
+      : slow
+        ? `${slow.bank}, ${slow.pendingWorkDays} days`
+        : live.length === 1
+          ? live[0]!.bank
+          : live.length > 1
+            ? `${live.length} Deciding`
+            : summary.applications.length > 0
+              ? 'None Deciding'
+              : 'None Yet'
   const legal = DEMO_PROFILES.find((person) => person.persona === 'legal-admin')?.name
   const rows: { id: DetailId; label: string; value: ReactNode; tone?: Tone }[] = [
     {
       id: 'papers',
       label: 'Papers',
-      value: papers.length ? `${papers.length - needed} of ${papers.length}` : 'All Done',
+      value: papers.length ? `${papers.length - needed} of ${papers.length}` : 'None Needed',
       tone: needed ? 'warning' : null
     },
-    { id: 'banks', label: 'Banks', value: banks, tone: slow && !approved ? 'warning' : null },
+    {
+      id: 'banks',
+      label: 'Banks',
+      value: banks,
+      tone: summary.valuationShortfall || (slow && !approved) ? 'warning' : null
+    },
     {
       id: 'risk',
       label: 'Financing Risk',
@@ -109,8 +120,16 @@ export function CaseDetails({
     {
       id: 'buyer',
       label: 'Buyer',
-      value: doubt ? doubt.label : signals ? 'No Doubts' : 'No Reading Yet',
-      tone: doubt ? (doubt.tone === 'danger' ? 'danger' : 'warning') : null
+      value: doubt
+        ? doubt.label
+        : summary.buyerConcern
+          ? 'Raised A Concern'
+          : unsure
+            ? 'Needs Review'
+            : signals
+              ? 'No Doubts'
+              : 'No Reading Yet',
+      tone: doubt ? (doubt.tone === 'danger' ? 'danger' : 'warning') : summary.buyerConcern || unsure ? 'warning' : null
     },
     { id: 'tasks', label: 'Tasks', value: openTasks ? `${openTasks} Open` : 'None' },
     { id: 'facts', label: 'Booking Facts', value: '' },

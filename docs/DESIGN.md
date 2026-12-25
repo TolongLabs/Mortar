@@ -852,8 +852,8 @@ The hero gives its height back first: a full image on a tall window, one row of 
 
 **Do This Now** is one card with one headline, one line why, what the step needs, then its buttons. It looks the same in every state.
 
-- **One source at a time.** A reading or uploaded paper that waits for a person comes first, with the words it was read from. Then comes a buyer's concern, then the flow's own card. A flow card that only waits gives way to the plain instruction (`frontend/src/components/case-v2/pickStep.ts`).
-- **One main button at most.** It is coral for the person whose step it is, and ink for anyone else who may do it. The title reads `Do This Now` for that person and `Next Step` for the others, with the owner's face and name.
+- **One source at a time.** A reading or uploaded paper that waits for a person comes first, with the words it was read from. Then comes a buyer's concern, unless the flow's card holds a decision, which must stay within reach. Then comes the flow's own card. One that only waits gives way to the plain instruction (`frontend/src/components/case-v2/pickStep.ts`).
+- **One main button at most.** It is coral for the person whose step it is, and ink for anyone else who may do it. Checking what waits is a step for anyone who can, so its `Confirm` is always coral. The title reads `Do This Now` for that person and `Next Step` for the others, with the owner's face and name.
 - **Nothing is confirmed unseen.** The words a step rests on keep a readable height. When a window is too short for that, the whole card scrolls.
 - **What arrives waits its turn.** A message or paper that lands while the page is open shows as a lavender strip with `Check It`, so the card never changes under the person's hand.
 - `More` holds `Pass To`, `Copy Message`, `Add Task` and `Close Case`. The bank emails open over the page.

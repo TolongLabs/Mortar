@@ -315,12 +315,18 @@ function CaseContent({
   const [asked, setAsked] = useState<ReadonlySet<string>>(new Set())
   const held = toCheck.filter((item) => !opened.has(item.id) && !asked.has(item.id) && !isOwn(item, reviewer))
   const ready = toCheck.filter((item) => !held.includes(item))
-  const [first] = ready
   const { view, loaded, error: flowError, emails, setEmails, run, load, fail } = flow
+  // The offer card settles an approval from one of its own banks. An approval from any other bank needs its own check.
+  const offered = new Set(view?.offers.filter((offer) => view.card.offerIds.includes(offer.id)).map((o) => o.bank))
+  const isOffered = (item: ToCheck) => {
+    const { applicationId } = item.kind === 'reading' ? item.proposal : item.event
+    const bank = applications.find((entry) => entry.id === applicationId)?.bank
+    return kindOf(item) === 'loan_approved' && (!bank || offered.has(bank))
+  }
   const sourceWith = (item: ToCheck | undefined) =>
     view
       ? pickStep({
-          waiting: item ? (kindOf(item) === 'loan_approved' ? 'approval' : 'other') : null,
+          waiting: item ? (isOffered(item) ? 'approval' : 'other') : null,
           card: view.card.id,
           concern: summary.buyerConcern,
           todo: nowInstruction
@@ -328,9 +334,12 @@ function CaseContent({
       : item
         ? ('check' as const)
         : ('tell' as const)
+  const waits = (item: ToCheck) => sourceWith(item) === 'check'
+  const checks = ready.filter(waits)
+  const [first] = checks
   // The bank emails stay open until the person closes them, whatever the booking does meanwhile.
   const source = emails && view ? 'flow' : sourceWith(first)
-  const strip = source !== 'check' && sourceWith(held[0]) === 'check' ? held[0] : undefined
+  const strip = source !== 'check' ? held.find(waits) : undefined
 
   // The visit starts from this person's last look and stays fixed while the page is open.
   const [since] = useState(() => lastLook(profile.id, id, new Date().toISOString()))
@@ -370,7 +379,6 @@ function CaseContent({
   // With room for the step above the tabs, only the two lists take turns.
   const tab = !compact && picked === 'step' ? 'happened' : picked
 
-  const finished = view?.card.id === 'signed' || view?.card.id === 'closed'
   // Adds the step the card shows, so when Mortar AI's move won, the task is that move and not the rule's.
   const followUp = aiWins
     ? { label: task.alternativeLabel, onClick: task.addAlternative, done: task.alternativeAdded }
@@ -398,7 +406,16 @@ function CaseContent({
         )}
         {followUp && (
           <DropdownMenuItem disabled={cannotFollowUp} onSelect={() => followUp.onClick?.()}>
-            <ListPlus aria-hidden="true" /> {followUp.label}
+            <ListPlus aria-hidden="true" />
+            <span className="grid max-w-64">
+              {followUp.label}
+              {/* The card shows another step, so the menu says which one the task is for, and whose idea it is. */}
+              {source !== 'tell' && nowInstruction && (
+                <span className="text-[12px] leading-4 text-v2-text-secondary">
+                  {nowInstruction.sentence} {aiWins && `${nowInstruction.why}.`}
+                </span>
+              )}
+            </span>
           </DropdownMenuItem>
         )}
         {canClose && (
@@ -415,12 +432,14 @@ function CaseContent({
     ? null
     : { name: task.owner, role: task.ownerRole, mine: persona !== 'manager' && task.owner === reviewer }
   const step = (): ReactNode => {
+    // The skeleton stays until every fact the card is chosen from is in, so the card never changes after it shows.
+    if (!loaded || !settledOnce) return <StepSkeleton />
     if (source === 'check' && first)
       return (
         <CheckStep
           key={first.id}
           item={first}
-          others={ready.length - 1}
+          others={checks.length - 1}
           applications={applications}
           reviewer={reviewer}
           bookingDate={booking.bookingDate}
@@ -430,8 +449,6 @@ function CaseContent({
           frame={frame}
         />
       )
-    // The skeleton stays until every fact the card is chosen from is in, so the card never changes after it shows.
-    if (!loaded || !settledOnce) return <StepSkeleton />
     if (source === 'flow' && view)
       return (
         <FlowCardView
@@ -446,6 +463,8 @@ function CaseContent({
           setEmails={setEmails}
           run={run}
           onError={fail}
+          error={flowError}
+          stepRef={nextStep}
           owner={flowOwner(view.card.id, booking, reviewer)}
           more={frame.more}
           reading={reading}
@@ -498,7 +517,7 @@ function CaseContent({
           <div className="flex min-h-0 flex-1 flex-col gap-3 px-1 sm:gap-4 sm:px-6">
             <JourneyLine model={model} onLoanHistory={() => openHistory('loan')} />
             {error && <RefreshErrorBanner onRetry={() => void onRefresh()} />}
-            {flowError && !error && <RefreshErrorBanner message={flowError} onRetry={() => void load()} />}
+            {flowError && !error && <RefreshErrorBanner message={flowError} onRetry={() => void run(async () => {})} />}
             {strip && (
               <div
                 role="status"
@@ -510,7 +529,11 @@ function CaseContent({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  onClick={() => setAsked(new Set([...asked, ...held.map((item) => item.id)]))}
+                  onClick={() => {
+                    setAsked(new Set([...asked, ...held.map((item) => item.id)]))
+                    // The strip is gone with the press, so the keyboard carries on from the card it brought up.
+                    requestAnimationFrame(() => nextStep.current?.focus())
+                  }}
                 >
                   Check It
                 </Button>
@@ -546,13 +569,11 @@ function CaseContent({
                   today={referenceDate}
                   onAll={events.length > 0 || messages.length > 0 ? () => openHistory('all') : undefined}
                   add={
-                    finished ? undefined : (
-                      <AddMenu bookingId={id} persona={persona} onRecord={record} align="end">
-                        <Button ref={addUpdate} type="button" data-tour="case-message" variant="secondary" size="sm">
-                          <Plus aria-hidden="true" className="size-4" /> Add Update
-                        </Button>
-                      </AddMenu>
-                    )
+                    <AddMenu bookingId={id} persona={persona} onRecord={record} align="end">
+                      <Button ref={addUpdate} type="button" data-tour="case-message" variant="secondary" size="sm">
+                        <Plus aria-hidden="true" className="size-4" /> Add Update
+                      </Button>
+                    </AddMenu>
                   }
                 />
               </div>

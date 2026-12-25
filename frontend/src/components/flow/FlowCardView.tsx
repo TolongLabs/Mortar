@@ -3,7 +3,7 @@
  * (contracts/FROZEN.md); this component only draws them. The action with `main: true` is the one coral button
  * (`data-flow-main`); every other action is quiet. A 403 or 409 from the server is shown as its plain sentence.
  */
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Check, Copy, Download, Upload } from 'lucide-react'
 import { earliestReminderDay, missingMessage, type Booking, type CaseSummary } from '@mortar/core'
 import { formatRm } from '@/components/case/format'
@@ -59,6 +59,8 @@ export function FlowCardView({
   setEmails,
   run,
   onError,
+  error,
+  stepRef,
   owner,
   more,
   reading,
@@ -82,6 +84,10 @@ export function FlowCardView({
   /** Runs one change, reloads the view afterwards and shows a failure as a plain sentence. */
   run: <T>(change: () => Promise<T>) => Promise<T | undefined>
   onError: (error: unknown) => void
+  /** The last failure, said again over the page while the emails cover it. */
+  error: string | null
+  /** The card, which takes the focus once a check is settled. */
+  stepRef: RefObject<HTMLElement | null>
   /** Whose step it is: the coral button is theirs, and the ink one anybody else's who may act. */
   owner: StepOwner | null
   more?: ReactNode
@@ -98,7 +104,7 @@ export function FlowCardView({
   const { card, actions, offers } = view
   const files = useRef<HTMLInputElement>(null)
   // The button that opened Close Case is gone once the view reloads, so focus comes back to the card.
-  const cardRef = useRef<HTMLElement>(null)
+  const cardRef = stepRef
   const [ticked, setTicked] = useState<Record<string, boolean>>({})
   const [offerId, setOfferId] = useState<string | null>(null)
   const [note, setNote] = useState('')
@@ -556,6 +562,11 @@ export function FlowCardView({
               Save {mailing.length === 1 ? 'it as a draft' : 'them as drafts'}. Mortar never sends an email.
             </DialogDescription>
           </div>
+          {error && (
+            <p role="alert" className="text-[14px] leading-5 text-v2-danger-fg">
+              {error}
+            </p>
+          )}
           <EmailScreen
             booking={booking}
             banks={mailing}

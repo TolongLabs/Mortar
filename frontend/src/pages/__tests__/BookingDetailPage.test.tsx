@@ -704,9 +704,14 @@ describe('BookingDetailPage', () => {
         (c) => c.stage === 'cancelled' || c.stage === 'lapsed'
       )
       expect(closed).toBeTruthy()
+      const { fetchFlowView } = await import('@/lib/api')
+      const view = await fetchFlowView(closed!.bookingId)
+      vi.mocked(fetchFlowView).mockResolvedValue({ ...view, card: { ...view.card, id: 'closed' } })
       renderDetail(closed!.bookingId)
 
       expect(await screen.findByRole('heading', { name: 'What Happened' })).toBeTruthy()
+      expect(await screen.findByText('This Booking Is Closed')).toBeTruthy()
+      vi.mocked(fetchFlowView).mockResolvedValue(view)
       // Messages can still be logged; only updates stop.
       fireEvent.keyDown(screen.getByRole('button', { name: 'Add Update' }), { key: 'Enter' })
       expect(await screen.findByRole('menuitem', { name: 'Paste A Message' })).toBeTruthy()

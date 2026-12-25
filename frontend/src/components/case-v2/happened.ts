@@ -3,7 +3,17 @@ import { DOCUMENT_LABELS } from '@/components/bookings/labels'
 import { isNew } from './caseVisits'
 
 export type HappenedKind =
-  'booked' | 'papers' | 'requested' | 'sent' | 'approved' | 'rejected' | 'appointment' | 'signed' | 'closed' | 'message'
+  | 'booked'
+  | 'shortfall'
+  | 'papers'
+  | 'requested'
+  | 'sent'
+  | 'approved'
+  | 'rejected'
+  | 'appointment'
+  | 'signed'
+  | 'closed'
+  | 'message'
 
 export type HappenedItem = {
   id: string
@@ -28,6 +38,7 @@ const KIND_OF: Partial<Record<EventKind, HappenedKind>> = {
   loan_submitted: 'sent',
   loan_approved: 'approved',
   loan_rejected: 'rejected',
+  valuation_shortfall: 'shortfall',
   spa_appointment_set: 'appointment',
   spa_signed: 'signed',
   cancelled: 'closed',
@@ -49,6 +60,8 @@ function titleOf(kind: HappenedKind, events: CaseEvent[], bank: string | undefin
       return 'Loan Approved'
     case 'rejected':
       return 'Loan Rejected'
+    case 'shortfall':
+      return 'Bank Valued The Unit Too Low'
     case 'appointment':
       return 'Signing Date Set'
     case 'signed':
@@ -97,7 +110,8 @@ export function happened({
       id,
       kind,
       title: titleOf(kind, list, bank),
-      detail: kind === 'requested' || kind === 'approved' || kind === 'rejected' ? (bank ?? '') : '',
+      detail:
+        kind === 'requested' || kind === 'approved' || kind === 'rejected' || kind === 'shortfall' ? (bank ?? '') : '',
       at: list[0]!.occurredAt,
       arrivedAt: list.map((e) => e.recordedAt).sort((a, b) => Date.parse(b) - Date.parse(a))[0]!,
       events: list,

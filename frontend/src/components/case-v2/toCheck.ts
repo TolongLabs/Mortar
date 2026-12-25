@@ -1,4 +1,4 @@
-import type { CaseEvent, EventKind, Extraction, Message } from '@mortar/core'
+import { JEV_REVIEW_THRESHOLD, type CaseEvent, type EventKind, type Extraction, type Message } from '@mortar/core'
 import { currentProposal, isPaperToReview } from '@/components/bookings/MessagesPanel'
 import type { ToCheck } from './CheckStep'
 
@@ -15,7 +15,16 @@ export function itemsToCheck({
   const items: ToCheck[] = messages.flatMap((message): ToCheck[] => {
     const proposal = currentProposal(events, message.id, extractions.get(message.id) ?? null)
     return proposal?.status === 'provisional' || proposal?.status === 'disputed'
-      ? [{ kind: 'reading', id: message.id, at: proposal.recordedAt, message, proposal }]
+      ? [
+          {
+            kind: 'reading',
+            unsure: (extractions.get(message.id)?.event.confidence ?? 1) < JEV_REVIEW_THRESHOLD,
+            id: message.id,
+            at: proposal.recordedAt,
+            message,
+            proposal
+          }
+        ]
       : []
   })
   for (const event of events)
