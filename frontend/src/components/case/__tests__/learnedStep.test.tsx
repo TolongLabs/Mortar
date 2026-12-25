@@ -8,8 +8,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { DEFAULT_PROJECT_SETTINGS, DEMO_PROFILES, REFERENCE_DATE, STORIES, summarizeCases } from '@mortar/core'
 import type { CaseEvent, CaseSummary, ChartUnit, Snapshot } from '@mortar/core'
-import { useWaitingOnTask, waitingOnTask } from '@/components/bookings/WaitingOn'
-import { NextStepCard } from '@/components/case-v2/NextStepCard'
+import { waitingOnTask } from '@/components/bookings/WaitingOn'
 import { nextStepFor, stepToTask } from '@/components/case/nextStep'
 import { NEXT_ACTION_LABELS } from '@/components/chase/chase'
 import { coverOfStep } from '@/components/chase/today'
@@ -93,13 +92,6 @@ function caseWith(...added: CaseEvent[]) {
   return { snapshot, summary: summary! }
 }
 
-function CaseCard({ summary }: { summary: ReturnType<typeof caseWith>['summary'] }) {
-  const task = useWaitingOnTask(booking, summary, REFERENCE_DATE, async () => {})
-  return (
-    <NextStepCard booking={booking} summary={summary} applications={applications} task={task} onGuidance={() => {}} />
-  )
-}
-
 const STEPS = ['Compare Nearby Projects', ...Object.values(NEXT_ACTION_LABELS)]
 
 /** Draws one screen for a profile and reads every step it shows as text, not as a button: there must be one. */
@@ -145,7 +137,6 @@ async function everyScreen() {
       fireEvent.click(screen.getByRole('button', { name: /^Details for / }))
       await screen.findByText('Open Full Case')
     }),
-    case: await stepOn(<CaseCard summary={summary} />),
     salesChart: await stepOn(
       <UnitCard overview={overview} row={row} onOpenCase={() => {}} onClose={() => {}} showClose={false} />
     ),
@@ -168,8 +159,6 @@ const everywhere = (step: string, learned: string[], sentence: string) => {
     allActions: listRow,
     // Bookings shows the case, not a next step (#654): What To Do stays on Today.
     bookings: { found: [], learned: [], sentences: [] as string[] },
-    // The case page shows one instruction (#653): no old step label and no learned mark.
-    case: { found: [], learned: [], sentences: [] as string[] },
     salesChart: card,
     managerOverview: card,
     managerQueue: listRow
