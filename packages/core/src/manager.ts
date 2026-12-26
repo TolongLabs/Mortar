@@ -1,4 +1,6 @@
-import type { Assumption, Snapshot } from './types'
+import { ballInCourt } from './ball'
+import { currentCaseAssignee } from './profiles'
+import type { Assumption, Booking, CaseSummary, NextAction, Snapshot, StaffProfile, Task } from './types'
 import { DEFAULT_ASSUMPTIONS, assumptionValue } from './sim/assumptions'
 import { LIVE_OR_APPROVED, deriveCase } from './sim/cases'
 import { SPA_MISSED_AFTER_WORK_DAYS } from './sim/constants'
@@ -86,4 +88,59 @@ export function managerSuggestions(
   return result.sort(
     (a, b) => b.elapsed / b.expected - a.elapsed / a.expected || a.bookingId.localeCompare(b.bookingId)
   )
+}
+
+/**
+ * A follow-up stands while its task is open, or done with no confirmed update
+ * recorded since the Manager sent it: finishing the task without new evidence
+ * does not take the case back off the Manager's hands. An update recorded just
+ * before the close-out (Recorded An Update) answers it as well as one after.
+ * A flag can reuse an older open task, so it counts from `managerFlaggedAt`;
+ * tasks flagged before that column existed fall back to `createdAt`. With no
+ * `match`, any flag on the case counts (a case not yet overdue).
+ */
+export function standingFollowUp(
+  snapshot: Snapshot,
+  booking: Booking,
+  match: { recipient: StaffProfile | null; action: NextAction } | null
+): Task | null {
+  const standing = snapshot.tasks.filter(
+    (t) =>
+      t.bookingId === booking.id &&
+      !!t.managerFlaggedBy &&
+      (!match || (t.ownerName === match.recipient?.name && t.action === match.action)) &&
+      (t.status === 'open' ||
+        (t.status === 'done' &&
+          !snapshot.events.some(
+            (e) =>
+              e.bookingId === booking.id &&
+              e.status === 'confirmed' &&
+              e.recordedAt > (t.managerFlaggedAt ?? t.createdAt)
+          )))
+  )
+  // Rows run oldest first: an open flag beats a closed one, then the newest wins.
+  return standing.reverse().find((t) => t.status === 'open') ?? standing[0] ?? null
+}
+
+/** A case past its expected wait, the person its next move sits with and the Manager's standing follow-up on it. */
+export interface OverdueCase {
+  wait: WaitingSuggestion
+  booking: Booking
+  summary: CaseSummary
+  recipient: StaffProfile | null
+  followUp: Task | null
+}
+
+/** Every overdue case, most overdue first. The ones with no standing follow-up are the Manager's to decide. */
+export function overdueCases(snapshot: Snapshot, cases: readonly CaseSummary[]): OverdueCase[] {
+  const summaries = new Map(cases.map((c) => [c.bookingId, c]))
+  const bookings = new Map(snapshot.bookings.map((b) => [b.id, b]))
+  return managerSuggestions(snapshot).flatMap((wait) => {
+    const booking = bookings.get(wait.bookingId)
+    const summary = summaries.get(wait.bookingId)
+    if (!booking || !summary) return []
+    const recipient = currentCaseAssignee(booking, summary)
+    const action = ballInCourt(summary).nextMove ?? 'wait'
+    return [{ wait, booking, summary, recipient, followUp: standingFollowUp(snapshot, booking, { recipient, action }) }]
+  })
 }

@@ -19,6 +19,7 @@ import {
   inQueue,
   nextAction,
   modelAt,
+  overdueCases,
   NEARBY_PROJECTS,
   ourUnitTypes,
   forecastInsights,
@@ -232,8 +233,9 @@ export const TOOL_DECLARATIONS = [
   {
     name: 'get_my_queue',
     description:
-      'Lists stalled bookings, open tasks and proposals waiting for a person to confirm. Staff see their own desk. ' +
-      "The Manager can select a desk, pass 'manager' or omit desk for the whole team.",
+      'Lists the bookings to act on today, open tasks and proposals waiting for a person to confirm. Staff see their own ' +
+      "desk. The Manager can select a desk, or pass 'manager' or omit desk for the overdue bookings with no follow-up " +
+      "sent yet, with the whole team's tasks and proposals.",
     parameters: {
       type: 'object',
       properties: {
@@ -614,7 +616,9 @@ export async function runTool(
       const oneDesk = desk !== 'manager'
       const stalled = oneDesk
         ? await todayQueue(cases, snapshot, profile, desk, db)
-        : deskCases.filter((c) => c.stallReasons.length > 0).sort((a, b) => b.bookingAgeDays - a.bookingAgeDays)
+        : overdueCases(snapshot, cases)
+            .filter((c) => !c.followUp)
+            .map((c) => c.summary)
       const tasks = snapshot.tasks.filter(
         (t) => t.status === 'open' && (desk === 'manager' || deskOfOwnerRole(t.ownerRole) === desk)
       )
@@ -625,10 +629,10 @@ export async function runTool(
       const lines = [
         oneDesk
           ? `The ${desk.replace('-', ' ')} desk has ${stalled.length} booking(s) to act on today and ${tasks.length} open task(s).`
-          : `The manager desk owns ${stalled.length} stalled booking(s) and has ${tasks.length} open task(s).`,
+          : `The manager has ${stalled.length} overdue booking(s) to decide on and the team has ${tasks.length} open task(s).`,
         oneDesk
           ? `Bookings to act on today, most urgent first, in the order their screen shows them${stalled.length > 0 ? ':' : ': none.'}`
-          : `Stalled bookings waiting on this desk, longest first${stalled.length > 0 ? ':' : ': none.'}`
+          : `Overdue bookings with no follow-up sent yet, most overdue first, in the order their screen shows them${stalled.length > 0 ? ':' : ': none.'}`
       ]
       for (const c of stalled.slice(0, limit)) lines.push(bookingLine(c.bookingId, c, snapshot))
       lines.push(tasks.length > 0 ? 'Open tasks:' : 'Open tasks: none.')
