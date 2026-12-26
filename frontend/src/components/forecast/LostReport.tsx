@@ -4,6 +4,7 @@ import { StatusPill } from '@/components/ui/status-pill'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { usePersonaSafe } from '@/lib/persona'
 import { ChartBlock, HorizontalBars, StackedBar, ValueRows } from './ReportCharts'
+import { ASSIGNED_REACH_NOTE, type HistoryReach } from './forecast'
 import { FigureStrip, ReportBody, ReportPane, type ReportProps } from './ReportPane'
 import { ReportTable, ReportTableTabs, assignedToColumn, unitColumn, valueColumn } from './ReportTable'
 
@@ -99,7 +100,11 @@ function LostTables({ exits, secondBank }: Pick<ForecastInsights, 'exits' | 'sec
   )
 }
 
-function LostMethod({ exits, secondBank }: Pick<ForecastInsights, 'exits' | 'secondBank'>) {
+function LostMethod({
+  exits,
+  secondBank,
+  reach
+}: Pick<ForecastInsights, 'exits' | 'secondBank'> & { reach: HistoryReach }) {
   const { persona } = usePersonaSafe()
   const { cancelledCount, lapsedCount, valueRm, causes } = exits
   const { attemptedCount, resolvedCount, signedCount, pendingCount } = secondBank
@@ -129,15 +134,24 @@ function LostMethod({ exits, secondBank }: Pick<ForecastInsights, 'exits' | 'sec
           />
         </>
       ) : null}
-      <p>
-        {attemptedCount} bookings that went to another bank after a rejection, {completed}, {signedCount} signed, and{' '}
-        {pendingCount} still open.
-      </p>
-      <p>
-        {resolvedCount > 0
-          ? `${signedCount} of ${completed} signed. That may be too few to judge by, and does not guarantee another booking will sign.`
-          : 'No completed bookings that went to another bank after a rejection are recorded.'}
-      </p>
+      {reach === 'assigned' ? (
+        <p>
+          {attemptedCount - signedCount} unsigned bookings that went to another bank after a rejection, {pendingCount}{' '}
+          still open. How many signed is not shown here. {ASSIGNED_REACH_NOTE}
+        </p>
+      ) : (
+        <>
+          <p>
+            {attemptedCount} bookings that went to another bank after a rejection, {completed}, {signedCount} signed,
+            and {pendingCount} still open.
+          </p>
+          <p>
+            {resolvedCount > 0
+              ? `${signedCount} of ${completed} signed. That may be too few to judge by, and does not guarantee another booking will sign.`
+              : 'No completed bookings that went to another bank after a rejection are recorded.'}
+          </p>
+        </>
+      )}
       <p>
         {persona === 'manager'
           ? 'This report only counts recorded outcomes. See What To Change for the second-bank scenario.'
@@ -148,7 +162,7 @@ function LostMethod({ exits, secondBank }: Pick<ForecastInsights, 'exits' | 'sec
   )
 }
 
-export function LostReport({ title, summary, insights, scope }: ReportProps) {
+export function LostReport({ title, summary, insights, scope, reach }: ReportProps & { reach: HistoryReach }) {
   const { exits, secondBank } = insights
   const shortWindow = useMediaQuery('(max-height: 899px)')
   const held = <ValueRows title="Held Off The Market" rows={[{ label: 'Unit-Days', value: exits.unitDaysHeld }]} />
@@ -159,7 +173,7 @@ export function LostReport({ title, summary, insights, scope }: ReportProps) {
       summary={summary}
       method={
         <>
-          <LostMethod exits={exits} secondBank={secondBank} />
+          <LostMethod exits={exits} secondBank={secondBank} reach={reach} />
           {scope}
           {shortWindow ? held : null}
         </>
@@ -196,9 +210,16 @@ export function LostReport({ title, summary, insights, scope }: ReportProps) {
               </ChartBlock>
             )}
             <StackedBar
-              title={`Second Bank Tried, ${secondBank.attemptedCount}`}
+              title={
+                reach === 'assigned'
+                  ? `Unsigned After A Second Bank, ${secondBank.attemptedCount - secondBank.signedCount}`
+                  : `Second Bank Tried, ${secondBank.attemptedCount}`
+              }
               segments={[
-                { label: 'Signed', value: secondBank.signedCount, fill: 'foreground' },
+                // These desks lose a booking as it signs, so a count here would read as none signed.
+                ...(reach === 'assigned'
+                  ? []
+                  : [{ label: 'Signed', value: secondBank.signedCount, fill: 'foreground' as const }]),
                 {
                   label: 'Cancelled Or Lapsed',
                   value: secondBank.resolvedCount - secondBank.signedCount,

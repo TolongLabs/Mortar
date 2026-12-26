@@ -355,6 +355,72 @@ describe.skipIf(!TEST_DATABASE_URL)('saving streamed turns', () => {
     expect((await readThread(chat))[0]).toMatchObject({ withheld: true })
   })
 
+  // A total that names no booking stays (docs/decisions/0051-saved-mortar-ai-chats.md).
+  test.each<[string, Record<string, unknown>, RegExp]>([
+    ['find_bookings', { text: 'savetest', limit: 1 }, /(\d+) booking\(s\) match/],
+    ['get_my_queue', { limit: 1 }, /desk has (\d+) booking\(s\)/],
+    ['count_sales', {}, /"total\W+(\d+)/],
+    ['show_forecast_chart', {}, /across (\d+) eligible/]
+  ])('a total from %s stays when a counted booking is lost, and goes with one it named', async (tool, args, total) => {
+    await clean()
+    const ids = await bookings(4)
+    const { referenceDate } = (await db.snapshot()).meta
+    if (tool === 'show_forecast_chart') {
+      // Only a booking short of its day 30 is in the forecast.
+      await sql`update bookings set booking_date = ${referenceDate}::date - 5 where project = ${PROJECT}`
+    }
+    // A sale is a signed booking, and a buyer's concern puts a booking in the queue.
+    const kind = { count_sales: 'spa_signed', get_my_queue: 'buyer_hesitant' }[tool]
+    if (kind) {
+      for (const id of ids)
+        await sql`insert into events (id, booking_id, track, kind, occurred_at, recorded_at, reported_by, status, source)
+          values (${`EV-${kind}-${id}`}, ${id}, 'sales', ${kind}, '2026-10-01', '2026-10-01', 'Nurul Aina', 'confirmed', 'staff')`
+    }
+    db.forgetSnapshot()
+    // The chart needs a signing history, which this database may not hold.
+    const history = { signed: 5, resolved: 10 }
+    const on = appOn({
+      ...db,
+      snapshot: async () => {
+        const snapshot = await db.snapshot()
+        return {
+          ...snapshot,
+          forecastModel: {
+            version: 1,
+            asOf: referenceDate,
+            refreshedAt: `${referenceDate}T00:00:00Z`,
+            nextRefreshAt: `${referenceDate}T00:00:00Z`,
+            groups: {},
+            stages: [{ stage: 'booked', ...history }],
+            overall: history
+          }
+        }
+      }
+    })
+    /** Asks for the total and returns it with the bookings the tool named. */
+    const askTotal = async () => {
+      sent = []
+      replies = [calls([tool, args]), says('That is the total.')]
+      await ask({}, on)
+      const read = JSON.stringify(sent[1]!.messages.slice(-1))
+      return { count: Number(total.exec(read)?.[1]), named: [...new Set(read.match(/BK-\d+/g))] }
+    }
+    const first = await askTotal()
+    expect(first.count).toBeGreaterThan(0)
+    expect([...(await turnRows())[0]!.booking_ids].sort()).toEqual([...first.named].sort())
+    const chat = (await threads())[0]!.id
+    const lost = ids.find((id) => !first.named.includes(id))!
+    await reassign(lost)
+    expect((await readThread(chat))[0]).toMatchObject({ answer: 'That is the total.' })
+    // The lost booking was in the total.
+    expect((await askTotal()).count).toBe(first.count - 1)
+
+    if (first.named.length > 0) {
+      await reassign(first.named[0]!)
+      expect((await readThread(chat))[0]).toMatchObject({ withheld: true })
+    }
+  })
+
   test("a booking the person may not open is no dependency, even as the page's", async () => {
     const id = await booking()
     await reassign(id)
