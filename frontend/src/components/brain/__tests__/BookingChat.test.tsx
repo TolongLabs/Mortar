@@ -133,7 +133,10 @@ describe('Creating a booking in chat', () => {
     'IC: 000000-00-0001, Phone: +60 00-000 0001',
     'Details: IC: 000000-00-0001\nPhone: +60 00-000 0001',
     'From WhatsApp: Gin 000000-00-0001',
-    'From WhatsApp: Gin +60 00-000 0001'
+    'From WhatsApp: Gin +60 00-000 0001',
+    'Create a booking for Gin 000000-00-0001, separate from BK-9009',
+    'Create a booking for Gin\n000000-00-0001\nSeparate from BK-9009',
+    "Create a booking for Gin\nTel. +60 00-000 0001\nDon't assign to Farah"
   ])('keeps pasted contacts out of saved chat and the assistant: %s', async (text) => {
     await submit(text)
     await screen.findByRole('dialog')

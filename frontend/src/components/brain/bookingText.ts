@@ -81,6 +81,9 @@ export function readBookingRows(rows: SheetCell[][]): Reading {
   return reading(entries, false)
 }
 
+// Staff and buyer names in ordinary correspondence are not enough to suggest a new booking.
+const requiredDetails = new Set<SheetField>(['unit', 'priceRm', 'bookingDate', 'grossMonthlyIncomeRm'])
+
 const blockedMessage =
   'Paste only the details of one new booking, without an existing booking ID or other instructions.'
 
@@ -111,11 +114,11 @@ export function readBookingText(text: string): Reading | null {
       headers(parseCsv(data)[0]).filter(Boolean).length >= 2
     ) {
       if (blocked) return error(blockedMessage)
-      const rows = parseCsv([data, ...lines.slice(i + 1)].join('\n')).filter((row) => row.length > 1)
+      const rows = parseCsv([intro ? data : raw, ...lines.slice(i + 1)].join('\n')).filter((row) => row.length > 1)
       const result = readBookingRows(rows)
       if (result.error) return result
       entries.push(...(Object.entries(result.fields) as Entry[]))
-      request ||= intro || lines.slice(i + 1).some((s) => command.test(s.replace(leadIn, '')))
+      request ||= intro || lines.slice(i + 1).some((s) => command.test(s.trim().replace(leadIn, '')))
       return reading(entries, request)
     }
     const details = data.replace(/[?.!]$/, '')
@@ -134,7 +137,7 @@ export function readBookingText(text: string): Reading | null {
       if (buyer && !/^me$/i.test(buyer)) entries.push(['buyerName', buyer])
     }
     const contact = labels.some(
-      ({ field, end }) => (field === 'ic' || field === 'phone') && /^\+?\d/.test(details.slice(end))
+      ({ field, end }) => (field === 'ic' || field === 'phone') && /^\+?\d(?:[ -]?\d){5}/.test(details.slice(end))
     )
     hasContact ||= contact
     if (!intro && !contact && labels[0]?.start !== 0 && labels.length < 2) continue
@@ -149,14 +152,14 @@ export function readBookingText(text: string): Reading | null {
   // A row with an identifier stays local even if it lacks a name or unit.
   if (hasContact) return blocked ? error(blockedMessage) : reading(entries, request)
   // Unlabelled Malaysian ICs and phone numbers should not become a chat turn either.
-  if (!request && /(?:\b\d{6}-?\d{2}-?\d{4}\b|(?:\+60|\b01)(?:[ -]?\d){8,10}\b)/.test(input)) {
+  if (/(?:\b\d{6}[ -]?\d{2}[ -]?\d{4}\b|(?:\+60|\b01)(?:[ -]?\d){8,10}\b)/.test(input)) {
     return error('Label the IC and phone before adding them to a new booking.')
   }
   if (!request) {
     if (
       lines.length === 1 &&
-      (input.endsWith('?') || /^(?:who|which|what|how|when|where|why)\b/i.test(input)) &&
-      !entries.some(([key, value]) => (key === 'priceRm' || key === 'grossMonthlyIncomeRm') && /\d/.test(value))
+      ((entries.length < 3 && input.endsWith('?')) ||
+        /^(?:who|which|what|how|when|where|why|is|are|did|does)\b/i.test(input))
     )
       return null
     if (entries.length === 2 && entries.some(([key, value]) => key === 'unit' && /\s/.test(value))) return null
@@ -167,6 +170,7 @@ export function readBookingText(text: string): Reading | null {
       if (note) return { kind: 'suggest', fields: { buyerName: note[1], unit: note[2] } }
       return null
     }
+    if (!entries.some(([key]) => requiredDetails.has(key))) return null
     if (
       lines.length === 1 &&
       (!entries.some(([key]) => key === 'unit' || key === 'buyerName') ||

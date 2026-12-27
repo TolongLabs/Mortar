@@ -303,3 +303,16 @@ it('keeps blank outer TSV cells and understands the Booked header', () => {
     fields: { buyerName: 'Gin', bookingDate: '24/12/2026' }
   })
 })
+
+it.each([
+  'Is unit A-18-06 price RM 480,000?',
+  'Buyer Lim wants to cancel.\nSolicitor has not sent the SPA.',
+  'Who had no contact 10 days ago?'
+])('preserves ordinary chat intent for %s', (text) => expect(readBookingText(text)).toBeNull())
+
+it('preserves blank outer header cells and trims the trailing instruction', () => {
+  expect(readBookingText('Unit\tBuyer\t\nA-18-06\tGin\t\n  Create this booking')).toEqual({
+    kind: 'create',
+    fields: { unit: 'A-18-06', buyerName: 'Gin' }
+  })
+})
