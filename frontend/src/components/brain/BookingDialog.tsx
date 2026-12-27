@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { detectDateOrder, parseSheetDate, SHEET_FIELD_LABELS, unitKey, type SheetField } from '@mortar/core'
 import { DateField } from '@/components/bookings/DateField'
+import { Swap } from '@/components/ui/arrive'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -9,6 +10,7 @@ import { Fold, FoldChevron } from '@/components/ui/fold'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { fetchInventory, importBookings } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { useProjectSettings } from '@/lib/projectSettings'
@@ -62,94 +64,102 @@ export function BookingDialog({ request, onClose, onSaved, onNavigate }: Props) 
     onClose()
     onNavigate?.()
   }
-  if (!problem && suggesting) {
-    const unit = request.fields.unit?.trim()
-    return (
-      <Dialog
-        open
-        onOpenChange={(open) => {
-          if (!open) onClose()
-        }}
-      >
-        <DialogContent overlayClassName="z-[72]" className="z-[73] max-w-[440px] gap-4">
-          <MascotTile tile={40} image={28} />
-          <div className="space-y-1">
-            <DialogTitle>Do You Want To Create A New Booking?</DialogTitle>
-            <DialogDescription>
-              {unit && /^[a-z0-9-]{1,24}$/i.test(unit)
-                ? `I found booking details for unit ${unit}.`
-                : 'These look like booking details.'}{' '}
-              You can check and edit them before saving.
-            </DialogDescription>
-          </div>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={onClose}>
-              Not Now
-            </Button>
-            <Button type="button" variant="accent" onClick={() => setSuggesting(false)}>
-              Review Booking
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-    )
+  const [open, setOpen] = useState(true)
+  const dismiss = () => {
+    if (!saving) setOpen(false)
   }
+  const prompt = !problem && suggesting
+  const unit = request.fields.unit?.trim()
   return (
     <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !saving) onClose()
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) dismiss()
       }}
     >
-      <DialogContent overlayClassName="z-[72]" className="z-[73] max-h-[90dvh] max-w-[560px] gap-4 p-5 sm:p-6">
-        <div className="space-y-1 pr-9">
-          <DialogTitle>
-            {created
-              ? 'Booking Created'
-              : problem
-                ? 'New Booking'
-                : request.kind === 'help'
-                  ? 'What You Need To Create A Booking'
-                  : 'Review New Booking'}
-          </DialogTitle>
-          <DialogDescription>
-            {created
-              ? `${created} is ready to open.`
-              : (problem ??
-                'Enter the buyer, unit, booking date, price and gross monthly income. Use only sample contact details.')}
-          </DialogDescription>
-        </div>
-        {created ? (
-          <Button variant="accent" asChild>
-            <Link to={`/bookings/${created}`} onClick={leave}>
-              Open {created}
-            </Link>
-          </Button>
-        ) : problem ? (
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={onClose}>
-              Back To Chat
-            </Button>
-            {allowed && request.multiple && (
-              <Button variant="accent" asChild>
-                <Link to="/import" onClick={leave}>
-                  Add Bookings
-                </Link>
-              </Button>
-            )}
-          </div>
-        ) : (
-          <Review
-            request={request}
-            onClose={onClose}
-            onCreated={(id) => {
-              onSaved()
-              setCreated(id)
-            }}
-            saving={saving}
-            setSaving={setSaving}
-          />
+      <DialogContent
+        overlayClassName="z-[72]"
+        className={cn(
+          'z-[73] max-h-[90dvh] grid-cols-[minmax(0,1fr)] p-5 sm:p-6',
+          prompt || created || problem ? 'max-w-[440px]' : 'max-w-[560px]'
         )}
+        onCloseAutoFocus={onClose}
+      >
+        <Swap id={prompt ? 'prompt' : (created ?? 'review')} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+          {prompt ? (
+            <>
+              <MascotTile tile={40} image={28} />
+              <div className="space-y-1">
+                <DialogTitle>Do You Want To Create A New Booking?</DialogTitle>
+                <DialogDescription>
+                  {unit && /^[a-z0-9-]{1,24}$/i.test(unit)
+                    ? `I found booking details for unit ${unit}.`
+                    : 'These look like booking details.'}{' '}
+                  You can check and edit them before saving.
+                </DialogDescription>
+              </div>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button type="button" variant="secondary" onClick={dismiss}>
+                  Not Now
+                </Button>
+                <Button type="button" variant="accent" onClick={() => setSuggesting(false)}>
+                  Review Booking
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="space-y-1 pr-9">
+                <DialogTitle>
+                  {created
+                    ? 'Booking Created'
+                    : problem
+                      ? 'New Booking'
+                      : request.kind === 'help'
+                        ? 'What You Need To Create A Booking'
+                        : 'Review New Booking'}
+                </DialogTitle>
+                <DialogDescription>
+                  {created
+                    ? `${created} is ready to open.`
+                    : (problem ??
+                      'Enter the buyer, unit, booking date, price and gross monthly income. Use only sample contact details.')}
+                </DialogDescription>
+              </div>
+              {created ? (
+                <Button variant="accent" asChild>
+                  <Link to={`/bookings/${created}`} onClick={leave}>
+                    Open {created}
+                  </Link>
+                </Button>
+              ) : problem ? (
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button type="button" variant="secondary" onClick={dismiss}>
+                    Back To Chat
+                  </Button>
+                  {allowed && request.multiple && (
+                    <Button variant="accent" asChild>
+                      <Link to="/import" onClick={leave}>
+                        Add Bookings
+                      </Link>
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <Review
+                  request={request}
+                  onClose={dismiss}
+                  onCreated={(id) => {
+                    onSaved()
+                    setCreated(id)
+                  }}
+                  saving={saving}
+                  setSaving={setSaving}
+                />
+              )}
+            </>
+          )}
+        </Swap>
       </DialogContent>
     </Dialog>
   )
