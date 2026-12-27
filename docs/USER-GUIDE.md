@@ -195,18 +195,20 @@ Who can open it: every signed-in persona.
 
 Mortar AI has two places: the **Mortar AI** page, where you land after sign-in, and the `Ask Mortar AI` panel on every dashboard page. The switch `Mortar AI` / `Dashboard` moves between the two views and keeps your thread. The sidebar stays in place, and only the part under `Search` changes: your threads on Mortar AI, or `Add`, `Ask` and the page links on the dashboard. With the sidebar collapsed, one button goes to the other view.
 
-**Create one booking from chat.** As Sales Admin or Manager, ask `What do I need to create a booking?` in either chat. You can also paste five labelled lines, or a CSV header and one row. For example:
+**Create one booking from chat.** As Sales Admin or Manager, ask `What do I need to create a booking?` or say `Create a booking for Gin` to open a form in either chat. You can also start with details alone.
+
+1. Paste labelled lines like the ones below, or a table with a header and one row. Press Send. To use a file, drop it on the chat or select **+** on the Mortar AI page or the paperclip in the Ask panel. Use CSV, XLSX, TSV or TXT up to 10 MB. For XLSX, put the booking in the first worksheet. Use **Add Bookings** for multiple rows.
+2. When Mortar recognises booking details without a direct request, select **Review Booking** or **Not Now**. The file and recognised booking details stay out of the assistant and saved chat.
+3. Check the five fields and fill any gaps. Open **Buyer And Assignment Details** to match the sample IC and phone to the buyer's documents. Blank contact and background fields use the sample values shown.
+4. Select **Create Booking** to save and open the new case from its link. **Cancel** discards edits to the form and keeps the original typed message.
 
 ```text
-Create a booking
 Unit A-18-06
 Buyer Gin
 Price RM 480,000
 Booked 24/12/2026
 Income RM 8,200
 ```
-
-Check the unit, buyer, price, booking date and gross monthly income. Fill any gaps in the review. Use **Buyer And Assignment Details** to supply the sample IC and phone that match the buyer's demo documents. Blank contact and background fields use sample values. Select **Create Booking** once, then open the new booking from its link. **Cancel** discards review edits and returns to your original message. The review stays out of saved chat history.
 
 The page opens on **Today**, your one thread: a question box, three suggested questions as cards, then `Waiting For Your Check` and `Needs You Today`, your queue, with their first three rows. It fits any window without scrolling: in a small one it shows fewer rows or none. Select a card's title to open every row. After your first question the box moves to the bottom, and the cards become lists in a side pane at the right: `Bookings` the answers named, each opening its booking, today's `Threads`, `Waiting For Your Check` and `Needs You Today`. Select a heading to fold its list. The button at the top right, with the count of what needs you, opens and closes the pane, and this device remembers your choice. On a phone or in a narrow window the pane opens over the chat, and a question you were typing is still there when you close it. A booking's thread and an earlier day list only `Bookings`. An approved task joins the queue. Select **Today** in the sidebar at any time to go back to the question box and the end of your newest answer.
 

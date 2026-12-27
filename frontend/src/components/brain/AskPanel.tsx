@@ -22,6 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { DialogClose, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { assistantPage } from './assistantPage'
 import { ChatThread, ThreadStatus } from './ChatThread'
+import { ChatDropZone } from './ChatDropZone'
 import { Composer } from './Composer'
 import { MascotTile } from './Mascot'
 import { SuggestionChips } from './SuggestionChips'
@@ -94,7 +95,7 @@ function AskPanelBody({
   const empty = turns.length === 0 && !thinking && !threadLoading && !failed
 
   return (
-    <>
+    <ChatDropZone composer={composer} className="relative flex min-h-0 flex-1 flex-col">
       {loading && !snapshot ? (
         <div className="min-h-0 flex-1 overflow-y-auto px-6">
           <div className="mx-auto w-full max-w-[640px] pt-6">
@@ -173,7 +174,7 @@ function AskPanelBody({
         onStop={() => sessions.stop(chat.id)}
         hint="Enter to send · Shift+Enter for a new line · Esc to close"
       />
-    </>
+    </ChatDropZone>
   )
 }
 

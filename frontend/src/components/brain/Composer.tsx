@@ -53,7 +53,9 @@ export function Composer({
         <BookingDialog
           request={composer.bookingRequest}
           onClose={composer.closeBooking}
-          onSaved={() => setDraft('')}
+          onSaved={() => {
+            if (!composer.bookingRequest?.fromFile) setDraft('')
+          }}
           onNavigate={onNavigate}
         />
       )}
@@ -130,8 +132,8 @@ export function Composer({
                     variant="ghost"
                     size="icon"
                     onClick={() => fileRef.current?.click()}
-                    disabled={!context}
-                    aria-label="Attach A Photo Or A Scan"
+                    disabled={!context || composer.reading}
+                    aria-label="Attach A Booking Sheet, Photo Or Scan"
                     className="size-9 shrink-0 rounded-full text-v2-text-secondary hover:bg-v2-hover hover:text-v2-text"
                   >
                     {multiline ? (
@@ -141,7 +143,7 @@ export function Composer({
                     )}
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Attach A Photo Or A Scan</TooltipContent>
+                <TooltipContent>Attach A Booking Sheet, Photo Or Scan</TooltipContent>
               </Tooltip>
             </TooltipProvider>
             <textarea
@@ -170,7 +172,7 @@ export function Composer({
                     ref={sendRef}
                     type={busy ? 'button' : 'submit'}
                     size="icon"
-                    disabled={!busy && (!context || draft.trim().length === 0)}
+                    disabled={!busy && (!context || composer.reading || draft.trim().length === 0)}
                     aria-label={busy ? 'Stop' : 'Ask'}
                     onPointerDown={() => (pressedStop.current = busy)}
                     onClick={
@@ -201,8 +203,11 @@ export function Composer({
               </Tooltip>
             </TooltipProvider>
           </div>
-          {/* The browser cannot open a file picker without one; it is the mechanism
-            the Attach button triggers, never a control in its own right. */}
+          {composer.reading && (
+            <p role="status" className="text-sm text-v2-text-secondary">
+              Reading Booking File...
+            </p>
+          )}
           <input
             ref={fileRef}
             type="file"
@@ -210,10 +215,14 @@ export function Composer({
             className="sr-only"
             tabIndex={-1}
             aria-hidden="true"
-            onChange={(e) => attach(e.target.files?.[0] ?? null)}
+            onChange={(e) => void attach(e.target.files)}
           />
 
-          {imageError && <p className="text-[13px] leading-[18px] text-v2-danger-fg">{imageError}</p>}
+          {imageError && (
+            <p role="alert" className="text-[13px] leading-[18px] text-v2-danger-fg">
+              {imageError}
+            </p>
+          )}
           {hint && (
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[12px] leading-4 text-v2-text-muted">
               <p>{hint}</p>

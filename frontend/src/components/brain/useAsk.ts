@@ -5,7 +5,8 @@ import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import type { AssistantAbout, AssistantBlock, AssistantImage, AssistantPage } from '@/lib/api'
 import type { Chat, ChatSessions, Turn } from './chatSessions'
-import { readBookingText } from './bookingText'
+import { BOOKING_FILE_ACCEPT, isBookingFile, readBookingFile } from './bookingFile'
+import { readBookingText, type Reading } from './bookingText'
 
 /** Questions offered on Today before anything is asked, and again after one misses: `What Needs Me Today?` first. */
 const QUESTIONS = 3
@@ -13,7 +14,7 @@ const QUESTIONS = 3
 /** A photographed bank letter. Matched on the declared type and re-checked against the bytes. */
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024
-export const ACCEPT = 'image/png,image/jpeg,image/webp'
+export const ACCEPT = [...IMAGE_TYPES, BOOKING_FILE_ACCEPT].join(',')
 
 function readableSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
@@ -59,7 +60,9 @@ export function useAsk(
   const [imageError, setImageError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const fieldRef = useRef<HTMLTextAreaElement>(null)
-  const [bookingRequest, setBookingRequest] = useState<ReturnType<typeof readBookingText>>(null)
+  const [bookingRequest, setBookingRequest] = useState<(Reading & { fromFile?: boolean }) | null>(null)
+  const [reading, setReading] = useState(false)
+  const readToken = useRef(0)
 
   // The shared calculated context is built once per snapshot.
   const context = useMemo(() => (snapshot ? askContext(snapshot, chat.bookingId) : null), [snapshot, chat.bookingId])
@@ -81,34 +84,60 @@ export function useAsk(
   const [pageOff, setPageOff] = useState(false)
   const shownPage = pageOff ? undefined : page
 
-  const attach = useCallback((file: File | null) => {
-    // Emptied once read, so the same photo can be chosen again later.
-    if (fileRef.current) fileRef.current.value = ''
-    if (!file) return
-    const mime = IMAGE_TYPES.find((type) => type === file.type)
-    if (!mime) {
-      setImageError('That File Is Not An Image. Attach A Photo Or A Scan.')
-      return
-    }
-    if (file.size > MAX_IMAGE_BYTES) {
-      setImageError(`That Image Is ${readableSize(file.size)}. The Limit Is 4 MB.`)
-      return
-    }
-    const reader = new FileReader()
-    reader.onload = () => {
-      const data = String(reader.result ?? '').split(',')[1] ?? ''
-      if (data.length === 0) {
-        setImageError('That Image Could Not Be Read. Try Another One.')
+  const attach = useCallback(
+    async (files: FileList | null) => {
+      const file = files?.[0]
+      const multiple = files && files.length > 1
+      if (fileRef.current) fileRef.current.value = ''
+      if (!file || bookingRequest) return
+      const token = ++readToken.current
+      setReading(false)
+      if (multiple) {
+        setImageError('Choose one file at a time.')
         return
       }
       setImageError(null)
-      // The data URL the reader already produced previews the image, so nothing
-      // is held in an object URL that has to be revoked.
-      setImage({ name: file.name, preview: reader.result as string, data: { mimeType: mime, data } })
-    }
-    reader.onerror = () => setImageError('That Image Could Not Be Read. Try Another One.')
-    reader.readAsDataURL(file)
-  }, [])
+      if (isBookingFile(file)) {
+        if (image) {
+          setImageError('Remove the photo before adding a booking sheet.')
+          return
+        }
+        setReading(true)
+        const request = await readBookingFile(file)
+        if (token !== readToken.current) return
+        setReading(false)
+        setBookingRequest({ ...request, fromFile: true })
+        return
+      }
+      const mime = IMAGE_TYPES.find((type) => type === file.type)
+      if (!mime) {
+        setImageError('That File Is Not An Image Or A Booking Sheet. Choose CSV, XLSX, TSV, TXT, PNG, JPG Or WebP.')
+        return
+      }
+      if (file.size > MAX_IMAGE_BYTES) {
+        setImageError(`That Image Is ${readableSize(file.size)}. The Limit Is 4 MB.`)
+        return
+      }
+      const reader = new FileReader()
+      reader.onload = () => {
+        if (token !== readToken.current) return
+        const data = String(reader.result ?? '').split(',')[1] ?? ''
+        if (data.length === 0) {
+          setImageError('That Image Could Not Be Read. Try Another One.')
+          return
+        }
+        setImageError(null)
+        // The data URL the reader already produced previews the image, so nothing
+        // is held in an object URL that has to be revoked.
+        setImage({ name: file.name, preview: reader.result as string, data: { mimeType: mime, data } })
+      }
+      reader.onerror = () => {
+        if (token === readToken.current) setImageError('That Image Could Not Be Read. Try Another One.')
+      }
+      reader.readAsDataURL(file)
+    },
+    [bookingRequest, image]
+  )
 
   const dropImage = useCallback(() => {
     setImage(null)
@@ -129,7 +158,7 @@ export function useAsk(
 
   const ask = useCallback(
     async (question: string) => {
-      if (!question.trim() || !context || chat.pending) return
+      if (!question.trim() || !context || chat.pending || reading || bookingRequest) return
       // Read new bookings before the assistant can match a name to an existing case or save the pasted details.
       const request = readBookingText(question)
       if (request) {
@@ -137,15 +166,17 @@ export function useAsk(
           setImageError('Remove the photo before starting a booking. Paste the booking details as text.')
           return
         }
+        ++readToken.current
         setBookingRequest(request)
         return
       }
+      if (image) setImageError(null)
       setDraft('')
       const sent = await submit(question, image?.data)
       // A photo attached since then belongs to the next question.
       if (sent) setImage((now) => (now === image ? null : now))
     },
-    [submit, context, chat.pending, image]
+    [submit, context, chat.pending, image, reading, bookingRequest]
   )
 
   /** A question the person did not type, leaving what they typed or attached alone. */
@@ -161,6 +192,7 @@ export function useAsk(
     draft,
     setDraft,
     bookingRequest,
+    reading,
     closeBooking: () => setBookingRequest(null),
     image,
     imageError,

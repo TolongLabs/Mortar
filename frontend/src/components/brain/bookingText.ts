@@ -1,126 +1,157 @@
-import { parseCsv, SHEET_FIELD_LABELS, type SheetField } from '@mortar/core'
+import { parseCsv, parseSheetDate, sheetFieldForHeader, type SheetCell, type SheetField } from '@mortar/core'
 
 export type BookingFields = Partial<Record<SheetField, string>>
-type Reading = { kind: 'help' | 'create'; fields: BookingFields; error?: string }
+export type Reading = { kind: 'help' | 'create' | 'suggest'; fields: BookingFields; error?: string; multiple?: boolean }
 
-const labels = new Map<string, SheetField>([
-  ['unit no', 'unit'],
-  ['unit number', 'unit'],
-  ['buyer', 'buyerName'],
-  ['purchaser', 'buyerName'],
-  ['purchaser name', 'buyerName'],
-  ['name', 'buyerName'],
-  ['ic', 'ic'],
-  ['ic no', 'ic'],
-  ['nric', 'ic'],
-  ['mykad', 'ic'],
-  ['phone number', 'phone'],
-  ['mobile', 'phone'],
-  ['spa price', 'priceRm'],
-  ['purchase price', 'priceRm'],
-  ['selling price', 'priceRm'],
-  ['booked', 'bookingDate'],
-  ['booked on', 'bookingDate'],
-  ['date booked', 'bookingDate'],
-  ['income', 'grossMonthlyIncomeRm'],
-  ['monthly income', 'grossMonthlyIncomeRm'],
-  ['gross income', 'grossMonthlyIncomeRm'],
-  ['commitments', 'monthlyCommitmentsRm'],
-  ['agent', 'salesOwner'],
-  ['law firm', 'legalFirm']
-])
-for (const field of Object.keys(SHEET_FIELD_LABELS) as SheetField[]) {
-  labels.set(SHEET_FIELD_LABELS[field].toLowerCase(), field)
+const leadIn =
+  /^(?:(?:can|could|would) (?:you|i) |i (?:want|need|would like) to |i['’]d like to )?(?:please )?(?:help me (?:to )?)?/i
+const command =
+  /^(?:(?:create|make|add|import|start) (?:this as )?(?:(?:a|this) )?(?:new )?|open (?:up )?(?:a (?:new )?|new )|new )(?:booking|case)\b/i
+const requirements =
+  /^(?:how (?:do i|can i|to)|(?:what|which)(?: (?:data|fields|information|details))? (?:do (?:i|you|we) need|(?:is|are) (?:required|needed))) (?:to |for )?(?:(?:create|add|import|start|open) (?:a )?(?:new )?|a new )(?:booking|case)\s*\??$/i
+
+function error(message: string): Reading {
+  return { kind: 'create', fields: {}, error: message }
 }
 
-const names = [...labels.keys()].sort((a, b) => b.length - a.length).join('|')
-const label = new RegExp(String.raw`(?:^|[\s,;|])(${names})\b(?: *\(rm\))?(?: *[:=] *|[ \t]+)`, 'gi')
+// Try the longest header first, so "Buyer Name" wins over "Buyer".
+function lineLabels(line: string, flat: boolean) {
+  const labels: { field: SheetField; start: number; end: number }[] = []
+  let end = 0
+  for (const match of line.matchAll(/(?:^|[\s,;|])(?=([a-z]+(?:[ /-][a-z]+){0,3}))/gi)) {
+    if (match.index < end) continue
+    const words = match[1].split(' ')
+    while (words.length) {
+      const name = words.join(' ')
+      words.pop()
+      if (/ rm$/i.test(name)) continue
+      const field = /^booked$/i.test(name) ? 'bookingDate' : sheetFieldForHeader(name)
+      if (!field) continue
+      const offset = match.index + match[0].length + name.length
+      const separator = line.slice(offset).match(/^(?: *\(rm\))?( *[:=] *|[ \t]+)/i)
+      if (!separator) continue
+      if (match.index && !separator[1].trim()) {
+        if (!flat || labels[labels.length - 1]?.field === field) break
+        if (field === 'priceRm' && !/^(?:rm\s*)?\d/i.test(line.slice(offset + separator[0].length))) break
+      }
+      end = offset + separator[0].length
+      labels.push({ field, start: match.index, end })
+      break
+    }
+  }
+  return labels
+}
 
-const command =
-  /^(?:(?:can|could|would) you |i (?:want|need) to )?(?:please )?(?:(?:create|add|import|start) (?:this as )?(?:(?:a|this) )?(?:new )?|open (?:up )?(?:a (?:new )?|new )|new )(?:booking|case)\b/i
-const requirements =
-  /^(?:what|which|how)\b.*\b(?:(?:create|add|import|start|open) (?:a )?(?:new )?|new )(?:booking|case)\b/i
+type Entry = [SheetField, string]
+
+function reading(entries: Entry[], request: boolean): Reading {
+  const fields: BookingFields = {}
+  for (const [field, value] of entries) {
+    if (fields[field] && fields[field] !== value)
+      return error('A field has conflicting values. Paste one value per field.')
+    fields[field] = value
+  }
+  return { kind: request ? 'create' : 'suggest', fields }
+}
+
+function headers(row: SheetCell[]) {
+  return row.map((cell) => sheetFieldForHeader(String(cell ?? '')))
+}
+
+export function readBookingRows(rows: SheetCell[][]): Reading {
+  const index = rows.findIndex((row) => headers(row).filter(Boolean).length >= 2)
+  if (index < 0) return error('Include a header with booking fields such as Unit and Buyer.')
+  const columns = headers(rows[index])
+  const records = rows.slice(index + 1).filter((row) => row.some((cell) => String(cell ?? '').trim()))
+  if (records.length > 1)
+    return { ...error('For multiple bookings, use Add Bookings to review the whole sheet.'), multiple: true }
+  if (records.length !== 1 || records[0].length !== columns.length) {
+    return error('Include a header and one booking row with the same number of columns.')
+  }
+  const entries: Entry[] = []
+  columns.forEach((field, j) => {
+    if (!field) return
+    const cell = records[0][j]
+    const value =
+      field === 'bookingDate' && (typeof cell === 'number' || cell instanceof Date)
+        ? parseSheetDate(cell)
+        : String(cell ?? '').trim()
+    if (value) entries.push([field, value])
+  })
+  return reading(entries, false)
+}
+
+const blockedMessage =
+  'Paste only the details of one new booking, without an existing booking ID or other instructions.'
 
 export function readBookingText(text: string): Reading | null {
   const input = text.trim()
-  const negated = /\b(?:do not|don['’]t|never|not to)\b/i.test(input)
-  const existing = /\bBK-\d+\b/i.test(input)
-  if (negated || existing) {
-    if (input.includes('\n') && [...input.matchAll(label)].length >= 2) {
-      return {
-        kind: 'create',
-        fields: {},
-        error: 'Paste only the details of one new booking, without an existing booking ID or other instructions.'
-      }
+  const blocked = /\b(?:do not|don['’]t|never|not to|BK-\d+)\b/i.test(input)
+  if (!blocked && requirements.test(input)) return { kind: 'help', fields: {} }
+  const lines = input
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+  const entries: Entry[] = []
+  let request = false
+  for (const [i, line] of lines.entries()) {
+    const instruction = line.replace(leadIn, '')
+    const book = instruction.match(/^book (?:unit )?([a-z0-9]+-\d+[a-z]?-\d+[a-z]?) for (.+?)[?.!]?$/i)
+    if (book && !blocked) {
+      request = true
+      entries.push(['unit', book[1]], ['buyerName', book[2]])
+      continue
     }
-    return null
-  }
-  if (
-    requirements.test(input) &&
-    /^(?:how (?:do|can|to)|.*\b(?:need|needed|required|requirements|details|fields|information))\b/i.test(input)
-  ) {
-    return { kind: 'help', fields: {} }
-  }
-
-  const lastLine = input.lastIndexOf('\n') + 1
-  const suffix = input
-    .slice(lastLine)
-    .trim()
-    .replace(/[?.!]$/, '')
-  const trailing = lastLine > 0 && suffix.match(command)?.[0] === suffix
-  const request = trailing || command.test(input)
-  if (!request && input.endsWith('?')) return null
-
-  const data = trailing ? input.slice(0, lastLine).trim() : input.replace(command, '').replace(/^[\s:,;-]+/, '')
-  const fields: BookingFields = {}
-  let conflict = false
-  function add(field: SheetField | undefined, raw: string) {
-    const value = raw.trim()
-    if (!field || !value) return
-    if (fields[field] && fields[field] !== value) conflict = true
-    fields[field] = value
-  }
-
-  const [header, ...rows] = parseCsv(data)
-  const columns =
-    header?.map((cell) =>
-      labels.get(
-        cell
-          .trim()
-          .toLowerCase()
-          .replace(/ *\(rm\)$/, '')
-      )
-    ) ?? []
-  if (columns.filter(Boolean).length >= 2 && (columns.includes('unit') || columns.includes('buyerName'))) {
-    const records = rows.filter((row) => row.some((cell) => cell.trim()))
-    if (records.length !== 1 || records[0].length !== columns.length) {
-      return {
-        kind: 'create',
-        fields: {},
-        error: 'Paste a header and one booking row with the same number of columns.'
-      }
+    const intro = command.test(instruction)
+    const data = (intro ? instruction.replace(command, '') : line).replace(/^[\s:,;-]+/, '')
+    if (i + 1 < lines.length && /[;,\t]/.test(data) && headers(parseCsv(data)[0]).filter(Boolean).length >= 2) {
+      if (blocked) return error(blockedMessage)
+      const rows = parseCsv([data, ...lines.slice(i + 1)].join('\n')).filter((row) => row.length > 1)
+      const result = readBookingRows(rows)
+      if (result.error) return result
+      entries.push(...(Object.entries(result.fields) as Entry[]))
+      request ||= intro || lines.slice(i + 1).some((s) => command.test(s.replace(leadIn, '')))
+      return reading(entries, request)
     }
-    records[0].forEach((value, i) => add(columns[i], value))
-  } else {
-    const details = data.replace(/[?.]$/, '')
-    const matches = [...details.matchAll(label)]
-    if (!request && matches[0]?.index !== 0) return null
-    const prefix = details.slice(0, matches[0]?.index)
-    if (/^for\s+/i.test(prefix))
-      add(
-        'buyerName',
-        prefix
-          .replace(/^for\s+/i, '')
-          .trim()
-          .replace(/[:,;|]$/, '')
-      )
-    matches.forEach((match, i) => {
-      const value = details.slice(match.index + match[0].length, matches[i + 1]?.index).trim()
-      add(labels.get(match[1].toLowerCase()), value.replace(/[,;|]$/, ''))
+    const details = data.replace(/[?.!]$/, '')
+    const labels = lineLabels(details, lines.length === 1)
+    const prefix = details
+      .slice(0, labels[0]?.start)
+      .trim()
+      .replace(/\b(?:with (?:the |these )?(?:following )?details|please|on|at|in|for)$/i, '')
+      .trim()
+    if (intro && (!prefix || /^for\b/i.test(prefix))) {
+      request = true
+      const buyer = prefix
+        .replace(/^for\b/i, '')
+        .replace(/[:,;|]$/, '')
+        .trim()
+      if (buyer && !/^me$/i.test(buyer)) entries.push(['buyerName', buyer])
+    }
+    if (!intro && labels[0]?.start !== 0 && labels.length < 2) continue
+    labels.forEach(({ field, end }, j) => {
+      const value = details
+        .slice(end, labels[j + 1]?.start)
+        .trim()
+        .replace(/[,;|]$/, '')
+      if (value) entries.push([field, value])
     })
-    if (!request && (!(fields.unit || fields.buyerName) || (Object.keys(fields).length < 2 && !conflict))) return null
   }
-  if (conflict)
-    return { kind: 'create', fields: {}, error: 'A field has conflicting values. Paste one value per field.' }
-  return { kind: 'create', fields }
+  if (blocked) return entries.length >= 2 ? error(blockedMessage) : null
+  if (!request) {
+    if (entries.length < 2) {
+      const note = input.match(
+        /^([a-z][a-z .'-]{0,50}?) (?:wants to book|booked|is booking) (?:unit )?([a-z0-9]+-\d+[a-z]?-\d+[a-z]?)[.!]?$/i
+      )
+      if (note) return { kind: 'suggest', fields: { buyerName: note[1], unit: note[2] } }
+      return null
+    }
+    if (
+      lines.length === 1 &&
+      (!entries.some(([key]) => key === 'unit' || key === 'buyerName') ||
+        (entries.length === 2 && !/[:=,;|]/.test(input)))
+    )
+      return null
+  }
+  return reading(entries, request)
 }

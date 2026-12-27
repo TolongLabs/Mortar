@@ -5,6 +5,7 @@ import { DEFAULT_PROJECT_SETTINGS, profileForPersona, type Persona } from '@mort
 import { importBookings } from '@/lib/api'
 import { PersonaProvider } from '@/lib/persona'
 import { snapshot } from '@/pages/__tests__/mockSnapshot'
+import { ChatDropZone } from '../ChatDropZone'
 import { Composer } from '../Composer'
 import { useChatSessions, type ChatSessions } from '../chatSessions'
 import { useAsk } from '../useAsk'
@@ -33,7 +34,11 @@ Income RM 8,200`
 function Chat({ multiline }: { multiline: boolean }) {
   const sessions = useChatSessions()
   const composer = useAsk({ ...sessions, send }, sessions.today)
-  return <Composer composer={composer} busy={false} onStop={vi.fn()} multiline={multiline} />
+  return (
+    <ChatDropZone composer={composer} className="chat">
+      <Composer composer={composer} busy={false} onStop={vi.fn()} multiline={multiline} />
+    </ChatDropZone>
+  )
 }
 
 async function submit(question: string, persona: Persona = 'sales-admin', multiline = true) {
@@ -79,6 +84,7 @@ describe('Creating a booking in chat', () => {
     expect((await screen.findByRole('link')).getAttribute('href')).toBe('/bookings/BK-9912')
     expect(screen.getByLabelText('Ask about your bookings')).toHaveProperty('value', '')
     expect(importBookings).toHaveBeenCalledTimes(1)
+    expect(refresh).toHaveBeenCalledTimes(1)
     expect(vi.mocked(importBookings).mock.calls[0][0]).toMatchObject({
       source: 'Mortar AI',
       reportedBy: profileForPersona(persona).name,
@@ -92,6 +98,61 @@ describe('Creating a booking in chat', () => {
       ]
     })
     expect(send).not.toHaveBeenCalled()
+  })
+
+  it.each(['drop', 'picker'])(
+    'asks before reviewing a local sheet via %s and leaves the typed message alone',
+    async (mode) => {
+      await submit('')
+      const text = 'Unit,Buyer\nA-18-06,Gin'
+      const sheet = Object.assign(new File([text], 'bookings.csv'), { text: async () => text })
+      const box = screen.getByLabelText('Ask about your bookings')
+      fireEvent.change(box, { target: { value: 'A separate question' } })
+      if (mode === 'drop') {
+        const dataTransfer = { files: [sheet], types: ['Files'] }
+        fireEvent.dragOver(box, { dataTransfer })
+        expect(screen.getByText(/Drop A Booking Sheet/)).toBeTruthy()
+        fireEvent.drop(box, { dataTransfer })
+      } else {
+        const input = document.querySelector('input[type=file]') as HTMLInputElement
+        expect(input.accept).toContain('.xlsx')
+        fireEvent.change(input, { target: { files: [sheet] } })
+      }
+      fireEvent.click(await screen.findByRole('button', { name: 'Review Booking' }))
+      expect(screen.getByLabelText('Buyer Name')).toHaveProperty('value', 'Gin')
+      expect(screen.getByLabelText('Unit')).toHaveProperty('value', 'A-18-06')
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(box).toHaveProperty('value', 'A separate question')
+      expect(importBookings).not.toHaveBeenCalled()
+      expect(send).not.toHaveBeenCalled()
+    }
+  )
+
+  it('keeps a declined paste out of both the assistant and imports', async () => {
+    const paste = details.slice(details.indexOf('Unit'))
+    await submit(paste)
+    fireEvent.click(await screen.findByRole('button', { name: 'Not Now' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByLabelText('Ask about your bookings')).toHaveProperty('value', paste)
+    expect(importBookings).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('preserves optional details across folds and resets the outlier check on edits', async () => {
+    await submit(details.replace('8,200', '1'))
+    const toggle = await screen.findByRole('button', { name: 'Buyer And Assignment Details' })
+    fireEvent.click(toggle)
+    fireEvent.change(screen.getByLabelText('Age'), { target: { value: '29' } })
+    fireEvent.click(toggle)
+    fireEvent.click(toggle)
+    expect(screen.getByLabelText('Age')).toHaveProperty('value', '29')
+    const confirm = screen.getByRole('button', { name: 'Create Booking' })
+    expect(confirm).toHaveProperty('disabled', true)
+    fireEvent.click(await screen.findByRole('checkbox'))
+    expect(confirm).toHaveProperty('disabled', false)
+    fireEvent.change(screen.getByLabelText('Age'), { target: { value: '30' } })
+    expect(confirm).toHaveProperty('disabled', true)
+    expect(importBookings).not.toHaveBeenCalled()
   })
 
   it('keeps corrections after an import failure and lets the user retry', async () => {

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { readBookingText } from '../bookingText'
+import { readBookingRows, readBookingText } from '../bookingText'
 
 it.each([
   'Open up a booking for Gin',
@@ -54,7 +54,7 @@ it.each([
 })
 it.each(['\n', ' ', ', '])('reads fields separated by %j', (separator) => {
   expect(readBookingText(lines.join(separator))).toEqual({
-    kind: 'create',
+    kind: 'suggest',
     fields: {
       unit: 'A-18-06',
       buyerName: 'Gin Tan',
@@ -146,4 +146,124 @@ it('keeps a quoted CSV buyer name that contains the delimiter', () => {
     buyerName: 'Gin, Tan',
     priceRm: '480,000'
   })
+})
+
+it.each([
+  'New booking count this month?',
+  'Which documents are needed for a new booking?',
+  'Unit A-18-06 buyer wants to cancel',
+  'I don’t understand why\nthe buyer thinks the price is wrong',
+  'For BK-9009\ncan the buyer change the date?'
+])('leaves ordinary questions and updates in chat', (text) => expect(readBookingText(text)).toBeNull())
+
+it('keeps labelled data local even with an introduction and a trailing question', () => {
+  expect(
+    readBookingText(
+      'Here is a booking:\nUnit A-18-06\nBuyer Gin Price Tan\nIC 000000-00-0001\nSolicitor Lim Law Firm LLP\nUnknown detail\nDate 24/12/2026\nCan you check this?'
+    )
+  ).toEqual({
+    kind: 'suggest',
+    fields: {
+      unit: 'A-18-06',
+      buyerName: 'Gin Price Tan',
+      ic: '000000-00-0001',
+      legalFirm: 'Lim Law Firm LLP',
+      bookingDate: '24/12/2026'
+    }
+  })
+})
+
+it.each([',', '\t'])('uses sheet aliases for an embedded table', (separator) => {
+  const data = 'Buyer,Contact,Salary,Date,Bank\nGin,+60 00-000 0001,8200,24/12/2026,Sample Bank'.replaceAll(
+    ',',
+    separator
+  )
+  expect(readBookingText('Please help:\n' + data + '\nWhat is missing?')).toEqual({
+    kind: 'suggest',
+    fields: {
+      buyerName: 'Gin',
+      phone: '+60 00-000 0001',
+      grossMonthlyIncomeRm: '8200',
+      bookingDate: '24/12/2026',
+      bankApplied: 'Sample Bank'
+    }
+  })
+})
+
+it('intercepts contact details even without a buyer name or unit', () => {
+  expect(readBookingText('Here are the details:\nIC 000000-00-0001\nContact +60 00-000 0001')?.kind).toBe('suggest')
+})
+
+it.each(['Can you open up a booking for Gin?', 'I want to create a booking', 'Book unit A-18-06 for Gin'])(
+  'opens directly for %s',
+  (text) => expect(readBookingText(text)?.kind).toBe('create')
+)
+
+it('reads a plain booking instruction', () =>
+  expect(readBookingText('Book unit A-18-06 for Gin')?.fields).toEqual({ unit: 'A-18-06', buyerName: 'Gin' }))
+
+it.each([
+  'Unit A-18-06 buyer status',
+  'Buyer Lim financing status',
+  'Name every buyer waiting on a bank',
+  'Unit, buyer, and price for Lim'
+])('passes through %s', (text) => expect(readBookingText(text)).toBeNull())
+
+it('stops single-line data mixed with a lookup locally', () => {
+  expect(readBookingText('Unit A-18-06, Buyer Gin, IC 000000-00-0001, separate from BK-9009')?.error).toBeTruthy()
+})
+
+it('reads uploaded numeric values and date cells', () => {
+  expect(
+    readBookingRows([
+      ['Bookings'],
+      ['Unit', 'Buyer', 'Price', 'Date'],
+      ['A-18-06', 'Gin', 480000, new Date('2026-12-24')]
+    ])
+  ).toEqual({
+    kind: 'suggest',
+    fields: { unit: 'A-18-06', buyerName: 'Gin', priceRm: '480000', bookingDate: '2026-12-24' }
+  })
+})
+it('rejects unsupported uploads locally', () => {
+  expect(readBookingRows([['unknown'], ['Gin']]).error).toBeTruthy()
+  expect(
+    readBookingRows([
+      ['Unit', 'Buyer'],
+      ['A-18-06', 'Gin'],
+      ['A-18-07', 'Tan']
+    ]).error
+  ).toBeTruthy()
+})
+
+it('keeps a table without buyer or unit fields local', () => {
+  expect(readBookingText('IC,Phone\n000000-00-0001,+60 00-000 0001')?.kind).toBe('suggest')
+})
+
+it('protects single-line data with an introductory note and a booking ID', () => {
+  expect(readBookingText('Compare BK-9009 with Unit A-18-06, Buyer Gin, IC 000000-00-0001')?.error).toBeTruthy()
+})
+
+it('keeps names and firms intact in a flattened message', () => {
+  expect(readBookingText('Unit A-18-06 Buyer Gin Price Tan Solicitor Lim Law Firm LLP')?.fields).toEqual({
+    unit: 'A-18-06',
+    buyerName: 'Gin Price Tan',
+    legalFirm: 'Lim Law Firm LLP'
+  })
+})
+
+it.each([
+  'Can you help me create a booking for Gin?',
+  'Please make a new booking for Gin',
+  "I'd like to open up a booking for Gin",
+  'I would like to create a booking for Gin please'
+])('understands a conversational request: %s', (text) => {
+  expect(readBookingText(text)).toEqual({ kind: 'create', fields: { buyerName: 'Gin' } })
+})
+
+it('distinguishes asking for a booking from a note about one', () => {
+  const fields = { buyerName: 'Gin', unit: 'A-18-06' }
+  expect(readBookingText('Create a booking for Gin at unit A-18-06')).toEqual({ kind: 'create', fields })
+  expect(readBookingText('Gin wants to book unit A-18-06')).toEqual({ kind: 'suggest', fields })
+  expect(readBookingText('Can you book A-18-06 for Gin?')).toEqual({ kind: 'create', fields })
 })

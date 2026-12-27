@@ -8,6 +8,7 @@ import {
   bookingOpening,
   buildAskContext,
   canAccessBooking,
+  DEFAULT_PROJECT_SETTINGS,
   DEFAULT_SEED,
   DEMO_PROFILES,
   generate,
@@ -34,6 +35,7 @@ const mocks = vi.hoisted(() => ({
   ask: vi.fn(),
   decide: vi.fn(),
   refresh: vi.fn(),
+  importBookings: vi.fn(),
   signOut: vi.fn(),
   deleteDemoData: vi.fn(),
   brief: vi.fn(),
@@ -59,6 +61,9 @@ vi.mock('@/lib/data', () => ({
 }))
 vi.mock('@/lib/api', async (actual) => ({
   ...(await actual<typeof import('@/lib/api')>()),
+  fetchInventory: async () => ({ held: [] }),
+  fetchProjectSettings: async () => ({ settings: DEFAULT_PROJECT_SETTINGS }),
+  importBookings: mocks.importBookings,
   askAssistantStream: mocks.ask,
   decideAssistantAction: mocks.decide,
   deleteDemoData: mocks.deleteDemoData,
@@ -175,6 +180,7 @@ beforeEach(() => {
   mocks.error.current = null
   mocks.ask.mockReset().mockImplementation(answers('Here it is.'))
   mocks.decide.mockReset().mockResolvedValue({})
+  mocks.importBookings.mockReset().mockResolvedValue({ importId: 'chat-1', bookings: [{ id: 'BK-9912' }] })
   mocks.refresh.mockReset().mockResolvedValue(undefined)
   mocks.signOut.mockReset().mockResolvedValue(undefined)
   mocks.deleteDemoData.mockReset().mockResolvedValue({ ok: true })
@@ -185,6 +191,34 @@ beforeEach(() => {
 })
 
 describe('Mortar AI route', () => {
+  it('opens a local review for an explicit booking request without sending or saving', async () => {
+    await open()
+    send('Create a booking for Gin')
+    const review = await screen.findByRole('dialog', { name: 'Review New Booking' })
+    expect(within(review).getByLabelText('Buyer Name')).toHaveProperty('value', 'Gin')
+    expect(mocks.ask).not.toHaveBeenCalled()
+    expect(mocks.importBookings).not.toHaveBeenCalled()
+  })
+
+  it('asks before reviewing pasted booking details and writes only after confirmation', async () => {
+    mocks.snapshot.current = { ...base, meta: { ...base.meta, referenceDate: '2026-12-28' } }
+    await open()
+    send('Unit A-18-06\nBuyer Gin\nPrice RM 480,000\nBooked 24/12/2026\nIncome RM 8,200')
+    await screen.findByRole('heading', { name: /^Do You Want To Create A New Booking\?$/i })
+    expect(screen.queryByRole('button', { name: 'Create Booking' })).toBeNull()
+    expect(mocks.importBookings).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Review Booking' }))
+    const review = await screen.findByRole('dialog', { name: 'Review New Booking' })
+    expect(within(review).getByLabelText('Unit')).toHaveProperty('value', 'A-18-06')
+    const create = within(review).getByRole('button', { name: 'Create Booking' })
+    await waitFor(() => expect(create).toHaveProperty('disabled', false))
+    expect(mocks.importBookings).not.toHaveBeenCalled()
+    fireEvent.click(create)
+    expect(await screen.findByRole('link', { name: 'Open BK-9912' })).toBeTruthy()
+    expect(mocks.importBookings).toHaveBeenCalledTimes(1)
+    expect(mocks.ask).not.toHaveBeenCalled()
+  })
+
   it('sends /app to /ai', async () => {
     await open('/app')
     await waitFor(() => expect(at()).toBe('/ai'))

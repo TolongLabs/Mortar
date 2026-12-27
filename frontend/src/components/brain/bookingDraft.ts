@@ -28,7 +28,7 @@ type Result = Pick<SheetRow, 'draft' | 'errors' | 'warnings' | 'needsConfirm'>
 function safeError(error: string) {
   if (error.startsWith('Financing "')) return 'Choose Cash, Bank Loan or Not Sure.'
   if (error.startsWith('Pre-Approval "')) return 'Choose Yes, No or Not Yet for pre-approval.'
-  if (error.startsWith('Sales Agent ')) return 'Choose a sales agent from this project.'
+  if (error.startsWith('Sales Agent ')) return `Choose a sales agent from this project: ${salesProfiles.join(', ')}.`
   if (error.startsWith('Buyer Age ')) return 'Enter an age from 18 to 100.'
   return error
 }
@@ -82,6 +82,8 @@ export function checkChatBooking(
   if (errors.length || !row.draft) return { draft: null, errors, warnings: [], needsConfirm: false }
   const warnings = [...row.warnings]
   if (missing.length)
-    warnings.push(`Using sample values for ${missing.map((field) => SHEET_FIELD_LABELS[field]).join(', ')}.`)
+    warnings.push(
+      `Using sample values for ${missing.map((field) => `${SHEET_FIELD_LABELS[field]} ${field === 'monthlyCommitmentsRm' ? 'RM ' : ''}${sample[field]}`).join(', ')}.`
+    )
   return { draft: row.draft, errors, warnings, needsConfirm: row.needsConfirm }
 }

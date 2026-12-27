@@ -5,6 +5,7 @@ import { DateField } from '@/components/bookings/DateField'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Fold, FoldChevron } from '@/components/ui/fold'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { fetchInventory, importBookings } from '@/lib/api'
@@ -13,6 +14,7 @@ import { usePersona } from '@/lib/persona'
 import { useProjectSettings } from '@/lib/projectSettings'
 import { fakeBuyer } from '../import/demoBuyer'
 import { checkChatBooking } from './bookingDraft'
+import { MascotTile } from './Mascot'
 import type { Ask } from './useAsk'
 
 const required = ['buyerName', 'unit', 'bookingDate', 'priceRm', 'grossMonthlyIncomeRm'] as const
@@ -52,9 +54,46 @@ interface Props {
 export function BookingDialog({ request, onClose, onSaved, onNavigate }: Props) {
   const { persona } = usePersona()
   const allowed = persona === 'sales-admin' || persona === 'manager'
+  const [suggesting, setSuggesting] = useState(request.kind === 'suggest')
   const [saving, setSaving] = useState(false)
   const [created, setCreated] = useState<string>()
   const problem = allowed ? request.error : 'Only Sales Admin and Manager can create bookings.'
+  const leave = () => {
+    onClose()
+    onNavigate?.()
+  }
+  if (!problem && suggesting) {
+    const unit = request.fields.unit?.trim()
+    return (
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open) onClose()
+        }}
+      >
+        <DialogContent overlayClassName="z-[72]" className="z-[73] max-w-[440px] gap-4">
+          <MascotTile tile={40} image={28} />
+          <div className="space-y-1">
+            <DialogTitle>Do You Want To Create A New Booking?</DialogTitle>
+            <DialogDescription>
+              {unit && /^[a-z0-9-]{1,24}$/i.test(unit)
+                ? `I found booking details for unit ${unit}.`
+                : 'These look like booking details.'}{' '}
+              You can check and edit them before saving.
+            </DialogDescription>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={onClose}>
+              Not Now
+            </Button>
+            <Button type="button" variant="accent" onClick={() => setSuggesting(false)}>
+              Review Booking
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    )
+  }
   return (
     <Dialog
       open
@@ -82,20 +121,23 @@ export function BookingDialog({ request, onClose, onSaved, onNavigate }: Props) 
         </div>
         {created ? (
           <Button variant="accent" asChild>
-            <Link
-              to={`/bookings/${created}`}
-              onClick={() => {
-                onClose()
-                onNavigate?.()
-              }}
-            >
+            <Link to={`/bookings/${created}`} onClick={leave}>
               Open {created}
             </Link>
           </Button>
         ) : problem ? (
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Back To Chat
-          </Button>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={onClose}>
+              Back To Chat
+            </Button>
+            {allowed && request.multiple && (
+              <Button variant="accent" asChild>
+                <Link to="/import" onClick={leave}>
+                  Add Bookings
+                </Link>
+              </Button>
+            )}
+          </div>
         ) : (
           <Review
             request={request}
@@ -128,6 +170,9 @@ function Review({
   const { snapshot, refresh } = useSnapshot()
   const { settings, loading, error } = useProjectSettings()
   const [fields, setFields] = useState(request.fields)
+  const [expanded, setExpanded] = useState(
+    () => extra.some((key) => request.fields[key] !== undefined) || Boolean(request.fields.project)
+  )
   const [held, setHeld] = useState<Map<string, string>>()
   const [inventoryError, setInventoryError] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
@@ -211,16 +256,24 @@ function Review({
   return (
     <>
       <div className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">{required.map(field)}</div>
-      <details
-        className="min-w-0 border-y border-v2-hairline py-3"
-        open={extra.some((key) => request.fields[key] !== undefined) || Boolean(request.fields.project)}
-      >
-        <summary className="cursor-pointer text-sm font-medium">Buyer And Assignment Details</summary>
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {request.fields.project && field('project')}
-          {extra.map(field)}
-        </div>
-      </details>
+      <div className="min-w-0 border-y border-v2-hairline py-3">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={id + 'details'}
+          onClick={() => setExpanded(!expanded)}
+          className="flex w-full items-center justify-between gap-1 rounded-v2-xs text-sm font-medium outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
+        >
+          Buyer And Assignment Details
+          <FoldChevron open={expanded} />
+        </button>
+        <Fold open={expanded} id={id + 'details'} keep>
+          <div className="grid grid-cols-1 gap-3 pt-3 sm:grid-cols-2">
+            {request.fields.project && field('project')}
+            {extra.map(field)}
+          </div>
+        </Fold>
+      </div>
       <div aria-live="polite" className="space-y-1 text-sm text-v2-text-secondary">
         {error || inventoryError ? (
           <p role="alert">Could not check project settings or available units. Close and try again.</p>
@@ -252,7 +305,7 @@ function Review({
       {review?.needsConfirm && (
         <Label className="flex items-center gap-2">
           <Checkbox checked={confirmed} onCheckedChange={(value) => setConfirmed(value === true)} disabled={saving} />I
-          checked the price and income.
+          Checked The Price And Income
         </Label>
       )}
       <div className="flex justify-end gap-2">
