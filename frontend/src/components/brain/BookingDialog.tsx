@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { parseSheetDate, SHEET_FIELD_LABELS, unitKey, type SheetField } from '@mortar/core'
+import { detectDateOrder, parseSheetDate, SHEET_FIELD_LABELS, unitKey, type SheetField } from '@mortar/core'
 import { DateField } from '@/components/bookings/DateField'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -11,6 +11,7 @@ import { fetchInventory, importBookings } from '@/lib/api'
 import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import { useProjectSettings } from '@/lib/projectSettings'
+import { fakeBuyer } from '../import/demoBuyer'
 import { checkChatBooking } from './bookingDraft'
 import type { Ask } from './useAsk'
 
@@ -27,12 +28,16 @@ const extra = [
   'salesOwner',
   'legalFirm'
 ] as const
+const sample = fakeBuyer(0)
 const examples: Partial<Record<SheetField, string>> = {
   unit: 'A-18-06',
   priceRm: 'RM 480,000',
   grossMonthlyIncomeRm: 'RM 8,200',
-  ic: '000000-00-XXXX',
-  phone: '+60 00-000 XXXX',
+  ic: sample.ic,
+  phone: sample.phone,
+  age: String(sample.age),
+  monthlyCommitmentsRm: String(sample.monthlyCommitmentsRm),
+  propertiesOwned: String(sample.propertiesOwned),
   financing: 'Cash, Bank Loan or Not Sure',
   preApproval: 'Yes, No or Not Yet'
 }
@@ -40,10 +45,11 @@ const examples: Partial<Record<SheetField, string>> = {
 interface Props {
   request: NonNullable<Ask['bookingRequest']>
   onClose: () => void
+  onSaved: () => void
   onNavigate?: () => void
 }
 
-export function BookingDialog({ request, onClose, onNavigate }: Props) {
+export function BookingDialog({ request, onClose, onSaved, onNavigate }: Props) {
   const { persona } = usePersona()
   const allowed = persona === 'sales-admin' || persona === 'manager'
   const [saving, setSaving] = useState(false)
@@ -56,7 +62,7 @@ export function BookingDialog({ request, onClose, onNavigate }: Props) {
         if (!open && !saving) onClose()
       }}
     >
-      <DialogContent className="max-h-[90dvh] max-w-[560px] gap-4 p-5 sm:p-6">
+      <DialogContent overlayClassName="z-[72]" className="z-[73] max-h-[90dvh] max-w-[560px] gap-4 p-5 sm:p-6">
         <div className="space-y-1 pr-9">
           <DialogTitle>
             {created
@@ -71,7 +77,7 @@ export function BookingDialog({ request, onClose, onNavigate }: Props) {
             {created
               ? `${created} is ready to open.`
               : (problem ??
-                'Enter the buyer, unit, booking date, price and gross monthly income. Use sample data only.')}
+                'Enter the buyer, unit, booking date, price and gross monthly income. Use only sample contact details.')}
           </DialogDescription>
         </div>
         {created ? (
@@ -91,7 +97,16 @@ export function BookingDialog({ request, onClose, onNavigate }: Props) {
             Back To Chat
           </Button>
         ) : (
-          <Review request={request} onClose={onClose} onCreated={setCreated} saving={saving} setSaving={setSaving} />
+          <Review
+            request={request}
+            onClose={onClose}
+            onCreated={(id) => {
+              onSaved()
+              setCreated(id)
+            }}
+            saving={saving}
+            setSaving={setSaving}
+          />
         )}
       </DialogContent>
     </Dialog>
@@ -104,7 +119,7 @@ function Review({
   onCreated,
   saving,
   setSaving
-}: Props & {
+}: Pick<Props, 'request' | 'onClose'> & {
   onCreated: (id: string) => void
   saving: boolean
   setSaving: (active: boolean) => void
@@ -174,7 +189,7 @@ function Review({
           <DateField
             id={fieldId}
             label={label}
-            value={parseSheetDate(fields[key]) ?? ''}
+            value={parseSheetDate(fields[key], detectDateOrder([fields[key]]).order) ?? ''}
             today={referenceDate}
             max={referenceDate}
             onChange={update}

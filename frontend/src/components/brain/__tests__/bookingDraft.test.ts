@@ -131,3 +131,19 @@ it.each([{ priceRm: '48000000' }, { grossMonthlyIncomeRm: '1' }])(
     expect(result.warnings.length).toBeGreaterThan(1)
   }
 )
+
+it('assigns a sales admin their own booking even when another agent is named', () => {
+  const profile = profileForPersona('sales-admin')
+  const result = checkChatBooking({ ...fields, salesOwner: DEMO_PROFILES[1].name }, { ...options, profile })
+  expect(result.draft?.salesOwner).toBe(profile.name)
+  expect(result.warnings.join(' ')).toContain(`Assigned To ${profile.name}`)
+})
+
+it('refuses non-sample contact details without repeating them', () => {
+  const result = checkChatBooking({ ...fields, ic: '987654-32-1098', phone: '+60 98-765 4321' }, options)
+  expect(result.draft).toBeNull()
+  expect(result.errors.join(' ')).toMatch(/sample IC/)
+  expect(result.errors.join(' ')).toMatch(/sample phone/)
+  expect(result.errors.join(' ')).not.toContain('987654')
+  expect(result.errors.join(' ')).not.toContain('98-765')
+})

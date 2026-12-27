@@ -82,6 +82,6 @@ export function checkChatBooking(
   if (errors.length || !row.draft) return { draft: null, errors, warnings: [], needsConfirm: false }
   const warnings = [...row.warnings]
   if (missing.length)
-    warnings.push(`Using sample data for ${missing.map((field) => SHEET_FIELD_LABELS[field]).join(', ')}.`)
+    warnings.push(`Using sample values for ${missing.map((field) => SHEET_FIELD_LABELS[field]).join(', ')}.`)
   return { draft: row.draft, errors, warnings, needsConfirm: row.needsConfirm }
 }

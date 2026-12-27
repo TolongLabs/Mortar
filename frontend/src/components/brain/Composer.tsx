@@ -50,7 +50,12 @@ export function Composer({
   return (
     <>
       {composer.bookingRequest && (
-        <BookingDialog request={composer.bookingRequest} onClose={composer.closeBooking} onNavigate={onNavigate} />
+        <BookingDialog
+          request={composer.bookingRequest}
+          onClose={composer.closeBooking}
+          onSaved={() => setDraft('')}
+          onNavigate={onNavigate}
+        />
       )}
       <form
         className={cn('shrink-0', className ?? 'px-6 pb-4 pt-3')}

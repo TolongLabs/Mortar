@@ -75,7 +75,9 @@ describe('Creating a booking in chat', () => {
     expect(send).not.toHaveBeenCalled()
 
     fireEvent.click(confirm)
+    fireEvent.click(confirm)
     expect((await screen.findByRole('link')).getAttribute('href')).toBe('/bookings/BK-9912')
+    expect(screen.getByLabelText('Ask about your bookings')).toHaveProperty('value', '')
     expect(importBookings).toHaveBeenCalledTimes(1)
     expect(vi.mocked(importBookings).mock.calls[0][0]).toMatchObject({
       source: 'Mortar AI',
@@ -92,6 +94,21 @@ describe('Creating a booking in chat', () => {
     expect(send).not.toHaveBeenCalled()
   })
 
+  it('keeps corrections after an import failure and lets the user retry', async () => {
+    vi.mocked(importBookings).mockRejectedValueOnce(new Error('Unit unavailable'))
+    await submit(details)
+    const confirm = await screen.findByRole('button', { name: 'Create Booking' })
+    await waitFor(() => expect(confirm).toHaveProperty('disabled', false))
+    fireEvent.click(confirm)
+    await screen.findByRole('alert')
+    expect(screen.queryByRole('link')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Unit'), { target: { value: 'A-18-07' } })
+    fireEvent.click(confirm)
+    await screen.findByRole('link')
+    expect(vi.mocked(importBookings).mock.calls[1][0].bookings[0].unit).toBe('A-18-07')
+    expect(send).not.toHaveBeenCalled()
+  })
+
   it('keeps incomplete drafts local and lets the user cancel', async () => {
     await submit('Create a booking\nUnit A-18-06')
     await screen.findByRole('dialog')
@@ -99,6 +116,7 @@ describe('Creating a booking in chat', () => {
     expect(screen.getByRole('button', { name: 'Create Booking' })).toHaveProperty('disabled', true)
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByLabelText('Ask about your bookings')).toHaveProperty('value', 'Create a booking\nUnit A-18-06')
     expect(importBookings).not.toHaveBeenCalled()
     expect(send).not.toHaveBeenCalled()
   })
@@ -115,6 +133,7 @@ describe('Creating a booking in chat', () => {
     await submit(question)
     expect(send).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ question }))
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByLabelText('Ask about your bookings')).toHaveProperty('value', '')
     expect(importBookings).not.toHaveBeenCalled()
   })
 })

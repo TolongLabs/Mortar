@@ -138,7 +138,6 @@ export function useAsk(
           return
         }
         setBookingRequest(request)
-        if (!request.error) setDraft('')
         return
       }
       setDraft('')

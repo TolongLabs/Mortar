@@ -1,9 +1,13 @@
 import { expect, it } from 'vitest'
 import { readBookingText } from '../bookingText'
 
-it.each(['Open a booking for Gin', 'Create a booking for Gin', 'Can you add a new booking for Gin?'])(
-  'prefills a buyer from %s',
-  (text) => expect(readBookingText(text)).toEqual({ kind: 'create', fields: { buyerName: 'Gin' } })
+it.each([
+  'Open up a booking for Gin',
+  'Open a booking for Gin',
+  'Create a booking for Gin',
+  'Can you add a new booking for Gin?'
+])('prefills a buyer from %s', (text) =>
+  expect(readBookingText(text)).toEqual({ kind: 'create', fields: { buyerName: 'Gin' } })
 )
 
 it.each([
@@ -111,6 +115,8 @@ it.each([',', '\t'])('reads one pasted spreadsheet row with %j as delimiter', (d
 })
 
 it.each([
+  'Do not create a booking\nUnit A-18-06\nBuyer Gin',
+  'Create a booking, separate from BK-9009\nUnit A-18-06\nBuyer Gin',
   'Unit,Buyer\nA-18-06,Gin\nA-18-07,Tan',
   'Unit,Buyer,Purchaser\nA-18-06,Gin,Tan',
   'Create booking for Gin Buyer: Tan',
@@ -120,4 +126,24 @@ it.each([
   expect(result?.error).toBeTruthy()
   expect(result?.error).not.toContain('Gin')
   expect(result?.fields).toEqual({})
+})
+
+it('reads RM-labelled fields separated by a colon or an equals sign', () => {
+  expect(
+    readBookingText('Buyer: Gin Tan, Unit: A-18-06, SPA Price (RM): RM 480,000, Gross Monthly Income (RM)=RM 8,200')
+      ?.fields
+  ).toEqual({
+    buyerName: 'Gin Tan',
+    unit: 'A-18-06',
+    priceRm: 'RM 480,000',
+    grossMonthlyIncomeRm: 'RM 8,200'
+  })
+})
+
+it('keeps a quoted CSV buyer name that contains the delimiter', () => {
+  expect(readBookingText('Unit,Buyer,SPA Price (RM)\nA-18-06,"Gin, Tan","480,000"')?.fields).toEqual({
+    unit: 'A-18-06',
+    buyerName: 'Gin, Tan',
+    priceRm: '480,000'
+  })
 })

@@ -37,13 +37,24 @@ const names = [...labels.keys()].sort((a, b) => b.length - a.length).join('|')
 const label = new RegExp(String.raw`(?:^|[\s,;|])(${names})\b(?: *\(rm\))?(?: *[:=] *|[ \t]+)`, 'gi')
 
 const command =
-  /^(?:(?:can|could|would) you |i (?:want|need) to )?(?:please )?(?:(?:create|add|import|start) (?:this as )?(?:(?:a|this) )?(?:new )?|open (?:a (?:new )?|new )|new )(?:booking|case)\b/i
+  /^(?:(?:can|could|would) you |i (?:want|need) to )?(?:please )?(?:(?:create|add|import|start) (?:this as )?(?:(?:a|this) )?(?:new )?|open (?:up )?(?:a (?:new )?|new )|new )(?:booking|case)\b/i
 const requirements =
   /^(?:what|which|how)\b.*\b(?:(?:create|add|import|start|open) (?:a )?(?:new )?|new )(?:booking|case)\b/i
 
 export function readBookingText(text: string): Reading | null {
   const input = text.trim()
-  if (/\b(?:do not|don['’]t|never|not to)\b/i.test(input)) return null
+  const negated = /\b(?:do not|don['’]t|never|not to)\b/i.test(input)
+  const existing = /\bBK-\d+\b/i.test(input)
+  if (negated || existing) {
+    if (input.includes('\n') && [...input.matchAll(label)].length >= 2) {
+      return {
+        kind: 'create',
+        fields: {},
+        error: 'Paste only the details of one new booking, without an existing booking ID or other instructions.'
+      }
+    }
+    return null
+  }
   if (
     requirements.test(input) &&
     /^(?:how (?:do|can|to)|.*\b(?:need|needed|required|requirements|details|fields|information))\b/i.test(input)
@@ -58,7 +69,6 @@ export function readBookingText(text: string): Reading | null {
     .replace(/[?.!]$/, '')
   const trailing = lastLine > 0 && suffix.match(command)?.[0] === suffix
   const request = trailing || command.test(input)
-  if (request && /\bBK-\d+\b/i.test(input)) return null
   if (!request && input.endsWith('?')) return null
 
   const data = trailing ? input.slice(0, lastLine).trim() : input.replace(command, '').replace(/^[\s:,;-]+/, '')
