@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label'
 import { fetchInventory, importBookings } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useSnapshot } from '@/lib/data'
-import { usePersona } from '@/lib/persona'
+import { canPersonaOpen, usePersona } from '@/lib/persona'
 import { useProjectSettings } from '@/lib/projectSettings'
 import { fakeBuyer } from '../import/demoBuyer'
 import { checkChatBooking } from './bookingDraft'
@@ -49,13 +49,13 @@ const examples: Partial<Record<SheetField, string>> = {
 interface Props {
   request: NonNullable<Ask['bookingRequest']>
   onClose: () => void
-  onSaved: () => void
+  onSaved?: () => void
   onNavigate?: () => void
 }
 
 export function BookingDialog({ request, onClose, onSaved, onNavigate }: Props) {
   const { persona } = usePersona()
-  const allowed = persona === 'sales-admin' || persona === 'manager'
+  const allowed = canPersonaOpen(persona, '/import')
   const [suggesting, setSuggesting] = useState(request.kind === 'suggest')
   const [saving, setSaving] = useState(false)
   const [created, setCreated] = useState<string>()
@@ -78,7 +78,7 @@ export function BookingDialog({ request, onClose, onSaved, onNavigate }: Props) 
       }}
     >
       <DialogContent
-        overlayClassName="z-[72]"
+        overlayClassName="z-[72] motion-safe:data-[state=closed]:[animation-delay:0ms] motion-safe:data-[state=closed]:[animation-duration:var(--motion-fast)]"
         className={cn(
           'z-[73] max-h-[90dvh] grid-cols-[minmax(0,1fr)] p-5 sm:p-6',
           prompt || created || problem ? 'max-w-[440px]' : 'max-w-[560px]'
@@ -150,7 +150,7 @@ export function BookingDialog({ request, onClose, onSaved, onNavigate }: Props) 
                   request={request}
                   onClose={dismiss}
                   onCreated={(id) => {
-                    onSaved()
+                    onSaved?.()
                     setCreated(id)
                   }}
                   saving={saving}

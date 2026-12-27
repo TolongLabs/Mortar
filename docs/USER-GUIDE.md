@@ -195,7 +195,7 @@ Who can open it: every signed-in persona.
 
 Mortar AI has two places: the **Mortar AI** page, where you land after sign-in, and the `Ask Mortar AI` panel on every dashboard page. The switch `Mortar AI` / `Dashboard` moves between the two views and keeps your thread. The sidebar stays in place, and only the part under `Search` changes: your threads on Mortar AI, or `Add`, `Ask` and the page links on the dashboard. With the sidebar collapsed, one button goes to the other view.
 
-**Create one booking from chat.** As Sales Admin or Manager, ask `What do I need to create a booking?` or say `Create a booking for Gin` to open a form in either chat. You can also start with details alone.
+**Create one booking from chat.** As Sales Admin or Manager, open **Today → ⋮ → Add Booking** for a blank form. You can also ask `What do I need to create a booking?` or say `Create a booking for Gin` in either chat. You can also start with details alone.
 
 1. Paste labelled lines like the ones below, or a table with a header and one row. Press Send. To use a file, drop it on the chat or select **+** on the Mortar AI page or the paperclip in the Ask panel. Use CSV, XLSX, TSV or TXT up to 10 MB. For XLSX, put the booking in the first worksheet. Use **Add Bookings** for multiple rows.
 2. When Mortar recognises booking details without a direct request, select **Review Booking** or **Not Now**. The file and recognised booking details stay out of the assistant and saved chat.

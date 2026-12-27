@@ -191,6 +191,35 @@ beforeEach(() => {
 })
 
 describe('Mortar AI route', () => {
+  it.each(['sales-admin', 'manager'] as const)(
+    'opens a blank form from Today for %s without replacing a draft',
+    async (persona) => {
+      await open()
+      if (persona === 'manager') await act(async () => setProfile(DEMO_PROFILES.find((p) => p.persona === persona)!))
+      fireEvent.change(field(), { target: { value: 'What needs me today?' } })
+      const dots = todayDots()
+      fireEvent.keyDown(dots, { key: 'ArrowDown' })
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Add Booking' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Review New Booking' })
+      expect(within(dialog).getByLabelText('Buyer Name')).toHaveProperty('value', '')
+      expect(within(dialog).getByLabelText('Unit')).toHaveProperty('value', '')
+      expect(within(dialog).getByRole('button', { name: 'Create Booking' })).toHaveProperty('disabled', true)
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(document.activeElement).toBe(dots))
+      expect(field().value).toBe('What needs me today?')
+      expect(mocks.ask).not.toHaveBeenCalled()
+      expect(mocks.importBookings).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each(['loan-admin', 'legal-admin'] as const)('hides Add Booking from %s', async (persona) => {
+    await open()
+    await act(async () => setProfile(DEMO_PROFILES.find((p) => p.persona === persona)!))
+    fireEvent.keyDown(todayDots(), { key: 'ArrowDown' })
+    expect(screen.getByRole('menuitem', { name: 'Find My Bookings' })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: 'Add Booking' })).toBeNull()
+  })
+
   it('opens a local review for an explicit booking request without sending or saving', async () => {
     await open()
     send('Create a booking for Gin')
@@ -1221,7 +1250,7 @@ describe('Mortar AI booking threads', () => {
       within(screen.getByRole('menu'))
         .getAllByRole('menuitem')
         .map((item) => item.textContent)
-    ).toEqual(['Find My Bookings', 'Delete Thread'])
+    ).toEqual(['Find My Bookings', 'Add Booking', 'Delete Thread'])
   })
 
   describe('Delete Thread on Today', () => {
