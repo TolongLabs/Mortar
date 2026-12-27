@@ -76,7 +76,7 @@ const HEADER_NAMES: Record<SheetField, string[]> = {
   ic: ['ic', 'icno', 'icnumber', 'nric', 'nricno', 'mykad', 'mykadno', 'identitycard', 'icpassport', 'icpassportno'],
   phone: ['phone', 'phoneno', 'phonenumber', 'contact', 'contactno', 'mobile', 'mobileno', 'hp', 'hpno', 'tel'],
   priceRm: ['price', 'spaprice', 'nettprice', 'netprice', 'sellingprice', 'purchaseprice', 'unitprice'],
-  bookingDate: ['bookingdate', 'datebooked', 'bookedon', 'date', 'bookdate'],
+  bookingDate: ['bookingdate', 'datebooked', 'bookedon', 'booked', 'date', 'bookdate'],
   grossMonthlyIncomeRm: ['grossmonthlyincome', 'monthlyincome', 'grossincome', 'income', 'salary'],
   monthlyCommitmentsRm: ['monthlycommitments', 'monthlycommitment', 'commitments', 'existingcommitments'],
   propertiesOwned: ['propertiesowned', 'propertyowned', 'existingproperties', 'noofproperties'],

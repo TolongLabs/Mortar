@@ -267,3 +267,39 @@ it('distinguishes asking for a booking from a note about one', () => {
   expect(readBookingText('Gin wants to book unit A-18-06')).toEqual({ kind: 'suggest', fields })
   expect(readBookingText('Can you book A-18-06 for Gin?')).toEqual({ kind: 'create', fields })
 })
+
+it.each([
+  'Here is a booking:\nUnit A-18-06, Buyer Gin, IC 000000-00-0001, Phone +60 00-000 0001',
+  'IC: 000000-00-0001, Phone: +60 00-000 0001',
+  'Unit A-18-06 IC 000000-00-0001',
+  'Here is the IC: 000000-00-0001'
+])('keeps pasted identifiers in a local suggestion: %s', (text) => {
+  expect(readBookingText(text)).toMatchObject({ kind: 'suggest', fields: { ic: '000000-00-0001' } })
+})
+
+it('keeps a comparison with a flat booking row out of the assistant', () => {
+  const result = readBookingText('Compare BK-9009:\nUnit A-18-06, Buyer Gin, IC 000000-00-0001, Phone +60 00-000 0001')
+  expect(result?.error).toBeTruthy()
+  expect(result?.fields).toEqual({})
+})
+
+it.each(['Who needs an IC copy?', 'Phone number for BK-9009?', 'Can the buyer change the date?'])(
+  'still answers queries without pasted contacts: %s',
+  (input) => {
+    expect(readBookingText(input)).toBeNull()
+  }
+)
+
+it.each([
+  'Which buyer booked unit A-18-06 and which bank did they apply to?',
+  'Unit A-18-06, buyer status?',
+  'Unit A-18-06 has an issue.\nBuyer Lim wants to cancel.',
+  'Unit, buyer, price for BK-9009?\nStatus?'
+])('does not offer a booking for an existing-case query: %s', (text) => expect(readBookingText(text)).toBeNull())
+
+it('keeps blank outer TSV cells and understands the Booked header', () => {
+  expect(readBookingText('Unit\tBuyer\tBooked\tPhone\n\tGin\t24/12/2026\t')).toEqual({
+    kind: 'suggest',
+    fields: { buyerName: 'Gin', bookingDate: '24/12/2026' }
+  })
+})

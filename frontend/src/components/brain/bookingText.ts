@@ -15,7 +15,7 @@ function error(message: string): Reading {
 }
 
 // Try the longest header first, so "Buyer Name" wins over "Buyer".
-function lineLabels(line: string, flat: boolean) {
+function lineLabels(line: string) {
   const labels: { field: SheetField; start: number; end: number }[] = []
   let end = 0
   for (const match of line.matchAll(/(?:^|[\s,;|])(?=([a-z]+(?:[ /-][a-z]+){0,3}))/gi)) {
@@ -25,13 +25,13 @@ function lineLabels(line: string, flat: boolean) {
       const name = words.join(' ')
       words.pop()
       if (/ rm$/i.test(name)) continue
-      const field = /^booked$/i.test(name) ? 'bookingDate' : sheetFieldForHeader(name)
+      const field = sheetFieldForHeader(name)
       if (!field) continue
       const offset = match.index + match[0].length + name.length
       const separator = line.slice(offset).match(/^(?: *\(rm\))?( *[:=] *|[ \t]+)/i)
       if (!separator) continue
       if (match.index && !separator[1].trim()) {
-        if (!flat || labels[labels.length - 1]?.field === field) break
+        if (labels[labels.length - 1]?.field === field) break
         if (field === 'priceRm' && !/^(?:rm\s*)?\d/i.test(line.slice(offset + separator[0].length))) break
       }
       end = offset + separator[0].length
@@ -88,13 +88,13 @@ export function readBookingText(text: string): Reading | null {
   const input = text.trim()
   const blocked = /\b(?:do not|don['’]t|never|not to|BK-\d+)\b/i.test(input)
   if (!blocked && requirements.test(input)) return { kind: 'help', fields: {} }
-  const lines = input
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
+  // A leading or trailing tab is an empty spreadsheet cell.
+  const lines = text.split(/\r?\n/).filter((line) => line.trim())
   const entries: Entry[] = []
   let request = false
-  for (const [i, line] of lines.entries()) {
+  let hasContact = false
+  for (const [i, raw] of lines.entries()) {
+    const line = raw.trim()
     const instruction = line.replace(leadIn, '')
     const book = instruction.match(/^book (?:unit )?([a-z0-9]+-\d+[a-z]?-\d+[a-z]?) for (.+?)[?.!]?$/i)
     if (book && !blocked) {
@@ -104,7 +104,12 @@ export function readBookingText(text: string): Reading | null {
     }
     const intro = command.test(instruction)
     const data = (intro ? instruction.replace(command, '') : line).replace(/^[\s:,;-]+/, '')
-    if (i + 1 < lines.length && /[;,\t]/.test(data) && headers(parseCsv(data)[0]).filter(Boolean).length >= 2) {
+    if (
+      i + 1 < lines.length &&
+      /[;,\t]/.test(data) &&
+      /[;,\t]/.test(lines[i + 1]) &&
+      headers(parseCsv(data)[0]).filter(Boolean).length >= 2
+    ) {
       if (blocked) return error(blockedMessage)
       const rows = parseCsv([data, ...lines.slice(i + 1)].join('\n')).filter((row) => row.length > 1)
       const result = readBookingRows(rows)
@@ -114,7 +119,7 @@ export function readBookingText(text: string): Reading | null {
       return reading(entries, request)
     }
     const details = data.replace(/[?.!]$/, '')
-    const labels = lineLabels(details, lines.length === 1)
+    const labels = lineLabels(details)
     const prefix = details
       .slice(0, labels[0]?.start)
       .trim()
@@ -128,7 +133,11 @@ export function readBookingText(text: string): Reading | null {
         .trim()
       if (buyer && !/^me$/i.test(buyer)) entries.push(['buyerName', buyer])
     }
-    if (!intro && labels[0]?.start !== 0 && labels.length < 2) continue
+    const contact = labels.some(
+      ({ field, end }) => (field === 'ic' || field === 'phone') && /^\+?\d/.test(details.slice(end))
+    )
+    hasContact ||= contact
+    if (!intro && !contact && labels[0]?.start !== 0 && labels.length < 2) continue
     labels.forEach(({ field, end }, j) => {
       const value = details
         .slice(end, labels[j + 1]?.start)
@@ -137,8 +146,20 @@ export function readBookingText(text: string): Reading | null {
       if (value) entries.push([field, value])
     })
   }
-  if (blocked) return entries.length >= 2 ? error(blockedMessage) : null
+  // A row with an identifier stays local even if it lacks a name or unit.
+  if (hasContact) return blocked ? error(blockedMessage) : reading(entries, request)
+  // Unlabelled Malaysian ICs and phone numbers should not become a chat turn either.
+  if (!request && /(?:\b\d{6}-?\d{2}-?\d{4}\b|(?:\+60|\b01)(?:[ -]?\d){8,10}\b)/.test(input)) {
+    return error('Label the IC and phone before adding them to a new booking.')
+  }
   if (!request) {
+    if (
+      lines.length === 1 &&
+      (input.endsWith('?') || /^(?:who|which|what|how|when|where|why)\b/i.test(input)) &&
+      !entries.some(([key, value]) => (key === 'priceRm' || key === 'grossMonthlyIncomeRm') && /\d/.test(value))
+    )
+      return null
+    if (entries.length === 2 && entries.some(([key, value]) => key === 'unit' && /\s/.test(value))) return null
     if (entries.length < 2) {
       const note = input.match(
         /^([a-z][a-z .'-]{0,50}?) (?:wants to book|booked|is booking) (?:unit )?([a-z0-9]+-\d+[a-z]?-\d+[a-z]?)[.!]?$/i
@@ -153,5 +174,6 @@ export function readBookingText(text: string): Reading | null {
     )
       return null
   }
+  if (blocked) return entries.length >= 2 ? error(blockedMessage) : null
   return reading(entries, request)
 }

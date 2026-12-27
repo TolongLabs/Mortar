@@ -128,6 +128,19 @@ describe('Creating a booking in chat', () => {
     }
   )
 
+  it.each([
+    'Compare with BK-9009\nUnit A-18-06, Buyer Gin, IC 000000-00-0001',
+    'IC: 000000-00-0001, Phone: +60 00-000 0001',
+    'Details: IC: 000000-00-0001\nPhone: +60 00-000 0001',
+    'From WhatsApp: Gin 000000-00-0001',
+    'From WhatsApp: Gin +60 00-000 0001'
+  ])('keeps pasted contacts out of saved chat and the assistant: %s', async (text) => {
+    await submit(text)
+    await screen.findByRole('dialog')
+    expect(send).not.toHaveBeenCalled()
+    expect(importBookings).not.toHaveBeenCalled()
+  })
+
   it('keeps a declined paste out of both the assistant and imports', async () => {
     const paste = details.slice(details.indexOf('Unit'))
     await submit(paste)
