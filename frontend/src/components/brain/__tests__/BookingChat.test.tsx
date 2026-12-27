@@ -1,0 +1,120 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_PROJECT_SETTINGS, profileForPersona, type Persona } from '@mortar/core'
+import { importBookings } from '@/lib/api'
+import { PersonaProvider } from '@/lib/persona'
+import { snapshot } from '@/pages/__tests__/mockSnapshot'
+import { Composer } from '../Composer'
+import { useChatSessions, type ChatSessions } from '../chatSessions'
+import { useAsk } from '../useAsk'
+
+const data = snapshot({ meta: { seed: 1, referenceDate: '2026-12-28', resetAt: null } })
+const refresh = vi.fn()
+const send = vi.fn<ChatSessions['send']>().mockResolvedValue(true)
+
+vi.mock('@/lib/data', () => ({
+  useSnapshot: () => ({ snapshot: data, refresh, refreshQuietly: refresh })
+}))
+vi.mock('@/lib/api', async (actual) => ({
+  ...(await actual<typeof import('@/lib/api')>()),
+  fetchProjectSettings: async () => ({ settings: DEFAULT_PROJECT_SETTINGS }),
+  fetchInventory: async () => ({ held: [] }),
+  importBookings: vi.fn()
+}))
+
+const details = `Create a booking
+Unit A-18-06
+Buyer Gin
+Price RM 480,000
+Booked 24/12/2026
+Income RM 8,200`
+
+function Chat({ multiline }: { multiline: boolean }) {
+  const sessions = useChatSessions()
+  const composer = useAsk({ ...sessions, send }, sessions.today)
+  return <Composer composer={composer} busy={false} onStop={vi.fn()} multiline={multiline} />
+}
+
+async function submit(question: string, persona: Persona = 'sales-admin', multiline = true) {
+  render(
+    <MemoryRouter>
+      <PersonaProvider initialPersona={persona}>
+        <Chat multiline={multiline} />
+      </PersonaProvider>
+    </MemoryRouter>
+  )
+  fireEvent.change(screen.getByLabelText('Ask about your bookings'), { target: { value: question } })
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+  })
+}
+
+describe('Creating a booking in chat', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(importBookings).mockImplementation(async ({ bookings }) => ({
+      importId: 'import-1',
+      bookings: bookings.map((booking) => ({ ...booking, id: 'BK-9912' }))
+    }))
+  })
+
+  it.each([
+    ['sales-admin', true],
+    ['manager', false]
+  ] as const)('lets %s review and edit a local draft before writing exactly once', async (persona, multiline) => {
+    await submit(details, persona, multiline)
+    await screen.findByRole('dialog')
+    expect(screen.getByLabelText('Unit')).toHaveProperty('value', 'A-18-06')
+    const buyer = screen.getByLabelText('Buyer Name')
+    expect(buyer).toHaveProperty('value', 'Gin')
+    fireEvent.change(buyer, { target: { value: 'Gin Lee' } })
+    const confirm = screen.getByRole('button', { name: 'Create Booking' })
+    await waitFor(() => expect(confirm).toHaveProperty('disabled', false))
+    expect(importBookings).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+
+    fireEvent.click(confirm)
+    expect((await screen.findByRole('link')).getAttribute('href')).toBe('/bookings/BK-9912')
+    expect(importBookings).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(importBookings).mock.calls[0][0]).toMatchObject({
+      source: 'Mortar AI',
+      reportedBy: profileForPersona(persona).name,
+      bookings: [
+        {
+          unit: 'A-18-06',
+          priceRm: 480000,
+          bookingDate: '2026-12-24',
+          buyer: { name: 'Gin Lee', grossMonthlyIncomeRm: 8200 }
+        }
+      ]
+    })
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('keeps incomplete drafts local and lets the user cancel', async () => {
+    await submit('Create a booking\nUnit A-18-06')
+    await screen.findByRole('dialog')
+    expect(screen.getByLabelText('Buyer Name')).toHaveProperty('value', '')
+    expect(screen.getByRole('button', { name: 'Create Booking' })).toHaveProperty('disabled', true)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(importBookings).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it.each(['legal-admin', 'loan-admin'] as const)('blocks %s without sending the details', async (persona) => {
+    await submit(details, persona)
+    expect(screen.queryByRole('button', { name: 'Create Booking' })).toBeNull()
+    expect(importBookings).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('still sends a booking lookup to the assistant', async () => {
+    const question = 'Who created the booking for A-18-06?'
+    await submit(question)
+    expect(send).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ question }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(importBookings).not.toHaveBeenCalled()
+  })
+})

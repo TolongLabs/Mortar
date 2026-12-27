@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowUp, Paperclip, Plus, Square, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { BookingDialog } from './BookingDialog'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { pageLabel } from './assistantPage'
@@ -16,6 +16,7 @@ export function Composer({
   composer,
   busy,
   onStop,
+  onNavigate,
   hint,
   multiline = false,
   className
@@ -24,6 +25,7 @@ export function Composer({
   busy: boolean
   /** Ends the answer being written. */
   onStop: () => void
+  onNavigate?: () => void
   hint?: string
   /** The page's field: a pill that grows with Shift+Enter. */
   multiline?: boolean
@@ -46,94 +48,97 @@ export function Composer({
     if (document.activeElement === sendRef.current) fieldRef.current?.focus()
   }, [busy, fieldRef])
   return (
-    <form
-      className={cn('shrink-0', className ?? 'px-6 pb-4 pt-3')}
-      onSubmit={(e) => {
-        e.preventDefault()
-        void ask(draft)
-      }}
-    >
-      <div className={cn('mx-auto flex w-full flex-col gap-2', multiline ? 'max-w-[720px]' : 'max-w-[640px]')}>
-        {image && (
-          <div className="flex items-center gap-3 rounded-v2-md border border-v2-hairline bg-v2-surface p-2">
-            <img src={image.preview} alt="" className="size-10 shrink-0 rounded-v2-xs object-cover" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-medium leading-[18px] text-v2-text">{image.name}</p>
-              <p className="text-[13px] leading-[18px] text-v2-text-muted">Ready To Send With The Next Question</p>
+    <>
+      {composer.bookingRequest && (
+        <BookingDialog request={composer.bookingRequest} onClose={composer.closeBooking} onNavigate={onNavigate} />
+      )}
+      <form
+        className={cn('shrink-0', className ?? 'px-6 pb-4 pt-3')}
+        onSubmit={(e) => {
+          e.preventDefault()
+          void ask(draft)
+        }}
+      >
+        <div className={cn('mx-auto flex w-full flex-col gap-2', multiline ? 'max-w-[720px]' : 'max-w-[640px]')}>
+          {image && (
+            <div className="flex items-center gap-3 rounded-v2-md border border-v2-hairline bg-v2-surface p-2">
+              <img src={image.preview} alt="" className="size-10 shrink-0 rounded-v2-xs object-cover" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] font-medium leading-[18px] text-v2-text">{image.name}</p>
+                <p className="text-[13px] leading-[18px] text-v2-text-muted">Ready To Send With The Next Question</p>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={dropImage}
+                aria-label={`Remove ${image.name}`}
+                className="shrink-0"
+              >
+                <X aria-hidden="true" />
+                Remove
+              </Button>
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={dropImage}
-              aria-label={`Remove ${image.name}`}
-              className="shrink-0"
-            >
-              <X aria-hidden="true" />
-              Remove
-            </Button>
-          </div>
-        )}
+          )}
 
-        {page && (
-          <motion.span
-            key={label}
-            initial={reduceMotion === false ? { opacity: 0 } : false}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.12 }}
+          {page && (
+            <motion.span
+              key={label}
+              initial={reduceMotion === false ? { opacity: 0 } : false}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.12 }}
+              className={cn(
+                'flex items-center self-start rounded-full px-2.5 py-1 font-v2-sans text-[12px] font-medium leading-4 text-v2-text-secondary',
+                multiline ? 'bg-v2-surface' : 'bg-v2-surface-muted'
+              )}
+            >
+              {label}
+              {page.from && (
+                <button
+                  type="button"
+                  aria-label={`Ask Without ${label}`}
+                  onClick={() => {
+                    dropPage()
+                    fieldRef.current?.focus()
+                  }}
+                  // The mark is small, and the press reaches past it.
+                  className="relative -mr-1 ml-1 rounded-full outline-none after:absolute after:-inset-2 hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus"
+                >
+                  <X aria-hidden="true" className="size-3.5" />
+                </button>
+              )}
+            </motion.span>
+          )}
+          <div
             className={cn(
-              'flex items-center self-start rounded-full px-2.5 py-1 font-v2-sans text-[12px] font-medium leading-4 text-v2-text-secondary',
-              multiline ? 'bg-v2-surface' : 'bg-v2-surface-muted'
+              'flex items-center border border-v2-hairline bg-v2-surface has-[textarea:focus-visible]:border-v2-focus',
+              multiline
+                ? 'min-h-14 gap-1 rounded-[28px] p-[9px] shadow-v2-raised'
+                : 'min-h-[72px] gap-2 rounded-v2-lg p-3'
             )}
           >
-            {label}
-            {page.from && (
-              <button
-                type="button"
-                aria-label={`Ask Without ${label}`}
-                onClick={() => {
-                  dropPage()
-                  fieldRef.current?.focus()
-                }}
-                // The mark is small, and the press reaches past it.
-                className="relative -mr-1 ml-1 rounded-full outline-none after:absolute after:-inset-2 hover:text-v2-text focus-visible:ring-2 focus-visible:ring-v2-focus"
-              >
-                <X aria-hidden="true" className="size-3.5" />
-              </button>
-            )}
-          </motion.span>
-        )}
-        <div
-          className={cn(
-            'flex items-center border border-v2-hairline bg-v2-surface has-[input:focus-visible]:border-v2-focus has-[textarea:focus-visible]:border-v2-focus',
-            multiline
-              ? 'min-h-14 gap-1 rounded-[28px] p-[9px] shadow-v2-raised'
-              : 'min-h-[72px] gap-2 rounded-v2-lg p-3'
-          )}
-        >
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => fileRef.current?.click()}
-                  disabled={!context}
-                  aria-label="Attach A Photo Or A Scan"
-                  className="size-9 shrink-0 rounded-full text-v2-text-secondary hover:bg-v2-hover hover:text-v2-text"
-                >
-                  {multiline ? (
-                    <Plus aria-hidden="true" className="size-5" />
-                  ) : (
-                    <Paperclip aria-hidden="true" className="size-5" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Attach A Photo Or A Scan</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          {multiline ? (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => fileRef.current?.click()}
+                    disabled={!context}
+                    aria-label="Attach A Photo Or A Scan"
+                    className="size-9 shrink-0 rounded-full text-v2-text-secondary hover:bg-v2-hover hover:text-v2-text"
+                  >
+                    {multiline ? (
+                      <Plus aria-hidden="true" className="size-5" />
+                    ) : (
+                      <Paperclip aria-hidden="true" className="size-5" />
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Attach A Photo Or A Scan</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
             <textarea
               ref={fieldRef}
               rows={1}
@@ -148,76 +153,69 @@ export function Composer({
               placeholder="Ask about your bookings"
               aria-label="Ask about your bookings"
               disabled={!context}
-              className="max-h-[min(var(--field,10rem),30cqh)] min-w-0 flex-1 resize-none self-center bg-transparent px-1 text-[15px] leading-[22px] text-v2-text outline-none [field-sizing:content] placeholder:text-v2-text-muted"
+              className={cn(
+                'min-w-0 flex-1 resize-none self-center bg-transparent text-[15px] leading-[22px] text-v2-text outline-none [field-sizing:content] placeholder:text-v2-text-muted focus-visible:shadow-none',
+                multiline ? 'max-h-[min(var(--field,10rem),30cqh)] px-1' : 'max-h-28'
+              )}
             />
-          ) : (
-            <Input
-              ref={fieldRef}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="Ask about your bookings"
-              aria-label="Ask about your bookings"
-              disabled={!context}
-              className="h-auto min-w-0 flex-1 border-0 bg-transparent px-1 text-[15px] leading-[22px] text-v2-text shadow-none placeholder:text-v2-text-muted focus:border-transparent focus:ring-0 focus-visible:shadow-none"
-            />
-          )}
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  ref={sendRef}
-                  type={busy ? 'button' : 'submit'}
-                  size="icon"
-                  disabled={!busy && (!context || draft.trim().length === 0)}
-                  aria-label={busy ? 'Stop' : 'Ask'}
-                  onPointerDown={() => (pressedStop.current = busy)}
-                  onClick={
-                    busy
-                      ? (e) => {
-                          // The button is a submit again before the click ends, which would send the draft.
-                          e.preventDefault()
-                          // The second click of a double click on Send is not a Stop. A key press counts none.
-                          if (e.detail > 1) return
-                          onStop()
-                        }
-                      : (e) => {
-                          // A click meant for Stop, as the answer ends or as its second click, must not send the draft.
-                          const late = performance.now() - freeSince.current < MEANT_FOR_STOP_MS
-                          if (e.detail > 0 && (pressedStop.current || late)) e.preventDefault()
-                        }
-                  }
-                  className="size-9 shrink-0 rounded-full bg-v2-accent text-v2-on-accent hover:bg-v2-accent-hover disabled:opacity-100 disabled:bg-v2-accent disabled:text-v2-on-accent"
-                >
-                  {busy ? (
-                    <Square aria-hidden="true" className="size-3.5 fill-current" />
-                  ) : (
-                    <ArrowUp aria-hidden="true" className="size-5" />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{busy ? 'Stop' : 'Ask'}</TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        </div>
-        {/* The browser cannot open a file picker without one; it is the mechanism
-            the Attach button triggers, never a control in its own right. */}
-        <input
-          ref={fileRef}
-          type="file"
-          accept={ACCEPT}
-          className="sr-only"
-          tabIndex={-1}
-          aria-hidden="true"
-          onChange={(e) => attach(e.target.files?.[0] ?? null)}
-        />
-
-        {imageError && <p className="text-[13px] leading-[18px] text-v2-danger-fg">{imageError}</p>}
-        {hint && (
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[12px] leading-4 text-v2-text-muted">
-            <p>{hint}</p>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    ref={sendRef}
+                    type={busy ? 'button' : 'submit'}
+                    size="icon"
+                    disabled={!busy && (!context || draft.trim().length === 0)}
+                    aria-label={busy ? 'Stop' : 'Ask'}
+                    onPointerDown={() => (pressedStop.current = busy)}
+                    onClick={
+                      busy
+                        ? (e) => {
+                            // The button is a submit again before the click ends, which would send the draft.
+                            e.preventDefault()
+                            // The second click of a double click on Send is not a Stop. A key press counts none.
+                            if (e.detail > 1) return
+                            onStop()
+                          }
+                        : (e) => {
+                            // A click meant for Stop, as the answer ends or as its second click, must not send the draft.
+                            const late = performance.now() - freeSince.current < MEANT_FOR_STOP_MS
+                            if (e.detail > 0 && (pressedStop.current || late)) e.preventDefault()
+                          }
+                    }
+                    className="size-9 shrink-0 rounded-full bg-v2-accent text-v2-on-accent hover:bg-v2-accent-hover disabled:opacity-100 disabled:bg-v2-accent disabled:text-v2-on-accent"
+                  >
+                    {busy ? (
+                      <Square aria-hidden="true" className="size-3.5 fill-current" />
+                    ) : (
+                      <ArrowUp aria-hidden="true" className="size-5" />
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{busy ? 'Stop' : 'Ask'}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
           </div>
-        )}
-      </div>
-    </form>
+          {/* The browser cannot open a file picker without one; it is the mechanism
+            the Attach button triggers, never a control in its own right. */}
+          <input
+            ref={fileRef}
+            type="file"
+            accept={ACCEPT}
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(e) => attach(e.target.files?.[0] ?? null)}
+          />
+
+          {imageError && <p className="text-[13px] leading-[18px] text-v2-danger-fg">{imageError}</p>}
+          {hint && (
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[12px] leading-4 text-v2-text-muted">
+              <p>{hint}</p>
+            </div>
+          )}
+        </div>
+      </form>
+    </>
   )
 }

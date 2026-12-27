@@ -18,6 +18,8 @@ Mortar keeps one Today thread per profile and Malaysian day and one thread per p
 
 ## Consequences
 
+- A new booking request recognized by the composer opens a local review. The pasted fields stay out of the assistant and the saved thread. The existing import route records the booking after a person confirms it.
+
 - A Manager cannot open a colleague's thread, so a thread is no audit trail of what was asked.
 - There are no titles and no rename; each thread is identified by its Malaysian day or its booking.
 - Deleting a thread removes no confirmed event, proposal or booking record.

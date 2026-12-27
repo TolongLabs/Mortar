@@ -167,6 +167,7 @@ function AskPanelBody({
         </div>
       )}
       <Composer
+        onNavigate={onNavigate}
         composer={composer}
         busy={thinking}
         onStop={() => sessions.stop(chat.id)}

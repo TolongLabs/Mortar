@@ -5,6 +5,7 @@ import { useSnapshot } from '@/lib/data'
 import { usePersona } from '@/lib/persona'
 import type { AssistantAbout, AssistantBlock, AssistantImage, AssistantPage } from '@/lib/api'
 import type { Chat, ChatSessions, Turn } from './chatSessions'
+import { readBookingText } from './bookingText'
 
 /** Questions offered on Today before anything is asked, and again after one misses: `What Needs Me Today?` first. */
 const QUESTIONS = 3
@@ -57,7 +58,8 @@ export function useAsk(
   const [image, setImage] = useState<{ name: string; preview: string; data: AssistantImage } | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
-  const fieldRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
+  const fieldRef = useRef<HTMLTextAreaElement>(null)
+  const [bookingRequest, setBookingRequest] = useState<ReturnType<typeof readBookingText>>(null)
 
   // The shared calculated context is built once per snapshot.
   const context = useMemo(() => (snapshot ? askContext(snapshot, chat.bookingId) : null), [snapshot, chat.bookingId])
@@ -128,6 +130,17 @@ export function useAsk(
   const ask = useCallback(
     async (question: string) => {
       if (!question.trim() || !context || chat.pending) return
+      // Read new bookings before the assistant can match a name to an existing case or save the pasted details.
+      const request = readBookingText(question)
+      if (request) {
+        if (image) {
+          setImageError('Remove the photo before starting a booking. Paste the booking details as text.')
+          return
+        }
+        setBookingRequest(request)
+        if (!request.error) setDraft('')
+        return
+      }
       setDraft('')
       const sent = await submit(question, image?.data)
       // A photo attached since then belongs to the next question.
@@ -148,6 +161,8 @@ export function useAsk(
   return {
     draft,
     setDraft,
+    bookingRequest,
+    closeBooking: () => setBookingRequest(null),
     image,
     imageError,
     attach,

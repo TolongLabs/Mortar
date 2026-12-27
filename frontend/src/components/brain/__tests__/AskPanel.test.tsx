@@ -590,6 +590,6 @@ describe('AskPanel composer focus', () => {
     renderPanel()
     const field = screen.getByLabelText('Ask about your bookings')
     expect(field.className).toContain('focus-visible:shadow-none')
-    expect(field.parentElement?.className).toContain('has-[input:focus-visible]:border-v2-focus')
+    expect(field.parentElement?.className).toContain('has-[textarea:focus-visible]:border-v2-focus')
   })
 })

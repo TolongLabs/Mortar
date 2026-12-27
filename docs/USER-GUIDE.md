@@ -195,6 +195,19 @@ Who can open it: every signed-in persona.
 
 Mortar AI has two places: the **Mortar AI** page, where you land after sign-in, and the `Ask Mortar AI` panel on every dashboard page. The switch `Mortar AI` / `Dashboard` moves between the two views and keeps your thread. The sidebar stays in place, and only the part under `Search` changes: your threads on Mortar AI, or `Add`, `Ask` and the page links on the dashboard. With the sidebar collapsed, one button goes to the other view.
 
+**Create one booking from chat.** As Sales Admin or Manager, ask `What do I need to create a booking?` in either chat. You can also paste five labelled lines, or a CSV header and one row. For example:
+
+```text
+Create a booking
+Unit A-18-06
+Buyer Gin
+Price RM 480,000
+Booked 24/12/2026
+Income RM 8,200
+```
+
+Check the unit, buyer, price, booking date and gross monthly income. Fill any gaps in the review. Use **Buyer And Assignment Details** to supply the sample IC and phone that match the buyer's demo documents. Blank contact and background fields use sample values. Select **Create Booking** once, then open the new booking from its link. **Cancel** discards the draft. The review stays out of saved chat history.
+
 The page opens on **Today**, your one thread: a question box, three suggested questions as cards, then `Waiting For Your Check` and `Needs You Today`, your queue, with their first three rows. It fits any window without scrolling: in a small one it shows fewer rows or none. Select a card's title to open every row. After your first question the box moves to the bottom, and the cards become lists in a side pane at the right: `Bookings` the answers named, each opening its booking, today's `Threads`, `Waiting For Your Check` and `Needs You Today`. Select a heading to fold its list. The button at the top right, with the count of what needs you, opens and closes the pane, and this device remembers your choice. On a phone or in a narrow window the pane opens over the chat, and a question you were typing is still there when you close it. A booking's thread and an earlier day list only `Bookings`. An approved task joins the queue. Select **Today** in the sidebar at any time to go back to the question box and the end of your newest answer.
 
 Select a row to start a chat about it in that booking's own thread. A row in `Needs You Today` answers with the next step: whom to reach, why it comes first, where the booking stands, how long it has waited, and what to say with a `Copy` button.
