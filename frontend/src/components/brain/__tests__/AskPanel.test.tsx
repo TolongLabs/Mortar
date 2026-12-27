@@ -4,6 +4,7 @@ import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-d
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Snapshot } from '@mortar/core'
 import {
+  DEFAULT_PROJECT_SETTINGS,
   DEFAULT_SEED,
   DEMO_PROFILES,
   FORECAST_DOCUMENT_QUESTIONS,
@@ -20,6 +21,7 @@ import { ChatProvider } from '../ChatProvider'
 const mocks = vi.hoisted(() => ({
   decideAssistantAction: vi.fn(),
   refresh: vi.fn(),
+  importBookings: vi.fn(),
   postTask: vi.fn(),
   askAssistantStream: vi.fn()
 }))
@@ -51,6 +53,9 @@ configure({ defaultIgnore: 'script, style, [data-announcer]' })
 
 vi.mock('@/lib/api', () => ({
   decideAssistantAction: mocks.decideAssistantAction,
+  fetchInventory: async () => ({ held: [] }),
+  fetchProjectSettings: async () => ({ settings: DEFAULT_PROJECT_SETTINGS }),
+  importBookings: mocks.importBookings,
   askAssistantStream: mocks.askAssistantStream,
   postTask: mocks.postTask,
   fetchChats: vi.fn().mockResolvedValue({ today: null, earlierDays: [], bookings: [] }),
@@ -61,7 +66,7 @@ vi.mock('@/components/ui/toastConfig', () => ({
   notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() }
 }))
 
-function renderPanel(path = '/') {
+function renderPanel(path = '/', onNavigate = vi.fn()) {
   const router = createMemoryRouter(
     [
       {
@@ -71,7 +76,7 @@ function renderPanel(path = '/') {
             <ChatProvider>
               <Dialog open>
                 <DialogContent>
-                  <AskPanel onNavigate={vi.fn()} />
+                  <AskPanel onNavigate={onNavigate} />
                 </DialogContent>
               </Dialog>
             </ChatProvider>
@@ -125,6 +130,7 @@ describe('AskPanel', () => {
   beforeEach(() => {
     window.localStorage.clear()
     activeSnapshot = SNAP
+    mocks.importBookings.mockReset().mockResolvedValue({ importId: 'chat-1', bookings: [{ id: 'BK-9912' }] })
     mocks.refresh.mockReset()
     mocks.postTask.mockReset().mockResolvedValue({})
     mocks.askAssistantStream.mockReset().mockImplementation(async (_input, onEvent) => {
@@ -134,6 +140,41 @@ describe('AskPanel', () => {
         questions: ['Who Owns The Next Step?', 'What Is Blocked?', 'Which Booking Is Oldest?']
       })
     })
+  })
+
+  it('opens a local review for an explicit booking request without sending or saving', async () => {
+    localStorage.setItem('mortar.persona', 'manager')
+    renderPanel()
+    ask('Create a booking for Gin')
+    submit()
+    const review = await screen.findByRole('dialog', { name: 'Review New Booking' })
+    expect(within(review).getByLabelText('Buyer Name')).toHaveProperty('value', 'Gin')
+    expect(mocks.askAssistantStream).not.toHaveBeenCalled()
+    expect(mocks.importBookings).not.toHaveBeenCalled()
+  })
+
+  it('asks before reviewing pasted booking details and writes only after confirmation', async () => {
+    activeSnapshot = { ...SNAP, meta: { ...SNAP.meta, referenceDate: '2026-12-28' } }
+    localStorage.setItem('mortar.persona', 'manager')
+    const onNavigate = vi.fn()
+    renderPanel('/', onNavigate)
+    ask('Unit A-18-06\nBuyer Gin\nPrice RM 480,000\nBooked 24/12/2026\nIncome RM 8,200')
+    submit()
+    await screen.findByRole('heading', { name: /^Do You Want To Create A New Booking\?$/i })
+    expect(screen.queryByRole('button', { name: 'Create Booking' })).toBeNull()
+    expect(mocks.importBookings).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Review Booking' }))
+    const review = await screen.findByRole('dialog', { name: 'Review New Booking' })
+    expect(within(review).getByLabelText('Unit')).toHaveProperty('value', 'A-18-06')
+    const create = within(review).getByRole('button', { name: 'Create Booking' })
+    await waitFor(() => expect(create).toHaveProperty('disabled', false))
+    expect(mocks.importBookings).not.toHaveBeenCalled()
+    fireEvent.click(create)
+    expect(await screen.findByRole('link', { name: 'Open BK-9912' })).toBeTruthy()
+    expect(mocks.importBookings).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('link', { name: 'Open BK-9912' }))
+    expect(onNavigate).toHaveBeenCalledTimes(1)
+    expect(mocks.askAssistantStream).not.toHaveBeenCalled()
   })
 
   function proposals(failure?: 'dropped' | 'unanswered') {
@@ -590,6 +631,6 @@ describe('AskPanel composer focus', () => {
     renderPanel()
     const field = screen.getByLabelText('Ask about your bookings')
     expect(field.className).toContain('focus-visible:shadow-none')
-    expect(field.parentElement?.className).toContain('has-[input:focus-visible]:border-v2-focus')
+    expect(field.parentElement?.className).toContain('has-[textarea:focus-visible]:border-v2-focus')
   })
 })

@@ -12,6 +12,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ChevronRight } from 'lucide-react'
 import { todayInMalaysia, type Booking } from '@mortar/core'
 import { ChatThread, ThreadStatus } from '@/components/brain/ChatThread'
+import { ChatDropZone } from '@/components/brain/ChatDropZone'
 import { Composer } from '@/components/brain/Composer'
 import { OpeningScene } from '@/components/brain/OpeningScene'
 import { QuestionCards } from '@/components/brain/QuestionCards'
@@ -136,7 +137,7 @@ function ChatPane({
 
   // The composer keeps its place among these children, so it stays the same element before and after.
   return (
-    <div className="group/chat relative flex min-h-0 flex-1">
+    <ChatDropZone composer={earlierDay ? undefined : composer} className="group/chat relative flex min-h-0 flex-1">
       <div
         ref={pane}
         className={cn(
@@ -287,7 +288,7 @@ function ChatPane({
           onThread={onThread}
         />
       )}
-    </div>
+    </ChatDropZone>
   )
 }
 

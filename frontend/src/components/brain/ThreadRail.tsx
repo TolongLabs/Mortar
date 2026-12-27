@@ -1,13 +1,12 @@
 /**
- * Mortar AI's part of the sidebar: the Today tab, the booking threads used today
- * indented under it, each with its two options as Today has, and then the older
- * threads and earlier days under Earlier. Today's options open the booking picker.
+ * Mortar AI lists today's booking threads under Today and older chats under
+ * Earlier. Today's menu lets users find a booking or start a new one.
  */
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useReducedMotion } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, Calendar, EllipsisVertical, Search, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Calendar, EllipsisVertical, FilePlus, Search, Trash2 } from 'lucide-react'
 import { todayInMalaysia, type Booking } from '@mortar/core'
 import { FocusScrim } from '@/components/layout/FocusScrim'
 import { Reveal } from '@/components/layout/Reveal'
@@ -27,7 +26,9 @@ import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { notify } from '@/components/ui/toastConfig'
 import { useSnapshot } from '@/lib/data'
+import { canPersonaOpen, usePersona } from '@/lib/persona'
 import { cn } from '@/lib/utils'
+import { BookingDialog } from './BookingDialog'
 import type { Chat } from './chatSessions'
 import { useChatStore } from './chatStore'
 import { dayName } from './dayName'
@@ -139,7 +140,7 @@ function PickerList({ onPick }: { onPick: (bookingId: string) => void }) {
   )
 }
 
-/** A row's three dots and their menu: Open Booking on a booking's thread or Find My Bookings on Today, then Delete Thread. */
+/** A row's three dots and their menu: Open Booking on a thread, or find and add on Today, then Delete Thread. */
 function ThreadOptions({
   findRow,
   name,
@@ -148,6 +149,7 @@ function ThreadOptions({
   onOpenChange,
   bookingId,
   onFind,
+  onAdd,
   empty,
   onDelete
 }: {
@@ -160,6 +162,7 @@ function ThreadOptions({
   bookingId?: string
   /** Opens the picker, and is told where focus came from. */
   onFind?: (dots: HTMLButtonElement | null) => void
+  onAdd?: (dots: HTMLButtonElement | null) => void
   /** Nothing is in the thread to delete. */
   empty?: boolean
   /** Asks before it deletes, and is told where focus came from. */
@@ -229,6 +232,17 @@ function ThreadOptions({
               Find My Bookings
             </DropdownMenuItem>
           )}
+          {onAdd && (
+            <DropdownMenuItem
+              onSelect={() => {
+                moving.current = true
+                onAdd(dots.current)
+              }}
+            >
+              <FilePlus aria-hidden="true" />
+              Add Booking
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             data-variant="destructive"
             disabled={empty}
@@ -254,6 +268,7 @@ function TodayTab({
   onOpen,
   onPick,
   onPicked,
+  onNavigate,
   onDelete
 }: {
   expanded: boolean
@@ -263,11 +278,15 @@ function TodayTab({
   onPick: (bookingId: string) => void
   /** Takes focus once the picker has closed on a pick. Closed without one, it returns to the dots. */
   onPicked: () => void
+  onNavigate?: () => void
   onDelete: (dots: HTMLButtonElement | null) => void
 }) {
   const reduce = useReducedMotion()
   const [menu, setMenu] = useState(false)
   const [picking, setPicking] = useState(false)
+  const { persona } = usePersona()
+  const canAdd = canPersonaOpen(persona, '/import')
+  const [adding, setAdding] = useState(false)
   const dots = useRef<HTMLButtonElement | null>(null)
   const tab = useRef<HTMLDivElement>(null)
   const findTab = useCallback(() => tab.current, [])
@@ -326,6 +345,14 @@ function TodayTab({
                   dots.current = from
                   setPicking(true)
                 }}
+                onAdd={
+                  canAdd
+                    ? (from) => {
+                        dots.current = from
+                        setAdding(true)
+                      }
+                    : undefined
+                }
                 empty={empty}
                 onDelete={onDelete}
               />
@@ -355,6 +382,16 @@ function TodayTab({
         </PopoverContent>
       </Popover>
       <FocusScrim open={picking} around={findTab} />
+      {adding && canAdd && (
+        <BookingDialog
+          request={{ kind: 'create', fields: {} }}
+          onClose={() => {
+            setAdding(false)
+            dots.current?.focus()
+          }}
+          onNavigate={onNavigate}
+        />
+      )}
     </>
   )
 }
@@ -503,6 +540,7 @@ export function ThreadRail({
           onNavigate?.()
         }}
         onPick={openThread}
+        onNavigate={onNavigate}
         // The drawer hands focus to its own button, so no keyboard opens.
         onPicked={() => !onNavigate && questionBox()?.focus()}
       />

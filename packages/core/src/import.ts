@@ -76,7 +76,7 @@ const HEADER_NAMES: Record<SheetField, string[]> = {
   ic: ['ic', 'icno', 'icnumber', 'nric', 'nricno', 'mykad', 'mykadno', 'identitycard', 'icpassport', 'icpassportno'],
   phone: ['phone', 'phoneno', 'phonenumber', 'contact', 'contactno', 'mobile', 'mobileno', 'hp', 'hpno', 'tel'],
   priceRm: ['price', 'spaprice', 'nettprice', 'netprice', 'sellingprice', 'purchaseprice', 'unitprice'],
-  bookingDate: ['bookingdate', 'datebooked', 'bookedon', 'date', 'bookdate'],
+  bookingDate: ['bookingdate', 'datebooked', 'bookedon', 'booked', 'date', 'bookdate'],
   grossMonthlyIncomeRm: ['grossmonthlyincome', 'monthlyincome', 'grossincome', 'income', 'salary'],
   monthlyCommitmentsRm: ['monthlycommitments', 'monthlycommitment', 'commitments', 'existingcommitments'],
   propertiesOwned: ['propertiesowned', 'propertyowned', 'existingproperties', 'noofproperties'],
@@ -180,10 +180,17 @@ function houseDate(date: IsoDate): string {
   return `${Number(date.slice(8, 10))} ${month[0].toUpperCase()}${month.slice(1)} ${date.slice(0, 4)}`
 }
 
-/** The spellings a header cell could mean: as written, and with an `rm` prefix or suffix trimmed. */
-function headerCandidates(value: string): string[] {
+const headerFields = new Map<string, SheetField>()
+for (const field of Object.keys(HEADER_NAMES) as SheetField[]) {
+  for (const name of HEADER_NAMES[field]) headerFields.set(name, field)
+}
+
+/** Match a sheet header as written, or with an RM prefix or suffix trimmed. */
+export function sheetFieldForHeader(value: string): SheetField | undefined {
   const flat = value.toLowerCase().replace(/[^a-z0-9]/g, '')
-  return flat ? [flat, flat.replace(/^rm/, ''), flat.replace(/rm$/, '')] : []
+  return (
+    headerFields.get(flat) ?? headerFields.get(flat.replace(/^rm/, '')) ?? headerFields.get(flat.replace(/rm$/, ''))
+  )
 }
 
 function text(cell: SheetCell): string {
@@ -298,13 +305,8 @@ function findHeader(cells: SheetCell[][]): { line: number; columns: Map<SheetFie
   for (let r = 0; r < Math.min(10, cells.length); r++) {
     const columns = new Map<SheetField, number>()
     ;(cells[r] ?? []).forEach((cell, c) => {
-      const candidates = headerCandidates(text(cell))
-      for (const [field, names] of Object.entries(HEADER_NAMES) as [SheetField, string[]][]) {
-        if (!columns.has(field) && candidates.some((name) => names.includes(name))) {
-          columns.set(field, c)
-          return
-        }
-      }
+      const field = sheetFieldForHeader(text(cell))
+      if (field && !columns.has(field)) columns.set(field, c)
     })
     if (columns.size >= 3) return { line: r + 1, columns }
   }
