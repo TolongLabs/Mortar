@@ -114,7 +114,7 @@ Mortar gives Sales, Loan Admin and Legal **one record per booking**. Each desk s
 
 https://github.com/user-attachments/assets/f41f02b9-f162-40cd-a42f-058e49bacc77
 
-[Friday At Three](/video/README.md) · 6:52 · [Read the script](/video/script.md)
+[Friday At Three](/video/README.md) · 6:52 · [Watch on YouTube](https://youtu.be/q4-FU8XbAp0?si=SynSr8B3Nkl4GOuY) · [Read the script](/video/script.md)
 
 <p align="right"><a href="#readme-top">&uarr;</a></p>
 
