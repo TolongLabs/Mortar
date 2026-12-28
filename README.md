@@ -110,7 +110,8 @@ Mortar gives Sales, Loan Admin and Legal **one record per booking**. Each desk s
 
 1. [Choose a desk](https://mortar-d18f.onrender.com/sign-in) and continue as **Nurul Aina**. No password is required.
 2. On **Mortar AI**, select **Take A Guided Tour**, then **Start Tour**.
-3. Follow **Lim Wei Keat, unit B-15-08**. Check his message, help the bank get his payslips and watch his booking reach Legal. Finish at the Manager's forecast.
+3. Follow **Lim Wei Keat, unit B-15-08**. Check his message, help the bank get his payslips and confirm the signed SPA with Legal.
+4. Open the Manager's forecast and see how **What Works** tests whether a follow-up helped more buyers sign.
 
 The tour runs on a [practice copy](/docs/decisions/0045-guided-tour-one-story.md) in your browser. Its AI replies are scripted. You can approve a task or confirm a signing without changing the shared demo.
 
