@@ -22,9 +22,10 @@ for clip in clips:
         and round(shots[clip["shot"]]["seconds"] * 60) != clip["frames"]
     ):
         raise ValueError(clip)
-# The zoom behind the What If card continues beyond its entrance.
-if any(start < 19.85 and end > 17.8 for start, end in shots["scenario"]["holds"]):
-    raise ValueError("A cached still interrupts the What If pullback")
+# Motion can continue underneath another layer, even at a steady 60 fps.
+for shot, begin, finish in [("draft", 2.61, 3.4), ("scenario", 17.8, 19.85)]:
+    if any(start < finish and end > begin for start, end in shots[shot]["holds"]):
+        raise ValueError(f"A cached still interrupts {shot} at {begin}–{finish} s")
 print(count, "frames,", len(captions), "single-line captions")
 for movie in sys.argv[1:]:
     probe = ["ffprobe", "-v", "error"]

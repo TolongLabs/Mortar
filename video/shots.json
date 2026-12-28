@@ -17,8 +17,6 @@
   "draft": {
     "seconds": 11.6,
     "images": {
-      "0": "input/chat/01-open.png",
-      "1": "input/chat/02-question.png",
       "2": "input/chat/03-answer.png",
       "3": "input/chat/04-request.png",
       "4": "input/chat/05-message.png",
@@ -26,23 +24,17 @@
     },
     "holds": [
       [0, 1],
-      [2.6, 3.4],
       [5.7, 9.1]
     ]
   },
   "prepare": {
     "seconds": 11,
     "images": {
-      "0": "input/chat/07-ready.png",
       "1": "input/chat/07-wide.png",
       "2": "input/chat/07b-all-in.png",
-      "3": "input/chat/08-email.png",
       "4": "input/chat/08-wide.png",
-      "5": "input/chat/09-attachments.png",
       "6": "input/bank/01-review.png",
-      "7": "input/bank/02-save.png",
       "8": "input/bank/03-saved.png",
-      "9": "input/bank/04-download.png",
       "10": "input/bank/05-downloaded.png"
     },
     "holds": [[5, 7.2]]
@@ -52,20 +44,7 @@
     "images": {
       "0": "input/thread/00-home.png",
       "1": "input/thread/01-outlook-prompt.png",
-      "2": "input/thread/01-outlook.png",
-      "3": "input/thread/02-baseline-prompt.png",
-      "4": "input/thread/02-baseline.png",
-      "5": "input/thread/03-pace3-prompt.png",
-      "6": "input/thread/04-pace-00.png",
-      "7": "input/thread/04-pace-05.png",
-      "8": "input/thread/04-pace-10.png",
-      "9": "input/thread/04-pace-15.png",
-      "10": "input/thread/04-pace-20.png",
-      "11": "input/thread/05-release.png",
-      "12": "input/thread/06-waiting-prompt.png",
-      "13": "input/thread/06-waiting.png",
-      "14": "input/thread/07-gin-prompt.png",
-      "15": "input/thread/07-gin.png"
+      "2": "input/thread/01-outlook.png"
     },
     "holds": [
       [0, 6],
@@ -77,8 +56,6 @@
   "scenario": {
     "seconds": 21.6,
     "images": {
-      "0": "input/thread/00-home.png",
-      "1": "input/thread/01-outlook-prompt.png",
       "2": "input/thread/01-outlook.png",
       "3": "input/thread/02-baseline-prompt.png",
       "4": "input/thread/02-baseline.png",
@@ -88,11 +65,7 @@
       "8": "input/thread/04-pace-10.png",
       "9": "input/thread/04-pace-15.png",
       "10": "input/thread/04-pace-20.png",
-      "11": "input/thread/05-release.png",
-      "12": "input/thread/06-waiting-prompt.png",
-      "13": "input/thread/06-waiting.png",
-      "14": "input/thread/07-gin-prompt.png",
-      "15": "input/thread/07-gin.png"
+      "11": "input/thread/05-release.png"
     },
     "holds": [
       [1.7, 3],
@@ -103,17 +76,6 @@
   "waiting": {
     "seconds": 15.8,
     "images": {
-      "0": "input/thread/00-home.png",
-      "1": "input/thread/01-outlook-prompt.png",
-      "2": "input/thread/01-outlook.png",
-      "3": "input/thread/02-baseline-prompt.png",
-      "4": "input/thread/02-baseline.png",
-      "5": "input/thread/03-pace3-prompt.png",
-      "6": "input/thread/04-pace-00.png",
-      "7": "input/thread/04-pace-05.png",
-      "8": "input/thread/04-pace-10.png",
-      "9": "input/thread/04-pace-15.png",
-      "10": "input/thread/04-pace-20.png",
       "11": "input/thread/05-release.png",
       "12": "input/thread/06-waiting-prompt.png",
       "13": "input/thread/06-waiting.png",

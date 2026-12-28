@@ -35,6 +35,24 @@ try {
       .digest('hex')
       .slice(0, 7)
     await page.addScriptTag({ content: code })
+    // A still foreground can hide a camera move. Check the whole canvas before reusing a frame.
+    await page.evaluate(
+      ([shot, holds]) => {
+        const canvas = document.querySelector('canvas')
+        function sample(t) {
+          draw(shot, t)
+          return canvas.toDataURL()
+        }
+        for (const [start, end] of holds) {
+          const reference = sample(start)
+          for (const fraction of [0.25, 0.5, 0.75, 1]) {
+            const t = start + (end - start - 1 / 60) * fraction
+            if (sample(t) !== reference) throw Error(`Motion inside ${shot} hold at ${t}s`)
+          }
+        }
+      },
+      [shot, cfg.holds]
+    )
     mkdirSync(shot, { recursive: true })
     const idx = []
     for (let i = 0; i < Math.round(cfg.seconds * 60); i++) {
