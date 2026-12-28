@@ -430,7 +430,7 @@ Mortar is source-available under the [TolongLabs Proprietary Source-Available Li
 ## Acknowledgments
 
 - [Kabel](https://kabel.my) ran the YEI 3.0 Youth Innovation Sandbox, where we built Mortar for [Chin Hin Group](https://chinhin.com/)'s booking conversion challenge.
-- Eight [property practitioners](/docs/research/practitioner-survey/README.md) shared where bookings stall and why they fall through.
+- Eight [property practitioners](/docs/research/practitioner-survey/README.md) from IQI Realty shared where bookings stall and why they fall through.
 
 <p align="right"><a href="#readme-top">&uarr;</a></p>
 
