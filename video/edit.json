@@ -1,0 +1,31 @@
+[
+  { "shot": "opening", "start": 0, "frames": 372, "fades": {} },
+  { "shot": "intro", "start": 0, "frames": 984, "fades": {} },
+  { "shot": "onboard", "start": 0, "frames": 1260, "fades": {} },
+  { "shot": "papers", "start": 444, "frames": 489, "fades": { "151": 12, "188": 15 } },
+  { "shot": "group", "start": 0, "frames": 360, "fades": {} },
+  { "shot": "papers", "start": 933, "frames": 456, "fades": { "162": 10, "179": 10 } },
+  { "shot": "comparison", "start": 0, "frames": 2350, "fades": { "126": 24, "528": 24, "662": 24, "766": 24 } },
+  { "shot": "papers", "start": 1389, "frames": 600, "fades": {} },
+  { "shot": "chat", "start": 0, "frames": 2700, "fades": {} },
+  { "shot": "draft", "start": 0, "frames": 696, "fades": {} },
+  { "shot": "zero", "start": 615, "frames": 537, "fades": { "189": 10, "249": 18 } },
+  { "shot": "prepare", "start": 0, "frames": 660, "fades": {} },
+  { "shot": "bank", "start": 342, "frames": 1072, "fades": { "522": 24, "294": 14 } },
+  { "shot": "mei", "start": 0, "frames": 756, "fades": { "522": 24, "468": 12 } },
+  { "shot": "offer", "start": 0, "frames": 1851, "fades": { "402": 24, "1599": 24, "1292": 14, "1461": 14 } },
+  {
+    "shot": "appointment",
+    "start": 0,
+    "frames": 1852,
+    "fades": { "228": 24, "680": 24, "998": 24, "1448": 24, "139": 18, "1356": 18 }
+  },
+  { "shot": "forecast", "start": 0, "frames": 1656, "fades": {} },
+  { "shot": "scenario", "start": 0, "frames": 1296, "fades": {} },
+  { "shot": "waiting", "start": 0, "frames": 948, "fades": {} },
+  { "shot": "report", "start": 2337, "frames": 309, "fades": { "114": 24 } },
+  { "shot": "mcp", "start": 0, "frames": 1392, "fades": { "116": 24, "484": 24, "716": 24, "1178": 24 } },
+  { "shot": "signing", "start": 0, "frames": 1125, "fades": { "178": 12, "200": 12, "516": 16 } },
+  { "shot": "ending", "start": 444, "frames": 660, "fades": {} },
+  { "shot": "end", "start": 0, "frames": 336, "fades": {} }
+]

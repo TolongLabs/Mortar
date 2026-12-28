@@ -15,6 +15,8 @@
     <br />
     <a href="https://mortar-d18f.onrender.com"><strong>Live Demo &rarr;</strong></a>
     &middot;
+    <a href="#walkthrough-film">Watch The Walkthrough</a>
+    &middot;
     <a href="#guided-tour">Take The Guided Tour</a>
     &middot;
     <a href="docs/README.md">Documentation</a>
@@ -50,6 +52,7 @@
       <a href="#about-the-project">About The Project</a>
       <ul>
         <li><a href="#links">Links</a></li>
+        <li><a href="#walkthrough-film">Walkthrough Film</a></li>
         <li><a href="#guided-tour">Guided Tour</a></li>
         <li><a href="#screenshots">Screenshots</a></li>
         <li><a href="#how-it-works">How It Works</a></li>
@@ -93,14 +96,25 @@ Mortar gives Sales, Loan Admin and Legal **one record per booking**. Each desk s
 
 ### Links
 
-| Resource             | Link                                                     |
-| -------------------- | -------------------------------------------------------- |
-| Live Demo            | <https://mortar-d18f.onrender.com>                       |
-| Guided Tour          | [Follow one booking across four desks](#guided-tour)     |
-| API Health           | <https://mortar-d18f.onrender.com/api/health>            |
-| Documentation        | [Index by question](/docs/README.md)                     |
-| Product Requirements | [Who uses Mortar and what each desk needs](/docs/PRD.md) |
-| Technical Reference  | [System design, contracts and data model](/docs/TRD.md)  |
+| Resource             | Link                                                      |
+| -------------------- | --------------------------------------------------------- |
+| Live Demo            | <https://mortar-d18f.onrender.com>                        |
+| Walkthrough Film     | [Watch Friday At Three in this README](#walkthrough-film) |
+| Guided Tour          | [Follow one booking across four desks](#guided-tour)      |
+| API Health           | <https://mortar-d18f.onrender.com/api/health>             |
+| Documentation        | [Index by question](/docs/README.md)                      |
+| Product Requirements | [Who uses Mortar and what each desk needs](/docs/PRD.md)  |
+| Technical Reference  | [System design, contracts and data model](/docs/TRD.md)   |
+
+<p align="right"><a href="#readme-top">&uarr;</a></p>
+
+<a id="walkthrough-film"></a>
+
+### Walkthrough Film
+
+https://github.com/user-attachments/assets/f41f02b9-f162-40cd-a42f-058e49bacc77
+
+[Friday At Three](/video/README.md) · 6:52 · [Read the script](/video/script.md)
 
 <p align="right"><a href="#readme-top">&uarr;</a></p>
 
@@ -232,6 +246,7 @@ See the [system overview](/docs/architecture/system.md) and [event model](/docs/
 
 ```text
 Mortar/
+├── video/                Walkthrough script, motion graphics and film edit
 ├── frontend/             React app, desk views, Mortar AI and the guided tour
 ├── server/
 │   ├── src/assistant/    Model adapters, tools, saved chats and approvals

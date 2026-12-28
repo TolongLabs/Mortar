@@ -1,0 +1,91 @@
+{
+  "onboard": {
+    "seconds": 21,
+    "images": {
+      "1": "input/import/01-open.png",
+      "2": "input/import/02-drop.png",
+      "3": "input/import/03-found.png",
+      "4": "input/import/04-review.png",
+      "5": "input/import/05-created.png",
+      "6": "input/import/06-case.png"
+    },
+    "holds": [
+      [0, 3.85],
+      [11.7, 16.25]
+    ]
+  },
+  "draft": {
+    "seconds": 11.6,
+    "images": {
+      "2": "input/chat/03-answer.png",
+      "3": "input/chat/04-request.png",
+      "4": "input/chat/05-message.png",
+      "5": "input/chat/06-copied.png"
+    },
+    "holds": [
+      [0, 1],
+      [5.7, 9.1]
+    ]
+  },
+  "prepare": {
+    "seconds": 11,
+    "images": {
+      "1": "input/chat/07-wide.png",
+      "2": "input/chat/07b-all-in.png",
+      "4": "input/chat/08-wide.png",
+      "6": "input/bank/01-review.png",
+      "8": "input/bank/03-saved.png",
+      "10": "input/bank/05-downloaded.png"
+    },
+    "holds": [[5, 7.2]]
+  },
+  "forecast": {
+    "seconds": 27.6,
+    "images": {
+      "0": "input/thread/00-home.png",
+      "1": "input/thread/01-outlook-prompt.png",
+      "2": "input/thread/01-outlook.png"
+    },
+    "holds": [
+      [0, 6],
+      [8, 12.4],
+      [15.8, 18.5],
+      [22, 26]
+    ]
+  },
+  "scenario": {
+    "seconds": 21.6,
+    "images": {
+      "2": "input/thread/01-outlook.png",
+      "3": "input/thread/02-baseline-prompt.png",
+      "4": "input/thread/02-baseline.png",
+      "5": "input/thread/03-pace3-prompt.png",
+      "6": "input/thread/04-pace-00.png",
+      "7": "input/thread/04-pace-05.png",
+      "8": "input/thread/04-pace-10.png",
+      "9": "input/thread/04-pace-15.png",
+      "10": "input/thread/04-pace-20.png",
+      "11": "input/thread/05-release.png"
+    },
+    "holds": [
+      [1.7, 3],
+      [5, 9.7],
+      [12, 13.5]
+    ]
+  },
+  "waiting": {
+    "seconds": 15.8,
+    "images": {
+      "11": "input/thread/05-release.png",
+      "12": "input/thread/06-waiting-prompt.png",
+      "13": "input/thread/06-waiting.png",
+      "14": "input/thread/07-gin-prompt.png",
+      "15": "input/thread/07-gin.png"
+    },
+    "holds": [
+      [1.5, 4],
+      [6.4, 11],
+      [13.8, 15.75]
+    ]
+  }
+}
